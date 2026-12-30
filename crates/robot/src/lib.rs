@@ -89,6 +89,20 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
         brake: if v > target + 1.2 { 1.0 } else { 0.0 },
         handbrake: false,
         analog: false,
+        bend: bend(car, road),
+    }
+}
+
+/// The bend just ahead, for the help the car gives a keyboard; 0 off the road or facing
+/// another way.
+pub fn bend(car: &Car, road: &Road) -> f32 {
+    let (s, lateral) = road.nearest(car.pos.x, car.pos.z);
+    let here = road.at(s + car.speed() * 0.1);
+    let along = car.forward().dot(here.fwd) > 0.8;
+    if along && lateral.abs() < here.half_width {
+        here.curvature
+    } else {
+        0.0
     }
 }
 

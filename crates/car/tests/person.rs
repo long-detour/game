@@ -83,7 +83,7 @@ fn trip(pace: f32, limit: f32) -> Trip {
         let dir = glam::Quat::from_rotation_y(-turn) * car.vel;
         let will = car.pos + dir * ahead;
         let miss = road.0.nearest(will.x, will.z).1 - LANE;
-        let slack = 0.22;
+        let slack = 0.45;
         let steer = if miss > slack {
             -1.0
         } else if miss < -slack {
@@ -105,7 +105,12 @@ fn trip(pace: f32, limit: f32) -> Trip {
             ..Input::default()
         };
         seen.push_back(keys);
-        let keys = seen.pop_front().unwrap();
+        let mut keys = seen.pop_front().unwrap();
+        keys.bend = if lateral.abs() < 3.7 {
+            road.0.at(s + v * 0.1).curvature
+        } else {
+            0.0
+        };
         if keys.steer != last && keys.steer != 0.0 {
             trip.taps += 1
         }
