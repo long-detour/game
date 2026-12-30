@@ -122,7 +122,7 @@ impl Tyres {
             let soft = side.soft.next(white, 380.0);
             let rolling = asphalt * (hum * 0.55 + roar * 0.26)
                 + gravel * (hum * 0.9 + crunch.band * 0.62 + crunch.low * 0.10)
-                + grass * (hum * 1.1 + soft * 0.75);
+                + grass * (hum * 0.75 + soft * 0.52);
             rolling * loud * contact + squeal
         })
     }

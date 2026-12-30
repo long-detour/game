@@ -489,6 +489,11 @@ fn build() -> Shapes {
         });
         details(&mut s, flip);
     }
+    // The skin runs to a point in the very middle of the nose and the tail; this closes it.
+    for z in [FRONT + 0.012, REAR - 0.012] {
+        s.paint
+            .cuboid(Vec3::new(0.0, 0.53, z), Vec3::new(0.36, 0.36, 0.022));
+    }
     // The underside, and what fills the arches.
     s.matte.colour = hex(BLACK);
     s.matte

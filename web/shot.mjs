@@ -87,9 +87,18 @@ const problems = [];
 await call('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.frames_ = 0;
   (function tick() { window.frames_++; requestAnimationFrame(tick); })();
+  // How long the game's own work takes in a frame. Drawing happens elsewhere, so this holds even
+  // where the processor has to draw.
+  window.work_ = [];
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = then => ask(at => {
+    const from = performance.now();
+    then(at);
+    window.work_.push(performance.now() - from);
+  });
   let tell;
   Object.defineProperty(window, 'longRoadSound', {
-    get: () => (...drive) => { window.speed_ = drive[0]; tell(...drive); },
+    get: () => (...drive) => { window.speed_ = drive[0]; window.drive_ = drive; tell(...drive); },
     set: real => { tell = real; },
   });
   window.addEventListener('error', event => (window.errors_ ??= []).push(event.message));` });
@@ -117,7 +126,17 @@ console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
 if (!(speed > 1)) problems.push('The car does not move');
 const sound = await evaluate('window.longRoadSoundState()');
 if (sound !== 'running') problems.push(`The sound is ${sound}`);
-await key('keyUp', 'ArrowUp', 38);
+// Several keys at once: gas, right and handbrake must turn the car, and must not scroll the page.
+await key('keyDown', 'ArrowRight', 39);
+await key('keyDown', 'Space', 32);
+await frames(12);
+await picture('sliding');
+for (const [name, code] of [['ArrowUp', 38], ['ArrowRight', 39], ['Space', 32]]) await key('keyUp', name, code);
+const slip = await evaluate('Math.max(window.drive_[4], window.drive_[5])');
+if (!(slip > 0.1)) problems.push(`Gas, right and handbrake together don't slide (${slip})`);
+if (await evaluate('scrollX + scrollY')) problems.push('The keys scroll the page');
+const work = JSON.parse(await evaluate('JSON.stringify(window.work_.filter(ms => ms > 0.3).slice(-60).sort((a, b) => a - b))'));
+console.log(`the game's own work in a frame: ${work[work.length >> 1]?.toFixed(1)} ms, at worst ${work.at(-1)?.toFixed(1)} ms`);
 const errors = await evaluate("(window.errors_ ?? []).filter(e => !e.includes('control flow')).join('\\n')");
 if (errors) problems.push(errors);
 for (const problem of problems) console.error(problem);

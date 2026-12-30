@@ -30,14 +30,22 @@ debug = false
 [profile.release]
 debug = false
 
-# What the browser downloads. Speed first: physics and culling run on one thread there.
+# What the browser downloads: the engine small, because it's the most of the download, and our own
+# code, which works every frame, fast.
 [profile.web]
 inherits = "release"
-opt-level = 2
+opt-level = "s"
 lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
+
+[profile.web.package]
+car.opt-level = 3
+road.opt-level = 3
+robot.opt-level = 3
+sound.opt-level = 3
+long-road.opt-level = 2
 
 [workspace.lints.clippy]
 too_many_arguments = "allow"
