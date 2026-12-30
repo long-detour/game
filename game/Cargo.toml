@@ -1,0 +1,41 @@
+[package]
+name = "long-road"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+road.workspace = true
+car.workspace = true
+# No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "default_app",
+    "3d_api",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_post_process",
+    "bevy_anti_alias",
+    "bevy_winit",
+    "ui_api",
+    "bevy_ui_render",
+    "default_font",
+    "keyboard",
+    "mouse",
+    "touch",
+    "gamepad",
+    "jpeg",
+    "png",
+    "multi_threaded",
+    "webgl2",
+    "x11",
+    "wayland",
+] }
+
+# Gamepads: on Linux this needs libudev, which a machine without a screen may lack.
+[target.'cfg(any(target_arch = "wasm32", windows, target_os = "macos"))'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["bevy_gilrs"] }
+
+[lints]
+workspace = true

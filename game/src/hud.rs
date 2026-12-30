@@ -1,0 +1,103 @@
+//! What's on the glass: speed and gear, and the keys until you've driven off.
+
+use crate::drive::{Drive, DriveSet};
+use bevy::prelude::*;
+
+pub struct HudPlugin;
+
+impl Plugin for HudPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Startup, spawn)
+            .add_systems(Update, update.after(DriveSet));
+    }
+}
+
+#[derive(Component)]
+struct Speed;
+#[derive(Component)]
+struct Gear;
+#[derive(Component)]
+struct Help;
+
+const PALE: Color = Color::srgba(1.0, 0.96, 0.90, 0.92);
+
+fn spawn(mut commands: Commands) {
+    let shadow = TextShadow {
+        offset: Vec2::splat(1.5),
+        color: Color::srgba(0.0, 0.0, 0.0, 0.5),
+    };
+    commands
+        .spawn(Node {
+            position_type: PositionType::Absolute,
+            right: px(36),
+            bottom: px(26),
+            align_items: AlignItems::Baseline,
+            column_gap: px(8),
+            ..default()
+        })
+        .with_children(|row| {
+            let text = |size: f32, text: &str| {
+                (
+                    Text::new(text),
+                    TextFont {
+                        font_size: FontSize::Px(size),
+                        ..default()
+                    },
+                    TextColor(PALE),
+                    shadow,
+                )
+            };
+            row.spawn((text(20.0, "1"), Gear));
+            row.spawn((text(54.0, "0"), Speed));
+            row.spawn(text(18.0, "km/h"));
+        });
+    commands
+        .spawn((
+            Help,
+            Node {
+                position_type: PositionType::Absolute,
+                left: px(0),
+                right: px(0),
+                bottom: percent(12),
+                justify_content: JustifyContent::Center,
+                ..default()
+            },
+        ))
+        .with_child((
+            Text::new(
+                "W A S D or arrows to drive    Space handbrake    C view    R back on the road",
+            ),
+            TextFont {
+                font_size: FontSize::Px(18.0),
+                ..default()
+            },
+            TextColor(PALE),
+            shadow,
+        ));
+}
+
+fn update(
+    drive: Res<Drive>,
+    mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
+    mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
+    mut help: Single<&mut Visibility, With<Help>>,
+) {
+    let write = |text: &mut Text, new: String| {
+        if text.0 != new {
+            text.0 = new;
+        }
+    };
+    let car = &drive.car;
+    write(&mut speed, format!("{:.0}", car.speed().abs() * 3.6));
+    write(
+        &mut gear,
+        if car.gear < 0 {
+            "R".into()
+        } else {
+            car.gear.to_string()
+        },
+    );
+    if car.speed().abs() > 8.0 {
+        **help = Visibility::Hidden;
+    }
+}

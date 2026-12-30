@@ -1,0 +1,139 @@
+//! Takes a picture without a window: `--screenshot out.png [--at S | --cam x,y,z,yaw,pitch]
+//! [--size WxH] [--frames N]`. It draws to an image, so it needs no screen, and a software Vulkan
+//! driver (Mesa's lavapipe) is enough. The autopilot drives while the frames pass.
+
+use crate::camera::{Fixed, MainCamera};
+use bevy::{
+    camera::RenderTarget,
+    prelude::*,
+    render::{
+        render_resource::TextureFormat,
+        view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk},
+    },
+    time::TimeUpdateStrategy,
+};
+use std::time::Duration;
+
+#[derive(Resource, Clone)]
+pub struct Shot {
+    path: String,
+    /// Metres along the road where the car starts.
+    pub at: f32,
+    /// Its speed there, m/s.
+    pub speed: f32,
+    camera: Option<Transform>,
+    size: UVec2,
+    frames: u32,
+}
+
+impl Shot {
+    pub fn from_args() -> Option<Self> {
+        let args: Vec<String> = std::env::args().skip(1).collect();
+        if args.is_empty() {
+            return None;
+        }
+        let mut shot = Shot {
+            path: String::new(),
+            at: 100.0,
+            speed: 22.0,
+            camera: None,
+            size: UVec2::new(1280, 720),
+            frames: 30,
+        };
+        let mut args = args.into_iter();
+        while let Some(flag) = args.next() {
+            let value = args.next().unwrap_or_else(|| usage());
+            match flag.as_str() {
+                "--screenshot" => shot.path = value,
+                "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
+                "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
+                "--cam" => {
+                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let [x, y, z, yaw, pitch] = n[..] else {
+                        usage()
+                    };
+                    shot.camera = Some(Transform::from_xyz(x, y, z).with_rotation(
+                        Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0),
+                    ));
+                }
+                "--size" => {
+                    let (w, h) = value.split_once('x').unwrap_or_else(|| usage());
+                    let number = |n: &str| n.parse().unwrap_or_else(|_| usage());
+                    shot.size = UVec2::new(number(w), number(h));
+                }
+                "--frames" => shot.frames = value.parse().unwrap_or_else(|_| usage()),
+                _ => usage(),
+            }
+        }
+        if shot.path.is_empty() {
+            usage();
+        }
+        Some(shot)
+    }
+}
+
+fn usage() -> ! {
+    eprintln!(
+        "long-road                         drive, in a window\n\
+         long-road --screenshot out.png    take a picture, with no screen needed\n\
+         \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
+         \x20   --speed V                   at V m/s, 22 if left out\n\
+         \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
+         \x20   --size WxH                  1280x720 if left out\n\
+         \x20   --frames N                  frames of 1/30 s to run first, 30 if left out"
+    );
+    std::process::exit(2)
+}
+
+pub struct ShotPlugin(pub Shot);
+
+impl Plugin for ShotPlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.0.clone())
+            // The same time passes every run, so the same command gives the same picture.
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                33,
+            )))
+            .add_systems(Startup, aim)
+            .add_systems(Update, capture);
+    }
+}
+
+#[derive(Resource)]
+struct Target(Handle<Image>);
+
+fn aim(
+    mut commands: Commands,
+    shot: Res<Shot>,
+    mut images: ResMut<Assets<Image>>,
+    mut camera: Single<(Entity, &mut Transform), With<MainCamera>>,
+) {
+    let image = images.add(Image::new_target_texture(
+        shot.size.x,
+        shot.size.y,
+        TextureFormat::Rgba8UnormSrgb,
+        None,
+    ));
+    if let Some(fixed) = shot.camera {
+        *camera.1 = fixed;
+        commands.entity(camera.0).insert(Fixed);
+    }
+    commands
+        .entity(camera.0)
+        .insert(RenderTarget::Image(image.clone().into()));
+    commands.insert_resource(Target(image));
+}
+
+fn capture(mut commands: Commands, shot: Res<Shot>, target: Res<Target>, mut frame: Local<u32>) {
+    *frame += 1;
+    if *frame == shot.frames {
+        commands
+            .spawn(Screenshot::image(target.0.clone()))
+            .observe(save_to_disk(shot.path.clone()))
+            .observe(
+                |_: On<ScreenshotCaptured>, mut exit: MessageWriter<AppExit>| {
+                    exit.write(AppExit::Success);
+                },
+            );
+    }
+}

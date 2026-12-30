@@ -1,0 +1,45 @@
+[workspace]
+resolver = "3"
+members = ["game", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+glam = "0.33"
+road = { path = "crates/road" }
+car = { path = "crates/car" }
+
+# Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
+[patch.crates-io]
+bevy = { git = "https://github.com/openherd-lab/bevy", branch = "lakeside-0.20.1" }
+
+# Our own code builds quickly, everything else runs fast, and target/ stays small.
+[profile.dev]
+opt-level = 1
+debug = false
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[profile.release]
+debug = false
+
+# What the browser downloads. Speed first: physics and culling run on one thread there.
+[profile.web]
+inherits = "release"
+opt-level = 2
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[workspace.lints.cargo]
+missing_lints_inheritance = "allow"
+
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
