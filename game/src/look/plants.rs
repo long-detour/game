@@ -189,7 +189,7 @@ fn plant_mesh(bin: &[u8], fuller: f32) -> (Mesh, f32) {
             }
         }
         if !wood && fuller > 0.0 {
-            for (i, card) in positions.chunks_exact_mut(4).enumerate() {
+            for (i, card) in positions.as_chunks_mut::<4>().0.iter_mut().enumerate() {
                 let corners: [Vec3; 4] = std::array::from_fn(|k| Vec3::from(card[k]));
                 let middle = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
                 let flat = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
@@ -259,8 +259,8 @@ fn load(
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];
-    let most = if super::leaves_out("near50") {
-        50.0
+    let most = if super::leaves_out("near35") {
+        35.0
     } else {
         NEAR
     };
