@@ -22,6 +22,26 @@ pub fn hash(x: i32, y: i32, seed: u32) -> f32 {
     (h >> 8) as f32 / (1u32 << 24) as f32
 }
 
+/// Sixteen directions all round: looking one up is much quicker than a sine and a cosine.
+const WAYS: [(f32, f32); 16] = [
+    (0.980785, 0.195090),
+    (0.831470, 0.555570),
+    (0.555570, 0.831470),
+    (0.195090, 0.980785),
+    (-0.195090, 0.980785),
+    (-0.555570, 0.831470),
+    (-0.831470, 0.555570),
+    (-0.980785, 0.195090),
+    (-0.980785, -0.195090),
+    (-0.831470, -0.555570),
+    (-0.555570, -0.831470),
+    (-0.195090, -0.980785),
+    (0.195090, -0.980785),
+    (0.555570, -0.831470),
+    (0.831470, -0.555570),
+    (0.980785, -0.195090),
+];
+
 /// Smooth noise from -1 to 1, one bump a metre: scale the point for bigger ones.
 pub fn noise(p: Vec2, seed: u32) -> f32 {
     let cell = p.floor();
@@ -29,8 +49,8 @@ pub fn noise(p: Vec2, seed: u32) -> f32 {
     let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     let (x, y) = (cell.x as i32, cell.y as i32);
     let gradient = |dx: i32, dy: i32| {
-        let angle = hash(x + dx, y + dy, seed) * std::f32::consts::TAU;
-        Vec2::from_angle(angle).dot(f - Vec2::new(dx as f32, dy as f32))
+        let (gx, gy) = WAYS[(hash(x + dx, y + dy, seed) * 16.0) as usize];
+        gx * (f.x - dx as f32) + gy * (f.y - dy as f32)
     };
     let top = lerp(gradient(0, 0), gradient(1, 0), u.x);
     let bottom = lerp(gradient(0, 1), gradient(1, 1), u.x);

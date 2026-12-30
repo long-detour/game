@@ -467,9 +467,9 @@ impl Built {
             self.at(s).up
         } else {
             const E: f32 = 0.3;
-            let dx = self.height(x + E, z) - self.height(x - E, z);
-            let dz = self.height(x, z + E) - self.height(x, z - E);
-            Vec3::new(-dx, 2.0 * E, -dz).normalize()
+            let dx = self.height(x + E, z) - height;
+            let dz = self.height(x, z + E) - height;
+            Vec3::new(-dx, E, -dz).normalize()
         };
         Ground {
             height,
