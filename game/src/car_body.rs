@@ -324,22 +324,34 @@ fn flank(z: f32, y: f32) -> Vec3 {
     Vec3::new(flank_x(z, y), y, z)
 }
 
+/// The bonnet's raised middle: 0 beside it, 14 mm on it. Its edges catch the light.
+fn bulge(z: f32, x: f32) -> f32 {
+    let step = |from: f32, to: f32, v: f32| {
+        let t = ((v - from) / (to - from)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    // Wider towards the windscreen.
+    let edge = 0.25 + 0.05 * (z + 1.9).max(0.0);
+    0.014
+        * step(edge + 0.035, edge - 0.035, x.abs())
+        * step(-1.93, -1.70, z)
+        * step(-0.55, -0.68, z)
+}
+
 /// The bonnet, the boot lid and the shoulders: 0 is the flank, 1 the middle of the car.
 fn deck(z: f32, k: f32) -> Vec3 {
     let (sin, cos) = (k * FRAC_PI_2).sin_cos();
     let (low, high) = (shoulder(z), top(z));
-    Vec3::new(
-        flank_x(z, low) * cos.max(0.0).powf(2.0 / SECTION),
-        low + (high - low) * sin.powf(2.0 / SECTION),
-        z,
-    )
+    let x = flank_x(z, low) * cos.max(0.0).powf(2.0 / SECTION);
+    let y = low + (high - low) * sin.powf(2.0 / SECTION);
+    Vec3::new(x, y + bulge(z, x), z)
 }
 
 /// A point on the deck by its `x`.
 fn deck_at(z: f32, x: f32) -> Vec3 {
     let (low, high) = (shoulder(z), top(z));
     let k = round(x / flank_x(z, low).max(0.01), SECTION);
-    Vec3::new(x, low + (high - low) * k, z)
+    Vec3::new(x, low + (high - low) * k + bulge(z, x), z)
 }
 
 /// Where a line along the car at `x` and `y` leaves it.
@@ -452,7 +464,7 @@ fn build() -> Shapes {
 
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;
-    const DECK: usize = 18;
+    const DECK: usize = 40;
     let skin = |row: usize, col: usize| {
         let z = zs[col];
         if row <= FLANK {
@@ -488,6 +500,11 @@ fn build() -> Shapes {
             (flank(z, y) + Vec3::X * 0.004) * flip
         });
         details(&mut s, flip);
+    }
+    // The skin runs to a point in the very middle of the nose and the tail; this closes it.
+    for z in [FRONT + 0.012, REAR - 0.012] {
+        s.paint
+            .cuboid(Vec3::new(0.0, 0.53, z), Vec3::new(0.36, 0.36, 0.022));
     }
     // The underside, and what fills the arches.
     s.matte.colour = hex(BLACK);

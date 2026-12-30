@@ -65,7 +65,7 @@ impl Engine {
             firing: [1.0; CYLINDERS],
             last_phase: [0.0; CYLINDERS],
             rpm: Glide::new(rate, 0.025),
-            throttle: Glide::new(rate, 0.04),
+            throttle: Glide::new(rate, 0.09),
             pipes: [Pipe::new(rate, 0.62), Pipe::new(rate, 0.71)],
             dc: LowPass::new(rate),
             silencer: Svf::new(rate),

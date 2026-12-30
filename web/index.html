@@ -7,28 +7,22 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2233; }
   body { color: #f6e3cd; font: 16px/1.5 system-ui, sans-serif; }
+  #stage { transform-origin: 0 0; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
   #loading {
     position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center;
     background: linear-gradient(#3b3350, #b56a55 70%, #e9a46a); transition: opacity .8s; padding: 24px;
   }
   #loading.done { opacity: 0; pointer-events: none; }
-  #hint {
-    position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center; pointer-events: none;
-    text-shadow: 0 1px 6px #000a; opacity: 0; transition: opacity 1.2s;
-  }
-  #hint.shown { opacity: .92; }
-  kbd { font: inherit; padding: 1px 7px; border: 1px solid #f6e3cd88; border-radius: 5px; background: #0004; }
   progress { width: 240px; height: 6px; justify-self: center; accent-color: #ffd9a0; }
 </style>
 </head>
 <body>
-<canvas id="game" tabindex="0"></canvas>
+<div id="stage"><canvas id="game" tabindex="0"></canvas></div>
 <div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
-<div id="hint"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to drive
- &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> view &nbsp; <kbd>R</kbd> back on the road &nbsp; <kbd>M</kbd> sound</div>
 <script src="./sound.js"></script>
 <script type="module">
+import { watch } from './pace.js';
 const loading = document.getElementById('loading');
 const message = document.getElementById('message');
 const bar = document.getElementById('bar');
@@ -71,11 +65,7 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
       canvas.focus();
-      // How to drive, until somebody does.
-      const hint = document.getElementById('hint');
-      hint.classList.add('shown');
-      addEventListener('keydown', () => setTimeout(() => hint.classList.remove('shown'), 4000), { once: true, capture: true });
-      addEventListener('gamepadconnected', () => hint.classList.remove('shown'), { once: true });
+      watch();
     }));
   } catch (error) {
     console.error(error);

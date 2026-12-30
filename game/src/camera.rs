@@ -54,7 +54,10 @@ struct Rig {
 const NARROW: f32 = 46.0;
 const WIDE: f32 = 64.0;
 
-fn spawn(mut commands: Commands) {
+fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
+    if shot.is_some_and(|shot| shot.bonnet) {
+        *view = View::Bonnet;
+    }
     commands.spawn((
         MainCamera,
         Camera3d::default(),
