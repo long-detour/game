@@ -1,0 +1,65 @@
+//! The Long Road: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
+//! what they share. `--screenshot out.png` takes a picture instead of opening a window.
+
+mod camera;
+mod car_body;
+mod drive;
+mod ground;
+mod hud;
+mod shot;
+mod sky;
+mod world;
+
+use bevy::{
+    app::ScheduleRunnerPlugin,
+    prelude::*,
+    render::RenderPlugin,
+    window::{ExitCondition, PresentMode},
+    winit::WinitPlugin,
+};
+
+fn main() {
+    let shot = shot::Shot::from_args();
+    let taking_picture = shot.is_some();
+
+    let window = WindowPlugin {
+        primary_window: (!taking_picture).then(|| Window {
+            title: "The Long Road".into(),
+            canvas: Some("#game".into()),
+            fit_canvas_to_parent: true,
+            prevent_default_event_handling: true,
+            present_mode: PresentMode::AutoVsync,
+            ..default()
+        }),
+        exit_condition: if taking_picture {
+            ExitCondition::DontExit
+        } else {
+            ExitCondition::OnAllClosed
+        },
+        ..default()
+    };
+    let plugins = DefaultPlugins.set(window).set(RenderPlugin {
+        // A picture must not be taken while shaders are still compiling.
+        synchronous_pipeline_compilation: taking_picture,
+        ..default()
+    });
+
+    let mut app = App::new();
+    if let Some(shot) = shot {
+        app.add_plugins(plugins.disable::<WinitPlugin>())
+            .add_plugins(ScheduleRunnerPlugin::default())
+            .add_plugins(shot::ShotPlugin(shot));
+    } else {
+        app.add_plugins(plugins);
+    }
+    app.add_plugins((
+        world::WorldPlugin,
+        drive::DrivePlugin,
+        camera::CameraPlugin,
+        hud::HudPlugin,
+        sky::SkyPlugin,
+        ground::GroundPlugin,
+        car_body::CarBodyPlugin,
+    ))
+    .run();
+}
