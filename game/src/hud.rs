@@ -71,12 +71,19 @@ fn spawn(mut commands: Commands) {
                 position_type: PositionType::Absolute,
                 left: px(0),
                 right: px(0),
-                bottom: percent(12),
+                // Over the sky: lower down it lies across the car.
+                top: percent(7),
                 justify_content: JustifyContent::Center,
                 ..default()
             },
         ))
         .with_child((
+            Node {
+                padding: UiRect::axes(px(18), px(8)),
+                border_radius: BorderRadius::all(px(8)),
+                ..default()
+            },
+            BackgroundColor(Color::srgba(0.05, 0.04, 0.04, 0.55)),
             Text::new(
                 "W A S D or arrows to drive    Space handbrake    C view    R back on the road    M sound",
             ),

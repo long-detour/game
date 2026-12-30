@@ -26,6 +26,8 @@ pub struct Shot {
     pub speed: f32,
     /// The car is thrown into a slide.
     pub slide: bool,
+    /// With the speed and the key hints.
+    hud: bool,
     /// Seen from the bonnet.
     pub bonnet: bool,
     camera: Option<Transform>,
@@ -46,6 +48,7 @@ impl Shot {
             at: 100.0,
             speed: 22.0,
             slide: false,
+            hud: false,
             bonnet: false,
             camera: None,
             orbit: None,
@@ -59,6 +62,7 @@ impl Shot {
                 "--screenshot" => shot.path = value,
                 "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
                 "--bonnet" => shot.bonnet = value == "yes",
+                "--hud" => shot.hud = value == "yes",
                 "--slide" => shot.slide = value == "yes",
                 "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
                 "--cam" => {
@@ -98,6 +102,7 @@ fn usage() -> ! {
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --bonnet yes                 seen from the bonnet\n\
+         \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
@@ -163,6 +168,9 @@ fn aim(
     if let Some(fixed) = shot.camera.or(shot.orbit.map(|_| Transform::default())) {
         *camera.1 = fixed;
         commands.entity(camera.0).insert(Fixed);
+    }
+    if shot.hud {
+        commands.entity(camera.0).insert(IsDefaultUiCamera);
     }
     commands
         .entity(camera.0)
