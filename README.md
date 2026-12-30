@@ -64,6 +64,8 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 
 `web/build.sh` makes `dist/`, a plain static site. `node web/shot.mjs out` opens it in headless Chromium, drives, slides, takes pictures and fails if something is wrong. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
+Measured on an Apple M5 laptop in Chrome, at 1920x993: a steady 60 frames a second along the whole mile, and driving about 2 seconds after the download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
+
 ## Add a mile
 
 A mile is one file. It doesn't touch the car, the game or anybody else's mile.
