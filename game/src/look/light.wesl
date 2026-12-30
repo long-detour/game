@@ -52,12 +52,19 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
     return mix(fetch_directional_shadow(0u, p, n, z, frag), far, t);
 }
 
-/// The air between us and `p`.
-fn hazed(c: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
+/// The air between us and `p`: its own light, and how much of what's behind it comes through.
+fn haze(p: vec3<f32>) -> vec4<f32> {
     let v = p - view.world_position;
     let d = length(v);
     // Thicker low down, over the lake.
     let low = clamp(1.25 - (p.y + view.world_position.y) * 0.5 * 0.006, 0.45, 1.5);
-    let clear = exp(-d * vec3<f32>(0.00085, 0.00098, 0.00120) * low);
-    return c * clear + horizon(v / max(d, 0.01)) * 0.86 * (1.0 - clear);
+    let clear = exp(-d * 0.00098 * low);
+    // Blue is lost first.
+    let loss = pow(vec3<f32>(clear), vec3<f32>(0.87, 1.0, 1.22));
+    return vec4<f32>(horizon(v / max(d, 0.01)) * 0.86 * (1.0 - loss), clear);
+}
+
+fn hazed(c: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
+    let air = haze(p);
+    return c * air.a + air.rgb;
 }
