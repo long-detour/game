@@ -546,9 +546,9 @@ fn mow(
                     let size = (0.55 + 0.75 * r(3)) * (0.75 + 0.5 * out.sqrt());
                     let yaw = r(4) * std::f32::consts::PI;
                     let (sin, cos) = yaw.sin_cos();
-                    let across = Vec3::new(cos, 0.0, sin) * 0.62 * size;
+                    let across = Vec3::new(cos, 0.0, sin) * 0.60 * size;
                     let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;
-                    let up = Vec3::Y * 0.74 * size + lean;
+                    let up = Vec3::Y * 0.72 * size + lean;
                     let cell = (r(7) * 4.0).floor().min(3.0);
                     let sun = lie.sun(&road.0, p.x, p.z);
                     let green = unit(i, stretch as u32 ^ 99) * 0.35;
@@ -558,7 +558,7 @@ fn mow(
                         let q = p + across * (u * 2.0 - 1.0) + up * (1.0 - v) - middle;
                         a.push(q.to_array());
                         b.push([0.0, 1.0, 0.0]);
-                        c.push([(cell + 0.01 + u * 0.98) * 0.25, v * 0.985]);
+                        c.push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);
                         d.push([(1.0 - v) * 0.5, sun]);
                         e.push([
                             tint * (1.0 - green * 0.6),

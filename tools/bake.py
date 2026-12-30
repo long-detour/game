@@ -34,7 +34,12 @@ def render(parts,R,c,hw,hh,res_w,res_h,ss=2,dens=5,shade=None):
             s=s[z[s]>zb[q[s]]];q,t,u,v,w=q[s],t[s],u[s],v[s],w[s];zb[q]=z[s];rgb[q]=cs[s]
             n=(N[I[t,0]]*w[:,None]+N[I[t,1]]*u[:,None]+N[I[t,2]]*v[:,None])@R.T;n*=np.where(n[:,2:]<0,-1,1);nb[q]=n
     a=(zb>-1e8).astype('f4')
-    if shade is not None: rgb*=shade(zb,nb,a)[:,None]
+    if shade is not None:
+        # Leaves deeper in than those around them get less light: `shade` metres in, about a third.
+        A=a.reshape(H,W);Z=np.where(A>0,zb.reshape(H,W),0).astype('f4');k=np.zeros((H,W),'f4')
+        for r,wt in((max(3,H//80),.45),(max(5,H//22),.55)):
+            r=r|1;near=cv2.dilate(np.where(A>0,Z,-1e4).astype('f4'),np.ones((r,r),'u1'));near=cv2.blur(np.where(near<-1e3,Z,near),(r,r));k+=wt*np.clip((near-Z)/shade,0,1.6)
+        rgb*=(np.exp(-1.05*k)*1.18).ravel()[:,None]
     def dn(x): return x.reshape(H,ss,W//ss//1,ss,-1) if 0 else cv2.resize(x.reshape(H,W,-1),(res_w,res_h),interpolation=cv2.INTER_AREA)
     al=dn(a);col=dn(rgb*a[:,None])/np.maximum(al,1e-4)[...,None]
     return np.dstack([col,al]),dn(zb.reshape(-1,1)*a[:,None])/np.maximum(al,1e-4)

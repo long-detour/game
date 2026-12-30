@@ -26,14 +26,17 @@ for i in range(K):
     ext.append(np.percentile(np.abs(q),96,axis=0)*1.12 if len(q)>5 else np.zeros(3))
 ext=np.array(ext);cnt=np.bincount(lab,minlength=K)
 good=np.argsort(-cnt);pick=good[[1,K//8,K//5,K//4]]
+# leave out some twigs whole, for sky between them
+def thin(I):
+    keep={'oak':.62,'leafy':.72}.get(name,1.0);b=np.floor(I[:,0]/(420 if name=='oak' else 260)).astype(int);return rng.random(b.max()+1)[b]<keep
 R=512;atlas=np.zeros((R*2,R*4,4),'f4')
 near=[tree.query(((p[0][p[1][:,0]]))*flat,workers=2)[1] for p in leaf]
 for j,i in enumerate(pick):
-    F=frame(cen[i]);lp=[(p[0],p[1][n==i],*p[2:]) for p,n in zip(leaf,near)]
+    F=frame(cen[i]);lp=[(p[0],p[1][(n==i)&(thin(p[1]))],*p[2:]) for p,n in zip(leaf,near)]
     fw=[p for p in wood if len(p[1])] if name in('shrub','scrub','leafy') else []
     # wood only near the cluster
     fw=[(p[0],p[1][np.linalg.norm((p[0][p[1][:,0]]-cen[i])/ext[i].max(),axis=1)<.8],*p[2:]) for p in fw]
-    e=ext[i];im,_=render(lp+fw,F if j%2==0 else np.array([F[0],F[2],-F[1]]),cen[i],e[0],(e[1] if j%2==0 else e[2]),R-16,R-16)
+    e=ext[i];im,_=render(lp+fw,F if j%2==0 else np.array([F[0],F[2],-F[1]]),cen[i],e[0],(e[1] if j%2==0 else e[2]),R-16,R-16,shade=e.max()*(.35 if 'pine' in name else .28))
     yy,xx=np.mgrid[-1:1:(R-16)*1j,-1:1:(R-16)*1j];nz=cv2.resize(rng.random((14,14),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.6+cv2.resize(rng.random((45,45),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.4
     im[...,3]*=np.clip((1.12-(np.abs(xx)**3+np.abs(yy)**3)**(1/3)-nz*.42)*14,0,1)
     atlas[(j//2)*R+8:(j//2+1)*R-8,(j%2)*R+8:(j%2+1)*R-8]=im
@@ -41,7 +44,7 @@ views=[]
 hw=max(rad,H/2)*1.02;c=np.array([0,hw-.02*H,0])
 for j in range(4):
     # darker inside: the sun and sky reach the outside
-    im,_=render(leaf+wood,look(j*np.pi/2),c,hw,hw,R-8,R-8,dens=4)
+    im,_=render(leaf+wood,look(j*np.pi/2),c,hw,hw,R-8,R-8,dens=4,shade=hw*.10)
     atlas[(j//2)*R+4:(j//2+1)*R-4,(2+j%2)*R+4:(3+j%2)*R-4]=im
 for y in range(2):
     for x in range(4): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
