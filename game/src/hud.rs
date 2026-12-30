@@ -65,7 +65,7 @@ fn spawn(mut commands: Commands) {
         ))
         .with_child((
             Text::new(
-                "W A S D or arrows to drive    Space handbrake    C view    R back on the road",
+                "W A S D or arrows to drive    Space handbrake    C view    R back on the road    M sound",
             ),
             TextFont {
                 font_size: FontSize::Px(18.0),
