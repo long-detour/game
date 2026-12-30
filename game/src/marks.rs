@@ -291,7 +291,9 @@ fn puff(
         let (right, up) = (camera.right() * size, camera.up() * size);
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
-        let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0);
+        // Not in the driver's eyes.
+        let clear = ((at.distance(camera.translation) - 2.5) / 4.0).clamp(0.0, 1.0);
+        let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
         for (j, corner) in [-right + up, right + up, -right - up, right - up]
             .into_iter()
             .enumerate()
