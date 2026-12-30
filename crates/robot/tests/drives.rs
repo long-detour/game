@@ -1,0 +1,152 @@
+//! The robot drives every mile. `cargo test -p robot -- --nocapture` prints how it went.
+
+use car::{Car, STEP};
+use glam::Vec3;
+use road::{HALF_WIDTH, MILE};
+use robot::{Report, Style, Track, drive, keys};
+
+const LANE: f32 = HALF_WIDTH / 2.0;
+
+/// Every mile once, and on into the first one again, to cross each join.
+fn whole_road(name: &str, style: Style) -> Report {
+    let track = Track::default();
+    let end = track.0.len() as f32 * MILE + 200.0;
+    let report = drive(&track, 5.0, end, &style).unwrap_or_else(|why| panic!("{name}: {why}"));
+    println!("{name}: {report:.2?}");
+    report
+}
+
+fn nothing_wrong(r: &Report) {
+    assert!(r.thump < 0.1, "hit something at {:.0} m", r.thump_at);
+    assert!(r.flying < 0.05, "took off for {:.2} s", r.flying);
+}
+
+#[test]
+fn easy_drive_stays_in_its_lane() {
+    let style = Style {
+        lane: LANE,
+        top: 17.0,
+        bends: 3.5,
+    };
+    let r = whole_road("easy", style);
+    nothing_wrong(&r);
+    assert!(r.astray < 0.6, "{:.2} m out of its lane", r.astray);
+    assert!(r.slowest > 11.0, "slowed to {:.1} m/s", r.slowest);
+}
+
+#[test]
+fn brisk_drive_stays_on_the_asphalt() {
+    let style = Style {
+        lane: LANE,
+        top: 31.0,
+        bends: 6.5,
+    };
+    let r = whole_road("brisk", style);
+    nothing_wrong(&r);
+    assert!(r.room > 0.6, "{:.2} m from the edge", r.room);
+    assert!(r.fastest > 25.0, "only got to {:.1} m/s", r.fastest);
+}
+
+#[test]
+fn all_of_the_width_is_clear() {
+    std::thread::scope(|scope| {
+        for lane in [-2.9, -1.0, 1.0, 2.9] {
+            scope.spawn(move || {
+                let style = Style {
+                    lane,
+                    top: 14.0,
+                    bends: 3.0,
+                };
+                nothing_wrong(&whole_road(&format!("lane {lane}"), style));
+            });
+        }
+    });
+}
+
+/// Left standing beside the road, anywhere, pointing any way, a person gets back on by
+/// holding the throttle, or reverse when that doesn't help, and steering for the road.
+#[test]
+fn nowhere_beside_the_road_holds_the_car() {
+    let track = Track::default();
+    let all = track.0.len() as i32 * 1609 / 40;
+    std::thread::scope(|scope| {
+        for part in 0..3 {
+            let track = &track;
+            scope.spawn(move || {
+                for i in (part..all).step_by(3) {
+                    for side in [-1.0, 1.0] {
+                        let s = i as f32 * 40.0 + 7.0;
+                        let turn = [0.0, 1.2, -1.2, 3.0][(i as usize / 3) % 4];
+                        get_back(track, s, side * 7.5, turn);
+                    }
+                }
+            });
+        }
+    });
+}
+
+fn get_back(track: &Track, s: f32, lateral: f32, turn: f32) {
+    let place = track.0.beside(s, lateral);
+    let near = |reach| {
+        let mut solids = vec![];
+        track.0.solids_near(place.x, place.z, reach, &mut solids);
+        !solids.is_empty()
+    };
+    // A car can't have come to stand in a tree or across a rail.
+    if near(2.6) {
+        return;
+    }
+    let f = track.0.at(s);
+    let ground = track.0.ground(place.x, place.z);
+    let forward = glam::Quat::from_rotation_y(turn) * f.fwd;
+    let mut car = Car::new(place, forward, ground.normal);
+    let style = Style {
+        lane: LANE,
+        top: 9.0,
+        bends: 3.0,
+    };
+    let (mut slow, mut reverse) = (0.0, 0.0);
+    for _ in 0..(40.0 / STEP) as i32 {
+        let mut input = keys(&car, &track.0, &style);
+        if car.speed().abs() < 0.4 {
+            slow += STEP;
+        } else {
+            slow = 0.0;
+        }
+        if slow > 1.5 {
+            (slow, reverse) = (0.0, 2.2);
+        }
+        if reverse > 0.0 {
+            reverse -= STEP;
+            input.throttle = 0.0;
+            input.brake = 1.0;
+            input.steer = -input.steer;
+        }
+        car.step(&input, track);
+        assert!(car.pos.is_finite(), "the physics blew up at {s} m");
+        let (_, now) = track.0.nearest(car.pos.x, car.pos.z);
+        if now.abs() < HALF_WIDTH - 0.5 && (car.rot * Vec3::Y).y > 0.9 {
+            return;
+        }
+    }
+    let (at, now) = track.0.nearest(car.pos.x, car.pos.z);
+    panic!(
+        "from {s:.0} m, {lateral} m beside, turned {turn}: still at {at:.0} m, {now:.1} m beside"
+    );
+}
+
+/// The check has to be able to fail: a rock in the lane must not go unnoticed.
+#[test]
+fn a_rock_on_the_road_is_noticed() {
+    let mile = road::Mile::new("Blocked", "a test").place(road::Kind::Rock, 600.0, LANE);
+    let track = Track(road::Road::new(vec![mile]));
+    let style = Style {
+        lane: LANE,
+        top: 17.0,
+        bends: 3.5,
+    };
+    match drive(&track, 5.0, 900.0, &style) {
+        Err(why) => assert!(why.contains("stuck at 59"), "{why}"),
+        Ok(report) => assert!(report.thump > 1.0, "drove through a rock: {report:?}"),
+    }
+}

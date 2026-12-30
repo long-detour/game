@@ -89,7 +89,9 @@ pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
     }
     let count = webps.len() as u32;
     let mut image = image(w, h, count, data, srgb, levels);
-    image.sampler = sampler(true, 8);
+    // Pictures are drawn without a graphics card, which this would take minutes.
+    let without_card = std::env::args().any(|arg| arg == "--screenshot");
+    image.sampler = sampler(true, if without_card { 1 } else { 8 });
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()

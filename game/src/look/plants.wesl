@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, VertexOutput, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::light::{SUN, SUN_LIGHT, PI, exposed, sky_light, sunshine, hazed, noise};
+import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, sky_light, sunshine, hazed, noise};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;

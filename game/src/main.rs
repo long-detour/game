@@ -6,6 +6,9 @@ mod car_body;
 mod drive;
 mod hud;
 mod look;
+mod lettering;
+mod marks;
+mod roadside;
 mod shot;
 mod world;
 
@@ -57,6 +60,8 @@ fn main() {
         camera::CameraPlugin,
         hud::HudPlugin,
         look::LookPlugin,
+        marks::MarksPlugin,
+        roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
     ))
     .run();

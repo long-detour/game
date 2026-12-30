@@ -479,7 +479,7 @@ fn come_near(
                     .spawn((
                         Mesh3d(kind.mesh.clone()),
                         MeshMaterial3d(kind.near.clone()),
-                        MeshTag { value: plant.tag },
+                        MeshTag::new(plant.tag),
                         plant.at,
                     ))
                     .id()
@@ -571,7 +571,7 @@ fn mow(
                     .spawn((
                         Mesh3d(meshes.add(mesh(a, b, c, d, e, f))),
                         MeshMaterial3d(nursery.grass.clone()),
-                        MeshTag { value: 255 | (100 << 8) },
+                        MeshTag::new(255 | (100 << 8)),
                         Transform::from_translation(middle),
                         NotShadowCaster,
                     ))

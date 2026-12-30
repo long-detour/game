@@ -63,7 +63,7 @@ impl Material for GroundMaterial {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct WaterMaterial {
+pub struct WaterMaterial {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,

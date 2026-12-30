@@ -3457,6 +3457,7 @@ dependencies = [
  "car",
  "image-webp",
  "road",
+ "robot",
 ]
 
 [[package]]
@@ -4534,6 +4535,15 @@ name = "road"
 version = "0.1.0"
 dependencies = [
  "glam",
+]
+
+[[package]]
+name = "robot"
+version = "0.1.0"
+dependencies = [
+ "car",
+ "glam",
+ "road",
 ]
 
 [[package]]
