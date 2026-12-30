@@ -3446,6 +3446,8 @@ dependencies = [
  "bevy",
  "car",
  "road",
+ "sound",
+ "wasm-bindgen",
 ]
 
 [[package]]

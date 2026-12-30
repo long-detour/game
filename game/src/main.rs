@@ -8,6 +8,7 @@ mod ground;
 mod hud;
 mod shot;
 mod sky;
+mod sound;
 mod world;
 
 use bevy::{
@@ -58,6 +59,7 @@ fn main() {
         camera::CameraPlugin,
         hud::HudPlugin,
         sky::SkyPlugin,
+        sound::SoundPlugin,
         ground::GroundPlugin,
         car_body::CarBodyPlugin,
     ))

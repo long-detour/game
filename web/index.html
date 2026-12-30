@@ -13,12 +13,21 @@
     background: linear-gradient(#3b3350, #b56a55 70%, #e9a46a); transition: opacity .8s; padding: 24px;
   }
   #loading.done { opacity: 0; pointer-events: none; }
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: 5vh; text-align: center; pointer-events: none;
+    text-shadow: 0 1px 6px #000a; opacity: 0; transition: opacity 1.2s;
+  }
+  #hint.shown { opacity: .92; }
+  kbd { font: inherit; padding: 1px 7px; border: 1px solid #f6e3cd88; border-radius: 5px; background: #0004; }
   progress { width: 240px; height: 6px; justify-self: center; accent-color: #ffd9a0; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
+<div id="hint"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to drive
+ &nbsp; <kbd>Space</kbd> handbrake &nbsp; <kbd>C</kbd> view &nbsp; <kbd>R</kbd> back on the road &nbsp; <kbd>M</kbd> sound</div>
+<script src="./sound.js"></script>
 <script type="module">
 const loading = document.getElementById('loading');
 const message = document.getElementById('message');
@@ -30,18 +39,6 @@ const fail = text => {
 };
 const canvas = document.getElementById('game');
 canvas.addEventListener('contextmenu', event => event.preventDefault());
-
-// The game asks for the mouse too, but a frame later; if that frame is slow, the browser no
-// longer counts it as part of the click and refuses.
-
-
-// Esc makes the browser let the mouse go by itself, maybe without telling the game.
-document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement) return;
-  for (const type of ['keydown', 'keyup']) {
-    canvas.dispatchEvent(new KeyboardEvent(type, { key: 'Escape', code: 'Escape' }));
-  }
-});
 
 // winit leaves its event loop by throwing this; it isn't an error.
 const isControlFlow = error => String(error).includes('Using exceptions for control flow');
@@ -74,6 +71,11 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
       canvas.focus();
+      // How to drive, until somebody does.
+      const hint = document.getElementById('hint');
+      hint.classList.add('shown');
+      addEventListener('keydown', () => setTimeout(() => hint.classList.remove('shown'), 4000), { once: true, capture: true });
+      addEventListener('gamepadconnected', () => hint.classList.remove('shown'), { once: true });
     }));
   } catch (error) {
     console.error(error);

@@ -7,6 +7,7 @@ license.workspace = true
 [dependencies]
 road.workspace = true
 car.workspace = true
+sound.workspace = true
 # No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
@@ -36,6 +37,9 @@ bevy = { version = "0.20.1", default-features = false, features = [
 # Gamepads: on Linux this needs libudev, which a machine without a screen may lack.
 [target.'cfg(any(target_arch = "wasm32", windows, target_os = "macos"))'.dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["bevy_gilrs"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
 
 [lints]
 workspace = true
