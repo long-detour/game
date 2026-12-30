@@ -22,7 +22,7 @@ impl Plugin for MarksPlugin {
         app.init_resource::<Marks>()
             .init_resource::<Puffs>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, (mark, puff).after(DriveSet));
+            .add_systems(Update, (mark, puff, rest).after(DriveSet));
     }
 }
 
@@ -171,6 +171,30 @@ fn spawn(
         NotShadowReceiver,
         bare,
     ));
+}
+
+/// Both are drawn, empty, for the first moments, so that their shaders are ready before the first
+/// slide and don't stop the picture in the middle of it. Then they cost nothing until needed.
+fn rest(
+    mut frames: Local<u32>,
+    marks: Res<Marks>,
+    puffs: Res<Puffs>,
+    mut drawn: Query<(&mut Visibility, Has<MarkMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
+) {
+    *frames += 1;
+    if *frames != 120 {
+        return;
+    }
+    for (mut visible, is_marks) in &mut drawn {
+        let used = if is_marks {
+            marks.colours.iter().any(|c| c[3] > 0.0)
+        } else {
+            puffs.all.iter().any(|puff| puff.age < 1.0)
+        };
+        if !used {
+            *visible = Visibility::Hidden;
+        }
+    }
 }
 
 fn mark(
