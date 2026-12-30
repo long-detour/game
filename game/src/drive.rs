@@ -61,30 +61,34 @@ impl Drive {
     }
 }
 
-/// Where the drive begins, metres along the road: just before the sign, or what the page's address
-/// says, like `?at=790`.
-fn asked_start() -> f32 {
-    #[cfg(target_arch = "wasm32")]
-    {
-        use wasm_bindgen::prelude::*;
-        #[wasm_bindgen]
-        extern "C" {
-            #[wasm_bindgen(js_name = longRoadStart)]
-            fn long_road_start() -> f32;
-        }
-        let at = long_road_start();
-        if at.is_finite() && at.abs() < 20_000.0 {
-            return at;
-        }
+/// What the page's address asks for: where to begin (`?at=790`, metres along the road) and whether
+/// the car drives itself (`?auto`), for measuring.
+#[cfg(target_arch = "wasm32")]
+fn asked() -> (Option<f32>, bool) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longRoadStart)]
+        fn long_road_start() -> f32;
+        #[wasm_bindgen(js_name = longRoadAuto)]
+        fn long_road_auto() -> bool;
     }
-    6.0
+    let at = long_road_start();
+    let at = (at.is_finite() && at.abs() < 20_000.0).then_some(at);
+    (at, long_road_auto())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn asked() -> (Option<f32>, bool) {
+    (None, false)
 }
 
 fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
-    let mut drive = Drive::at(
-        &road,
-        shot.as_ref().map_or_else(asked_start, |shot| shot.at),
-    );
+    let (at, auto) = asked();
+    // Just before the sign, if nobody says.
+    let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(6.0);
+    let mut drive = Drive::at(&road, at);
+    drive.autopilot = auto;
     if let Some(shot) = shot {
         // Pictures show the car on the move.
         drive.autopilot = true;

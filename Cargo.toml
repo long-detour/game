@@ -35,7 +35,8 @@ debug = false
 [profile.web]
 inherits = "release"
 opt-level = "s"
-lto = "thin"
+# With it, the download is no smaller and a build takes nine minutes, not two.
+lto = "off"
 codegen-units = 1
 # wasm-opt drops the function names, unless a profile needs them (`NAMES=1 web/build.sh`).
 strip = "debuginfo"
