@@ -6,6 +6,8 @@ mod car_body;
 mod drive;
 mod ground;
 mod hud;
+mod lettering;
+mod roadside;
 mod shot;
 mod sky;
 mod world;
@@ -59,6 +61,7 @@ fn main() {
         hud::HudPlugin,
         sky::SkyPlugin,
         ground::GroundPlugin,
+        roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
     ))
     .run();

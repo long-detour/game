@@ -11,6 +11,7 @@ license = "MIT"
 glam = "0.33"
 road = { path = "crates/road" }
 car = { path = "crates/car" }
+robot = { path = "crates/robot" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
 [patch.crates-io]
