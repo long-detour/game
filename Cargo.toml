@@ -37,7 +37,8 @@ inherits = "release"
 opt-level = "s"
 lto = "thin"
 codegen-units = 1
-strip = true
+# wasm-opt drops the function names, unless a profile needs them (`NAMES=1 web/build.sh`).
+strip = "debuginfo"
 panic = "abort"
 
 [profile.web.package]

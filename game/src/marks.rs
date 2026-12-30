@@ -289,12 +289,16 @@ fn puff(
         puff.going *= 1.0 - (1.8 * dt).min(1.0);
         let size = 0.25 + 1.5 * puff.age.sqrt();
         let (right, up) = (camera.right() * size, camera.up() * size);
-        let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0);
+        // It rests on the ground, not in it.
+        let at = puff.at + Vec3::Y * size * 0.75;
+        // Not in the driver's eyes.
+        let clear = ((at.distance(camera.translation) - 2.5) / 4.0).clamp(0.0, 1.0);
+        let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
         for (j, corner) in [-right + up, right + up, -right - up, right - up]
             .into_iter()
             .enumerate()
         {
-            positions[i * 4 + j] = (puff.at + corner).to_array();
+            positions[i * 4 + j] = (at + corner).to_array();
             colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
         }
     }

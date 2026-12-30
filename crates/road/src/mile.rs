@@ -441,7 +441,10 @@ impl Built {
         }
         let wild = self.wild(x, z);
         // Deep cuts and high banks take more room.
-        let room = (12.0 + (wild - made).abs() * 2.6).min(57.0);
+        // But on the inside of a bend, not to its centre, where every bit of road is as near.
+        let inside = (p.curvature * lateral.signum()).max(1e-4);
+        let most = (0.85 / inside - bench - 2.6).clamp(8.0, 57.0);
+        let room = (12.0 + (wild - made).abs() * 2.6).min(most);
         let t = smoothstep(bench + 2.6, bench + 2.6 + room, d);
         (lerp(made, wild, t), s, lateral)
     }
@@ -464,9 +467,9 @@ impl Built {
             self.at(s).up
         } else {
             const E: f32 = 0.3;
-            let dx = self.height(x + E, z) - self.height(x - E, z);
-            let dz = self.height(x, z + E) - self.height(x, z - E);
-            Vec3::new(-dx, 2.0 * E, -dz).normalize()
+            let dx = self.height(x + E, z) - height;
+            let dz = self.height(x, z + E) - height;
+            Vec3::new(-dx, E, -dz).normalize()
         };
         Ground {
             height,
@@ -517,7 +520,12 @@ impl Built {
         let mut props = vec![];
         props.push(self.stand(Kind::MileSign, 24.0, HALF_WIDTH + 3.0, 0.0));
         for &(kind, s, lateral) in &self.mile.placed {
-            props.push(self.stand(kind, s, lateral, 0.0));
+            let mut prop = self.stand(kind, s, lateral, 0.0);
+            // A tree somebody chose a place for is a fine one.
+            if matches!(kind, Kind::Pine | Kind::Broadleaf) {
+                prop.scale = 1.3;
+            }
+            props.push(prop);
         }
         let railed = |s: f32, side: Side| {
             let rails = &self.mile.rails;

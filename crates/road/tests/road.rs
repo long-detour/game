@@ -133,3 +133,28 @@ fn road_stays_dry() {
         }
     }
 }
+
+/// Whoever writes the next mile shouldn't have to know which one comes before or after it.
+#[test]
+fn any_mile_fits_after_any_other() {
+    let pick = |i: usize| road::miles::all().swap_remove(i);
+    let count = road::miles::all().len();
+    for (a, b) in (0..count).flat_map(|a| (0..count).map(move |b| (a, b))) {
+        let road = Road::new(vec![pick(a), pick(b)]);
+        for join in [MILE, 2.0 * MILE] {
+            let (before, after) = (road.at(join - 0.01), road.at(join + 0.01));
+            assert!(before.pos.distance(after.pos) < 0.03 && before.up.distance(after.up) < 0.002);
+            let z = before.pos.z;
+            for x in (-90..=90).map(|x| before.pos.x + x as f32 * 10.0) {
+                let step = road.height(x, z + 0.05) - road.height(x, z - 0.05);
+                assert!(
+                    step.abs() < 0.15,
+                    "miles {} and {}: a step of {step:.2} m in the land, {:.0} m to the side",
+                    a + 1,
+                    b + 1,
+                    x - before.pos.x
+                );
+            }
+        }
+    }
+}

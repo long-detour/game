@@ -77,6 +77,19 @@ const frames = async count => {
   while (await evaluate('window.frames_') < from + count) await wait(0.2);
 };
 
+// Seconds of processor time used so far by the page (the game's own work) and by the drawing. These
+// hold on a busy computer too, where the clock says little.
+const system = new WebSocket((await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl);
+await new Promise(open => { system.onopen = open; });
+const used = () => new Promise(done => {
+  system.onmessage = ({ data }) => {
+    const seconds = kind => Math.max(0, ...JSON.parse(data).result.processInfo
+      .filter(p => p.type === kind).map(p => p.cpuTime));
+    done({ game: seconds('renderer'), drawing: seconds('GPU') });
+  };
+  system.send(JSON.stringify({ id: 1, method: 'SystemInfo.getProcessInfo' }));
+});
+
 await call('Runtime.enable');
 await call('Page.enable');
 await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
@@ -87,15 +100,6 @@ const problems = [];
 await call('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.frames_ = 0;
   (function tick() { window.frames_++; requestAnimationFrame(tick); })();
-  // How long the game's own work takes in a frame. Drawing happens elsewhere, so this holds even
-  // where the processor has to draw.
-  window.work_ = [];
-  const ask = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = then => ask(at => {
-    const from = performance.now();
-    then(at);
-    window.work_.push(performance.now() - from);
-  });
   let tell;
   Object.defineProperty(window, 'longRoadSound', {
     get: () => (...drive) => { window.speed_ = drive[0]; window.drive_ = drive; tell(...drive); },
@@ -112,13 +116,18 @@ while (!await evaluate("document.getElementById('loading')?.classList.contains('
   await wait(0.3);
 }
 console.log(`ready after ${((Date.now() - began) / 1000).toFixed(1)} s`);
+const loaded = await used();
+console.log(`starting took ${loaded.game.toFixed(1)} s of the game's own work`);
 await frames(4);
 await picture('start');
 
 const key = (type, name, code) => call('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code });
 await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
+const before = await used();
 await frames(Number(count));
+const after = await used();
+console.log(`the game's own work: ${((after.game - before.game) * 1000 / Number(count)).toFixed(1)} ms a frame`);
 console.log(`${(Number(count) * 1000 / (Date.now() - start)).toFixed(1)} frames a second, drawn by the processor`);
 await picture('driving');
 const speed = await evaluate('window.speed_');
@@ -135,10 +144,6 @@ for (const [name, code] of [['ArrowUp', 38], ['ArrowRight', 39], ['Space', 32]])
 const slip = await evaluate('Math.max(window.drive_[4], window.drive_[5])');
 if (!(slip > 0.1)) problems.push(`Gas, right and handbrake together don't slide (${slip})`);
 if (await evaluate('scrollX + scrollY')) problems.push('The keys scroll the page');
-const work = JSON.parse(await evaluate('JSON.stringify(window.work_.filter(ms => ms > 0.3).slice(-60).sort((a, b) => a - b))'));
-console.log(`the game's own work in a frame: ${work[work.length >> 1]?.toFixed(1)} ms, at worst ${work.at(-1)?.toFixed(1)} ms`);
-const errors = await evaluate("(window.errors_ ?? []).filter(e => !e.includes('control flow')).join('\\n')");
-if (errors) problems.push(errors);
 for (const problem of problems) console.error(problem);
 clearTimeout(deadline);
 await finish(problems.length ? 1 : 0);

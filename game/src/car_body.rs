@@ -92,9 +92,15 @@ fn shade_mesh() -> Mesh {
 }
 
 #[derive(Resource)]
-struct TailLamps(Handle<StandardMaterial>);
+struct TailLamps {
+    glass: Handle<StandardMaterial>,
+    bulbs: Handle<StandardMaterial>,
+}
 
 const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.035, 0.012);
+/// How bright, driving and braking. They are never quite dark: it's evening.
+const GLASS: [f32; 2] = [0.05, 1.6];
+const BULBS: [f32; 2] = [0.9, 9.0];
 
 fn light_up(
     drive: Res<Drive>,
@@ -104,12 +110,14 @@ fn light_up(
 ) {
     let braking = drive.car.brake > 0.05;
     // Only when it changes: touching a material sends it to the graphics card again.
-    if *lit != Some(braking)
-        && let Some(mut lamp) = materials.get_mut(&lamps.0)
-    {
-        // They always glow a little: it's evening.
-        lamp.emissive = TAIL_GLOW * if braking { 14.0 } else { 1.1 };
-        *lit = Some(braking);
+    if *lit == Some(braking) {
+        return;
+    }
+    *lit = Some(braking);
+    for (lamp, bright) in [(&lamps.glass, GLASS), (&lamps.bulbs, BULBS)] {
+        if let Some(mut lamp) = materials.get_mut(lamp) {
+            lamp.emissive = TAIL_GLOW * bright[usize::from(braking)];
+        }
     }
 }
 
@@ -148,9 +156,15 @@ fn spawn(
         ..default()
     });
     let tail = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.30, 0.012, 0.010),
+        perceptual_roughness: 0.12,
+        emissive: TAIL_GLOW * GLASS[0],
+        ..default()
+    });
+    let bulbs = materials.add(StandardMaterial {
         base_color: Color::srgb(0.45, 0.02, 0.015),
-        perceptual_roughness: 0.2,
-        emissive: TAIL_GLOW,
+        perceptual_roughness: 0.3,
+        emissive: TAIL_GLOW * BULBS[0],
         ..default()
     });
     let lens = materials.add(StandardMaterial {
@@ -176,6 +190,7 @@ fn spawn(
                 (shapes.chrome, &chrome),
                 (shapes.matte, &matte),
                 (shapes.tail, &tail),
+                (shapes.bulbs, &bulbs),
                 (shapes.lens, &lens),
             ] {
                 car.spawn((
@@ -210,7 +225,7 @@ fn spawn(
         })),
         NotShadowCaster,
     ));
-    commands.insert_resource(TailLamps(tail));
+    commands.insert_resource(TailLamps { glass: tail, bulbs });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -432,6 +447,7 @@ struct Shapes {
     matte: Shape,
     glass: Shape,
     tail: Shape,
+    bulbs: Shape,
     lens: Shape,
 }
 
@@ -693,6 +709,13 @@ fn ends(s: &mut Shapes) {
         lamp.sort_by(f32::total_cmp);
         let frame = panel(&mut s.tail, false, lamp, [0.585, 0.695], 0.014);
         s.chrome.tube(&frame, 0.007, 6);
+        // Two round bulbs behind each glass, and the bar between them.
+        for x in [0.505, 0.635] {
+            let at = Vec3::new(x * side, 0.64, skin_z(false, x, 0.64) + 0.014);
+            s.bulbs.ellipsoid(at, Vec3::new(0.030, 0.030, 0.007));
+            s.chrome
+                .tube(&circle(at + Vec3::Z * 0.002, 0.041), 0.0035, 5);
+        }
     }
 
     for (front, y) in [(true, 0.425), (false, 0.445)] {
@@ -718,6 +741,16 @@ fn ends(s: &mut Shapes) {
         s.matte
             .ellipsoid(Vec3::new(x, 0.280, 2.146), Vec3::new(0.019, 0.019, 0.008));
     }
+}
+
+/// A ring that faces backward.
+fn circle(centre: Vec3, radius: f32) -> Vec<Vec3> {
+    (0..=24)
+        .map(|i| {
+            let (sin, cos) = (TAU * i as f32 / 24.0).sin_cos();
+            centre + Vec3::new(cos, sin, 0.0) * radius
+        })
+        .collect()
 }
 
 /// A tyre and an eight-spoke rim, about the X axis, face to the right.
