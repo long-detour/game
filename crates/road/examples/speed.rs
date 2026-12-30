@@ -13,7 +13,9 @@ fn main() {
     time(
         "Road::default()",
         5,
-        Box::new(|_| drop(black_box(Road::default()))),
+        Box::new(|_| {
+            black_box(Road::default());
+        }),
     );
     let road = Road::default();
     let place = |i: u32, wide: f32| {
@@ -29,7 +31,9 @@ fn main() {
         time(
             "  at",
             n,
-            Box::new(|i| drop(black_box(road.at(spots[i as usize].0)))),
+            Box::new(|i| {
+                black_box(road.at(spots[i as usize].0));
+            }),
         );
         time(
             "  nearest",
