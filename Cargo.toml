@@ -38,9 +38,6 @@ codegen-units = 1
 strip = true
 panic = "abort"
 
-[workspace.lints.cargo]
-missing_lints_inheritance = "allow"
-
 [workspace.lints.clippy]
 too_many_arguments = "allow"
 type_complexity = "allow"
