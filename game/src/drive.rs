@@ -61,8 +61,30 @@ impl Drive {
     }
 }
 
+/// Where the drive begins, metres along the road: just before the sign, or what the page's address
+/// says, like `?at=790`.
+fn asked_start() -> f32 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::prelude::*;
+        #[wasm_bindgen]
+        extern "C" {
+            #[wasm_bindgen(js_name = longRoadStart)]
+            fn long_road_start() -> f32;
+        }
+        let at = long_road_start();
+        if at.is_finite() && at.abs() < 20_000.0 {
+            return at;
+        }
+    }
+    6.0
+}
+
 fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
-    let mut drive = Drive::at(&road, shot.as_ref().map_or(6.0, |shot| shot.at));
+    let mut drive = Drive::at(
+        &road,
+        shot.as_ref().map_or_else(asked_start, |shot| shot.at),
+    );
     if let Some(shot) = shot {
         // Pictures show the car on the move.
         drive.autopilot = true;

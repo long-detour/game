@@ -47,4 +47,7 @@ export function watch() {
   });
 }
 
+// Where to begin, for looking at one place: `?at=790`. NaN is the start.
+window.longRoadStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
+
 window.longRoadPace = () => ({ scale, wanted });
