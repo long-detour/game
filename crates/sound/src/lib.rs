@@ -3,12 +3,14 @@
 
 mod dsp;
 mod engine;
+mod evening;
 mod road_noise;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
 use dsp::{Glide, Noise};
 use engine::Engine;
+use evening::Evening;
 use road_noise::{Tyres, Wind};
 
 /// What the wheels are on.
@@ -46,6 +48,7 @@ pub struct Mix {
     pub engine: f32,
     pub tyres: f32,
     pub wind: f32,
+    pub evening: f32,
 }
 
 impl Default for Mix {
@@ -54,6 +57,7 @@ impl Default for Mix {
             engine: 1.0,
             tyres: 1.0,
             wind: 1.0,
+            evening: 1.0,
         }
     }
 }
@@ -64,6 +68,7 @@ pub struct Synth {
     engine: Engine,
     tyres: Tyres,
     wind: Wind,
+    evening: Evening,
     thump: Thump,
     fade: Glide,
 }
@@ -76,6 +81,7 @@ impl Synth {
             engine: Engine::new(sample_rate),
             tyres: Tyres::new(sample_rate),
             wind: Wind::new(sample_rate),
+            evening: Evening::new(sample_rate),
             thump: Thump::new(sample_rate),
             fade: Glide::new(sample_rate, 0.4),
         }
@@ -97,10 +103,15 @@ impl Synth {
             let engine = self.engine.next(&self.now).map(|s| s * self.mix.engine);
             let tyres = self.tyres.next(&self.now);
             let wind = self.wind.next(&self.now);
+            let evening = self.evening.next(&self.now);
             let thump = self.thump.next() * self.mix.tyres;
             let fade = self.fade.next(1.0);
             let side = |i: usize| {
-                let sum = engine[i] + tyres[i] * self.mix.tyres + wind[i] * self.mix.wind + thump;
+                let sum = engine[i]
+                    + tyres[i] * self.mix.tyres
+                    + wind[i] * self.mix.wind
+                    + evening[i] * self.mix.evening
+                    + thump;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()
             };

@@ -23,16 +23,19 @@ const ONLY_ENGINE: Mix = Mix {
     engine: 1.0,
     tyres: 0.0,
     wind: 0.0,
+    evening: 0.0,
 };
 const ONLY_TYRES: Mix = Mix {
     engine: 0.0,
     tyres: 1.0,
     wind: 0.0,
+    evening: 0.0,
 };
 const ONLY_WIND: Mix = Mix {
     engine: 0.0,
     tyres: 0.0,
     wind: 1.0,
+    evening: 0.0,
 };
 
 /// One second of a steady state, once it has settled.
@@ -224,6 +227,37 @@ fn each_ground_has_its_own_sound() {
     let (asphalt, gravel, grass) = (at(Ground::Asphalt), at(Ground::Gravel), at(Ground::Grass));
     assert!(db(&gravel) > db(&asphalt) + 3.0);
     assert!(bright(&gravel) > bright(&grass) + 6.0);
+}
+
+#[test]
+fn crickets_when_you_stop() {
+    let mix = Mix {
+        engine: 0.0,
+        tyres: 0.0,
+        wind: 0.0,
+        evening: 1.0,
+    };
+    let at = |speed| {
+        db(&steady(
+            mix,
+            Drive {
+                speed,
+                ..Drive::default()
+            },
+        ))
+    };
+    let idle = db(&steady(
+        ONLY_ENGINE,
+        Drive {
+            rpm: 900.0,
+            contact: 1.0,
+            ..Drive::default()
+        },
+    ));
+    println!("evening {} dB beside an idling engine's {idle} dB", at(0.0));
+    // Heard beside the idling engine, never over it, and gone on the road.
+    assert!((-28.0..-6.0).contains(&(at(0.0) - idle)));
+    assert!(at(15.0) < -80.0);
 }
 
 #[test]
