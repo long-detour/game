@@ -85,6 +85,34 @@ fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
     })
 }
 
+/// A square of soft blotches, 64 to a side, that repeats without a seam.
+fn soft_noise(size: u32) -> Vec<u8> {
+    let cell = |x: u32, y: u32| {
+        let mut h = (x % 64).wrapping_mul(0x9E37_79B1) ^ (y % 64).wrapping_mul(0x85EB_CA77);
+        h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+        h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+        ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+    };
+    let step = size / 64;
+    let mut data = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+            let (u, v) = (
+                ease((x % step) as f32 / step as f32),
+                ease((y % step) as f32 / step as f32),
+            );
+            let (i, j) = (x / step, y / step);
+            let near = cell(i, j) * (1.0 - u) + cell(i + 1, j) * u;
+            let far = cell(i, j + 1) * (1.0 - u) + cell(i + 1, j + 1) * u;
+            let value = ((near * (1.0 - v) + far * v) * 255.0) as u8;
+            // Alpha is never stored as a square root, so that's where the noise is.
+            data.extend([value, value, value, value]);
+        }
+    }
+    data
+}
+
 /// Several pictures of one size, behind each other in one texture.
 pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
     let mut data = Vec::new();
@@ -95,7 +123,11 @@ pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
         levels = w.max(h).ilog2() + 1;
         data.extend(with_mips(w, h, pixels, srgb, levels));
     }
-    let count = webps.len() as u32;
+    // The last layer is soft noise for the shaders to look up. There has to be one more anyway: in
+    // WebGL, wgpu takes a square texture with six layers for a cube map, and then it's all black.
+    data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
+    let count = webps.len() as u32 + 1;
+    debug_assert!(!count.is_multiple_of(6));
     let mut image = image(w, h, count, data, srgb, levels);
     // Pictures are drawn without a graphics card, which this would take minutes.
     let without_card = std::env::args().any(|arg| arg == "--screenshot");

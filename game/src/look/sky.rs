@@ -8,6 +8,7 @@ use bevy::{
     core_pipeline::tonemapping::Tonemapping,
     light::{
         CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster, NotShadowReceiver,
+        ShadowFilteringMethod,
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -81,6 +82,8 @@ fn dress_camera(
 
     commands.entity(*camera).insert((
         Hdr,
+        // One look at the shadow map per pixel. The others take nine.
+        ShadowFilteringMethod::Hardware2x2,
         Tonemapping::TonyMcMapface,
         grading,
         Bloom {

@@ -1,7 +1,7 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
-// colour: sun past the hills, sun past the woods, how wooded, height over the water / 10.
+// colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
-import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, horizon, sky_light, sunshine, hazed, hash, noise};
+import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, horizon, sky_light, sunshine, hazed, hash};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
@@ -14,6 +14,11 @@ const GRASS: i32 = 2;
 const GRAVEL: i32 = 3;
 const ROCK: i32 = 4;
 const LITTER: i32 = 5;
+
+/// Soft noise, one blotch per unit, from the last layer.
+fn noise(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
+}
 
 struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
 
@@ -62,7 +67,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var F0 = 0.04;
 
     if (paved < 1.0) {
-        let wooded = in.color.b;
+        let wooded = max(in.color.b, 0.0);
         let dry = skin(GRASS, p, px, py, 0.40);
         var land = dry;
         // A second, wider print of the same grass breaks up the repeats.
@@ -87,7 +92,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
         let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
-        let beside = 1.0 - smoothstep(4.5, 6.1, side + ragged);
+        let beside = max(1.0 - smoothstep(4.5, 6.1, side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
         k = land;
         if (shore + beside > 0.0) {
         let stony = lat > 8.9;
@@ -171,7 +176,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     let sun = in.color.r * sunshine(in.world_position, N, in.position.xy, in.color.g);
     let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy);
-    let shade = 1.0 - 0.45 * in.color.b * (1.0 - paved);
+    let shade = 1.0 - 0.45 * max(in.color.b, 0.0) * (1.0 - paved);
 
     // Grass stands up: low sun lights its blades from the side, and shines through them.
     let through = pow(max(dot(-V, SUN), 0.0), 3.0);

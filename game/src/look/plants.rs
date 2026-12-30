@@ -40,7 +40,7 @@ impl Plugin for PlantsPlugin {
     }
 }
 
-/// `leaf`: how much light comes through, then the photograph's size in pixels.
+/// `leaf`: how much light comes through, the photograph's size in pixels, and 1 for grass.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct Leaves {
     #[texture(0)]
@@ -267,7 +267,7 @@ fn load(
         rock: skins.ground.clone(),
         grass: leaves.add(Leaves {
             photo: images.add(image),
-            leaf: Vec4::new(0.62, pixels.x, pixels.y, 0.0),
+            leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
         }),
     });
 }
@@ -599,7 +599,7 @@ fn mow(
                     for (u, v) in [(0.0f32, 1.0f32), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
                         let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - middle;
                         a.push(q.to_array());
-                        b.push([0.0, 1.0, 0.0]);
+                        b.push([unit(i, 41), 1.0, 0.0]);
                         c.push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);
                         d.push([(1.0 - v) * 0.5, sun]);
                         e.push([
