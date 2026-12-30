@@ -113,7 +113,12 @@ fn spawn(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let bare = (NoFrustumCulling, NotShadowCaster, Transform::default());
+    let bare = (
+        NoFrustumCulling,
+        NotShadowCaster,
+        Visibility::Hidden,
+        Transform::default(),
+    );
     commands.spawn((
         MarkMesh,
         Mesh3d(meshes.add(quads(PIECES))),
@@ -172,9 +177,10 @@ fn mark(
     drive: Res<Drive>,
     road: Res<TheRoad>,
     mut marks: ResMut<Marks>,
-    mesh: Single<&Mesh3d, With<MarkMesh>>,
+    drawn: Single<(&Mesh3d, &mut Visibility), With<MarkMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
+    let (mesh, mut visible) = drawn.into_inner();
     let marks = &mut *marks;
     let mut changed = false;
     let side = drive.car.vel.cross(Vec3::Y).normalize_or(Vec3::X) * 0.09;
@@ -215,6 +221,9 @@ fn mark(
         }
         changed = true;
     }
+    if changed {
+        *visible = Visibility::Visible;
+    }
     if changed && let Some(mut mesh) = meshes.get_mut(&mesh.0) {
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, marks.positions.clone());
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, marks.colours.clone());
@@ -227,11 +236,12 @@ fn puff(
     time: Res<Time>,
     camera: Single<&Transform, With<MainCamera>>,
     mut puffs: ResMut<Puffs>,
-    mesh: Single<&Mesh3d, With<PuffMesh>>,
+    drawn: Single<(&Mesh3d, &mut Visibility), With<PuffMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut shown: Local<bool>,
 ) {
     let dt = time.delta_secs().min(0.1);
+    let (mesh, mut visible) = drawn.into_inner();
     let puffs = &mut *puffs;
     let car = &drive.car;
     for (i, wheel) in car.wheels.iter().enumerate() {
@@ -302,9 +312,15 @@ fn puff(
             colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
         }
     }
-    if (any || *shown)
-        && let Some(mut mesh) = meshes.get_mut(&mesh.0)
-    {
+    // Nothing to see costs nothing.
+    if any != *shown {
+        *visible = if any {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+    }
+    if any && let Some(mut mesh) = meshes.get_mut(&mesh.0) {
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
     }
