@@ -54,6 +54,12 @@ cargo test -p long-road camera -- --nocapture            # how steady the pictur
 
 The first prints what a driver would notice: acceleration, braking, how fast it answers a key, how far it leans and slides, what a rail or a tree does to it. It also lets nine simulated people, from quick to sleepy, drive Mile 1 with on/off keys, and says who crashed, how often they had to press, and how much they were thrown about.
 
+## Sound, and the browser
+
+`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. In the browser it runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
+
+`web/build.sh` makes `dist/`, a plain static site. `node web/shot.mjs out` opens it in headless Chromium, drives, slides, takes pictures and fails if something is wrong. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
+
 ## Add a mile
 
 A mile is one file. It doesn't touch the car, the game or anybody else's mile.

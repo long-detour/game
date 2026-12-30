@@ -7,6 +7,7 @@
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2233; }
   body { color: #f6e3cd; font: 16px/1.5 system-ui, sans-serif; }
+  #stage { transform-origin: 0 0; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
   #loading {
     position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center;
@@ -17,10 +18,11 @@
 </style>
 </head>
 <body>
-<canvas id="game" tabindex="0"></canvas>
+<div id="stage"><canvas id="game" tabindex="0"></canvas></div>
 <div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
 <script src="./sound.js"></script>
 <script type="module">
+import { watch } from './pace.js';
 const loading = document.getElementById('loading');
 const message = document.getElementById('message');
 const bar = document.getElementById('bar');
@@ -63,6 +65,7 @@ if (!document.createElement('canvas').getContext('webgl2')) {
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
       canvas.focus();
+      watch();
     }));
   } catch (error) {
     console.error(error);
