@@ -131,7 +131,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // Its sealed edge.
             let seal = smoothstep(0.06, 0.02, abs(inside));
             a.c = mix(a.c, vec3<f32>(0.022), seal * 0.85);
-            a.r = mix(a.r, 0.42, seal);
+            a.r = mix(a.r, 0.68, seal);
         }
         // Cracks across, some filled with tar.
         let cell = floor(s / 6.3);
