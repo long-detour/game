@@ -594,7 +594,7 @@ fn mow(
                     let up = Vec3::Y * 0.72 * size + lean;
                     let cell = (r(7) * 4.0).floor().min(3.0);
                     let green = (unit(i, stretch as u32 ^ 99) * 0.5 + 0.75 * (1.0 - rise)).min(1.0);
-                    let tint = 0.62 + 0.42 * r(6);
+                    let tint = 0.72 + 0.24 * r(6);
                     let first = a.len() as u32;
                     for (u, v) in [(0.0f32, 1.0f32), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
                         let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - middle;
