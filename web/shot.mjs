@@ -80,7 +80,7 @@ const frames = async count => {
 await call('Runtime.enable');
 await call('Page.enable');
 await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
-await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?scale=1` });
 const began = Date.now();
 const problems = [];
 // Counts frames, and listens in on what the game tells the sound: speed comes first.
@@ -102,7 +102,7 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `
     set: real => { tell = real; },
   });
   window.addEventListener('error', event => (window.errors_ ??= []).push(event.message));` });
-await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?scale=1` });
 await wait(1);
 while (!await evaluate("document.getElementById('loading')?.classList.contains('done')")) {
   if (await evaluate("document.getElementById('bar')?.hidden")) {

@@ -8,7 +8,7 @@ pub struct HudPlugin;
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn)
-            .add_systems(Update, update.after(DriveSet));
+            .add_systems(Update, (fit, update.after(DriveSet)));
     }
 }
 
@@ -18,6 +18,19 @@ struct Speed;
 struct Gear;
 #[derive(Component)]
 struct Help;
+
+/// The same part of the picture whatever the window: on a small one, and when the page draws fewer
+/// pixels to keep its pace (`web/pace.js`).
+fn fit(window: Query<&Window>, mut scale: ResMut<UiScale>) {
+    if let Ok(window) = window.single() {
+        let fit = (window.height() / 800.0)
+            .min(window.width() / 1100.0)
+            .clamp(0.25, 3.0);
+        if scale.0 != fit {
+            scale.0 = fit;
+        }
+    }
+}
 
 const PALE: Color = Color::srgba(1.0, 0.96, 0.90, 0.92);
 
