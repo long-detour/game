@@ -1,0 +1,135 @@
+//! What every mile must have, or the next one won't fit and the car may get stuck.
+
+use glam::Vec3;
+use road::{HALF_WIDTH, MILE, Road, SHOULDER, Surface};
+
+fn each_mile(road: &Road) -> impl Iterator<Item = (i64, String)> {
+    (0..road.len() as i64).map(|i| (i, road.placed(i).mile.name.clone()))
+}
+
+#[test]
+fn ends_level_straight_and_facing_the_same_way() {
+    let road = Road::default();
+    for (i, name) in each_mile(&road) {
+        for s in [0.0, 1.0, 15.0, MILE - 15.0, MILE - 0.1] {
+            let f = road.at(i as f32 * MILE + s);
+            assert!(
+                f.fwd.distance(Vec3::NEG_Z) < 0.01,
+                "{name} at {s} m goes {}: lefts and rights must cancel out",
+                f.fwd
+            );
+        }
+    }
+}
+
+#[test]
+fn never_turns_back() {
+    let road = Road::default();
+    for (i, name) in each_mile(&road) {
+        for m in 0..MILE as i32 {
+            let f = road.at(i as f32 * MILE + m as f32);
+            assert!(
+                f.fwd.z < -0.3,
+                "{name} at {m} m turns more than 72 degrees off course"
+            );
+        }
+    }
+}
+
+#[test]
+fn no_gap_or_step() {
+    let road = Road::default();
+    let mut before = road.at(-20.0);
+    let mut s = -20.0f32;
+    while s < road.len() as f32 * MILE + 50.0 {
+        s += 0.25;
+        let f = road.at(s);
+        let moved = f.pos.distance(before.pos);
+        assert!((moved - 0.25).abs() < 0.01, "a gap at {s}: {moved} m");
+        assert!(f.fwd.distance(before.fwd) < 0.01, "a corner at {s}");
+        for lateral in [-4.5, -3.0, 0.0, 3.0, 4.5] {
+            let p = f.pos + f.right * lateral;
+            let g = road.ground(p.x, p.z);
+            assert!(
+                (g.height - p.y).abs() < 0.03,
+                "a step at {s}, {lateral} m across: {} {}",
+                g.height,
+                p.y
+            );
+        }
+        before = f;
+    }
+}
+
+#[test]
+fn nearest_finds_the_way_back() {
+    let road = Road::default();
+    for i in 0..400 {
+        let s = i as f32 * 7.9;
+        for lateral in [-30.0, -8.0, 0.0, 5.0, 25.0] {
+            let f = road.at(s);
+            let flat = Vec3::new(f.right.x, 0.0, f.right.z).normalize();
+            let p = f.pos + flat * lateral;
+            let (found, across) = road.nearest(p.x, p.z);
+            assert!(
+                (found - s).abs() < 0.1 && (across - lateral).abs() < 0.05,
+                "{s} {lateral}: {found} {across}"
+            );
+        }
+    }
+}
+
+#[test]
+fn land_has_no_cliffs_and_no_cracks() {
+    let road = Road::default();
+    for i in 0..road.len() as i32 * 160 {
+        let s = i as f32 * 10.0 + 3.0;
+        for lateral in (-40..=40).map(|d| d as f32 * 2.0) {
+            let p = road.beside(s, lateral);
+            let g = road.ground(p.x, p.z);
+            assert!(
+                g.normal.y > 0.6,
+                "too steep at {s} m, {lateral} m across: {}",
+                g.normal
+            );
+            for step in [Vec3::X * 0.1, Vec3::Z * 0.1] {
+                let there = road.height(p.x + step.x, p.z + step.z);
+                assert!(
+                    (there - p.y).abs() < 0.2,
+                    "a crack at {s} m, {lateral} m across"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_stands_on_the_road() {
+    let road = Road::default();
+    let mut solids = vec![];
+    let mut s = 0.0;
+    while s < road.len() as f32 * MILE {
+        let p = road.at(s).pos;
+        road.solids_near(p.x, p.z, HALF_WIDTH + SHOULDER, &mut solids);
+        assert!(
+            solids.is_empty(),
+            "something in the way at {s} m: {solids:?}"
+        );
+        assert_eq!(road.ground(p.x, p.z).surface, Surface::Asphalt);
+        s += 1.0;
+    }
+}
+
+#[test]
+fn road_stays_dry() {
+    let road = Road::default();
+    for (i, name) in each_mile(&road) {
+        let Some(water) = road.placed(i).water() else {
+            continue;
+        };
+        for m in 0..MILE as i32 {
+            let y = road.at(i as f32 * MILE + m as f32).pos.y;
+            assert!(y > water + 0.8, "{name} is under water at {m} m");
+        }
+    }
+}

@@ -1,0 +1,197 @@
+//! The road, mile by mile: where it goes, the land around it, and what stands beside it.
+//!
+//! No engine and no screen here, so a robot can drive it. The car, the pictures and the checks
+//! all ask this crate, so they can't disagree about where the ground is.
+//!
+//! Metres. Y is up. The road sets out towards -Z, so `lateral` (sideways) is positive to the right.
+
+pub mod mile;
+pub mod miles;
+pub mod noise;
+
+pub use mile::{Kind, Land, Mile, Prop, Side, Step};
+
+use glam::{Vec2, Vec3};
+use mile::Built;
+
+/// A mile, in metres.
+pub const MILE: f32 = 1609.344;
+/// From the middle of the road to the edge of the asphalt.
+pub const HALF_WIDTH: f32 = 3.7;
+/// How far the gravel goes on past the asphalt.
+pub const SHOULDER: f32 = 1.3;
+
+/// A point on the middle of the road, and which way it goes.
+#[derive(Clone, Copy, Debug)]
+pub struct Frame {
+    pub pos: Vec3,
+    pub fwd: Vec3,
+    pub right: Vec3,
+    pub up: Vec3,
+    /// 1 / the bend's radius; positive bends right.
+    pub curvature: f32,
+    /// How much the height grows for each metre along.
+    pub grade: f32,
+    /// How much the height drops for each metre to the right.
+    pub bank: f32,
+    pub half_width: f32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    Asphalt,
+    Gravel,
+    Grass,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Ground {
+    pub height: f32,
+    pub normal: Vec3,
+    pub surface: Surface,
+    /// Distance along the road, and to the right of its middle.
+    pub s: f32,
+    pub lateral: f32,
+}
+
+/// Every mile joined up. The list repeats for ever, in both directions.
+pub struct Road {
+    miles: Vec<Built>,
+    /// Where each mile starts within one lap; one longer than `miles`.
+    starts: Vec<Vec3>,
+}
+
+/// One mile where it lies in the world: the `index`th, counting from 0 at the start.
+#[derive(Clone, Copy)]
+pub struct Placed<'a> {
+    pub index: i64,
+    pub origin: Vec3,
+    pub mile: &'a Mile,
+    built: &'a Built,
+}
+
+impl Default for Road {
+    fn default() -> Self {
+        Self::new(miles::all())
+    }
+}
+
+impl Road {
+    pub fn new(miles: Vec<Mile>) -> Self {
+        assert!(!miles.is_empty());
+        let miles: Vec<_> = miles.into_iter().map(Built::new).collect();
+        let mut starts = vec![Vec3::ZERO];
+        for mile in &miles {
+            starts.push(*starts.last().unwrap() + mile.end());
+        }
+        Self { miles, starts }
+    }
+
+    /// How many different miles there are.
+    pub fn len(&self) -> usize {
+        self.miles.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.miles.is_empty()
+    }
+
+    pub fn placed(&self, index: i64) -> Placed<'_> {
+        let n = self.miles.len() as i64;
+        let (lap, i) = (index.div_euclid(n), index.rem_euclid(n) as usize);
+        Placed {
+            index,
+            origin: self.starts[self.miles.len()] * lap as f32 + self.starts[i],
+            mile: &self.miles[i].mile,
+            built: &self.miles[i],
+        }
+    }
+
+    /// Which mile this distance is in.
+    pub fn index_at(&self, s: f32) -> i64 {
+        (s / MILE).floor() as i64
+    }
+
+    /// Which mile this place is in: each has the whole strip of land from its start to its end.
+    pub fn index_of(&self, z: f32) -> i64 {
+        let lap_z = self.starts[self.miles.len()].z;
+        let lap = (z / lap_z).floor();
+        let within = z - lap * lap_z;
+        let i = (1..self.miles.len())
+            .take_while(|&i| within <= self.starts[i].z)
+            .count();
+        lap as i64 * self.miles.len() as i64 + i as i64
+    }
+
+    pub fn at(&self, s: f32) -> Frame {
+        let placed = self.placed(self.index_at(s));
+        let mut frame = placed.built.at(s - placed.index as f32 * MILE);
+        frame.pos += placed.origin;
+        frame
+    }
+
+    /// The place `lateral` metres right of the road's middle, on the ground.
+    pub fn beside(&self, s: f32, lateral: f32) -> Vec3 {
+        let frame = self.at(s);
+        let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+        let p = frame.pos + flat * lateral;
+        Vec3::new(p.x, self.ground(p.x, p.z).height, p.z)
+    }
+
+    /// Distance along the road, and metres to the right of its middle.
+    pub fn nearest(&self, x: f32, z: f32) -> (f32, f32) {
+        let placed = self.placed(self.index_of(z));
+        let (s, lateral) = placed
+            .built
+            .nearest(x - placed.origin.x, z - placed.origin.z);
+        (s + placed.index as f32 * MILE, lateral)
+    }
+
+    pub fn ground(&self, x: f32, z: f32) -> Ground {
+        let placed = self.placed(self.index_of(z));
+        let mut ground = placed
+            .built
+            .ground(x - placed.origin.x, z - placed.origin.z);
+        ground.height += placed.origin.y;
+        ground.s += placed.index as f32 * MILE;
+        ground
+    }
+
+    /// Only the height: about a third of the work of `ground`.
+    pub fn height(&self, x: f32, z: f32) -> f32 {
+        let placed = self.placed(self.index_of(z));
+        placed.origin.y
+            + placed
+                .built
+                .height(x - placed.origin.x, z - placed.origin.z)
+    }
+
+    /// The solid things whose edge is within `reach` of a place: centre on the ground, and radius.
+    pub fn solids_near(&self, x: f32, z: f32, reach: f32, out: &mut Vec<(Vec3, f32)>) {
+        out.clear();
+        for index in self.index_of(z + reach)..=self.index_of(z - reach) {
+            let placed = self.placed(index);
+            let local = Vec2::new(x - placed.origin.x, z - placed.origin.z);
+            placed.built.solids_near(local, reach, |pos, radius| {
+                out.push((pos + placed.origin, radius));
+            });
+        }
+    }
+}
+
+impl<'a> Placed<'a> {
+    /// Everything standing in this mile, in its own coordinates: add `origin`.
+    pub fn props(&self) -> &'a [Prop] {
+        self.built.props()
+    }
+
+    /// The far end, in its own coordinates.
+    pub fn end(&self) -> Vec3 {
+        self.built.end()
+    }
+
+    /// The still water's height in the world, where this mile has any.
+    pub fn water(&self) -> Option<f32> {
+        self.mile.water.map(|y| y + self.origin.y)
+    }
+}
