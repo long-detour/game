@@ -8,6 +8,7 @@ use super::{
     photo,
 };
 use crate::{camera::MainCamera, world::TheRoad};
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::primitives::Aabb,
@@ -21,7 +22,6 @@ use bevy::{
     shader::ShaderRef,
 };
 use road::Kind;
-use std::collections::{HashMap, HashSet};
 
 pub struct PlantsPlugin;
 
@@ -267,7 +267,7 @@ fn load(
         rock: skins.ground.clone(),
         grass: leaves.add(Leaves {
             photo: images.add(image),
-            leaf: Vec4::new(0.85, pixels.x, pixels.y, 0.0),
+            leaf: Vec4::new(0.62, pixels.x, pixels.y, 0.0),
         }),
     });
 }
@@ -489,6 +489,12 @@ fn come_near(
 /// Grass along the road, in stretches of this many metres.
 const STRETCH: f32 = 16.0;
 const GRASS_AHEAD: i32 = 7;
+/// Metres to the side where grass can begin, and how far it goes from there.
+const GRAVEL: f32 = 4.7;
+const REACH: f32 = 24.0;
+/// The net under a stretch.
+const ROWS: usize = 8;
+const COLUMNS: usize = 9;
 
 fn mow(
     mut commands: Commands,
@@ -520,7 +526,24 @@ fn mow(
             .map(|side| {
                 let (mut a, mut b, mut c, mut d, mut e, mut f) =
                     (vec![], vec![], vec![], vec![], vec![], vec![]);
-                for i in 0..950u32 {
+                // The ground on a coarse net, and each tuft between its knots.
+                let net: Vec<[(Vec3, bool); COLUMNS]> = (0..=ROWS)
+                    .map(|row| {
+                        let s = (stretch as f32 + row as f32 / ROWS as f32) * STRETCH;
+                        let frame = road.0.at(s);
+                        let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+                        std::array::from_fn(|column| {
+                            let out = (column as f32 / (COLUMNS - 1) as f32).powf(1.5) * REACH;
+                            let p = frame.pos + flat * side * (GRAVEL + out);
+                            let g = road.0.ground(p.x, p.z);
+                            let grows = g.surface == road::Surface::Grass
+                                || (column == 0 && g.lateral.abs() < GRAVEL + 0.2);
+                            (p.with_y(g.height), grows && g.normal.y > 0.75)
+                        })
+                    })
+                    .collect();
+                let sun = lie.sun(&road.0, middle.x + side * 9.0, middle.z);
+                for i in 0..1500u32 {
                     let r = |k| {
                         unit(
                             (stretch * 2 + (side > 0.0) as i32) as u32 ^ 0x5bd1,
@@ -528,43 +551,62 @@ fn mow(
                         )
                     };
                     // Thickest just past the gravel.
-                    let out = r(0).powf(1.7);
-                    let lateral = side * (4.9 + out * 21.0);
-                    let s = (stretch as f32 + r(1)) * STRETCH;
-                    let frame = road.0.at(s);
-                    let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
-                    let p = frame.pos + flat * lateral;
-                    let ground = road.0.ground(p.x, p.z);
-                    let sparse = 5.4 + 1.4 * r(2);
-                    if ground.lateral.abs() < sparse
-                        || ground.surface != road::Surface::Grass
-                        || ground.normal.y < 0.75
-                    {
+                    let out = r(0).powf(1.9);
+                    let lateral = GRAVEL + out * REACH;
+                    let across = out.powf(1.0 / 1.5) * (COLUMNS - 1) as f32;
+                    let along = r(1) * ROWS as f32;
+                    let (row, column) = (
+                        (along as usize).min(ROWS - 1),
+                        (across as usize).min(COLUMNS - 2),
+                    );
+                    let (u, v) = (across - column as f32, along - row as f32);
+                    let knots = [
+                        net[row][column],
+                        net[row][column + 1],
+                        net[row + 1][column],
+                        net[row + 1][column + 1],
+                    ];
+                    if knots.iter().any(|knot| !knot.1) {
                         continue;
                     }
-                    let p = p.with_y(ground.height - 0.04);
-                    let size = (0.55 + 0.75 * r(3)) * (0.75 + 0.5 * out.sqrt());
+                    let p = knots[0]
+                        .0
+                        .lerp(knots[1].0, u)
+                        .lerp(knots[2].0.lerp(knots[3].0, u), v);
+                    // Patches where it's thin, and a ragged start.
+                    let patch = 0.5
+                        + 0.5 * (p.x * 0.19 + (p.z * 0.13).sin() * 2.0).sin() * (p.z * 0.17).cos();
+                    let sparse = 4.9 + 2.6 * r(2) * r(2) + 0.9 * patch;
+                    if r(3) < 0.35 * patch {
+                        continue;
+                    }
+                    if lateral < sparse {
+                        continue;
+                    }
+                    let p = p - Vec3::Y * 0.04;
+                    // Low at the gravel, taller away from it.
+                    let rise = ((lateral - 4.6) / 4.5).clamp(0.0, 1.0);
+                    let size = (0.45 + 0.75 * r(5)) * (0.42 + 0.68 * rise) * (1.1 - 0.35 * patch);
                     let yaw = r(4) * std::f32::consts::PI;
                     let (sin, cos) = yaw.sin_cos();
-                    let across = Vec3::new(cos, 0.0, sin) * 0.60 * size;
+                    let wide = Vec3::new(cos, 0.0, sin) * 0.60 * size;
                     let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;
                     let up = Vec3::Y * 0.72 * size + lean;
                     let cell = (r(7) * 4.0).floor().min(3.0);
-                    let sun = lie.sun(&road.0, p.x, p.z);
-                    let green = unit(i, stretch as u32 ^ 99) * 0.35;
-                    let tint = 0.85 + 0.35 * r(3);
+                    let green = (unit(i, stretch as u32 ^ 99) * 0.5 + 0.75 * (1.0 - rise)).min(1.0);
+                    let tint = 0.62 + 0.42 * r(6);
                     let first = a.len() as u32;
                     for (u, v) in [(0.0f32, 1.0f32), (1.0, 1.0), (1.0, 0.0), (0.0, 0.0)] {
-                        let q = p + across * (u * 2.0 - 1.0) + up * (1.0 - v) - middle;
+                        let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - middle;
                         a.push(q.to_array());
                         b.push([0.0, 1.0, 0.0]);
                         c.push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);
                         d.push([(1.0 - v) * 0.5, sun]);
                         e.push([
-                            tint * (1.0 - green * 0.6),
+                            tint * (1.0 - green * 0.42),
                             tint,
-                            tint * (1.0 - green * 0.4),
-                            1.0 - 0.45 * v,
+                            tint * (1.08 - green * 0.35),
+                            1.0 - 0.62 * v,
                         ]);
                     }
                     f.extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
