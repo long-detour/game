@@ -221,3 +221,40 @@ fn many_people() {
         assert!(crashed <= may_crash, "{crashed} crashed");
     }
 }
+
+/// The same road with a stick and triggers, held as a thumb would.
+#[test]
+fn gamepad() {
+    let road = Real(Road::default());
+    let f = road.0.at(5.0);
+    let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
+    let (mut worst, mut time, mut fidget, mut stick) = (0.0f32, 0.0, 0.0, 0.0f32);
+    let mut wanted = VecDeque::from(vec![Input::default(); (0.2 / STEP) as usize]);
+    while car.pos.distance(f.pos) < 9e9 && time < 200.0 {
+        let (s, lateral) = road.0.nearest(car.pos.x, car.pos.z);
+        if s > 1609.0 {
+            break;
+        }
+        let v = car.speed();
+        let mut safe = 30.0f32;
+        for k in 0..30 {
+            let bend = road.0.at(s + k as f32 * 5.0).curvature.abs().max(1e-4);
+            safe = safe.min(((5.4 / bend) + 50.0 * k as f32).sqrt());
+        }
+        let ahead = road.0.at(s + 6.0 + v * 0.7);
+        wanted.push_back(car::follow(&car, ahead.pos + ahead.right * LANE, safe));
+        let mut input = wanted.pop_front().unwrap();
+        // A thumb takes a moment to get there.
+        stick += (input.steer - stick) * (STEP / 0.08);
+        input.steer = stick;
+        car.step(&input, &road);
+        time += STEP;
+        worst = worst.max((lateral - LANE).abs());
+        fidget += (car.felt.x - v * v * road.0.at(s).curvature).powi(2) * STEP;
+    }
+    println!(
+        "GAMEPAD: mile 1 in {time:.0} s, {worst:.2} m from the lane at worst, needless pull {:.3} g",
+        (fidget / time).sqrt() / 9.81
+    );
+    assert!(time < 90.0 && worst < 1.9);
+}
