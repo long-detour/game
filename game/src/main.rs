@@ -6,6 +6,7 @@ mod car_body;
 mod drive;
 mod ground;
 mod hud;
+mod marks;
 mod shot;
 mod sky;
 mod world;
@@ -57,6 +58,7 @@ fn main() {
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
+        marks::MarksPlugin,
         sky::SkyPlugin,
         ground::GroundPlugin,
         car_body::CarBodyPlugin,

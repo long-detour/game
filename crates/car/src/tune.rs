@@ -92,8 +92,10 @@ pub(crate) const STEER_G: f32 = 1.02;
 /// ...plus this much slip of the front tyres.
 pub(crate) const STEER_SLIP: f32 = 0.045;
 /// The share of full steering a key gives at once, and the seconds held until it gives all.
-pub(crate) const KEY_FIRST: f32 = 0.42;
-pub(crate) const KEY_BUILD: f32 = 0.42;
+pub(crate) const KEY_FIRST: f32 = 0.35;
+pub(crate) const KEY_BUILD: f32 = 0.65;
+/// The share of the road's own bend the wheel takes by itself, with keys.
+pub(crate) const FOLLOW: f32 = 0.55;
 pub(crate) const STEER_TIME: f32 = 0.075;
 /// Added at 180 km/h.
 pub(crate) const STEER_TIME_SPEED: f32 = 0.12;

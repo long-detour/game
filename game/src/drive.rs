@@ -30,6 +30,10 @@ pub struct Drive {
     pub s: f32,
     pub autopilot: bool,
     pub input: CarInput,
+    /// Seconds it has been in a place it can't drive out of.
+    lost: f32,
+    /// For pictures: slide the car from this many seconds on.
+    slide_in: Option<f32>,
 }
 
 impl Drive {
@@ -44,6 +48,8 @@ impl Drive {
             s,
             autopilot: false,
             input: CarInput::default(),
+            lost: 0.0,
+            slide_in: None,
         }
     }
 
@@ -60,6 +66,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     if let Some(shot) = shot {
         // Pictures show the car on the move.
         drive.autopilot = true;
+        drive.slide_in = shot.slide.then_some(0.4);
         drive.car.vel = drive.car.forward() * shot.speed;
         drive.car.gear = 3;
         for wheel in &mut drive.car.wheels {
@@ -88,14 +95,39 @@ fn drive(
     while drive.left >= STEP {
         drive.left -= STEP;
         drive.before = drive.car;
-        drive.s = road.0.nearest(drive.car.pos.x, drive.car.pos.z).0;
+        let (s, lateral) = road.0.nearest(drive.car.pos.x, drive.car.pos.z);
+        drive.s = s;
+        // The bend just ahead, for the keyboard's help; none once off the road or turned round.
+        let here = road.0.at(s + drive.car.speed() * 0.1);
+        let along = drive.car.forward().dot(here.fwd);
+        drive.input.bend = if lateral.abs() < here.half_width && along > 0.8 {
+            here.curvature
+        } else {
+            0.0
+        };
         if drive.autopilot {
             let v = drive.car.speed();
             let ahead = road.0.at(drive.s + 5.0 + v * 0.5);
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
             drive.input = car::follow(&drive.car, target, 24.0);
         }
+        if let Some(left) = &mut drive.slide_in {
+            *left -= STEP;
+            if *left < 0.0 {
+                drive.input = CarInput { steer: 1.0, throttle: 1.0, handbrake: *left > -0.8, ..default() };
+            }
+        }
         drive.car.step(&drive.input, &*road);
+    }
+
+    // On its roof, in the lake or far out in the woods: back on the road after a moment.
+    let place = road.0.placed(road.0.index_at(drive.s));
+    let wet = place.water().is_some_and(|water| drive.car.pos.y < water + 0.3);
+    let over = (drive.car.rot * Vec3::Y).y < 0.35 && drive.car.vel.length() < 3.0;
+    let far = road.0.nearest(drive.car.pos.x, drive.car.pos.z).1.abs() > 250.0;
+    drive.lost = if wet || over || far { drive.lost + time.delta_secs() } else { 0.0 };
+    if drive.lost > 1.5 {
+        *drive = Drive::at(&road, drive.s);
     }
 }
 
@@ -114,6 +146,7 @@ fn read(keys: &ButtonInput<KeyCode>, pads: &Query<&Gamepad>) -> CarInput {
         brake: any(&[KeyCode::KeyS, KeyCode::ArrowDown]),
         handbrake: keys.pressed(KeyCode::Space),
         analog: false,
+        bend: 0.0,
     };
     for pad in pads {
         let stick = pad.left_stick().x;

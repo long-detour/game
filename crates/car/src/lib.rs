@@ -74,6 +74,9 @@ pub struct Input {
     pub handbrake: bool,
     /// The stick already moves smoothly, so it's followed more closely than keys.
     pub analog: bool,
+    /// The road's own bend here, 1/m, right positive; 0 off the road. With keys, the wheel leans
+    /// into it part of the way by itself, so a long bend doesn't need constant tapping.
+    pub bend: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -127,6 +130,7 @@ pub struct Car {
     held: f32,
     /// Seconds since the throttle was let go.
     eased: f32,
+    follow: f32,
 }
 
 const SUBSTEPS: usize = 4;
@@ -157,6 +161,7 @@ impl Car {
             steer_rate: 0.0,
             held: 0.0,
             eased: 0.0,
+            follow: 0.0,
         };
         for (i, wheel) in car.wheels.iter_mut().enumerate() {
             wheel.compression = STATIC_SAG;
@@ -276,7 +281,9 @@ impl Car {
         // castor of a real car does when you loosen your hands.
         let slide = if speed > 4.0 { self.sideslip() } else { 0.0 };
         let caster = (slide.abs() - CASTER_FROM).max(0.0) * slide.signum() * CASTER;
-        let angle = (self.steer * lock + caster).clamp(-MAX_LOCK, MAX_LOCK);
+        let along = if input.analog { 0.0 } else { FOLLOW * (WHEELBASE * input.bend).atan() };
+        self.follow += (along - self.follow) * (STEP / 0.25);
+        let angle = (self.steer * lock + caster + self.follow).clamp(-MAX_LOCK, MAX_LOCK);
 
         for (i, wheel) in self.wheels.iter_mut().enumerate() {
             wheel.steer = 0.0;
