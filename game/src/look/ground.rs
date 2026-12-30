@@ -408,12 +408,25 @@ fn slab(
             let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
             for lateral in ACROSS {
                 let mut p = frame.pos + right * lateral;
-                p.y = road.height(p.x, p.z);
+                let ground = road.ground(p.x, p.z);
+                p.y = ground.height;
+                // A lay-by: gravel where the shader would expect grass.
+                let side = lateral.abs();
+                let stony = if side > 5.5 {
+                    ground.surface == road::Surface::Gravel
+                } else {
+                    let out = frame.pos + right * lateral * 1.3;
+                    side > 4.9 && road.ground(out.x, out.z).surface == road::Surface::Gravel
+                };
                 let sun = lie.sun(road, p.x, p.z);
                 strip.colours.push(Vec4::new(
                     sun,
                     lie.woods(p.x, p.y + 0.2, p.z, 2.0),
-                    lie.wooded(p.x, p.z) * ((lateral.abs() - 5.0) / 6.0).clamp(0.0, 1.0),
+                    if stony {
+                        -1.0
+                    } else {
+                        lie.wooded(p.x, p.z) * ((lateral.abs() - 5.0) / 6.0).clamp(0.0, 1.0)
+                    },
                     over_water(p.y),
                 ));
                 if lateral.abs() > 16.0 {
@@ -553,7 +566,7 @@ fn slab(
             }
         }
     }
-    if step % JOINED == 0 {
+    if step.is_multiple_of(JOINED) {
         let grid = std::mem::take(&mut work.grid);
         work.entities
             .push(spawn(grid, ((step / JOINED) as f32 - 2.5) * WIDE * 0.5));
