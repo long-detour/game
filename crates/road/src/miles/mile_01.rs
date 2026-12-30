@@ -80,7 +80,9 @@ pub fn mile() -> Mile {
         let folds = hills(l.x, l.z, 170.0, 4, 11) * (2.5 + 0.10 * right.min(250.0));
         // The slope to the lake, its bed, and the far shore.
         let shore = 190.0 + 45.0 * hills(l.z, 3.0, 260.0, 2, 23);
-        let down = (l.level + 9.0) * smoothstep(12.0, shore, left);
+        // Steepest right beside the road, or the slope itself would hide the lake.
+        let along = (left / shore).min(1.0);
+        let down = (l.level + 9.0) * (1.0 - (1.0 - along) * (1.0 - along));
         let bed = 7.0 * smoothstep(shore - 25.0, shore + 60.0, left);
         let far = 75.0 * smoothstep(560.0, 1000.0, left);
         l.level + hill + folds - down - bed + far
@@ -88,9 +90,16 @@ pub fn mile() -> Mile {
     .trees(|l| {
         let clumps = hills(l.x, l.z, 70.0, 2, 31);
         let woods = if l.across > 0.0 { 0.62 } else { 0.30 };
-        // The slope below the top is open, so that the lake shows.
-        let open = smoothstep(560.0, 640.0, -l.z) * (1.0 - smoothstep(780.0, 860.0, -l.z));
-        let open = if l.across < 0.0 { open } else { 0.0 };
+        // Open slopes on the lake side: a first glimpse, the view from the top, and the way down.
+        let gap = |from: f32, to: f32| {
+            smoothstep(from - 40.0, from, -l.z) * (1.0 - smoothstep(to, to + 40.0, -l.z))
+        };
+        let open = if l.across < 0.0 {
+            gap(430.0, 500.0) + gap(610.0, 800.0) + gap(1090.0, 1220.0)
+        } else {
+            // And a meadow on the hill's side.
+            gap(190.0, 280.0) * (1.0 - smoothstep(60.0, 110.0, l.across))
+        };
         ((woods + 0.75 * clumps) * (1.0 - open)).clamp(0.0, 0.9)
     })
     .lay_by(735.0, 835.0, Side::Left, 9.0)
@@ -98,4 +107,10 @@ pub fn mile() -> Mile {
     .rail(880.0, 985.0, Side::Right)
     .place(Kind::Bench, 785.0, -11.5)
     .place(Kind::BendLeft, 815.0, 7.0)
+    // Single oaks, where the road turns and you look at them for a while.
+    .place(Kind::Broadleaf, 292.0, 17.0)
+    .place(Kind::Broadleaf, 505.0, -19.0)
+    .place(Kind::Broadleaf, 868.0, -21.0)
+    .place(Kind::Broadleaf, 1172.0, 18.0)
+    .place(Kind::Broadleaf, 1330.0, -18.0)
 }
