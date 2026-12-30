@@ -12,7 +12,7 @@ def sample(az,el,img=a):  # degrees; az right of -Z
 def grade(c):
     # warm the low sky, away from this photograph's cool balance
     return c
-w,h=8192,768;t=(np.arange(h)+.5)/h;el=90*(1-t)**1.4;az=(np.arange(w)+.5)/w*360-180
+w,h=4096,640;t=(np.arange(h)+.5)/h;el=90*(1-t)**1.4;az=(np.arange(w)+.5)/w*360-180
 E,A=np.meshgrid(el,az,indexing='ij');im=sample(A,E)
 v=im/(1+im);v=np.clip(v,0,.985);Image.fromarray((v**(1/2.2)*255+.5).astype('u1')).save(out+'/sky.webp',quality=88,method=6)
 # cubes

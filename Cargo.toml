@@ -46,6 +46,8 @@ car.opt-level = 3
 road.opt-level = 3
 robot.opt-level = 3
 sound.opt-level = 3
+# Unpacks the pictures at the start.
+image-webp.opt-level = 3
 long-road.opt-level = 2
 
 [workspace.lints.clippy]

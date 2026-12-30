@@ -58,7 +58,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let front = select(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
     let into = max(dot(-V, SUN), 0.0);
     let through = select(leaf.x * (0.30 + 1.6 * pow(into, 4.0)), 0.0, wood);
-    let glow = vec3<f32>(1.15, 1.08, 0.55);
+    let glow = vec3<f32>(1.12, 1.05, 0.62);
     var c = base * (SUN_LIGHT / PI * sun * (front + through * glow) * (0.35 + 0.65 * open) + sky_light(n) * open);
     return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), alpha);
 }

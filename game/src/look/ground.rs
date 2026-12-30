@@ -6,6 +6,7 @@
 
 use super::{photo, sky::SkyPhoto, sun_direction};
 use crate::{camera::MainCamera, world::TheRoad};
+use bevy::platform::collections::{HashMap, HashSet};
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     light::NotShadowCaster,
@@ -15,7 +16,6 @@ use bevy::{
     shader::ShaderRef,
 };
 use road::{Kind, Road};
-use std::collections::{HashMap, HashSet};
 
 /// A slab is this deep, along -Z.
 pub const SLAB: f32 = 96.0;
@@ -243,6 +243,7 @@ impl Lie {
 #[derive(Resource, Default)]
 pub struct Slabs {
     pub built: HashMap<i32, Vec<Entity>>,
+    work: Option<Work>,
 }
 
 /// The slabs that should be there, the nearest first.
@@ -265,14 +266,22 @@ fn build(
 ) {
     let z = camera.translation.z;
     let first = slabs.built.is_empty();
-    for index in wanted(z) {
-        if slabs.built.contains_key(&index) {
-            continue;
+    loop {
+        let mut work = match slabs.work.take() {
+            Some(work) => work,
+            None => match wanted(z).find(|index| !slabs.built.contains_key(index)) {
+                Some(index) => Work::new(index),
+                None => break,
+            },
+        };
+        work.step(&mut commands, &road.0, &skins, &mut lie, &mut meshes);
+        if work.next == COLUMNS + 1 {
+            slabs.built.insert(work.index, work.entities);
+        } else {
+            slabs.work = Some(work);
         }
-        let entities = slab(&mut commands, &road.0, &skins, &mut lie, &mut meshes, index);
-        slabs.built.insert(index, entities);
+        // All at once before the first picture; after that a piece a frame, so nothing stutters.
         if !first {
-            // One a frame, so that nothing stutters.
             break;
         }
     }
@@ -321,14 +330,52 @@ const ALONG: f32 = 2.0;
 /// The grid dips under the strip up to here.
 const UNDER: f32 = 14.0;
 
+/// The grid is worked out in this many columns, and drawn in `COLUMNS / JOINED` meshes.
+const COLUMNS: usize = 16;
+const JOINED: usize = 4;
+
+/// A slab on its way: first the strip, then column after column of the grid.
+struct Work {
+    index: i32,
+    next: usize,
+    grid: Sheet,
+    entities: Vec<Entity>,
+}
+
+impl Work {
+    fn new(index: i32) -> Self {
+        Self {
+            index,
+            next: 0,
+            grid: default(),
+            entities: vec![],
+        }
+    }
+
+    fn step(
+        &mut self,
+        commands: &mut Commands,
+        road: &Road,
+        skins: &Skins,
+        lie: &mut Lie,
+        meshes: &mut Assets<Mesh>,
+    ) {
+        let step = self.next;
+        self.next += 1;
+        slab(self, step, commands, road, skins, lie, meshes);
+    }
+}
+
 fn slab(
+    work: &mut Work,
+    step: usize,
     commands: &mut Commands,
     road: &Road,
     skins: &Skins,
     lie: &mut Lie,
     meshes: &mut Assets<Mesh>,
-    index: i32,
-) -> Vec<Entity> {
+) {
+    let index = work.index;
     let (z0, z1) = (-index as f32 * SLAB, -(index + 1) as f32 * SLAB);
     for z in [z0 + 30.0, z1, z1 - 130.0] {
         lie.plant(road, road.index_of(z));
@@ -349,53 +396,59 @@ fn slab(
             ))
             .id()
     };
-    let mut entities = Vec::new();
-
-    // The strip: the stretch of road whose middle lies in this slab.
-    let (from, to) = (reaches(road, z0), reaches(road, z1));
-    let rows = ((to - from) / ALONG).ceil().max(1.0) as usize;
-    let mut strip = Sheet::default();
-    let columns = ACROSS.len();
-    for row in 0..=rows {
-        let s = from + (to - from) * row as f32 / rows as f32;
-        let frame = road.at(s);
-        let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
-        for lateral in ACROSS {
-            let mut p = frame.pos + right * lateral;
-            p.y = road.height(p.x, p.z);
-            let sun = lie.sun(road, p.x, p.z);
-            strip.colours.push(Vec4::new(
-                sun,
-                lie.woods(p.x, p.y + 0.2, p.z, 2.0),
-                lie.wooded(p.x, p.z) * ((lateral.abs() - 5.0) / 6.0).clamp(0.0, 1.0),
-                over_water(p.y),
-            ));
-            if lateral.abs() > 16.0 {
-                p.y -= 0.7;
-            }
-            strip.positions.push(p);
-            strip.uvs.push(Vec2::new(lateral, s));
-        }
-    }
-    for row in 0..=rows {
-        for column in 0..columns {
-            let at = |r: usize, c: usize| strip.positions[r * columns + c];
-            let side = at(row, (column + 1).min(columns - 2).max(1))
-                - at(row, column.saturating_sub(1).max(1).min(columns - 3));
-            let along = at((row + 1).min(rows), column) - at(row.saturating_sub(1), column);
-            strip.normals.push(side.cross(along).normalize_or(Vec3::Y));
-            if row < rows && column + 1 < columns {
-                let a = (row * columns + column) as u32;
-                let b = a + columns as u32;
-                strip.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
+    if step == 0 {
+        // The strip: the stretch of road whose middle lies in this slab.
+        let (from, to) = (reaches(road, z0), reaches(road, z1));
+        let rows = ((to - from) / ALONG).ceil().max(1.0) as usize;
+        let mut strip = Sheet::default();
+        let columns = ACROSS.len();
+        for row in 0..=rows {
+            let s = from + (to - from) * row as f32 / rows as f32;
+            let frame = road.at(s);
+            let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+            for lateral in ACROSS {
+                let mut p = frame.pos + right * lateral;
+                p.y = road.height(p.x, p.z);
+                let sun = lie.sun(road, p.x, p.z);
+                strip.colours.push(Vec4::new(
+                    sun,
+                    lie.woods(p.x, p.y + 0.2, p.z, 2.0),
+                    lie.wooded(p.x, p.z) * ((lateral.abs() - 5.0) / 6.0).clamp(0.0, 1.0),
+                    over_water(p.y),
+                ));
+                if lateral.abs() > 16.0 {
+                    p.y -= 0.7;
+                }
+                strip.positions.push(p);
+                strip.uvs.push(Vec2::new(lateral, s));
             }
         }
+        for row in 0..=rows {
+            for column in 0..columns {
+                let at = |r: usize, c: usize| strip.positions[r * columns + c];
+                let side = at(row, (column + 1).min(columns - 2).max(1))
+                    - at(row, column.saturating_sub(1).max(1).min(columns - 3));
+                let along = at((row + 1).min(rows), column) - at(row.saturating_sub(1), column);
+                strip.normals.push(side.cross(along).normalize_or(Vec3::Y));
+                if row < rows && column + 1 < columns {
+                    let a = (row * columns + column) as u32;
+                    let b = a + columns as u32;
+                    strip.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
+                }
+            }
+        }
+        work.entities.push(spawn(strip, 0.0));
+        return;
     }
-    entities.push(spawn(strip, 0.0));
+    let column = (step - 1) as i32;
 
-    // The grid, in three pieces so that what's out of view isn't drawn.
     let tiles = (WIDE / TILE) as i32;
-    let mut grids: [Sheet; 4] = default();
+    let wide = tiles * 2 / COLUMNS as i32;
+    let columns = -tiles + column * wide..if step == COLUMNS {
+        tiles
+    } else {
+        -tiles + (column + 1) * wide
+    };
     let mut lateral_of: HashMap<(i32, i32), f32> = HashMap::new();
     let mut fineness = |i: i32, j: i32| {
         let side = *lateral_of.entry((i, j)).or_insert_with(|| {
@@ -411,7 +464,7 @@ fn slab(
         }
     };
     for j in (z1 / TILE).round() as i32..(z0 / TILE).round() as i32 {
-        for i in -tiles..tiles {
+        for i in columns.clone() {
             let n = fineness(i, j);
             let step = TILE / n as f32;
             let beside = [
@@ -420,8 +473,7 @@ fn slab(
                 fineness(i, j - 1),
                 fineness(i, j + 1),
             ];
-            let part = ((i + tiles) * 4 / (tiles * 2)) as usize;
-            let sheet = &mut grids[part];
+            let sheet = &mut work.grid;
             let first = sheet.positions.len() as u32;
             let (x0, z0) = (i as f32 * TILE, j as f32 * TILE);
             let height = |x: f32, z: f32| {
@@ -501,17 +553,21 @@ fn slab(
             }
         }
     }
-    for (part, grid) in grids.into_iter().enumerate() {
-        entities.push(spawn(grid, (part as f32 - 1.5) * WIDE * 0.5));
+    if step % JOINED == 0 {
+        let grid = std::mem::take(&mut work.grid);
+        work.entities
+            .push(spawn(grid, ((step / JOINED) as f32 - 2.5) * WIDE * 0.5));
     }
 
-    if let Some(water) = water {
+    if step == COLUMNS
+        && let Some(water) = water
+    {
         let mesh = Plane3d::default()
             .mesh()
             .size(WIDE * 2.0, SLAB)
             .build()
             .with_removed_attribute(Mesh::ATTRIBUTE_UV_0);
-        entities.push(
+        work.entities.push(
             commands
                 .spawn((
                     Mesh3d(meshes.add(mesh)),
@@ -522,7 +578,6 @@ fn slab(
                 .id(),
         );
     }
-    entities
 }
 
 /// How far along the road first gets to this `z`.

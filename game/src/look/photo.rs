@@ -32,12 +32,23 @@ fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> 
     let to: Vec<u32> = (0..256u32)
         .map(|v| if srgb { v * v } else { v * 255 })
         .collect();
+    // Back from light to what's stored, in steps fine enough for the darkest.
+    let back: Vec<u8> = (0..4096u32)
+        .map(|v| {
+            let mean = (v as f32 + 0.5) / 4096.0 * 65025.0;
+            if srgb {
+                mean.sqrt() as u8
+            } else {
+                (mean / 255.0) as u8
+            }
+        })
+        .collect();
     let mut all = data;
+    all.reserve(all.len() / 3 + 64);
     let (mut from, mut w, mut h) = (0, w as usize, h as usize);
     for _ in 1..levels {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
         let start = all.len();
-        all.reserve(nw * nh * 4);
         for y in 0..nh {
             for x in 0..nw {
                 let at = |dx: usize, dy: usize| {
@@ -46,12 +57,7 @@ fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> 
                 let four = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
                 for c in 0..3 {
                     let sum: u32 = four.iter().map(|&i| to[all[i + c] as usize]).sum();
-                    let mean = sum / 4;
-                    all.push(if srgb {
-                        (mean as f32).sqrt() as u8
-                    } else {
-                        (mean / 255) as u8
-                    });
+                    all.push(back[((sum / 4) >> 4).min(4095) as usize]);
                 }
                 let alpha: u32 = four.iter().map(|&i| all[i + 3] as u32).sum();
                 all.push((alpha / 4) as u8);
