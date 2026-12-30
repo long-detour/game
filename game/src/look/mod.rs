@@ -21,7 +21,7 @@ impl Plugin for LookPlugin {
 
 /// Whether `?try=` in the page's address (or `LONG_ROAD_TRY`, without a page) has this word, for
 /// measuring what a part of the picture costs: `noshafts`, `nobloom`, `nomsaa`, `noshadow`,
-/// `map2048` (a smaller shadow map), `near50` (full trees less far) and `nograss`.
+/// `map2048` (a smaller shadow map), `near35` (full trees less far) and `nograss`.
 #[cfg(target_arch = "wasm32")]
 fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;
