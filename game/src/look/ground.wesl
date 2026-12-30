@@ -66,36 +66,43 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let dry = skin(GRASS, p, px, py, 0.40);
         var land = dry;
         // A second, wider print of the same grass breaks up the repeats.
-        let wide = skin(GRASS, p.yx + 3.7, px.yx, py.yx, 0.13);
-        land = blend(land, wide, 0.45);
+        if (dist > 12.0) { land = blend(land, skin(GRASS, p.yx + 3.7, px.yx, py.yx, 0.13), 0.45 * smoothstep(12.0, 40.0, dist)); }
         let green = clamp(smoothstep(0.42, 0.75, broad * 0.6 + medium * 0.4) * 0.55 + smoothstep(9.0, 5.5, side) * 0.25, 0.0, 1.0);
         land.c = mix(land.c, land.c * vec3<f32>(0.60, 0.80, 0.52), green);
         land.c *= 0.72 + 0.5 * medium + 0.18 * (small - 0.5);
         grassy = 1.0;
-        let litter = skin(LITTER, p, px, py, 0.37);
-        let under = raised(clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0), land.h, litter.h);
-        land = blend(land, litter, under);
-        grassy *= 1.0 - under * 0.6;
-        let rock = skin(ROCK, p, px, py, 0.16);
+        // Each photograph is read only where it shows.
+        let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
+        if (leafy > 0.0) {
+            let litter = skin(LITTER, p, px, py, 0.37);
+            let under = raised(leafy, land.h, litter.h);
+            land = blend(land, litter, under);
+            grassy *= 1.0 - under * 0.6;
+        }
         let steep = smoothstep(0.80, 0.66, N.y + (small - 0.5) * 0.16);
-        land = blend(land, rock, steep);
-        grassy *= 1.0 - steep;
+        if (steep > 0.0) {
+            land = blend(land, skin(ROCK, p, px, py, 0.16), steep);
+            grassy *= 1.0 - steep;
+        }
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
-        let gravel = skin(GRAVEL, road_uv, rx, ry, 0.5);
-        var stones = gravel;
-        if (lat > 90.0) { stones = skin(GRAVEL, p, px, py, 0.5); }
+        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
+        let beside = 1.0 - smoothstep(4.5, 6.1, side + ragged);
+        k = land;
+        if (shore + beside > 0.0) {
+        let stony = lat > 8.9;
+        var stones = skin(GRAVEL, select(road_uv, p, stony), select(rx, px, stony), select(ry, py, stony), 0.5);
         stones.c *= vec3<f32>(0.80, 0.76, 0.70);
         land = blend(land, stones, shore);
         land.c *= 1.0 - 0.45 * shore;
         grassy *= 1.0 - shore;
 
         // The shoulder, with grass growing in from outside.
-        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
-        let shoulder = raised(1.0 - smoothstep(4.5, 6.1, side + ragged), land.h, stones.h);
+        let shoulder = raised(beside, land.h, stones.h);
         stones.c *= 0.85 + 0.3 * medium;
         k = blend(land, stones, shoulder);
         grassy *= 1.0 - shoulder;
+        }
     }
 
     if (paved > 0.0) {
@@ -124,7 +131,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // Its sealed edge.
             let seal = smoothstep(0.06, 0.02, abs(inside));
             a.c = mix(a.c, vec3<f32>(0.022), seal * 0.85);
-            a.r = mix(a.r, 0.42, seal);
+            a.r = mix(a.r, 0.68, seal);
         }
         // Cracks across, some filled with tar.
         let cell = floor(s / 6.3);

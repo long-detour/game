@@ -6,7 +6,7 @@ from scipy.spatial import cKDTree
 from scipy.cluster.vq import kmeans2
 from PIL import Image
 S=dict(oak=('jacaranda_tree','',95,2200,1.0,.7),leafy=('tree_small_02','',70,1500,1.0,.62),
- pine=('pine_tree_01','_a_LOD0',95,1300,1.0,.9),pine2=('pine_tree_01','_c_LOD0',80,1200,1.0,.9),
+ pine=('pine_tree_01','_a_LOD0',120,1000,1.0,.9),pine2=('pine_tree_01','_c_LOD0',105,950,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 ms=[m for m in load(src) if part in m['node'] and 'dead' not in m['mat']['name']]
@@ -28,7 +28,7 @@ ext=np.array(ext);cnt=np.bincount(lab,minlength=K)
 good=np.argsort(-cnt);pick=good[[1,K//8,K//5,K//4]]
 # leave out some twigs whole, for sky between them
 def thin(I):
-    keep={'oak':.62,'leafy':.72}.get(name,1.0);b=np.floor(I[:,0]/(420 if name=='oak' else 260)).astype(int);return rng.random(b.max()+1)[b]<keep
+    keep={'oak':.5,'leafy':.72,'pine':.42,'pine2':.42}.get(name,1.0);b=np.floor(I[:,0]/dict(oak=1500,leafy=260).get(name,5200)).astype(int);return rng.random(b.max()+1)[b]<keep
 R=512;atlas=np.zeros((R*2,R*4,4),'f4')
 near=[tree.query(((p[0][p[1][:,0]]))*flat,workers=2)[1] for p in leaf]
 for j,i in enumerate(pick):
@@ -49,16 +49,16 @@ for j in range(4):
 for y in range(2):
     for x in range(4): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
 im=Image.fromarray((np.clip(atlas,0,1)*255+.5).astype('u1'))
-if name in('shrub','scrub'): im=im.resize((1024,512),Image.LANCZOS)
+im=im.resize((1024,512) if name in('shrub','scrub') else (1536,768),Image.LANCZOS)
 im.save(f'{out}/{name}.webp',quality=72,alpha_quality=80,method=6,exact=True)
 # leaf cards: a crossed pair for each cluster
 V=[];I=[]
 for i in range(K):
     if cnt[i]<len(sub)/K*.12: continue
-    F=frame(cen[i]);e=ext[i]*1.05
+    F=frame(cen[i]);e=ext[i]*(1.05 if 'pine' not in name else np.array([1.12,1.2,1.12]))
     for pair in range(2):
         j=int(rng.integers(0,2))*2+pair;ax,ay=F[0],(F[1] if pair==0 else F[2])
-        tilt=rng.normal(0,.22);nrm=F[2] if pair==0 else F[1];ay=ay*np.cos(tilt)+nrm*np.sin(tilt)
+        tilt=rng.normal(0,.22) if 'pine' not in name else (rng.choice([-1,1])*rng.uniform(.15,.6));nrm=F[2] if pair==0 else F[1];ay=ay*np.cos(tilt)+nrm*np.sin(tilt)
         ey=e[1] if pair==0 else e[2];b=len(V);flip=1 if pair==0 or rng.random()<.5 else -1
         for u,v in((0,0),(1,0),(1,1),(0,1)):
             p=cen[i]+ax*(u*2-1)*e[0]+ay*(1-v*2)*ey*flip
