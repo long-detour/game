@@ -66,7 +66,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     if let Some(shot) = shot {
         // Pictures show the car on the move.
         drive.autopilot = true;
-        drive.slide_in = shot.slide.then_some(0.4);
+        drive.slide_in = shot.slide.then_some(0.1);
         drive.car.vel = drive.car.forward() * shot.speed;
         drive.car.gear = 3;
         for wheel in &mut drive.car.wheels {
