@@ -167,9 +167,9 @@ impl Rig {
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.
-                let back = 5.0 + 0.9 * fast + self.push.clamp(-11.0, 6.0) * 0.07;
+                let back = 5.3 + 0.9 * fast + self.push.clamp(-11.0, 6.0) * 0.07;
                 let car_at = pose.translation.with_y(self.height);
-                let up = 1.62 - 0.12 * fast - self.slope * back * 0.8;
+                let up = 2.0 - 0.15 * fast - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(road.0.height(eye.x, eye.z) + 0.6);
                 let look = car_at + now * 6.0 + Vec3::Y * (1.05 + self.slope * 6.0);
