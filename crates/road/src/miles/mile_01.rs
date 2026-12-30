@@ -40,11 +40,12 @@ pub fn mile() -> Mile {
             radius: 62.0,
             angle: 72.0,
         },
+        Straight(12.0),
         Left {
-            radius: 80.0,
+            radius: 100.0,
             angle: 54.0,
         },
-        Straight(40.0),
+        Straight(30.0),
         // Down, with room to go fast.
         Right {
             radius: 210.0,
