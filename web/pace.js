@@ -1,11 +1,12 @@
 // Keeps the game at 60 frames a second by drawing fewer pixels when the graphics card can't keep
 // up. The canvas is laid out smaller and stretched back over the page, so the game only sees a
-// smaller window. `?scale=0.7` sets it by hand and leaves it there.
+// smaller window; `pacer.js` decides how much. `?scale=0.7` sets it by hand and leaves it there.
+import { pacer, LEAST } from './pacer.js';
+
 const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
 // A screen with very fine pixels has four times as many as the game needs.
 const MOST_PIXELS = 1920 * 1200;
-const LEAST = 0.5;
 let wanted = 1;
 let scale = 1;
 
@@ -23,26 +24,18 @@ addEventListener('resize', fit);
 // Called once the first pictures are up: shaders still compile in the first seconds.
 export function watch() {
   if (fixed) return;
-  let last = 0;
-  let gaps = [];
-  let slow = 0;
+  const next = pacer();
   const settled = performance.now() + 4000;
+  let last = 0;
   requestAnimationFrame(function tick(now) {
-    const gap = now - last;
-    last = now;
-    // A gap of a quarter of a second is another tab or a hiccup, not the graphics card.
-    if (now > settled && gap < 250 && !document.hidden) gaps.push(gap);
-    if (gaps.length >= 60) {
-      const middle = gaps.sort((a, b) => a - b)[30];
-      gaps = [];
-      // 60 a second is 16.7 ms. Twice in a row, so that one busy second doesn't blur the game.
-      slow = middle > 19 ? slow + 1 : 0;
-      if (slow === 2 && wanted > LEAST) {
-        slow = 0;
-        wanted = Math.max(LEAST, wanted * Math.max(0.7, Math.min(0.9, Math.sqrt(17 / middle))));
+    if (now > settled && !document.hidden) {
+      const share = next(now - last);
+      if (share !== wanted) {
+        wanted = share;
         fit();
       }
     }
+    last = now;
     requestAnimationFrame(tick);
   });
 }
