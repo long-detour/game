@@ -52,6 +52,23 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
     return mix(fetch_directional_shadow(0u, p, n, z, frag), far, t);
 }
 
+/// The same with a soft edge, for the ground: four looks, spread the way a low sun stretches shadows.
+fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
+    let m = view.view_from_world;
+    let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
+    let t = smoothstep(SHADOWS_END * 0.72, SHADOWS_END * 0.97, -z);
+    if (t >= 1.0) { return far; }
+    let along = vec3<f32>(-0.5736, 0.0, -0.8191);
+    let across = vec3<f32>(0.8191, 0.0, -0.5736);
+    var sum = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let f = f32(i) - 1.5;
+        let g = f32((i * 2) % 4 + i / 2) - 1.5;
+        sum += fetch_directional_shadow(0u, p + vec4<f32>(along * f * 0.16 + across * g * 0.026, 0.0), n, z, frag);
+    }
+    return mix(sum * 0.25, far, t);
+}
+
 /// The air between us and `p`: its own light, and how much of what's behind it comes through.
 fn haze(p: vec3<f32>) -> vec4<f32> {
     let v = p - view.world_position;

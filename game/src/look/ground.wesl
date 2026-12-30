@@ -1,7 +1,7 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
 // colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
-import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, horizon, sky_light, sunshine, hazed, hash};
+import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
@@ -75,6 +75,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let green = clamp(smoothstep(0.42, 0.75, broad * 0.6 + medium * 0.4) * 0.55 + smoothstep(9.0, 5.5, side) * 0.25, 0.0, 1.0);
         land.c = mix(land.c, land.c * vec3<f32>(0.60, 0.80, 0.52), green);
         land.c *= 0.72 + 0.5 * medium + 0.18 * (small - 0.5);
+        // Where no tufts are drawn, their shade and streaks still show: duller, darker, uneven.
+        let beyond = smoothstep(14.0, 27.0, side);
+        let tufts = noise(p * 1.4 + 11.0) * 0.6 + noise(vec2<f32>(p.x * 3.1, p.y * 3.1) + 5.0) * 0.4;
+        land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.80, 0.84, 0.86) * (0.52 + 0.75 * mix(0.5, tufts, 1.0 / (1.0 + dist * 0.012))), beyond);
         grassy = 1.0;
         // Each photograph is read only where it shows.
         let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
@@ -174,7 +178,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let nl = max(dot(n, SUN), 0.0);
     let nv = max(dot(n, V), 0.02);
 
-    let sun = in.color.r * sunshine(in.world_position, N, in.position.xy, in.color.g);
+    let sun = in.color.r * soft_sunshine(in.world_position, N, in.position.xy, in.color.g);
     let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy);
     let shade = 1.0 - 0.45 * max(in.color.b, 0.0) * (1.0 - paved);
 
