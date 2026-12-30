@@ -1,0 +1,61 @@
+// Plays the car's sound. crates/sound makes it, on the browser's own sound thread, so a slow
+// frame in the game doesn't crackle. The game calls window.longRoadSound(...) once a frame.
+let context, port, player, latest;
+let muted = false;
+
+window.longRoadSound = (...drive) => {
+  latest = drive;
+  if (port) port.postMessage(drive);
+  else player?.set(...drive);
+};
+
+async function start() {
+  context = new AudioContext({ latencyHint: 'interactive' });
+  const bytes = await (await fetch('./sound.wasm')).arrayBuffer();
+  let node;
+  if (context.audioWorklet) {
+    await context.audioWorklet.addModule('./sound-worklet.js');
+    node = new AudioWorkletNode(context, 'car', {
+      numberOfInputs: 0, outputChannelCount: [2], processorOptions: { bytes },
+    });
+    port = node.port;
+  } else {
+    // Browsers keep worklets for https and localhost. Over plain http on a home network, this.
+    const { instance: { exports } } = await WebAssembly.instantiate(bytes, {});
+    exports._initialize?.();
+    exports.start(context.sampleRate);
+    player = exports;
+    node = context.createScriptProcessor(1024, 0, 2);
+    node.onaudioprocess = ({ outputBuffer }) => {
+      const at = exports.render(1024);
+      for (const side of [0, 1]) {
+        outputBuffer.copyToChannel(new Float32Array(exports.memory.buffer, at + side * 4096, 1024), side);
+      }
+    };
+  }
+  if (latest) window.longRoadSound(...latest);
+  node.connect(context.destination);
+}
+
+// A browser stays silent until the page is touched.
+function wake() {
+  if (!context) start().catch(error => console.warn('No sound:', error));
+  else if (context.state === 'suspended' && !document.hidden && !muted) context.resume();
+}
+for (const type of ['keydown', 'pointerdown', 'touchend']) {
+  window.addEventListener(type, wake, { capture: true, passive: true });
+}
+// Pressing a gamepad's button doesn't count as touching the page everywhere, but where it does:
+window.addEventListener('gamepadconnected', wake);
+
+window.addEventListener('keydown', event => {
+  if (event.code !== 'KeyM' || event.repeat || !context) return;
+  muted = !muted;
+  if (muted) context.suspend(); else context.resume();
+}, { capture: true });
+
+document.addEventListener('visibilitychange', () => {
+  if (!context) return;
+  if (document.hidden) context.suspend(); else if (!muted) context.resume();
+});
+window.longRoadSoundState = () => context?.state ?? 'none';

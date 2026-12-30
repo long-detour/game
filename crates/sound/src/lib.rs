@@ -1,0 +1,150 @@
+//! The car's sound, made from numbers: engine, tyres, wind. No samples and no game engine, so a
+//! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
+
+mod dsp;
+mod engine;
+mod road_noise;
+#[cfg(target_arch = "wasm32")]
+mod web;
+
+use dsp::{Glide, Noise};
+use engine::Engine;
+use road_noise::{Tyres, Wind};
+
+/// What the wheels are on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ground {
+    #[default]
+    Asphalt,
+    Gravel,
+    Grass,
+}
+
+/// What the car is doing. The game sends this once a frame; the synth glides between two of them.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Drive {
+    /// Metres a second, never negative.
+    pub speed: f32,
+    pub rpm: f32,
+    /// How hard the engine pulls, 0..1. Zero is a lifted foot.
+    pub throttle: f32,
+    /// A change of gear is heard as a soft clunk.
+    pub gear: i32,
+    /// How much the front and rear tyres slide: 0 grips, 1 slides fully.
+    pub slip_front: f32,
+    pub slip_rear: f32,
+    pub ground: Ground,
+    /// 0..1: how much of the car's weight is on its wheels. 0 in the air.
+    pub contact: f32,
+    /// 0..1: a knock from the suspension this frame.
+    pub bump: f32,
+}
+
+/// How loud each part is. For tests, and for somebody who wants to hear one alone.
+#[derive(Clone, Copy, Debug)]
+pub struct Mix {
+    pub engine: f32,
+    pub tyres: f32,
+    pub wind: f32,
+}
+
+impl Default for Mix {
+    fn default() -> Self {
+        Self {
+            engine: 1.0,
+            tyres: 1.0,
+            wind: 1.0,
+        }
+    }
+}
+
+pub struct Synth {
+    pub mix: Mix,
+    now: Drive,
+    engine: Engine,
+    tyres: Tyres,
+    wind: Wind,
+    thump: Thump,
+    fade: Glide,
+}
+
+impl Synth {
+    pub fn new(sample_rate: f32) -> Self {
+        Self {
+            mix: Mix::default(),
+            now: Drive::default(),
+            engine: Engine::new(sample_rate),
+            tyres: Tyres::new(sample_rate),
+            wind: Wind::new(sample_rate),
+            thump: Thump::new(sample_rate),
+            fade: Glide::new(sample_rate, 0.4),
+        }
+    }
+
+    pub fn set(&mut self, drive: Drive) {
+        if drive.gear != self.now.gear {
+            self.thump.hit(0.22);
+        }
+        if drive.bump > 0.05 {
+            self.thump.hit(drive.bump.min(1.0));
+        }
+        self.now = drive;
+    }
+
+    /// Fills `left` and `right`, which are equally long.
+    pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.iter_mut().zip(right) {
+            let engine = self.engine.next(&self.now).map(|s| s * self.mix.engine);
+            let tyres = self.tyres.next(&self.now);
+            let wind = self.wind.next(&self.now);
+            let thump = self.thump.next() * self.mix.tyres;
+            let fade = self.fade.next(1.0);
+            let side = |i: usize| {
+                let sum = engine[i] + tyres[i] * self.mix.tyres + wind[i] * self.mix.wind + thump;
+                // Never clips, however much happens at once.
+                (sum * fade).tanh()
+            };
+            (*l, *r) = (side(0), side(1));
+        }
+    }
+}
+
+/// A dull knock: the suspension over a bump, or a gear going in.
+struct Thump {
+    rate: f32,
+    age: f32,
+    size: f32,
+    noise: Noise,
+}
+
+impl Thump {
+    fn new(rate: f32) -> Self {
+        Self {
+            rate,
+            age: 1.0,
+            size: 0.0,
+            noise: Noise::new(77),
+        }
+    }
+
+    fn hit(&mut self, size: f32) {
+        // A knock during a louder one is lost in it.
+        if self.age > 0.12 || size > self.size {
+            (self.age, self.size) = (0.0, size);
+        }
+    }
+
+    fn next(&mut self) -> f32 {
+        if self.age > 0.4 {
+            return 0.0;
+        }
+        let t = self.age;
+        self.age += 1.0 / self.rate;
+        // The pitch falls from 110 to 55 Hz.
+        let phase = 55.0 * t + 55.0 * 0.03 * (1.0 - (-t / 0.03).exp());
+        let attack = (t / 0.002).min(1.0);
+        let body = (phase * std::f32::consts::TAU).sin() * (-t / 0.07).exp();
+        let click = self.noise.next() * (-t / 0.008).exp() * 0.25;
+        (body + click) * attack * self.size * 0.45
+    }
+}
