@@ -7,6 +7,8 @@ license.workspace = true
 [dependencies]
 road.workspace = true
 car.workspace = true
+# Unpacks the photographs in assets/.
+image-webp = "0.2"
 # No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

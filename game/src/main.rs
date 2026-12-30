@@ -4,10 +4,9 @@
 mod camera;
 mod car_body;
 mod drive;
-mod ground;
 mod hud;
+mod look;
 mod shot;
-mod sky;
 mod world;
 
 use bevy::{
@@ -57,8 +56,7 @@ fn main() {
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
-        sky::SkyPlugin,
-        ground::GroundPlugin,
+        look::LookPlugin,
         car_body::CarBodyPlugin,
     ))
     .run();
