@@ -11,6 +11,7 @@ mod marks;
 mod roadside;
 mod shot;
 mod sky;
+mod sound;
 mod world;
 
 use bevy::{
@@ -62,6 +63,7 @@ fn main() {
         hud::HudPlugin,
         marks::MarksPlugin,
         sky::SkyPlugin,
+        sound::SoundPlugin,
         ground::GroundPlugin,
         roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,

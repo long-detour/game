@@ -1,8 +1,11 @@
-//! Takes a picture without a window: `--screenshot out.png [--at S | --cam x,y,z,yaw,pitch]
-//! [--size WxH] [--frames N]`. It draws to an image, so it needs no screen, and a software Vulkan
+//! Takes a picture without a window: `--screenshot out.png [--at S] [--cam x,y,z,yaw,pitch |
+//! --orbit yaw,pitch,distance] [--size WxH] [--frames N]`. It draws to an image, so it needs no screen, and a software Vulkan
 //! driver (Mesa's lavapipe) is enough. The autopilot drives while the frames pass.
 
-use crate::camera::{Fixed, MainCamera};
+use crate::{
+    camera::{Fixed, MainCamera},
+    drive::{Drive, DriveSet},
+};
 use bevy::{
     camera::RenderTarget,
     prelude::*,
@@ -24,6 +27,8 @@ pub struct Shot {
     /// The car is thrown into a slide.
     pub slide: bool,
     camera: Option<Transform>,
+    /// A camera that looks at the car: degrees round it (0 is behind), degrees up, metres away.
+    orbit: Option<Vec3>,
     size: UVec2,
     frames: u32,
 }
@@ -40,6 +45,7 @@ impl Shot {
             speed: 22.0,
             slide: false,
             camera: None,
+            orbit: None,
             size: UVec2::new(1280, 720),
             frames: 30,
         };
@@ -59,6 +65,11 @@ impl Shot {
                     shot.camera = Some(Transform::from_xyz(x, y, z).with_rotation(
                         Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0),
                     ));
+                }
+                "--orbit" => {
+                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let [yaw, pitch, far] = n[..] else { usage() };
+                    shot.orbit = Some(Vec3::new(yaw.to_radians(), pitch.to_radians(), far));
                 }
                 "--size" => {
                     let (w, h) = value.split_once('x').unwrap_or_else(|| usage());
@@ -84,6 +95,7 @@ fn usage() -> ! {
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
+         \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --size WxH                  1280x720 if left out\n\
          \x20   --frames N                  frames of 1/30 s to run first, 30 if left out"
     );
@@ -100,7 +112,31 @@ impl Plugin for ShotPlugin {
                 33,
             )))
             .add_systems(Startup, aim)
+            .add_systems(Update, orbit.after(DriveSet))
             .add_systems(Update, capture);
+    }
+}
+
+fn orbit(
+    shot: Res<Shot>,
+    drive: Res<Drive>,
+    mut camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
+) {
+    let Some(Vec3 {
+        x: yaw,
+        y: pitch,
+        z: far,
+    }) = shot.orbit
+    else {
+        return;
+    };
+    let turn = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch);
+    let car = drive.pose();
+    let from = car.transform_point(Vec3::Y * 0.62 + turn * Vec3::Z * far);
+    *camera.0 =
+        Transform::from_translation(from).looking_at(car.transform_point(Vec3::Y * 0.62), Vec3::Y);
+    if let Projection::Perspective(lens) = &mut *camera.1 {
+        lens.fov = 32f32.to_radians();
     }
 }
 
@@ -119,7 +155,7 @@ fn aim(
         TextureFormat::Rgba8UnormSrgb,
         None,
     ));
-    if let Some(fixed) = shot.camera {
+    if let Some(fixed) = shot.camera.or(shot.orbit.map(|_| Transform::default())) {
         *camera.1 = fixed;
         commands.entity(camera.0).insert(Fixed);
     }

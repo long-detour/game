@@ -1,23 +1,22 @@
-// Opens dist/ in headless Chromium with software WebGL2, walks a little, and takes pictures.
-// node web/shot.mjs [out-prefix] [WxH]     needs Node 22+ and chromium (or CHROMIUM=path)
+// Opens dist/ in headless Chromium with software WebGL2, drives off with the keyboard, takes
+// pictures, and fails if the car doesn't move, the sound doesn't start or an error shows up.
+// node web/shot.mjs [out-prefix] [WxH] [frames]   needs Node 22+ and chromium (or CHROMIUM=path)
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const [prefix = 'web', size = '640x360'] = process.argv.slice(2);
+const [prefix = 'web', size = '640x360', count = '60'] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
 const dist = new URL('../dist/', import.meta.url);
-const files = {
-  '/': ['index.html', 'text/html'],
-  '/game.js': ['game.js', 'text/javascript'],
-  '/game_bg.wasm': ['game_bg.wasm', 'application/wasm'],
-};
+const types = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm' };
 const server = createServer(async (request, response) => {
-  const file = files[request.url];
-  if (!file) return response.writeHead(404).end();
-  response.writeHead(200, { 'Content-Type': file[1] }).end(await readFile(new URL(file[0], dist)));
+  const name = request.url.split('?')[0].slice(1) || 'index.html';
+  const body = name.includes('..') ? null : await readFile(new URL(name, dist)).catch(() => null);
+  if (!body) return response.writeHead(404).end();
+  const type = types[name.split('.').pop()] ?? 'application/octet-stream';
+  response.writeHead(200, { 'Content-Type': type }).end(body);
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done));
 
@@ -82,48 +81,45 @@ await call('Runtime.enable');
 await call('Page.enable');
 await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
+const began = Date.now();
+const problems = [];
+// Counts frames, and listens in on what the game tells the sound: speed comes first.
+await call('Page.addScriptToEvaluateOnNewDocument', { source: `
+  window.frames_ = 0;
+  (function tick() { window.frames_++; requestAnimationFrame(tick); })();
+  let tell;
+  Object.defineProperty(window, 'longRoadSound', {
+    get: () => (...drive) => { window.speed_ = drive[0]; tell(...drive); },
+    set: real => { tell = real; },
+  });
+  window.addEventListener('error', event => (window.errors_ ??= []).push(event.message));` });
+await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
 await wait(1);
-await evaluate('window.frames_ = 0; (function tick() { window.frames_++; requestAnimationFrame(tick); })()');
-while (!await evaluate("document.getElementById('loading').classList.contains('done')")) {
-  if (await evaluate("document.getElementById('bar').hidden")) {
+while (!await evaluate("document.getElementById('loading')?.classList.contains('done')")) {
+  if (await evaluate("document.getElementById('bar')?.hidden")) {
     console.error(await evaluate("document.getElementById('message').textContent"));
     await finish(1);
   }
   await wait(0.3);
 }
+console.log(`ready after ${((Date.now() - began) / 1000).toFixed(1)} s`);
 await frames(4);
 await picture('start');
 
-const mouse = (type, x, y, more = {}) => call('Input.dispatchMouseEvent', { type, x, y, ...more });
-const button = { button: 'left', clickCount: 1 };
-// Chrome lets a click capture the mouse for five seconds. Without a graphics card a frame can take
-// longer than that, so click again, as a person would; it has to work within a few tries.
-const captured = () => evaluate("document.pointerLockElement?.id === 'game'");
-for (let tries = 1; !await captured(); tries++) {
-  if (tries > 6) {
-    console.error('Six clicks did not capture the mouse');
-    await finish(1);
-  }
-  await mouse('mousePressed', width / 2, height / 2, button);
-  await mouse('mouseReleased', width / 2, height / 2, button);
-  await frames(2);
-  console.log(`click ${tries}: ${await captured() ? 'has' : 'does not have'} the mouse`);
-}
-await call('Input.dispatchKeyEvent', { type: 'keyDown', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
-await frames(12);
-await call('Input.dispatchKeyEvent', { type: 'keyUp', key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 });
-await picture('walked');
-for (let i = 1; i <= 10; i++) await mouse('mouseMoved', width / 2 + i * 20, height / 2);
-await frames(2);
-await picture('turned');
-// What Esc does in a browser: the mouse is free, and moving it must not turn the view any more.
-await evaluate('document.exitPointerLock()');
-await frames(3);
-for (let i = 1; i <= 10; i++) await mouse('mouseMoved', width / 2 - i * 20, height / 2);
-await frames(2);
-await picture('released');
+const key = (type, name, code) => call('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code });
+await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
-await frames(3);
-console.log(`${(3000 / (Date.now() - start)).toFixed(1)} frames a second`);
+await frames(Number(count));
+console.log(`${(Number(count) * 1000 / (Date.now() - start)).toFixed(1)} frames a second, drawn by the processor`);
+await picture('driving');
+const speed = await evaluate('window.speed_');
+console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
+if (!(speed > 1)) problems.push('The car does not move');
+const sound = await evaluate('window.longRoadSoundState()');
+if (sound !== 'running') problems.push(`The sound is ${sound}`);
+await key('keyUp', 'ArrowUp', 38);
+const errors = await evaluate("(window.errors_ ?? []).filter(e => !e.includes('control flow')).join('\\n')");
+if (errors) problems.push(errors);
+for (const problem of problems) console.error(problem);
 clearTimeout(deadline);
-await finish(0);
+await finish(problems.length ? 1 : 0);
