@@ -127,7 +127,7 @@ const OAK: usize = 2;
 const BUSH: usize = 4;
 const ROCK: usize = 6;
 /// Trees are meshes up to here; it has to be within the shadow map.
-const NEAR: f32 = 68.0;
+const NEAR: f32 = 50.0;
 
 #[derive(Resource)]
 struct Nursery {
@@ -166,7 +166,8 @@ impl Reader<'_> {
 }
 
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
-fn plant_mesh(bin: &[u8]) -> (Mesh, f32) {
+/// `fuller` tilts and widens the cards with leaves, so that none is seen only by its edge.
+fn plant_mesh(bin: &[u8], fuller: f32) -> (Mesh, f32) {
     let mut r = Reader(bin);
     let [_, half, ..] = r.floats::<7>();
     let (mut positions, mut normals, mut uvs, mut sways, mut colours, mut indices) =
@@ -185,6 +186,24 @@ fn plant_mesh(bin: &[u8]) -> (Mesh, f32) {
             } else {
                 uvs.push([a, b]);
                 colours.push([1.0, 1.0, 1.0, c]);
+            }
+        }
+        if !wood && fuller > 0.0 {
+            for (i, card) in positions.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+                let corners: [Vec3; 4] = std::array::from_fn(|k| Vec3::from(card[k]));
+                let middle = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
+                let flat = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
+                // One that lies flat rolls about its branch, one that stands turns about the trunk.
+                let axis = if flat.y.abs() > 0.7 * flat.length() {
+                    middle.with_y(0.0).normalize_or(Vec3::X)
+                } else {
+                    Vec3::Y
+                };
+                let turn = (unit(i as u32, 7) - 0.5) * 2.4 * fuller;
+                let turn = Quat::from_axis_angle(axis, turn + 0.3 * turn.signum());
+                for (to, from) in card.iter_mut().zip(corners) {
+                    *to = (middle + turn * (from - middle) * (1.0 + 0.3 * fuller)).to_array();
+                }
             }
         }
         for _ in 0..count {
@@ -240,13 +259,18 @@ fn load(
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];
+    let most = if super::leaves_out("near35") {
+        35.0
+    } else {
+        NEAR
+    };
     let species = kinds
         .into_iter()
         .map(|((webp, bin), size, reach, through)| {
             let (image, pixels) = photo::atlas(webp);
             let photo = images.add(image);
             let leaf = Vec4::new(through, pixels.x, pixels.y, 0.0);
-            let (mesh, half) = plant_mesh(bin);
+            let (mesh, half) = plant_mesh(bin, if through < 0.4 { 1.0 } else { 0.0 });
             Species {
                 mesh: meshes.add(mesh),
                 near: leaves.add(Leaves {
@@ -256,7 +280,7 @@ fn load(
                 far: fars.add(Far { photo, leaf }),
                 half,
                 size,
-                reach,
+                reach: reach.min(most),
             }
         })
         .collect();
@@ -504,7 +528,11 @@ fn mow(
     mut lie: ResMut<Lie>,
     mut garden: ResMut<Garden>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut bare: Local<Option<bool>>,
 ) {
+    if *bare.get_or_insert_with(|| super::leaves_out("nograss")) {
+        return;
+    }
     let here = (reaches(&road.0, camera.translation.z) / STRETCH).floor() as i32;
     let first = garden.mown.is_empty();
     garden.mown.retain(|&i, entities| {

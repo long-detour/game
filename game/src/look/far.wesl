@@ -39,8 +39,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let at = in.uv * leaf.yz;
     let lod = 0.5 * log2(max(max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at))), 1e-6));
     let tex = textureSample(photo, photo_sampler, in.uv);
-    let a = tex.a * (1.0 + max(lod, 0.0) * 0.14);
-    let alpha = clamp((a - 0.40) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+    let a = tex.a * (1.0 + max(lod, 0.0) * 0.03);
+    let alpha = clamp((a - 0.50) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
     if (alpha < 0.02) { discard; }
     let V = normalize(view.world_position - in.world_position.xyz);
     let n = normalize(in.world_normal);

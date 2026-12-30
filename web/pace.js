@@ -45,4 +45,9 @@ window.longRoadStart = () => parseFloat(new URLSearchParams(location.search).get
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
 window.longRoadAuto = () => new URLSearchParams(location.search).has('auto');
 
+// `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
+// are in `leaves_out` in game/src/look/mod.rs.
+window.longRoadTry = (word) =>
+  (new URLSearchParams(location.search).get('try') ?? '').split(',').includes(word);
+
 window.longRoadPace = () => ({ scale, wanted });

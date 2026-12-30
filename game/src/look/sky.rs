@@ -40,7 +40,13 @@ impl Plugin for SkyPlugin {
             .insert_resource(ClearColor(Color::srgb(0.80, 0.66, 0.54)))
             // Everything that isn't the sun's comes from the sky's cube maps.
             .insert_resource(GlobalAmbientLight::NONE)
-            .insert_resource(DirectionalLightShadowMap { size: 4096 })
+            .insert_resource(DirectionalLightShadowMap {
+                size: if super::leaves_out("map2048") {
+                    2048
+                } else {
+                    4096
+                },
+            })
             .add_systems(Startup, (spawn_sun, spawn_dome, dress_camera))
             .add_systems(
                 PostUpdate,
@@ -54,7 +60,7 @@ fn spawn_sun(mut commands: Commands) {
         DirectionalLight {
             color: Color::linear_rgb(1.0, 0.57, 0.24),
             illuminance: 8.6 * UNIT,
-            shadow_maps_enabled: true,
+            shadow_maps_enabled: !super::leaves_out("noshadow"),
             shadow_depth_bias: 0.04,
             shadow_normal_bias: 1.2,
             ..default()
@@ -122,6 +128,16 @@ fn dress_camera(
             ..default()
         },
     ));
+    let mut camera = commands.entity(*camera);
+    if super::leaves_out("noshafts") {
+        camera.remove::<LightShafts>();
+    }
+    if super::leaves_out("nobloom") {
+        camera.remove::<Bloom>();
+    }
+    if super::leaves_out("nomsaa") {
+        camera.insert(Msaa::Off);
+    }
 }
 
 /// The sky's photograph: the dome shows it and the water mirrors it.
