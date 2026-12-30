@@ -370,3 +370,37 @@ fn stands_on_a_hill_and_reverses() {
         100.0,
     );
 }
+
+/// How far the tail comes out, by speed, for each way of provoking it.
+#[test]
+fn slides_by_speed() {
+    println!("tail out, degrees:   full throttle   brake in bend   handbrake dab   lift");
+    for kmh in [50.0, 70.0, 90.0, 110.0] {
+        let most = |after: &dyn Fn(f32) -> Input| {
+            let mut car = rolling(kmh);
+            run(&mut car, 1.2, |_, c| Input {
+                steer: 1.0,
+                ..hold(c, kmh)
+            });
+            let mut slide = 0.0f32;
+            run(&mut car, 2.0, |t, c| {
+                slide = slide.max(-c.sideslip().to_degrees());
+                Input {
+                    steer: 1.0,
+                    ..after(t)
+                }
+            });
+            (slide, car)
+        };
+        let power = most(&|_| GO).0;
+        let brake = most(&|_| STOP).0;
+        let hand = most(&|t| Input {
+            handbrake: t < 0.35,
+            ..GO
+        })
+        .0;
+        let lift = most(&|_| NONE).0;
+        println!("{kmh:14} km/h {power:12.1} {brake:15.1} {hand:15.1} {lift:9.1}");
+        assert!(power < 40.0 && brake < 25.0 && hand < 60.0 && lift < 12.0);
+    }
+}

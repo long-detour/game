@@ -16,11 +16,11 @@ pub(crate) const BUMP_TRAVEL: f32 = 0.09;
 pub(crate) const DAMP_BUMP: f32 = 1900.0;
 pub(crate) const DAMP_REBOUND: f32 = 2700.0;
 pub(crate) const BAR_FRONT: f32 = 9_000.0;
-pub(crate) const BAR_REAR: f32 = 3_000.0;
+pub(crate) const BAR_REAR: f32 = 5_000.0;
 
 // Tyres.
-pub(crate) const GRIP_FRONT: f32 = 1.11;
-pub(crate) const GRIP_REAR: f32 = 1.15;
+pub(crate) const GRIP_FRONT: f32 = 1.16;
+pub(crate) const GRIP_REAR: f32 = 1.16;
 pub(crate) const PEAK_SLIP: f32 = 0.10;
 /// As tangents: about 7 and 5.5 degrees. The rear answers sooner, which keeps it calm.
 pub(crate) const PEAK_ANGLE_FRONT: f32 = 0.123;
@@ -53,12 +53,12 @@ pub(crate) const SHIFT_DOWN_LAZY: f32 = 1_500.0;
 /// Newton metres at full throttle.
 pub(crate) fn torque_at(rpm: f32) -> f32 {
     const CURVE: [(f32, f32); 7] = [
-        (0.0, 120.0),
-        (1000.0, 145.0),
-        (2500.0, 178.0),
-        (4300.0, 198.0),
-        (5500.0, 188.0),
-        (6500.0, 166.0),
+        (0.0, 140.0),
+        (1000.0, 170.0),
+        (2500.0, 208.0),
+        (4300.0, 235.0),
+        (5500.0, 226.0),
+        (6500.0, 200.0),
         (7200.0, 120.0),
     ];
     let i = CURVE
@@ -76,7 +76,7 @@ pub(crate) const DOWNFORCE: f32 = 0.15;
 
 // Brakes.
 pub(crate) const BRAKE_TORQUE: f32 = 4_600.0 / 2.0;
-pub(crate) const BRAKE_FRONT: f32 = 0.66;
+pub(crate) const BRAKE_FRONT: f32 = 0.62;
 pub(crate) const HANDBRAKE_TORQUE: f32 = 1_600.0;
 
 // Pedals: seconds from none to full.
@@ -88,12 +88,12 @@ pub(crate) const BRAKE_DOWN: f32 = 0.08;
 // Steering.
 pub(crate) const MAX_LOCK: f32 = 0.58;
 /// Full keyboard lock asks for this many g of turning...
-pub(crate) const STEER_G: f32 = 1.02;
+pub(crate) const STEER_G: f32 = 1.07;
 /// ...plus this much slip of the front tyres.
 pub(crate) const STEER_SLIP: f32 = 0.045;
 /// The share of full steering a key gives at once, and the seconds held until it gives all.
 pub(crate) const KEY_FIRST: f32 = 0.35;
-pub(crate) const KEY_BUILD: f32 = 0.65;
+pub(crate) const KEY_BUILD: f32 = 0.5;
 /// The share of the road's own bend the wheel takes by itself, with keys.
 pub(crate) const FOLLOW: f32 = 0.55;
 pub(crate) const STEER_TIME: f32 = 0.075;
@@ -105,7 +105,7 @@ pub(crate) const STEER_TIME_ANALOG: f32 = 0.03;
 // Help.
 /// Holds back turning beyond what the front wheels ask for, N m per rad/s, so that a quick turn
 /// of the wheel settles at once. It leaves slides under power and on the handbrake alone.
-pub(crate) const YAW_DAMP: f32 = 9_000.0;
+pub(crate) const YAW_DAMP: f32 = 6_000.0;
 /// Sideslip, in radians, from which the front wheels follow the slide by themselves.
 pub(crate) const CASTER_FROM: f32 = 0.05;
 pub(crate) const CASTER: f32 = 0.75;
