@@ -70,6 +70,21 @@ const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 const picture = async name => {
   const { data } = await call('Page.captureScreenshot', { format: 'png' });
   await writeFile(`${prefix}-${name}.png`, Buffer.from(data, 'base64'));
+  return data;
+};
+// The mean brightness, 0 to 255, of a part of a picture; its edges as fractions of the whole.
+const brightness = async (data, [left, right, top, bottom]) => {
+  const expression = `(async () => {
+    const picture = await createImageBitmap(await (await fetch('data:image/png;base64,${data}')).blob());
+    const { width, height } = picture;
+    const paint = new OffscreenCanvas(width, height).getContext('2d');
+    paint.drawImage(picture, 0, 0);
+    const from = [width * ${left}, height * ${top}].map(Math.round);
+    const size = [width * ${right - left}, height * ${bottom - top}].map(Math.round);
+    const { data } = paint.getImageData(...from, ...size);
+    return data.reduce((sum, value, i) => i % 4 === 3 ? sum : sum + value, 0) / (data.length / 4 * 3);
+  })()`;
+  return (await call('Runtime.evaluate', { expression, awaitPromise: true })).result?.value;
 };
 // Counts drawn frames: on a slow computer, seconds say little.
 const frames = async count => {
@@ -119,7 +134,12 @@ console.log(`ready after ${((Date.now() - began) / 1000).toFixed(1)} s`);
 const loaded = await used();
 console.log(`starting took ${loaded.game.toFixed(1)} s of the game's own work`);
 await frames(4);
-await picture('start');
+const first = await picture('start');
+// The gravel right of the car. Without the ground's photographs it's nearly black (28; 81 with
+// them), and WebGL can lose those without an error: see `layers` in game/src/look/photo.rs.
+const gravel = await brightness(first, [0.83, 0.92, 0.77, 0.84]);
+console.log(`the gravel's brightness: ${gravel?.toFixed(0)} of 255`);
+if (!(gravel > 50)) problems.push('The ground is black: its photographs are missing');
 
 const key = (type, name, code) => call('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code });
 await key('keyDown', 'ArrowUp', 38);
