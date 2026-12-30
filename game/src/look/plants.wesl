@@ -74,7 +74,9 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
         // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
-        let a = photo_.a * (1.0 + max(0.5 * log2(max(wide, 1e-6)), 0.0) * 0.12);
+        var a = photo_.a * (1.0 + max(0.5 * log2(max(wide, 1e-6)), 0.0) * select(0.12, 0.03, leaf.w > 0.5));
+        // Grass comes out of the ground softly, not from a cut edge.
+        if (leaf.w > 0.5) { a *= smoothstep(0.0, 0.22, (0.585 - in.uv.y) / 0.58) * 0.75 + 0.25; }
         alpha = clamp((a - 0.42) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
         if (alpha < 0.02) { discard; }
     }
