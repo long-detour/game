@@ -36,7 +36,7 @@ mkdir dist
 # Only what Rust emits by default: --all-features also turns on what browsers don't have yet.
 "$wasm_opt" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int \
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \
-  --enable-call-indirect-overlong -o dist/game.wasm dist/game_bg.wasm
+  --enable-call-indirect-overlong ${NAMES:+-g} -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
 cp web/index.html web/pace.js web/sound.js web/sound-worklet.js "$out/sound.wasm" dist/
 size=$(wc -c < dist/game_bg.wasm)
