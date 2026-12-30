@@ -76,7 +76,16 @@ struct Puffs {
 
 impl Default for Puffs {
     fn default() -> Self {
-        Self { all: [Puff { age: 1.0, life: 1.0, ..default() }; PUFFS], next: 0, due: [0.0; 4], seed: 7 }
+        Self {
+            all: [Puff {
+                age: 1.0,
+                life: 1.0,
+                ..default()
+            }; PUFFS],
+            next: 0,
+            due: [0.0; 4],
+            seed: 7,
+        }
     }
 }
 
@@ -84,15 +93,18 @@ fn quads(count: usize) -> Mesh {
     let indices = (0..count as u32)
         .flat_map(|i| [0, 1, 2, 2, 1, 3].map(|k| i * 4 + k))
         .collect();
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; count * 4])
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; count * 4])
-        .with_inserted_attribute(
-            Mesh::ATTRIBUTE_UV_0,
-            [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]].repeat(count),
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; count * 4])
-        .with_inserted_indices(Indices::U32(indices))
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; count * 4])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; count * 4])
+    .with_inserted_attribute(
+        Mesh::ATTRIBUTE_UV_0,
+        [[0.0f32, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]].repeat(count),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; count * 4])
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 fn spawn(
@@ -118,13 +130,23 @@ fn spawn(
     const SIZE: u32 = 32;
     let pixels = (0..SIZE * SIZE)
         .flat_map(|i| {
-            let p = Vec2::new((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5) / SIZE as f32 * 2.0 - 1.0;
+            let p = Vec2::new((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5) / SIZE as f32 * 2.0
+                - 1.0;
             let soft = (1.0 - p.length()).clamp(0.0, 1.0);
-            [255, 255, 255, (soft * soft * (3.0 - 2.0 * soft) * 255.0) as u8]
+            [
+                255,
+                255,
+                255,
+                (soft * soft * (3.0 - 2.0 * soft) * 255.0) as u8,
+            ]
         })
         .collect();
     let ball = images.add(Image::new(
-        Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 },
+        Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
         TextureDimension::D2,
         pixels,
         TextureFormat::Rgba8UnormSrgb,
@@ -179,8 +201,14 @@ fn mark(
         }
         let k = marks.next * 4;
         marks.next = (marks.next + 1) % PIECES;
-        for (j, (p, a)) in
-            [(last.0, last.2), (last.1, last.2), (now.0, dark), (now.1, dark)].into_iter().enumerate()
+        for (j, (p, a)) in [
+            (last.0, last.2),
+            (last.1, last.2),
+            (now.0, dark),
+            (now.1, dark),
+        ]
+        .into_iter()
+        .enumerate()
         {
             marks.positions[k + j] = p.to_array();
             marks.colours[k + j] = [0.012, 0.011, 0.010, a];
@@ -212,15 +240,28 @@ fn puff(
         }
         let surface = road.0.ground(wheel.contact.x, wheel.contact.z).surface;
         let (rate, colour, strength, life) = match surface {
-            Surface::Asphalt => ((wheel.skid - 3.0) * 5.0, Vec3::new(0.75, 0.73, 0.72), 0.22, 1.3),
-            Surface::Gravel => ((car.vel.length() - 4.0) * 1.2 + wheel.skid * 3.0, Vec3::new(0.55, 0.45, 0.34), 0.30, 1.6),
+            Surface::Asphalt => (
+                (wheel.skid - 3.0) * 5.0,
+                Vec3::new(0.75, 0.73, 0.72),
+                0.22,
+                1.3,
+            ),
+            Surface::Gravel => (
+                (car.vel.length() - 4.0) * 1.2 + wheel.skid * 3.0,
+                Vec3::new(0.55, 0.45, 0.34),
+                0.30,
+                1.6,
+            ),
             Surface::Grass => (wheel.skid * 2.5, Vec3::new(0.40, 0.34, 0.24), 0.22, 0.9),
         };
         puffs.due[i] += rate.clamp(0.0, 30.0) * dt;
         while puffs.due[i] >= 1.0 {
             puffs.due[i] -= 1.0;
             let mut random = || {
-                puffs.seed = puffs.seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                puffs.seed = puffs
+                    .seed
+                    .wrapping_mul(1_664_525)
+                    .wrapping_add(1_013_904_223);
                 (puffs.seed >> 16) as f32 / 65_535.0 - 0.5
             };
             let jitter = Vec3::new(random(), random() * 0.3, random());
@@ -249,12 +290,17 @@ fn puff(
         let size = 0.25 + 1.5 * puff.age.sqrt();
         let (right, up) = (camera.right() * size, camera.up() * size);
         let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0);
-        for (j, corner) in [-right + up, right + up, -right - up, right - up].into_iter().enumerate() {
+        for (j, corner) in [-right + up, right + up, -right - up, right - up]
+            .into_iter()
+            .enumerate()
+        {
             positions[i * 4 + j] = (puff.at + corner).to_array();
             colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
         }
     }
-    if (any || *shown) && let Some(mut mesh) = meshes.get_mut(&mesh.0) {
+    if (any || *shown)
+        && let Some(mut mesh) = meshes.get_mut(&mesh.0)
+    {
         mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
     }

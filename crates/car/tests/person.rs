@@ -106,7 +106,11 @@ fn trip(pace: f32, limit: f32) -> Trip {
         };
         seen.push_back(keys);
         let mut keys = seen.pop_front().unwrap();
-        keys.bend = if lateral.abs() < 3.7 { road.0.at(s + v * 0.1).curvature } else { 0.0 };
+        keys.bend = if lateral.abs() < 3.7 {
+            road.0.at(s + v * 0.1).curvature
+        } else {
+            0.0
+        };
         if keys.steer != last && keys.steer != 0.0 {
             trip.taps += 1
         }

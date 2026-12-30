@@ -281,7 +281,11 @@ impl Car {
         // castor of a real car does when you loosen your hands.
         let slide = if speed > 4.0 { self.sideslip() } else { 0.0 };
         let caster = (slide.abs() - CASTER_FROM).max(0.0) * slide.signum() * CASTER;
-        let along = if input.analog { 0.0 } else { FOLLOW * (WHEELBASE * input.bend).atan() };
+        let along = if input.analog {
+            0.0
+        } else {
+            FOLLOW * (WHEELBASE * input.bend).atan()
+        };
         self.follow += (along - self.follow) * (STEP / 0.25);
         let angle = (self.steer * lock + caster + self.follow).clamp(-MAX_LOCK, MAX_LOCK);
 
