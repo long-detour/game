@@ -126,11 +126,13 @@ fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    // Metal flakes under a clear, glossy coat.
     let paint = materials.add(StandardMaterial {
-        base_color: Color::srgb(0.045, 0.20, 0.27),
-        perceptual_roughness: 0.22,
-        metallic: 0.25,
-        reflectance: 0.7,
+        base_color: Color::srgb(0.05, 0.30, 0.40),
+        perceptual_roughness: 0.38,
+        metallic: 0.45,
+        clearcoat: 1.0,
+        clearcoat_perceptual_roughness: 0.06,
         ..default()
     });
     let chrome = materials.add(StandardMaterial {
