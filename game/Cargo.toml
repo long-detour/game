@@ -8,6 +8,7 @@ license.workspace = true
 road.workspace = true
 car.workspace = true
 sound.workspace = true
+robot.workspace = true
 # No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

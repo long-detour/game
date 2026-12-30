@@ -194,6 +194,11 @@ impl<'a> Placed<'a> {
         self.built.rail_lines()
     }
 
+    /// Metres to the right of the road's middle, for a place in the world.
+    pub fn lateral(&self, x: f32, z: f32) -> f32 {
+        self.built.nearest(x - self.origin.x, z - self.origin.z).1
+    }
+
     /// The far end, in its own coordinates.
     pub fn end(&self) -> Vec3 {
         self.built.end()

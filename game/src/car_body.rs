@@ -448,7 +448,7 @@ fn build() -> Shapes {
     }
     zs.extend([MID - HALF_LENGTH * 0.935, MID + HALF_LENGTH * 0.935]);
     zs.sort_by(f32::total_cmp);
-    zs.dedup_by(|a, b| (*a - *b).abs() < 0.0004);
+    zs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
 
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;

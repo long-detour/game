@@ -24,6 +24,8 @@ pub struct Shot {
     pub at: f32,
     /// Its speed there, m/s.
     pub speed: f32,
+    /// The car is thrown into a slide.
+    pub slide: bool,
     camera: Option<Transform>,
     /// A camera that looks at the car: degrees round it (0 is behind), degrees up, metres away.
     orbit: Option<Vec3>,
@@ -41,6 +43,7 @@ impl Shot {
             path: String::new(),
             at: 100.0,
             speed: 22.0,
+            slide: false,
             camera: None,
             orbit: None,
             size: UVec2::new(1280, 720),
@@ -52,6 +55,7 @@ impl Shot {
             match flag.as_str() {
                 "--screenshot" => shot.path = value,
                 "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
+                "--slide" => shot.slide = value == "yes",
                 "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
                 "--cam" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -89,6 +93,7 @@ fn usage() -> ! {
          long-road --screenshot out.png    take a picture, with no screen needed\n\
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
+         \x20   --slide yes                 throws it into a slide\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --size WxH                  1280x720 if left out\n\

@@ -1,0 +1,186 @@
+//! A driver with no screen. It has a keyboard, like most people who'll play: each key is down or
+//! up, and it looks at the road some way ahead.
+
+use car::{Car, Hit, Input, STEP};
+use glam::{Vec2, Vec3};
+use road::{HALF_WIDTH, Road, Solid, Surface};
+use std::cell::RefCell;
+
+/// The road as the car feels it. The game asks `ground` and `solid` too, so the robot drives the
+/// same one.
+#[derive(Default)]
+pub struct Track(pub Road);
+
+thread_local! {
+    /// Kept from call to call, as this runs a thousand times a second.
+    static NEAR: RefCell<Vec<Solid>> = const { RefCell::new(Vec::new()) };
+}
+
+impl car::Ground for Track {
+    fn at(&self, x: f32, z: f32) -> Hit {
+        ground(&self.0, x, z)
+    }
+
+    fn solid(&self, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
+        solid(&self.0, centre, radius)
+    }
+}
+
+/// What a tyre finds at a place.
+pub fn ground(road: &Road, x: f32, z: f32) -> Hit {
+    let g = road.ground(x, z);
+    match g.surface {
+        Surface::Asphalt => Hit::asphalt(g.height, g.normal),
+        Surface::Gravel => Hit::gravel(g.height, g.normal),
+        Surface::Grass => Hit::grass(g.height, g.normal),
+    }
+}
+
+/// The deepest that a ball is in something solid: the way out, and how far.
+pub fn solid(road: &Road, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
+    NEAR.with_borrow_mut(|near| {
+        road.solids_near(centre.x, centre.z, radius, near);
+        // Trees and rails are upright, so only the way along the ground counts.
+        let here = Vec2::new(centre.x, centre.z);
+        near.iter()
+            .map(|solid| {
+                let out = (here - solid.nearest(here)).normalize_or(Vec2::Y);
+                (Vec3::new(out.x, 0.0, out.y), radius - solid.distance(here))
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+    })
+}
+
+/// How the robot drives.
+#[derive(Clone, Copy, Debug)]
+pub struct Style {
+    /// Metres right of the middle that it aims for.
+    pub lane: f32,
+    /// Never faster than this, m/s.
+    pub top: f32,
+    /// How hard it takes bends, m/s² sideways.
+    pub bends: f32,
+}
+
+/// What the keyboard does this step.
+pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
+    let (s, _) = road.nearest(car.pos.x, car.pos.z);
+    let v = car.speed();
+
+    // The slowest bend in sight, with room to brake for it at an easy 5 m/s².
+    let mut target = style.top;
+    let sight = 10.0 + v * v / 10.0;
+    let mut d = 0.0;
+    while d < sight {
+        let bend = (style.bends / road.at(s + d).curvature.abs().max(1e-5)).sqrt();
+        target = target.min((bend * bend + 10.0 * d).sqrt());
+        d += 4.0;
+    }
+
+    let ahead = road.at(s + 3.0 + v * 0.4);
+    let to = ahead.pos + ahead.right * style.lane - car.pos;
+    let forward = car.forward();
+    let off = Vec2::new(forward.x, forward.z).angle_to(Vec2::new(to.x, to.z));
+    // Where the nose will point in a moment, so that the key comes up in time.
+    let off = off - car.yaw_rate() * 0.12;
+    Input {
+        steer: if off.abs() > 0.022 { off.signum() } else { 0.0 },
+        throttle: if v < target { 1.0 } else { 0.0 },
+        brake: if v > target + 1.2 { 1.0 } else { 0.0 },
+        handbrake: false,
+        analog: false,
+        bend: bend(car, road),
+    }
+}
+
+/// The bend just ahead, for the help the car gives a keyboard; 0 off the road or facing
+/// another way.
+pub fn bend(car: &Car, road: &Road) -> f32 {
+    let (s, lateral) = road.nearest(car.pos.x, car.pos.z);
+    let here = road.at(s + car.speed() * 0.1);
+    let along = car.forward().dot(here.fwd) > 0.8;
+    if along && lateral.abs() < here.half_width {
+        here.curvature
+    } else {
+        0.0
+    }
+}
+
+/// How a drive went.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Report {
+    /// Metres of road covered, and in how many seconds.
+    pub distance: f32,
+    pub seconds: f32,
+    pub fastest: f32,
+    /// Not counting the first seconds, when it sets off.
+    pub slowest: f32,
+    /// The farthest the car's middle got from the lane it aims for.
+    pub astray: f32,
+    /// The least room between the car's middle and the asphalt's edge.
+    pub room: f32,
+    /// The hardest hit, and where it was.
+    pub thump: f32,
+    pub thump_at: f32,
+    /// The longest time with no wheel on the ground.
+    pub flying: f32,
+    /// The hardest push up or down, in g, apart from the 1 g of standing still.
+    pub heave: f32,
+    pub steering_changes: u32,
+}
+
+/// Drives from `from` to `to`, metres along the road, or says where it gave up.
+pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report, String> {
+    let f = track.0.at(from);
+    let mut car = Car::new(f.pos + f.right * style.lane, f.fwd, f.up);
+    let mut report = Report {
+        slowest: f32::MAX,
+        room: f32::MAX,
+        ..Report::default()
+    };
+    let (mut best, mut since, mut air, mut steer) = (from, 0.0, 0.0, 0.0);
+    loop {
+        let input = keys(&car, &track.0, style);
+        if input.steer != steer {
+            steer = input.steer;
+            report.steering_changes += 1;
+        }
+        let before = car.vel;
+        car.step(&input, track);
+        report.seconds += STEP;
+
+        if !car.pos.is_finite() {
+            return Err(format!("the physics blew up after {best:.0} m"));
+        }
+        let (s, lateral) = track.0.nearest(car.pos.x, car.pos.z);
+        if s > best + 0.5 {
+            (best, since) = (s, 0.0);
+        } else {
+            since += STEP;
+        }
+        if since > 6.0 {
+            return Err(format!("stuck at {s:.0} m, {lateral:.1} m from the middle"));
+        }
+        report.distance = best - from;
+        report.fastest = report.fastest.max(car.speed());
+        report.astray = report.astray.max((lateral - style.lane).abs());
+        report.room = report.room.min(HALF_WIDTH - lateral.abs());
+        if car.thump > report.thump {
+            (report.thump, report.thump_at) = (car.thump, s);
+        }
+        air = if car.wheels.iter().all(|w| w.load <= 0.0) {
+            air + STEP
+        } else {
+            0.0
+        };
+        report.flying = report.flying.max(air);
+        if report.seconds > 8.0 {
+            report.slowest = report.slowest.min(car.speed());
+            let push = (car.vel.y - before.y) / STEP / 9.81;
+            report.heave = report.heave.max(push.abs());
+        }
+        if s >= to {
+            return Ok(report);
+        }
+    }
+}
