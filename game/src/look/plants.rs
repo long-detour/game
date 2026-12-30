@@ -240,6 +240,11 @@ fn load(
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];
+    let most = if super::leaves_out("near50") {
+        50.0
+    } else {
+        NEAR
+    };
     let species = kinds
         .into_iter()
         .map(|((webp, bin), size, reach, through)| {
@@ -256,7 +261,7 @@ fn load(
                 far: fars.add(Far { photo, leaf }),
                 half,
                 size,
-                reach,
+                reach: reach.min(most),
             }
         })
         .collect();
@@ -504,7 +509,11 @@ fn mow(
     mut lie: ResMut<Lie>,
     mut garden: ResMut<Garden>,
     mut meshes: ResMut<Assets<Mesh>>,
+    mut bare: Local<Option<bool>>,
 ) {
+    if *bare.get_or_insert_with(|| super::leaves_out("nograss")) {
+        return;
+    }
     let here = (reaches(&road.0, camera.translation.z) / STRETCH).floor() as i32;
     let first = garden.mown.is_empty();
     garden.mown.retain(|&i, entities| {
