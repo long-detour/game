@@ -9,7 +9,7 @@ pub mod mile;
 pub mod miles;
 pub mod noise;
 
-pub use mile::{Kind, Land, Mile, Prop, Side, Step};
+pub use mile::{Kind, Land, Mile, Prop, Side, Solid, Step};
 
 use glam::{Vec2, Vec3};
 use mile::Built;
@@ -166,14 +166,18 @@ impl Road {
                 .height(x - placed.origin.x, z - placed.origin.z)
     }
 
-    /// The solid things whose edge is within `reach` of a place: centre on the ground, and radius.
-    pub fn solids_near(&self, x: f32, z: f32, reach: f32, out: &mut Vec<(Vec3, f32)>) {
+    /// The solid things whose surface is within `reach` of a place, seen from above.
+    pub fn solids_near(&self, x: f32, z: f32, reach: f32, out: &mut Vec<Solid>) {
         out.clear();
         for index in self.index_of(z + reach)..=self.index_of(z - reach) {
             let placed = self.placed(index);
             let local = Vec2::new(x - placed.origin.x, z - placed.origin.z);
-            placed.built.solids_near(local, reach, |pos, radius| {
-                out.push((pos + placed.origin, radius));
+            placed.built.solids_near(local, reach, |solid| {
+                out.push(Solid {
+                    a: solid.a + placed.origin,
+                    b: solid.b + placed.origin,
+                    ..solid
+                });
             });
         }
     }
@@ -183,6 +187,11 @@ impl<'a> Placed<'a> {
     /// Everything standing in this mile, in its own coordinates: add `origin`.
     pub fn props(&self) -> &'a [Prop] {
         self.built.props()
+    }
+
+    /// The front of each guard rail, as a line on the ground, in its own coordinates.
+    pub fn rail_lines(&self) -> Vec<Vec<Vec3>> {
+        self.built.rail_lines()
     }
 
     /// The far end, in its own coordinates.

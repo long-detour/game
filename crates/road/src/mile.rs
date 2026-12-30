@@ -41,10 +41,11 @@ pub enum Kind {
     /// A yellow sign before a tight bend.
     BendLeft,
     BendRight,
+    /// An arrow plate on the outside of a tight bend, pointing the way it goes.
+    ChevronLeft,
+    ChevronRight,
     /// A white post with a reflector.
     Post,
-    /// Four metres of guard rail, along the road.
-    Rail,
     Bench,
 }
 
@@ -55,8 +56,12 @@ impl Kind {
             Kind::Pine | Kind::Broadleaf => Some(0.35),
             Kind::Rock => Some(0.8),
             Kind::MileSign | Kind::Bench => Some(0.6),
-            Kind::Rail => Some(2.0),
-            Kind::Bush | Kind::Post | Kind::BendLeft | Kind::BendRight => None,
+            Kind::Bush
+            | Kind::Post
+            | Kind::BendLeft
+            | Kind::BendRight
+            | Kind::ChevronLeft
+            | Kind::ChevronRight => None,
         }
     }
 }
@@ -71,6 +76,30 @@ pub struct Prop {
     pub scale: f32,
     /// 0 to 1, for telling one from the next.
     pub variety: f32,
+}
+
+/// What a car can't go through: everything within `radius` of the line from `a` to `b`, which are
+/// on the ground. A tree has both in one place; a guard rail is a row of these, end to end.
+#[derive(Clone, Copy, Debug)]
+pub struct Solid {
+    pub a: Vec3,
+    pub b: Vec3,
+    pub radius: f32,
+}
+
+impl Solid {
+    /// The nearest point of the line, seen from above.
+    pub fn nearest(&self, at: Vec2) -> Vec2 {
+        let (a, b) = (Vec2::new(self.a.x, self.a.z), Vec2::new(self.b.x, self.b.z));
+        let along = b - a;
+        let t = (at - a).dot(along) / along.length_squared().max(1e-6);
+        a + along * t.clamp(0.0, 1.0)
+    }
+
+    /// From a place to its surface, seen from above.
+    pub fn distance(&self, at: Vec2) -> f32 {
+        self.nearest(at).distance(at) - self.radius
+    }
 }
 
 /// What a mile's `land` and `trees` get to work with, for one place.
@@ -206,7 +235,7 @@ pub(crate) struct Built {
     by_z: Vec<u16>,
     end: Vec3,
     props: Vec<Prop>,
-    solids: std::collections::HashMap<(i32, i32), Vec<(Vec3, f32)>>,
+    solids: std::collections::HashMap<(i32, i32), Vec<Solid>>,
 }
 
 impl Built {
@@ -253,24 +282,25 @@ impl Built {
             solids: default(),
         };
         built.props = built.stand_things();
-        for prop in &built.props {
-            if let Some(radius) = prop.kind.radius() {
-                let radius = radius * prop.scale;
-                // A rail is long: three circles along it.
-                let along = Vec3::new(prop.yaw.sin(), 0.0, prop.yaw.cos());
-                // Behind a rail's face, so that the face is where the car stops.
-                let away = Vec3::new(along.z, 0.0, -along.x)
-                    * built.nearest(prop.pos.x, prop.pos.z).1.signum();
-                let parts: &[(f32, f32, f32)] = if prop.kind == Kind::Rail {
-                    &[(-1.33, 0.7, 0.7), (0.0, 0.7, 0.7), (1.33, 0.7, 0.7)]
-                } else {
-                    &[(0.0, 0.0, radius)]
-                };
-                for &(offset, behind, radius) in parts {
-                    let pos = prop.pos + along * offset + away * behind;
-                    let key = ((pos.x / CELL).floor() as i32, (pos.z / CELL).floor() as i32);
-                    built.solids.entry(key).or_default().push((pos, radius));
-                }
+        for line in built.rail_lines() {
+            for ends in line.windows(2) {
+                built.add_solid(Solid {
+                    a: ends[0],
+                    b: ends[1],
+                    radius: 0.12,
+                });
+            }
+        }
+        for i in 0..built.props.len() {
+            let Prop {
+                kind, pos, scale, ..
+            } = built.props[i];
+            if let Some(radius) = kind.radius() {
+                built.add_solid(Solid {
+                    a: pos,
+                    b: pos,
+                    radius: radius * scale,
+                });
             }
         }
         built
@@ -278,6 +308,23 @@ impl Built {
 
     pub fn end(&self) -> Vec3 {
         self.end
+    }
+
+    /// The front of each guard rail, as a line on the ground, a point a metre.
+    pub fn rail_lines(&self) -> Vec<Vec<Vec3>> {
+        let line = |&(from, to, side): &(f32, f32, Side)| {
+            (0..=(to - from) as i32)
+                .map(|i| {
+                    let s = from + i as f32;
+                    self.stand(Kind::Post, s, self.rail_at(s, side), 0.0).pos
+                })
+                .collect()
+        };
+        self.mile.rails.iter().map(line).collect()
+    }
+
+    fn rail_at(&self, s: f32, side: Side) -> f32 {
+        side.sign() * (self.bench(s, side.sign()) + 0.45)
     }
 
     pub fn props(&self) -> &[Prop] {
@@ -430,14 +477,22 @@ impl Built {
         }
     }
 
-    pub fn solids_near(&self, at: Vec2, reach: f32, mut each: impl FnMut(Vec3, f32)) {
+    fn add_solid(&mut self, solid: Solid) {
+        let middle = (solid.a + solid.b) / 2.0;
+        let cell = |v: f32| (v / CELL).floor() as i32;
+        let key = (cell(middle.x), cell(middle.z));
+        self.solids.entry(key).or_default().push(solid);
+    }
+
+    pub fn solids_near(&self, at: Vec2, reach: f32, mut each: impl FnMut(Solid)) {
+        // The thickest thing, with room to spare.
         let far = reach + 2.0;
         let cell = |v: f32| (v / CELL).floor() as i32;
         for cx in cell(at.x - far)..=cell(at.x + far) {
             for cz in cell(at.y - far)..=cell(at.y + far) {
-                for &(pos, radius) in self.solids.get(&(cx, cz)).into_iter().flatten() {
-                    if Vec2::new(pos.x, pos.z).distance(at) < reach + radius {
-                        each(pos, radius);
+                for &solid in self.solids.get(&(cx, cz)).into_iter().flatten() {
+                    if solid.distance(at) < reach {
+                        each(solid);
                     }
                 }
             }
@@ -464,15 +519,6 @@ impl Built {
         for &(kind, s, lateral) in &self.mile.placed {
             props.push(self.stand(kind, s, lateral, 0.0));
         }
-        for &(from, to, side) in &self.mile.rails {
-            let mut s = from + 2.0;
-            while s <= to - 2.0 {
-                let lateral = side.sign() * (self.bench(s, side.sign()) + 0.45);
-                props.push(self.stand(Kind::Rail, s, lateral, 0.0));
-                // Along the outside or inside of a bend, 4 m of rail isn't 4 m of road.
-                s += 4.0 / (1.0 - lateral * self.at(s).curvature);
-            }
-        }
         let railed = |s: f32, side: Side| {
             let rails = &self.mile.rails;
             rails
@@ -487,6 +533,23 @@ impl Built {
                     props.push(self.stand(Kind::Post, s, lateral, 0.0));
                 }
             }
+        }
+        // Tight bends get arrows on the outside, turned towards who's coming.
+        let mut s = 30.0;
+        while s < MILE - 30.0 {
+            let k = self.at(s).curvature;
+            if k.abs() < 1.0 / 95.0 {
+                s += 1.0;
+                continue;
+            }
+            let (kind, side) = if k > 0.0 {
+                (Kind::ChevronRight, Side::Left)
+            } else {
+                (Kind::ChevronLeft, Side::Right)
+            };
+            let lateral = side.sign() * (self.bench(s, side.sign()) + 1.5);
+            props.push(self.stand(kind, s, lateral, side.sign() * 0.25));
+            s += 15.0;
         }
         self.plant(&mut props);
         props
