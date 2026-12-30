@@ -33,25 +33,25 @@ fn vertex(packed: Vertex) -> VertexOutput {
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let V = normalize(view.world_position - in.world_position.xyz);
-    let n = normalize(in.world_normal);
+    let n = normalize(in.world_normal + vec3<f32>(0.0, 0.0001, 0.0));
     let size = vec2<f32>(leaf.y, leaf.z);
     let at = in.uv * size;
     let lod = 0.5 * log2(max(max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at))), 1e-6));
     let photo_ = textureSample(photo, photo_sampler, in.uv);
-    var base = in.color.rgb;
+    var base = max(in.color.rgb, vec3<f32>(0.0));
     var alpha = 1.0;
     let wood = in.uv.x < -0.5;
     if (!wood) {
         base *= photo_.rgb;
         // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
-        let a = photo_.a * (1.0 + max(lod, 0.0) * 0.22);
+        let a = photo_.a * (1.0 + max(lod, 0.0) * 0.12);
         alpha = clamp((a - 0.42) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
         if (alpha < 0.02) { discard; }
     } else {
         let q = in.world_position;
         base *= 0.65 + 0.7 * noise(vec2<f32>((q.x + q.z) * 23.0, q.y * 3.1));
     }
-    let open = in.color.a;
+    let open = clamp(in.color.a, 0.0, 1.0);
     let sun = in.uv_b.y * sunshine(in.world_position, n, in.position.xy, 1.0);
     let nl = dot(n, SUN);
     // A crown lets light round and through: wrap it, and add what shines through towards us.
