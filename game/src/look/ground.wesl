@@ -1,0 +1,192 @@
+// The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
+// colour: sun past the hills, sun past the woods, how wooded, height over the water / 10.
+import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
+import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, horizon, sky_light, sunshine, hazed, hash, noise};
+
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var bumps: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var bumps_sampler: sampler;
+
+const ASPHALT: i32 = 0;
+const WORN: i32 = 1;
+const GRASS: i32 = 2;
+const GRAVEL: i32 = 3;
+const ROCK: i32 = 4;
+const LITTER: i32 = 5;
+
+struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
+
+fn skin(layer: i32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, k: f32) -> Skin {
+    let c = textureSampleGrad(colours, colours_sampler, uv * k, layer, dx * k, dy * k);
+    let b = textureSampleGrad(bumps, bumps_sampler, uv * k, layer, dx * k, dy * k);
+    return Skin(c.rgb, c.a, b.xy * 2.0 - 1.0, b.z);
+}
+
+fn blend(a: Skin, b: Skin, t: f32) -> Skin {
+    return Skin(mix(a.c, b.c, t), mix(a.h, b.h, t), mix(a.n, b.n, t), mix(a.r, b.r, t));
+}
+
+/// `t` pushed towards 0 or 1 by which of the two stands higher, so gravel lies between grass.
+fn raised(t: f32, a: f32, b: f32) -> f32 {
+    return smoothstep(0.32, 0.68, t + (b - a) * 0.45 * (1.0 - abs(t * 2.0 - 1.0)));
+}
+
+@fragment
+fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    let lat = in.uv.x;
+    let s = in.uv.y;
+    let p = in.world_position.xz;
+    let to_eye = view.world_position - in.world_position.xyz;
+    let dist = length(to_eye);
+    let V = to_eye / dist;
+    let N = normalize(in.world_normal);
+    let side = abs(lat);
+
+    let road_uv = vec2<f32>(lat, s);
+    let rx = dpdx(road_uv);
+    let ry = dpdy(road_uv);
+    let px = dpdx(p);
+    let py = dpdy(p);
+
+    let broad = noise(p * 0.021);
+    let medium = noise(p * 0.11 + 7.0);
+    let small = noise(p * 0.63 + 3.0);
+
+    // How far the asphalt reaches: a crumbled edge.
+    let crumble = (noise(vec2<f32>(s * 1.7, sign(lat) * 9.0)) - 0.5) * 0.20 + (noise(vec2<f32>(s * 7.0, lat * 7.0)) - 0.5) * 0.07;
+    let paved = 1.0 - smoothstep(-0.035, 0.035, side - 3.72 - crumble);
+
+    var k: Skin;
+    var grassy = 0.0;
+    var F0 = 0.04;
+
+    if (paved < 1.0) {
+        let wooded = in.color.b;
+        let dry = skin(GRASS, p, px, py, 0.40);
+        var land = dry;
+        // A second, wider print of the same grass breaks up the repeats.
+        let wide = skin(GRASS, p.yx + 3.7, px.yx, py.yx, 0.13);
+        land = blend(land, wide, 0.45);
+        let green = clamp(smoothstep(0.42, 0.75, broad * 0.6 + medium * 0.4) * 0.55 + smoothstep(9.0, 5.5, side) * 0.25, 0.0, 1.0);
+        land.c = mix(land.c, land.c * vec3<f32>(0.60, 0.80, 0.52), green);
+        land.c *= 0.72 + 0.5 * medium + 0.18 * (small - 0.5);
+        grassy = 1.0;
+        let litter = skin(LITTER, p, px, py, 0.37);
+        let under = raised(clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0), land.h, litter.h);
+        land = blend(land, litter, under);
+        grassy *= 1.0 - under * 0.6;
+        let rock = skin(ROCK, p, px, py, 0.16);
+        let steep = smoothstep(0.80, 0.66, N.y + (small - 0.5) * 0.16);
+        land = blend(land, rock, steep);
+        grassy *= 1.0 - steep;
+        // Bare, damp earth down at the water.
+        let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
+        let gravel = skin(GRAVEL, road_uv, rx, ry, 0.5);
+        var stones = gravel;
+        if (lat > 90.0) { stones = skin(GRAVEL, p, px, py, 0.5); }
+        stones.c *= vec3<f32>(0.80, 0.76, 0.70);
+        land = blend(land, stones, shore);
+        land.c *= 1.0 - 0.45 * shore;
+        grassy *= 1.0 - shore;
+
+        // The shoulder, with grass growing in from outside.
+        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
+        let shoulder = raised(1.0 - smoothstep(4.5, 6.1, side + ragged), land.h, stones.h);
+        stones.c *= 0.85 + 0.3 * medium;
+        k = blend(land, stones, shoulder);
+        grassy *= 1.0 - shoulder;
+    }
+
+    if (paved > 0.0) {
+        let lane = abs(side - 1.85);
+        let track = exp(-pow((lane - 0.76) / 0.30, 2.0));
+        let new_ = skin(ASPHALT, road_uv, rx, ry, 0.52);
+        let old = skin(WORN, road_uv + vec2<f32>(0.4, 0.0), rx, ry, 0.36);
+        let age = noise(vec2<f32>(lat * 0.35 + 5.0, s * 0.045)) * 0.65 + noise(vec2<f32>(lat * 1.1, s * 0.21)) * 0.35;
+        var a = blend(new_, old, smoothstep(0.40, 0.62, age));
+        a.c *= (0.80 + 0.45 * noise(vec2<f32>(lat * 0.8, s * 0.09 + 40.0))) * mix(1.0, 0.84, track);
+        a.c *= 1.0 - 0.16 * exp(-pow(lane / 0.38, 2.0));
+        a.r = mix(a.r, a.r * 0.80, track);
+
+        // Mended squares, newer and darker.
+        let block = floor(s / 41.0);
+        let chance = hash(vec2<f32>(block, 3.0));
+        if (chance > 0.55) {
+            let from_ = (block + 0.15 + 0.4 * hash(vec2<f32>(block, 5.0))) * 41.0;
+            let long_ = 3.0 + 11.0 * hash(vec2<f32>(block, 7.0));
+            let mid = select(-1.85, 1.85, hash(vec2<f32>(block, 9.0)) > 0.5);
+            let wob = (small - 0.5) * 0.05;
+            let inside = min(min(s - from_, from_ + long_ - s), 1.45 - abs(lat - mid)) + wob;
+            let patch_ = smoothstep(0.0, 0.03, inside);
+            a.c = mix(a.c, new_.c * 0.62, patch_);
+            a.r = mix(a.r, 0.74, patch_);
+            // Its sealed edge.
+            let seal = smoothstep(0.06, 0.02, abs(inside));
+            a.c = mix(a.c, vec3<f32>(0.022), seal * 0.85);
+            a.r = mix(a.r, 0.42, seal);
+        }
+        // Cracks across, some filled with tar.
+        let cell = floor(s / 6.3);
+        let where_ = (cell + 0.3 + 0.4 * hash(vec2<f32>(cell, 11.0))) * 6.3
+            + (noise(vec2<f32>(lat * 0.9, cell * 3.0)) - 0.5) * 1.1 + (noise(vec2<f32>(lat * 4.3, cell * 5.0)) - 0.5) * 0.22;
+        let gap = abs(s - where_);
+        let some = hash(vec2<f32>(cell, 13.0));
+        let reach = step(0.42, some) * smoothstep(0.0, 0.3, noise(vec2<f32>(lat * 0.5 + cell, 2.0)) - 0.22);
+        let tarred = step(0.72, some);
+        let wide_ = mix(0.010, 0.042, tarred) + fwidth(s) * 0.4;
+        let crack = smoothstep(wide_, wide_ * 0.55, gap) * reach * clamp(0.05 / max(fwidth(s), 0.02), 0.0, 1.0);
+        a.c = mix(a.c, vec3<f32>(0.020), crack * 0.85);
+        a.r = mix(a.r, mix(0.95, 0.36, tarred), crack);
+
+        // Paint: a broken yellow line, white edges, worn where the stones stand up.
+        let soft = fwidth(lat) * 0.7 + 0.006;
+        let dash = smoothstep(-0.03, 0.03, 1.5 - abs(fract(s / 8.0) * 8.0 - 4.0));
+        let middle = (1.0 - smoothstep(0.055 - soft, 0.055 + soft, abs(lat))) * dash;
+        let edges = 1.0 - smoothstep(0.055 - soft, 0.055 + soft, abs(side - 3.38));
+        let worn = smoothstep(0.30, 0.52, noise(vec2<f32>(lat * 9.0, s * 2.3)) * 0.45 + noise(vec2<f32>(lat * 31.0, s * 27.0)) * 0.30 + a.h * 0.35);
+        let paint = max(middle, edges) * mix(0.92, worn, 0.75);
+        a.c = mix(a.c, mix(vec3<f32>(0.62, 0.60, 0.56), vec3<f32>(0.62, 0.40, 0.09), middle), paint);
+        a.r = mix(a.r, 0.62, paint);
+        // Grit blown in from the shoulder.
+        let grit = smoothstep(3.0, 3.7, side) * smoothstep(0.45, 0.8, noise(vec2<f32>(lat * 2.0, s * 0.7))) * 0.5;
+        a.c = mix(a.c, vec3<f32>(0.24, 0.20, 0.15), grit);
+
+        if (paved < 1.0) { k = blend(k, a, paved); } else { k = a; }
+        grassy *= 1.0 - paved;
+    }
+
+    // Bumps fade before they'd shimmer.
+    let bumpy = 1.0 / (1.0 + dist * 0.035);
+    let n = normalize(N + (vec3<f32>(k.n.x, 0.0, -k.n.y)) * mix(0.85, 0.6, paved) * bumpy);
+    let nl = max(dot(n, SUN), 0.0);
+    let nv = max(dot(n, V), 0.02);
+
+    let sun = in.color.r * sunshine(in.world_position, N, in.position.xy, in.color.g);
+    let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy);
+    let shade = 1.0 - 0.45 * in.color.b * (1.0 - paved);
+
+    // Grass stands up: low sun lights its blades from the side, and shines through them.
+    let through = pow(max(dot(-V, SUN), 0.0), 3.0);
+    let blades = mix(nl, 0.40 + 0.85 * through, 0.62);
+    let lit = mix(nl, blades, grassy);
+    var c = k.c * (SUN_LIGHT * sun * lit / PI + sky_light(n) * hollow * shade);
+
+    // Shine: strongest looking along the road into the sun.
+    let H = normalize(V + SUN);
+    let nh = max(dot(n, H), 0.0);
+    let alpha = max(k.r * k.r, 0.03);
+    let a2 = alpha * alpha;
+    let q = nh * nh * (a2 - 1.0) + 1.0;
+    let D = a2 / (PI * q * q);
+    let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 0.02);
+    let F = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
+    let hard = 1.0 - grassy * 0.85;
+    c += SUN_LIGHT * sun * nl * min(D * vis * F, 6.0) * hard;
+    let R = reflect(-V, n);
+    let gloss = (1.0 - k.r) * (1.0 - k.r);
+    let Fe = F0 + (max(1.0 - k.r, F0) - F0) * pow(1.0 - nv, 5.0);
+    c += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.02), R.z))) * Fe * hard * (0.35 + 0.65 * sun) * (0.6 + gloss);
+
+    return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), 1.0);
+}
