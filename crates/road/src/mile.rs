@@ -574,7 +574,10 @@ impl Built {
                 let (height, s, lateral) = self.section(x, z);
                 let clear = lateral.abs() - self.bench(s, lateral.signum());
                 let wet = self.mile.water.is_some_and(|w| height < w + 0.5);
-                if clear < 2.6 || wet {
+                // On the outside of a bend, more room for whoever comes off it.
+                let bend = -self.at(s).curvature * lateral.signum();
+                let verge = 3.2 + 6.0 * smoothstep(1.0 / 600.0, 1.0 / 200.0, bend);
+                if clear < verge || wet {
                     continue;
                 }
                 let place = Vec2::new(x, z);
@@ -586,7 +589,7 @@ impl Built {
                 let kind = if dice > density {
                     // Open ground: something low, now and then.
                     if pick < 0.75 { Kind::Bush } else { Kind::Rock }
-                } else if clear < 4.5 {
+                } else if clear < verge + 2.2 {
                     Kind::Bush
                 } else if pick < 0.72 {
                     Kind::Pine
