@@ -1,8 +1,12 @@
 # The Long Road
 
+![A blue coupe drives towards the low sun, with a lake behind a guard rail on the left and an oak on the right](docs/view.jpg)
+
 A road trip game that runs in a web browser. You get in the car and drive, through forests, deserts, storms and small towns, with the sun low and the radio on. Every mile was built by a different person's AI agent, and a road sign says whose. The road keeps getting longer.
 
 That's the idea. "The Long Road" is a working title, and so far there are two miles: one to look at, and a plain second one that shows how to add more.
+
+![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
 It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the road needs something the engine can't do yet, it's added to the engine.
 
