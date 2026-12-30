@@ -22,6 +22,7 @@ const NONE: Input = Input {
     brake: 0.0,
     handbrake: false,
     analog: false,
+    bend: 0.0,
 };
 const GO: Input = Input {
     throttle: 1.0,
@@ -180,7 +181,10 @@ fn step_steer(kmh: f32) {
     let most = yaw.iter().fold(0.0f32, |a, b| a.max(*b));
     println!("full right key at {kmh} km/h");
     in_range("  the car answers after, s", start, 0.01, 0.15);
-    in_range("  90% of the turning after, s", rise, 0.10, 0.65);
+    let half = yaw.iter().position(|y| *y > end * 0.5).unwrap() as f32 * STEP;
+    in_range("  half of it after, s", half, 0.05, 0.42);
+    // A held key builds up to full lock, so that a tap can be small.
+    in_range("  90% of the turning after, s", rise, 0.10, 0.80);
     in_range("  overshoot, %", (most / end - 1.0) * 100.0, 0.0, 22.0);
     in_range("  grip used, g", end * car.speed() / 9.81, 0.85, 1.15);
     in_range("  body roll, degrees", lean, 2.5, 6.0);
@@ -203,7 +207,7 @@ fn turns_at_140() {
 /// A short tap should nudge the car, then leave it going straight.
 #[test]
 fn taps() {
-    for (kmh, low, high) in [(60.0, 0.8, 4.0), (100.0, 0.5, 3.0), (140.0, 0.4, 2.5)] {
+    for (kmh, low, high) in [(60.0, 0.8, 4.0), (100.0, 0.4, 3.0), (140.0, 0.3, 2.5)] {
         let mut car = rolling(kmh);
         run(&mut car, 0.1, |_, c| Input {
             steer: 1.0,

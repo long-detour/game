@@ -7,6 +7,7 @@ mod drive;
 mod ground;
 mod hud;
 mod lettering;
+mod marks;
 mod roadside;
 mod shot;
 mod sky;
@@ -59,6 +60,7 @@ fn main() {
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
+        marks::MarksPlugin,
         sky::SkyPlugin,
         ground::GroundPlugin,
         roadside::RoadsidePlugin,
