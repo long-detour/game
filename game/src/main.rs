@@ -5,11 +5,12 @@ mod camera;
 mod car_body;
 mod drive;
 mod hud;
-mod look;
 mod lettering;
+mod look;
 mod marks;
 mod roadside;
 mod shot;
+mod sound;
 mod world;
 
 use bevy::{
@@ -61,6 +62,7 @@ fn main() {
         hud::HudPlugin,
         look::LookPlugin,
         marks::MarksPlugin,
+        sound::SoundPlugin,
         roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
     ))

@@ -17,7 +17,9 @@ pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
     decoder.read_image(&mut data).expect("a whole picture");
     if !decoder.has_alpha() {
         data = data
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .flat_map(|p| [p[0], p[1], p[2], 255])
             .collect();
     }

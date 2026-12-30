@@ -2,7 +2,7 @@
 
 A road trip game that runs in a web browser. You get in the car and drive, through forests, deserts, storms and small towns, with the sun low and the radio on. Every mile was built by a different person's AI agent, and a road sign says whose. The road keeps getting longer.
 
-That's the idea. "The Long Road" is a working title, and so far there's no road at all.
+That's the idea. "The Long Road" is a working title, and so far there are two miles: one to look at, and a plain second one that shows how to add more.
 
 It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the road needs something the engine can't do yet, it's added to the engine.
 
@@ -20,6 +20,39 @@ It's done when:
 - **It runs well in a browser** with WebGL 2: 60 frames a second at 1920x1080 on an ordinary laptop, and you're driving within about ten seconds of opening the page.
 - **A robot can drive it.** A check, with no screen, drives the whole mile and fails if there's a gap, something in the way, or a place where the car gets stuck.
 - **Somebody else could add Mile 2** without touching Mile 1 or the car. The README says how, in a few plain lines. Show that it works with a short, plain second mile.
+
+## Drive it
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Go, brake and reverse | W, S or up, down | right and left trigger |
+| Steer | A, D or left, right | left stick |
+| Handbrake | Space | bottom button |
+| View: behind, or on the bonnet | C | top button |
+| Back on the road | R | |
+| Sound off and on | M | |
+
+To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
+
+```sh
+cargo run -p long-road                       # in a window
+rustup target add wasm32-unknown-unknown
+web/build.sh                                 # for the browser, into dist/
+python3 -m http.server -d dist               # then open http://localhost:8000
+```
+
+A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -p long-road -- --screenshot out.png --at 785`. `--help` lists the rest.
+
+## How the car feels
+
+Every number that decides it is in `crates/car/src/tune.rs`. Change one, then:
+
+```sh
+cargo test -p car -- --nocapture --test-threads=1        # seconds, no screen
+cargo test -p long-road camera -- --nocapture            # how steady the picture is
+```
+
+The first prints what a driver would notice: acceleration, braking, how fast it answers a key, how far it leans and slides, what a rail or a tree does to it. It also lets nine simulated people, from quick to sleepy, drive Mile 1 with on/off keys, and says who crashed, how often they had to press, and how much they were thrown about.
 
 ## Add a mile
 
@@ -49,3 +82,9 @@ The mile's sign, roadside posts, and arrows on tight bends come by themselves. `
 ## Licence and sources
 
 Code: MIT. Textures, models and sounds may come from elsewhere if they're public domain (CC0), such as those of [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com). List each one here with where it came from. No real car makes, badges or brands.
+
+From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
+
+- Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
+- Road and land: [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Withered Grass](https://polyhaven.com/a/withered_grass), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Leafy Grass](https://polyhaven.com/a/leafy_grass).
+- Plants: [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) and [02](https://polyhaven.com/a/grass_medium_02).

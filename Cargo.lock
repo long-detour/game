@@ -3458,6 +3458,8 @@ dependencies = [
  "image-webp",
  "road",
  "robot",
+ "sound",
+ "wasm-bindgen",
 ]
 
 [[package]]

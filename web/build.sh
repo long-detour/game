@@ -27,18 +27,18 @@ if [ ! -x "$wasm_opt" ]; then
   curl -fsSL --retry 5 "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-$binaryen_host.tar.gz" | tar xz -C "$tools"
 fi
 
-cargo build -p long-road --profile web --target wasm32-unknown-unknown
-name=long-road
+cargo build --profile web --target wasm32-unknown-unknown -p long-road -p sound
+out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web
 rm -rf dist
 mkdir dist
 "$bindgen" --target web --no-typescript --out-dir dist --out-name game \
-  "target/wasm32-unknown-unknown/web/$name.wasm"
+  "$out/long-road.wasm"
 # Only what Rust emits by default: --all-features also turns on what browsers don't have yet.
-"$wasm_opt" -Oz --enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int \
+"$wasm_opt" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int \
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \
   --enable-call-indirect-overlong -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
-cp web/index.html dist/
+cp web/index.html web/sound.js web/sound-worklet.js "$out/sound.wasm" dist/
 size=$(wc -c < dist/game_bg.wasm)
 sed -i.bak "s/__WASM_BYTES__/$size/" dist/index.html && rm dist/index.html.bak
 echo "dist/: $((size / 1024 / 1024)) MB of wasm, $(gzip -c dist/game_bg.wasm | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB gzipped"

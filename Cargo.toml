@@ -11,6 +11,7 @@ license = "MIT"
 glam = "0.33"
 road = { path = "crates/road" }
 car = { path = "crates/car" }
+sound = { path = "crates/sound" }
 robot = { path = "crates/robot" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
@@ -37,9 +38,6 @@ lto = "thin"
 codegen-units = 1
 strip = true
 panic = "abort"
-
-[workspace.lints.cargo]
-missing_lints_inheritance = "allow"
 
 [workspace.lints.clippy]
 too_many_arguments = "allow"

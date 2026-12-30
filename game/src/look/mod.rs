@@ -15,15 +15,6 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "light.wesl");
-        let no = std::env::var("NO").unwrap_or_default();
-        if !no.contains("sky") {
-            app.add_plugins(sky::SkyPlugin);
-        }
-        if !no.contains("ground") {
-            app.add_plugins(ground::GroundPlugin);
-        }
-        if !no.contains("plants") {
-            app.add_plugins(plants::PlantsPlugin);
-        }
+        app.add_plugins((sky::SkyPlugin, ground::GroundPlugin, plants::PlantsPlugin));
     }
 }

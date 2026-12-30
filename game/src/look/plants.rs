@@ -191,10 +191,7 @@ fn plant_mesh(bin: &[u8]) -> (Mesh, f32) {
             indices.push(first + u16::from_le_bytes(r.take()) as u32);
         }
     }
-    (
-        mesh(positions, normals, uvs, sways, colours, indices),
-        half,
-    )
+    (mesh(positions, normals, uvs, sways, colours, indices), half)
 }
 
 fn mesh(
@@ -524,7 +521,12 @@ fn mow(
                 let (mut a, mut b, mut c, mut d, mut e, mut f) =
                     (vec![], vec![], vec![], vec![], vec![], vec![]);
                 for i in 0..950u32 {
-                    let r = |k| unit((stretch * 2 + (side > 0.0) as i32) as u32 ^ 0x5bd1, i * 8 + k);
+                    let r = |k| {
+                        unit(
+                            (stretch * 2 + (side > 0.0) as i32) as u32 ^ 0x5bd1,
+                            i * 8 + k,
+                        )
+                    };
                     // Thickest just past the gravel.
                     let out = r(0).powf(1.7);
                     let lateral = side * (4.9 + out * 21.0);
@@ -542,7 +544,7 @@ fn mow(
                     }
                     let p = p.with_y(ground.height - 0.04);
                     let size = (0.55 + 0.75 * r(3)) * (0.75 + 0.5 * out.sqrt());
-                    let yaw = r(4) * 3.1416;
+                    let yaw = r(4) * std::f32::consts::PI;
                     let (sin, cos) = yaw.sin_cos();
                     let across = Vec3::new(cos, 0.0, sin) * 0.62 * size;
                     let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;

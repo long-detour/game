@@ -97,8 +97,10 @@ pub fn load(
     mut waters: ResMut<Assets<WaterMaterial>>,
     sky: Res<SkyPhoto>,
 ) {
-    let colours = ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
-    let bumps = ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
+    let colours =
+        ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
+    let bumps =
+        ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     commands.insert_resource(Skins {
         ground: grounds.add(GroundMaterial {
             colours: images.add(photo::layers(&colours, true)),
@@ -219,10 +221,7 @@ impl Lie {
             };
             let p = prop.pos + mile.origin;
             let (tall, wide) = (tall * prop.scale, wide * prop.scale);
-            let (from, to) = (
-                (p.xz() - wide * 0.8) / CROWN,
-                (p.xz() + wide * 0.8) / CROWN,
-            );
+            let (from, to) = ((p.xz() - wide * 0.8) / CROWN, (p.xz() + wide * 0.8) / CROWN);
             for i in from.x.floor() as i32..=to.x.floor() as i32 {
                 for j in from.y.floor() as i32..=to.y.floor() as i32 {
                     let (low, high) = (p.y + tall * bare, p.y + tall * 0.95);

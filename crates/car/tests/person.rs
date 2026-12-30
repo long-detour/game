@@ -35,7 +35,6 @@ impl Ground for Real {
 use glam::Vec3Swizzles;
 
 const LANE: f32 = 1.8;
-const REACTION: f32 = 0.2;
 
 struct Trip {
     time: f32,
@@ -51,12 +50,12 @@ struct Trip {
 }
 
 /// `pace`: the sideways pull, in g, this person is happy with in bends.
-fn trip(pace: f32, limit: f32) -> Trip {
+fn trip(pace: f32, limit: f32, reaction: f32) -> Trip {
     let road = Real(Road::default());
     let f = road.0.at(5.0);
     let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
     let mut seen: VecDeque<Input> =
-        VecDeque::from(vec![Input::default(); (REACTION / STEP) as usize]);
+        VecDeque::from(vec![Input::default(); (reaction / STEP) as usize]);
     let mut trip = Trip {
         time: 0.0,
         worst: 0.0,
@@ -78,7 +77,7 @@ fn trip(pace: f32, limit: f32) -> Trip {
         }
         let v = car.speed();
         // Where the car will be in a moment, against where the lane is.
-        let ahead = 0.45 + REACTION;
+        let ahead = 0.45 + reaction;
         let turn = car.yaw_rate() * ahead * 0.5;
         let dir = glam::Quat::from_rotation_y(-turn) * car.vel;
         let will = car.pos + dir * ahead;
@@ -132,6 +131,15 @@ fn trip(pace: f32, limit: f32) -> Trip {
         if car.wheels.iter().all(|w| w.load == 0.0) {
             trip.airborne += STEP
         }
+        if std::env::var("WHERE").is_ok() && off > 4.5 && trip.time > 3.0 {
+            println!(
+                "LEFT reaction {reaction:.2} at s={s:.0}, {:.0} km/h, bend radius {:.0}, slip {:.0}",
+                v * 3.6,
+                1.0 / road.0.at(s).curvature,
+                car.sideslip().to_degrees()
+            );
+            return trip;
+        }
         if trace && i % 60 == 0 {
             println!(
                 "{:6.1} s={s:6.0} {:5.0} km/h lat {lateral:5.2} key {:2.0} steer {:5.2} slip {:5.1} gear {} rpm {:4.0} g {:5.2}",
@@ -151,7 +159,7 @@ fn trip(pace: f32, limit: f32) -> Trip {
 }
 
 fn drives(name: &str, pace: f32, limit: f32, worst: f32) {
-    let t = trip(pace, limit / 3.6);
+    let t = trip(pace, limit / 3.6, 0.2);
     println!(
         "{name}: mile 1 in {:.0} s, fastest {:.0} km/h",
         t.time, t.fastest
@@ -185,4 +193,68 @@ fn brisk() {
 #[test]
 fn hard() {
     drives("hard", 0.70, 160.0, 3.0)
+}
+
+/// Different people: from quick to sleepy, at each pace.
+#[test]
+fn many_people() {
+    for (name, pace, limit, may_crash) in [
+        ("easy", 0.35, 80.0, 0),
+        ("brisk", 0.55, 110.0, 0),
+        ("hard", 0.70, 160.0, 3),
+    ] {
+        let trips: Vec<Trip> = (0..9)
+            .map(|i| trip(pace, limit / 3.6, 0.14 + 0.02 * i as f32))
+            .collect();
+        let crashed = trips
+            .iter()
+            .filter(|t| t.thump > 0.5 || t.time > 200.0)
+            .count();
+        let mean = |f: fn(&Trip) -> f32| trips.iter().map(f).sum::<f32>() / trips.len() as f32;
+        println!(
+            "PEOPLE {name}: {crashed} of 9 crashed, {:.1} s off the asphalt, {:.2} m from the lane at worst, {:.3} g needless, slide {:.1} degrees",
+            mean(|t| t.off),
+            mean(|t| t.worst),
+            mean(|t| t.fidget),
+            mean(|t| t.slide)
+        );
+        assert!(crashed <= may_crash, "{crashed} crashed");
+    }
+}
+
+/// The same road with a stick and triggers, held as a thumb would.
+#[test]
+fn gamepad() {
+    let road = Real(Road::default());
+    let f = road.0.at(5.0);
+    let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
+    let (mut worst, mut time, mut fidget, mut stick) = (0.0f32, 0.0, 0.0, 0.0f32);
+    let mut wanted = VecDeque::from(vec![Input::default(); (0.2 / STEP) as usize]);
+    while car.pos.distance(f.pos) < 9e9 && time < 200.0 {
+        let (s, lateral) = road.0.nearest(car.pos.x, car.pos.z);
+        if s > 1609.0 {
+            break;
+        }
+        let v = car.speed();
+        let mut safe = 30.0f32;
+        for k in 0..30 {
+            let bend = road.0.at(s + k as f32 * 5.0).curvature.abs().max(1e-4);
+            safe = safe.min(((5.4 / bend) + 50.0 * k as f32).sqrt());
+        }
+        let ahead = road.0.at(s + 6.0 + v * 0.7);
+        wanted.push_back(car::follow(&car, ahead.pos + ahead.right * LANE, safe));
+        let mut input = wanted.pop_front().unwrap();
+        // A thumb takes a moment to get there.
+        stick += (input.steer - stick) * (STEP / 0.08);
+        input.steer = stick;
+        car.step(&input, &road);
+        time += STEP;
+        worst = worst.max((lateral - LANE).abs());
+        fidget += (car.felt.x - v * v * road.0.at(s).curvature).powi(2) * STEP;
+    }
+    println!(
+        "GAMEPAD: mile 1 in {time:.0} s, {worst:.2} m from the lane at worst, needless pull {:.3} g",
+        (fidget / time).sqrt() / 9.81
+    );
+    assert!(time < 90.0 && worst < 1.9);
 }
