@@ -1,6 +1,9 @@
 //! What isn't the car: rain on its roof, thunder, another car going by, and horns.
 
-use crate::dsp::{Glide, LowPass, Noise, Svf};
+use crate::{
+    dsp::{Glide, LowPass, Noise, Svf},
+    fire::Fire,
+};
 use std::f32::consts::TAU;
 
 /// What goes on around the car. The game sends this once a frame, like `Drive`.
@@ -29,6 +32,8 @@ pub struct Around {
     pub soft: f32,
     /// Metres from your car, on foot. Its radio fades.
     pub away: f32,
+    /// How near a campfire is: 1 beside it, 0 out of earshot.
+    pub fire: f32,
 }
 
 impl Default for Around {
@@ -48,6 +53,7 @@ impl Default for Around {
             step: 0.0,
             soft: 0.0,
             away: 0.0,
+            fire: 0.0,
         }
     }
 }
@@ -63,6 +69,7 @@ pub struct Surroundings {
     other: Other,
     horn: Horn,
     wings: Wings,
+    fire: Fire,
 }
 
 impl Surroundings {
@@ -74,6 +81,7 @@ impl Surroundings {
             other: Other::new(rate),
             horn: Horn::new(rate, 1.0),
             wings: Wings::new(rate),
+            fire: Fire::new(rate),
         }
     }
 
@@ -103,7 +111,9 @@ impl Surroundings {
             out[1] += r;
         }
         let [l, r] = self.other.next(now);
-        let middle = self.horn.next(now.horn, 1.0) * 0.16 + self.wings.next(now.wings);
+        let middle = self.horn.next(now.horn, 1.0) * 0.16
+            + self.wings.next(now.wings)
+            + self.fire.next(now.fire);
         [out[0] + l + middle, out[1] + r + middle]
     }
 }

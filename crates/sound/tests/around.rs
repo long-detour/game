@@ -211,3 +211,30 @@ fn steps_are_heard_one_by_one() {
         assert!(db(after, 0) < db(step, 0) - 30.0);
     }
 }
+
+#[test]
+fn a_fire_crackles_and_only_beside_it() {
+    let fire = |near: f32| {
+        hear(3.0, |_, synth| {
+            synth.around(Around {
+                fire: near,
+                ..Around::default()
+            });
+        })
+    };
+    let beside = fire(1.0);
+    let steady = part(&beside, 1.0, 3.0);
+    // Cracks stand out of the roar: the loudest hundredth of a second far above the middle one.
+    let mut loud: Vec<f32> = steady.chunks(480).map(|c| db(c, 0)).collect();
+    loud.sort_by(f32::total_cmp);
+    let (middle, most) = (loud[loud.len() / 2], loud[loud.len() - 1]);
+    println!(
+        "fire {} dB, car {} dB, cracks {} over the middle",
+        db(steady, 0),
+        cruise(),
+        most - middle
+    );
+    assert!((-24.0..-6.0).contains(&(db(steady, 0) - cruise())));
+    assert!(most - middle > 6.0);
+    assert!(db(&fire(0.0), 0) < -100.0);
+}
