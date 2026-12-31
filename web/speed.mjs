@@ -1,10 +1,11 @@
 // Counts what a frame of the game asks of the graphics card, in a few places along the road, and
 // compares it with main and with the limits in speed.json. The same build gives the same numbers
-// every time, on any computer: see count.js. How dear each pixel is it can't see; that takes a real
-// graphics card.
+// every time, to about one percent, on any computer: see count.js. How dear each pixel is it can't
+// see; that takes a real graphics card.
 // node web/speed.mjs [dist] [main's dist]     needs Node 22+ and chromium (or CHROMIUM=path)
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { appendFile, readFile, readdir } from 'node:fs/promises';
+import { appendFile, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
@@ -14,6 +15,7 @@ import { MILE, address as asks, scenes } from './scenes.js';
 const [dist = 'dist', mainDist = 'target/main-dist'] = process.argv.slice(2);
 const FRAMES = 60;
 const EVERY = 20;
+const KEPT = 'counts.json';
 /** The first frame that counts. A crash comes after some 200. */
 const first = ({ crash }) => (crash ? 170 : 60);
 
@@ -25,6 +27,7 @@ const mean = (log, key) => {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
 };
 
+const readJson = async file => JSON.parse(await readFile(file, 'utf8'));
 const counter = await readFile(new URL('count.js', import.meta.url), 'utf8');
 
 async function look(address, place) {
@@ -63,15 +66,38 @@ async function count(address, place) {
   }
 }
 
-/** Everything about one build: a place's name and its counts, and the size of the download. */
+// Two at a time: more, and they wait for each other's processors.
+let free = 2;
+const waiting = [];
+async function inTurn(job) {
+  if (free > 0) free -= 1;
+  else await new Promise(done => waiting.push(done));
+  try {
+    return await job();
+  } finally {
+    if (waiting.length) waiting.shift()();
+    else free += 1;
+  }
+}
+
+/** Says what was counted, and how: a count is only as good as before if none of that has changed. */
+const print = place => createHash('sha256').update([counter, asks(place), first(place), FRAMES, EVERY].join()).digest('hex');
+
+/**
+ * Everything about one build: a place's name and its counts, and the size of the download. The
+ * counts stay in its folder, so main's are there already when a pull request compares with them.
+ */
 async function measure(folder, places) {
-  const { address, stop } = await serve(folder);
-  const counts = new Map();
-  for (const place of places) counts.set(place.name, await count(address, place));
-  stop();
   const wasm = await readFile(join(folder, 'game_bg.wasm'));
-  counts.set('download', { download: gzipSync(wasm).length / 2 ** 20 });
-  return counts;
+  const build = createHash('sha256').update(wasm).digest('hex');
+  const kept = await readJson(join(folder, KEPT)).catch(() => ({}));
+  const known = kept.build === build ? kept.counts : {};
+  const { address, stop } = await serve(folder);
+  const counts = await Promise.all(places.map(async place =>
+    [place.name, known[print(place)] ??= await inTurn(() => count(address, place))]));
+  stop();
+  await writeFile(join(folder, KEPT), JSON.stringify({ build, counts: known }));
+  return new Map([...counts, ['download', { download: gzipSync(wasm).length / 2 ** 20 }]]);
 }
 
 /** How many miles the road of a build has: build.sh writes it into scenes.js. */
@@ -79,8 +105,6 @@ async function milesOf(folder) {
   const text = await readFile(join(folder, 'scenes.js'), 'utf8').catch(() => '');
   return Number(/MILES = (\d+);/.exec(text)?.[1]);
 }
-
-const readLimits = async file => JSON.parse(await readFile(file, 'utf8'));
 
 function table(mine, main, limits) {
   const lines = ['| place | what | main | here | limit |', '|---|---|---:|---:|---:|'];
@@ -97,7 +121,7 @@ function table(mine, main, limits) {
 // The places of `?bench`; one crash is enough here, as they differ little in what is drawn. Each
 // takes about half a minute, most of it for the shaders.
 const places = scenes(miles).filter(({ crash }) => !crash || crash === 'car');
-const limits = await readLimits(new URL('speed.json', import.meta.url));
+const limits = await readJson(new URL('speed.json', import.meta.url));
 const hasMain = existsSync(join(mainDist, 'game_bg.wasm'));
 if (!hasMain) console.log(`No build of main in ${mainDist}, so only the limits in web/speed.json hold.`);
 // On a longer road dusk and night come later, so only the first mile still looks the same. The rest
@@ -106,7 +130,7 @@ const same = hasMain && await milesOf(mainDist) === miles;
 const common = same ? places : places.filter(({ at }) => at < MILE);
 if (hasMain && !same) console.log('The road of main has another length: only the first mile is compared with it.');
 const [mine, main] = await Promise.all([measure(dist, places), hasMain && measure(mainDist, common)]);
-const mainLimits = existsSync(join(mainDist, 'speed.json')) && await readLimits(join(mainDist, 'speed.json'));
+const mainLimits = existsSync(join(mainDist, 'speed.json')) && await readJson(join(mainDist, 'speed.json'));
 
 const report = table(mine, main || undefined, limits);
 console.log(report);
