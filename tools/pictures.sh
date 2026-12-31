@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 PLACES=(
     "1-lake: --at 100 --weather 0,0,0,0 --others 12"
     "1-woods: --at 785 --weather 0,0,0,0"
-    "1-bonnet: --at 300 --weather 0,0,0,0 --bonnet yes --hud yes"
+    "1-bonnet: --at 300 --weather 0,0,0,0 --view bonnet --hud yes"
     "2-dusk: --at 2000 --weather 0.45,0,0,0 --others 14"
     "3-storm: --at 3860 --weather 0.5,1,1,0.3 --others 12"
     "3-night: --at 4850 --weather 1,0,0.2,0"

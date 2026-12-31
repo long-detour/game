@@ -48,7 +48,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Go, brake and reverse | W, S or up, down | right and left trigger |
 | Steer | A, D or left, right | left stick |
 | Handbrake | Space | bottom button |
-| View: behind, or on the bonnet | C | top button |
+| View: behind, on the bonnet, or from the driver's seat | C | top button |
 | Back on the road | R | |
 | Night now, or when the road says | N | |
 | Radio: next station, off | E, Q | D-pad right, left |

@@ -18,6 +18,8 @@ pub const PAINTS: [(f32, f32, f32); 7] = [
 pub const CREAM: Color = Color::srgb(0.80, 0.76, 0.66);
 
 pub const LENS_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.85, 0.6);
+/// The lamps of the dials.
+pub const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.72, 0.40);
 pub const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.035, 0.012);
 /// How bright, driving and braking. They are never quite dark: it's evening.
 pub const GLASS: [f32; 2] = [0.05, 1.6];
@@ -75,6 +77,8 @@ impl Paints {
                     perceptual_roughness: 0.06,
                     reflectance: 0.6,
                     alpha_mode: AlphaMode::Blend,
+                    // From inside it's clear: see glass.wesl.
+                    cull_mode: None,
                     ..default()
                 },
             )),

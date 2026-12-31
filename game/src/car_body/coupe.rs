@@ -19,7 +19,7 @@ const WINDOWS: [([f32; 2], [f32; 2]); 6] = [
     ([5.96, 6.88], [0.10, 0.93]),
 ];
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Shapes {
     pub paint: Shape,
     pub chrome: Shape,
@@ -30,6 +30,9 @@ pub struct Shapes {
     pub lens: Shape,
     /// The second colour of a camper.
     pub cream: Shape,
+    pub driver: Shape,
+    /// The steering wheel, of those that nobody looks out of.
+    pub wheel: Shape,
     /// Front and rear, each around its own middle, [`BUMPERS`].
     pub bumpers: [Shape; 2],
 }
@@ -145,28 +148,42 @@ fn underside(matte: &mut Shape) {
     });
 }
 
-fn cabin_walls(s: &mut Shapes) {
-    let middle = Vec3::new(0.0, 0.9, 0.38);
-    let patch = |shape: &mut Shape, p: [f32; 2], t: [f32; 2], push: f32| {
-        let steps = (((p[1] - p[0]) * 14.0) as usize).max(2);
-        shape.grid(9, steps + 1, middle, |r, c| {
-            let p = p[0] + (p[1] - p[0]) * c as f32 / steps as f32;
-            let t = t[0] + (t[1] - t[0]) * r as f32 / 8.0;
-            let at = cabin(p, t);
-            at + (at - Vec3::new(0.0, at.y, 0.38)).normalize() * push
-        });
-    };
+/// Everything between the windows, and the roof, `push` metres further out.
+pub fn surround(shape: &mut Shape, push: f32) {
     let mut from = WINDOWS[5].0[1] - 8.0;
     for (p, t) in WINDOWS {
-        // The pillar before it, the strips under and over it, the glass, and a chrome edge.
-        patch(&mut s.paint, [from, p[0]], [0.0, 1.0], 0.0);
-        patch(&mut s.paint, p, [0.0, t[0]], 0.0);
-        patch(&mut s.paint, p, [t[1], 1.0], 0.0);
+        // The pillar before it, and the strips under and over it.
+        patch(shape, [from, p[0]], [0.0, 1.0], push);
+        patch(shape, p, [0.0, t[0]], push);
+        patch(shape, p, [t[1], 1.0], push);
+        from = p[1];
+    }
+    shape.grid(13, 97, CABIN, |r, c| {
+        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0) + Vec3::Y * push
+    });
+}
+
+/// The cabin's walls face away from here.
+const CABIN: Vec3 = Vec3::new(0.0, 0.9, 0.38);
+
+fn patch(shape: &mut Shape, p: [f32; 2], t: [f32; 2], push: f32) {
+    let steps = (((p[1] - p[0]) * 14.0) as usize).max(2);
+    shape.grid(9, steps + 1, CABIN, |r, c| {
+        let p = p[0] + (p[1] - p[0]) * c as f32 / steps as f32;
+        let t = t[0] + (t[1] - t[0]) * r as f32 / 8.0;
+        let at = cabin(p, t);
+        at + (at - Vec3::new(0.0, at.y, 0.38)).normalize() * push
+    });
+}
+
+fn cabin_walls(s: &mut Shapes) {
+    surround(&mut s.paint, 0.0);
+    for (p, t) in WINDOWS {
         let first = s.glass.positions.len();
         patch(&mut s.glass, p, t, -0.006);
         s.glass.pane(first);
-        from = p[1];
 
+        // A chrome edge.
         let mut path = Vec::new();
         for i in 0..80 {
             let k = i as f32 / 20.0;
@@ -181,9 +198,6 @@ fn cabin_walls(s: &mut Shapes) {
         path.push(path[0]);
         s.chrome.tube(&path, 0.009, 6);
     }
-    s.paint.grid(13, 97, middle, |r, c| {
-        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0)
-    });
 }
 
 /// Seams, handles, mirrors: what tells you how big the car is.
@@ -238,14 +252,14 @@ fn inside(s: &mut Shapes) {
     s.matte
         .ellipsoid(Vec3::new(0.0, 0.88, 0.98), Vec3::new(0.52, 0.11, 0.09));
     // Whoever drives: a head and shoulders, enough for a shape behind the glass.
-    s.matte.colour = hex(0x2b3138);
-    s.matte
+    s.driver.colour = hex(0x2b3138);
+    s.driver
         .ellipsoid(Vec3::new(-0.33, 0.86, 0.20), Vec3::new(0.21, 0.13, 0.10));
-    s.matte.colour = hex(0x6b4836);
-    s.matte
+    s.driver.colour = hex(0x6b4836);
+    s.driver
         .ellipsoid(Vec3::new(-0.33, 1.05, 0.17), Vec3::new(0.075, 0.105, 0.09));
-    s.matte.colour = hex(0x1c1410);
-    s.matte.ellipsoid(
+    s.driver.colour = hex(0x1c1410);
+    s.driver.ellipsoid(
         Vec3::new(-0.33, 1.085, 0.19),
         Vec3::new(0.082, 0.082, 0.092),
     );
@@ -259,7 +273,8 @@ fn inside(s: &mut Shapes) {
             Vec3::new(-0.33 + 0.18 * cos, 0.93 + 0.165 * sin, -0.12 - 0.06 * sin)
         })
         .collect();
-    s.matte.tube(&ring, 0.013, 6);
+    s.wheel.colour = hex(BLACK);
+    s.wheel.tube(&ring, 0.013, 6);
     s.chrome
         .ellipsoid(Vec3::new(0.0, 1.165, -0.10), Vec3::new(0.10, 0.028, 0.012));
 }

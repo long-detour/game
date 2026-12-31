@@ -7,12 +7,14 @@ mod coupe;
 mod ends;
 mod paint;
 mod parts;
+mod seat;
 mod shape;
 mod simple;
 mod skin;
 
 pub use coupe::BUMPERS;
 pub use parts::{OtherLamp, OtherWheel, Parts};
+pub use seat::EYE;
 pub use skin::headlight;
 
 use self::paint::Paints;
@@ -36,8 +38,10 @@ pub struct CarBodyPlugin;
 
 impl Plugin for CarBodyPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn)
-            .add_systems(Update, (place, shade, light_up).after(DriveSet));
+        app.add_systems(Startup, spawn).add_systems(
+            Update,
+            (place, shade, light_up, seat::handle, seat::sit).after(DriveSet),
+        );
     }
 }
 
@@ -115,6 +119,7 @@ fn spawn(
 ) {
     let paints = Paints::new(&mut materials, &mut glasses, &bends);
     let parts = Parts::new(paints, &mut meshes, &mut materials, &mut plain, &bends);
+    let glow = materials.add(bends.on(seat::glowing()));
     commands
         .spawn((
             Body,
@@ -134,6 +139,7 @@ fn spawn(
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));
             }
+            seat::furnish(car, &parts, parts.driver.clone(), glow, &mut meshes);
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))
                     .with_children(|wheel| parts.yours.wheel(wheel, i));
