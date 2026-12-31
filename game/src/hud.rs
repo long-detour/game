@@ -22,8 +22,11 @@ struct Dial;
 struct Speed;
 #[derive(Component)]
 struct Gear;
+/// The keys. They go when you've driven off, or when somebody speaks.
 #[derive(Component)]
-struct Help;
+pub struct Help {
+    pub off: bool,
+}
 
 /// The same part of the picture whatever the window: on a small one, and when the page draws fewer
 /// pixels to keep its pace (`web/pace.js`).
@@ -98,7 +101,7 @@ fn spawn(mut commands: Commands) {
         });
     commands
         .spawn((
-            Help,
+            Help { off: false },
             Node {
                 position_type: PositionType::Absolute,
                 left: px(0),
@@ -116,9 +119,8 @@ fn update(
     drive: Res<Drive>,
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
-    mut help: Single<&mut Visibility, With<Help>>,
+    help: Single<(&mut Help, &mut Visibility)>,
     window: Query<&Window>,
-    mut off: Local<bool>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -137,9 +139,10 @@ fn update(
     );
     // A phone held upright only asks to be turned: see `web/touch.js`.
     let upright = touch::here() && window.single().is_ok_and(|w| w.width() < w.height());
-    let show = !upright && !*off;
-    *off |= car.speed().abs() > 8.0 || drive.empty;
-    help.set_if_neq(if show {
+    let (mut help, mut seen) = help.into_inner();
+    let show = !upright && !help.off;
+    help.off |= car.speed().abs() > 8.0 || drive.empty;
+    seen.set_if_neq(if show {
         Visibility::Inherited
     } else {
         Visibility::Hidden
