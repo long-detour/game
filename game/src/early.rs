@@ -5,9 +5,31 @@
 
 use bevy::{diagnostic::FrameCount, ecs::system::SystemParam, prelude::*};
 
+/// Each has its turn, one after the other: writing a shader keeps the processor for some
+/// milliseconds, and all in one frame would be a hitch. A new thing gets a line here.
+#[derive(Clone, Copy)]
+pub enum Turn {
+    Rain,
+    Splashes,
+    Bolt,
+    Marks,
+    Sparks,
+    Glass,
+    Lamps,
+    Birds,
+    Fireworks,
+    Train,
+    Hitchhiker,
+    Dog,
+    Mirror,
+}
+
+/// The road shows some 20 frames after the start.
 const FIRST: u32 = 40;
+/// From one turn to the next.
+const APART: u32 = 6;
 /// So many frames are enough for the shader to be asked for.
-const LAST: u32 = 160;
+const LONG: u32 = 30;
 
 /// A system that draws such a thing asks this.
 #[derive(SystemParam)]
@@ -15,21 +37,22 @@ pub struct Early<'w>(Res<'w, FrameCount>);
 
 impl Early<'_> {
     /// Now is the time to be drawn, whether it's there or not.
-    pub fn getting_ready(&self) -> bool {
-        (FIRST..LAST).contains(&self.0.0)
+    pub fn getting_ready(&self, turn: Turn) -> bool {
+        let first = FIRST + turn as u32 * APART;
+        (first..first + LONG).contains(&self.0.0)
     }
 
-    /// It's too early for anything the loading page needn't wait for.
-    pub fn waits(&self) -> bool {
-        self.0.0 < FIRST
+    /// Its turn is still to come.
+    pub fn waits(&self, turn: Turn) -> bool {
+        self.0.0 < FIRST + turn as u32 * APART
     }
 
     /// The one frame in which that begins, and the one in which it's over.
-    pub fn begins(&self) -> bool {
-        self.0.0 == FIRST
+    pub fn begins(&self, turn: Turn) -> bool {
+        self.0.0 == FIRST + turn as u32 * APART
     }
-    pub fn ends(&self) -> bool {
-        self.0.0 == LAST
+    pub fn ends(&self, turn: Turn) -> bool {
+        self.0.0 == FIRST + turn as u32 * APART + LONG
     }
 
     /// The second frame: what the first has sent to the graphics card is there.

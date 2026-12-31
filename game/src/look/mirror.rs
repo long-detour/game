@@ -3,7 +3,12 @@
 //! `mirror`. Only while there's water in view.
 
 use super::{Lit, ground::Skins, ground::WaterMaterial};
-use crate::{camera::MainCamera, early::Early, quality::Quality, shot::Shot};
+use crate::{
+    camera::MainCamera,
+    early::{Early, Turn},
+    quality::Quality,
+    shot::Shot,
+};
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
@@ -158,7 +163,7 @@ fn look_for_water(
         return;
     }
     if mirror.rehearses > 0 {
-        if !early.waits() {
+        if !early.waits(Turn::Mirror) {
             mirror.rehearses -= 1;
         }
         return;
@@ -180,7 +185,8 @@ fn follow(
     let (eye, projection, fog, sky) = main.into_inner();
     let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
         below.into_inner();
-    let rehearses = mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits();
+    let rehearses =
+        mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits(Turn::Mirror);
     camera.is_active = rehearses || mirror.level.is_some();
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;

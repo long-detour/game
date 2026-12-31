@@ -5,7 +5,7 @@ mod water;
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -260,7 +260,7 @@ fn rain(
 ) {
     let (material, mut visible) = drawn.into_inner();
     let wanted = if (storm.rain > 0.0 && !*without.get_or_insert_with(|| leaves_out("norain")))
-        || early.getting_ready()
+        || early.getting_ready(Turn::Rain)
     {
         Visibility::Visible
     } else {
@@ -330,7 +330,7 @@ fn bolt(
         *shape = mesh(points, uvs);
     }
     let lit = storm.bolt > 0.0;
-    visible.set_if_neq(if lit || early.getting_ready() {
+    visible.set_if_neq(if lit || early.getting_ready(Turn::Bolt) {
         Visibility::Visible
     } else {
         Visibility::Hidden

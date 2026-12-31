@@ -4,7 +4,7 @@
 //! nothing.
 
 use crate::{
-    early::Early,
+    early::{Early, Turn},
     look::{Lit, Live},
     world::TheRoad,
 };
@@ -30,7 +30,10 @@ impl Plugin for ShardsPlugin {
         embedded_asset!(app, "shards.wesl");
         app.add_plugins(MaterialPlugin::<Lit<Glass>>::default())
             .add_systems(Startup, spawn)
-            .add_systems(Update, first.run_if(|early: Early| early.begins()));
+            .add_systems(
+                Update,
+                first.run_if(|early: Early| early.begins(Turn::Glass)),
+            );
     }
 }
 

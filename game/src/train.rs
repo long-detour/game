@@ -7,7 +7,7 @@ mod line;
 
 use crate::{
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     look::{Lit, Live},
     shot::Shot,
     sound::Around,
@@ -221,7 +221,7 @@ fn run(
         }
     };
     let ready = early
-        .getting_ready()
+        .getting_ready(Turn::Train)
         .then_some(Transform::from_xyz(0.0, -900.0, 0.0));
     let line = train.lines[which].as_ref();
     let found = line.map(|line| (line, engine(train.since, line.long())));

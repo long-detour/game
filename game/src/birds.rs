@@ -6,7 +6,7 @@ mod shape;
 
 use crate::{
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     look::{Lit, Live, Weather, leaves_out},
     sound::Around,
     traffic::Others,
@@ -170,7 +170,7 @@ fn draw(
     let (skin, mut visible) = drawn.into_inner();
     let without = *without.get_or_insert_with(|| leaves_out("nobirds"));
     let flock = near.0.as_ref().filter(|_| !without);
-    visible.set_if_neq(if flock.is_some() || early.getting_ready() {
+    visible.set_if_neq(if flock.is_some() || early.getting_ready(Turn::Birds) {
         Visibility::Visible
     } else {
         Visibility::Hidden

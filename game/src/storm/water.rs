@@ -6,7 +6,7 @@ use super::{Storm, chance, mesh};
 use crate::{
     camera::MainCamera,
     drive::Drive,
-    early::Early,
+    early::{Early, Turn},
     look::{Lit, Live, NOT_MIRRORED, leaves_out},
     world::TheRoad,
 };
@@ -136,7 +136,7 @@ pub fn water(
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
-    let wanted = if storm.rain > 0.0 || early.getting_ready() {
+    let wanted = if storm.rain > 0.0 || early.getting_ready(Turn::Splashes) {
         Visibility::Visible
     } else {
         Visibility::Hidden
