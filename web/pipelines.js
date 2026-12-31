@@ -5,8 +5,8 @@
 // `?plain` in the address goes without, for comparing and for counting (`speed.mjs`).
 
 //
-// Those a picture is waiting for go first, and the road shows as soon as it has them: fewer than half
-// of all. The others, for the night, the rain or a crash, follow a few at a time while you drive.
+// Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
+// The others follow a few at a time while you drive, or at once when a picture needs one.
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
