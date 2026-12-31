@@ -7,6 +7,7 @@ mod does;
 mod head;
 mod home;
 mod pose;
+mod seat;
 
 use crate::{
     car_body::Quarter,

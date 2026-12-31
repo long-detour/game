@@ -1,12 +1,15 @@
 //! What the dog does: waits at the roadside, comes along with whoever says hello, gets in and out
 //! of the car, and keeps out of the way of every other. Nothing here draws.
 
-use super::home::home;
+use super::{
+    home::home,
+    seat::{DOOR, JUMP},
+};
 use crate::person::{
     feet::{Feet, yaw_of},
     seen::Seen,
 };
-use bevy::math::{Quat, Vec3};
+use bevy::math::Vec3;
 use road::Road;
 use std::collections::VecDeque;
 
@@ -35,12 +38,6 @@ pub enum Says {
 /// So near you say hello to it, metres, and so near it barks at a car that stops.
 const MEETS: f32 = 2.3;
 const HEARS: f32 = 26.0;
-/// Where it gets in, in the car, and where it sits. Its paws are at a dog's 0.
-const DOOR: Vec3 = Vec3::new(-1.35, 0.0, 0.85);
-pub const SEAT: Vec3 = Vec3::new(-0.36, 0.265, 0.93);
-/// Seconds to jump in or out, and how high, metres.
-const JUMP: f32 = 0.5;
-const HIGH: f32 = 0.55;
 /// Metres: it gives up running after a car that far off, and is somewhere ahead if you're that far
 /// past it.
 const LOST: f32 = 130.0;
@@ -71,6 +68,8 @@ pub struct Dog {
     way: Vec3,
     /// Seconds without getting nearer.
     stuck: f32,
+    /// It sits before you.
+    sat: bool,
     barked: bool,
 }
 
@@ -92,17 +91,8 @@ impl Dog {
             before: None,
             way: Vec3::NEG_Z,
             stuck: 0.0,
+            sat: false,
             barked: false,
-        }
-    }
-
-    /// How far it is on the back seat, 0 to 1.
-    pub fn seated(&self) -> f32 {
-        match self.does {
-            Does::GetsIn(t) => (t / JUMP).min(1.0),
-            Does::Rides => 1.0,
-            Does::GetsOut(t) => 1.0 - (t / JUMP).min(1.0),
-            _ => 0.0,
         }
     }
 
@@ -214,19 +204,24 @@ impl Dog {
         if near < 3.2 {
             self.glad = self.glad.max(0.35);
         }
-        if !walks && near < 2.6 || near < 0.9 {
-            // Beside you, and up at you.
+        let side = Vec3::new(-self.way.z, 0.0, self.way.x);
+        let before_you = you + self.way * 1.7 + side * 0.7;
+        self.sat = !walks
+            && (self.sat && near < 3.0
+                || (before_you - self.feet.at).with_y(0.0).length() < 0.4
+                || self.stuck > 0.6 && near < 2.6);
+        if self.sat {
+            // Where you see it, and up at you.
             self.feet.fast = 0.0;
             self.feet.turn(yaw_of(you - self.feet.at), 4.0 * dt);
             self.feet.room(road, you, dt);
             (self.stuck, self.trail) = (0.0, VecDeque::from([you]));
             return;
         }
-        let side = Vec3::new(-self.way.z, 0.0, self.way.x);
         let to = match self.trail.front() {
             Some(&crumb) if self.stuck > 0.6 => crumb,
             _ if walks => you + self.way * 2.6 + side * 1.1,
-            _ => you - self.way * 0.6 + side * 1.2,
+            _ => before_you,
         };
         let before = self.feet.at;
         let fast = ((to - before).with_y(0.0).length() * 1.6).clamp(1.3, FAST);
@@ -285,32 +280,13 @@ impl Dog {
             self.feet.mind(road, car, dt);
         }
     }
-
-    /// Where it is, and how it's turned.
-    pub fn stance(&self, car: &Seen) -> (Vec3, Quat) {
-        let share = self.seated();
-        if share == 0.0 {
-            return self.feet.stance();
-        }
-        // Across the seat, to the window.
-        let sits = car.turned * Quat::from_rotation_y(1.05);
-        let seat = car.at + car.turned * SEAT;
-        let door = car.at + car.turned * DOOR;
-        let jumps = Vec3::Y * HIGH * 4.0 * share * (1.0 - share);
-        let inwards = car.turned * Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2);
-        let turned = if matches!(self.does, Does::GetsOut(_)) {
-            sits
-        } else {
-            inwards.slerp(sits, ((share - 0.5) * 2.0).max(0.0))
-        };
-        (door.lerp(seat, share) + jumps, turned)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::world::TheRoad;
+    use bevy::math::Quat;
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -343,6 +319,12 @@ mod tests {
             dog.live(&road, &car, Some(you), 1900.0, DT);
             assert!(dog.feet.at.distance(you) < 6.0, "{i}: lost");
         }
+        // You stop: it comes round to where you see it.
+        for _ in 0..180 {
+            dog.live(&road, &car, Some(you), 1900.0, DT);
+        }
+        let ahead = (dog.feet.at - you).dot(road.at(1950.0).fwd);
+        assert!(dog.sat && ahead > 0.8, "{ahead} m ahead of you");
         // You get in.
         for _ in 0..1200 {
             dog.live(&road, &car, None, 1900.0, DT);

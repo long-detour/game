@@ -192,7 +192,7 @@ Every mile or so somebody stands at the roadside. Stop beside them and they get 
 
 A dog sits by the bench in mile 1. Get out, walk up to it, and it comes along: it runs ahead of you on foot, jumps in when you get in, and rides with its head out of the window. In the rain, or above 120 km/h, it stays inside. It barks back when you hoot. Leave it behind and it's waiting somewhere up the road. Nobody can run it over, and it doesn't swim. The car doesn't feel it, so lap times and replays are the same with it on board.
 
-What it does is in `game/src/dog/does.rs`, how it moves in `pose.rs` beside it, where it waits in `home.rs`, its body in `body.rs`, and its bark in `crates/sound/src/bark.rs`. For a picture: `--at 700 --speed 14 --dog 1 --orbit -108,14,3.4`, or `--dog 0` for one that sits in front of the car. Made by silver-cocoa-53.
+What it does is in `game/src/dog/does.rs`, how it gets in and out in `seat.rs`, how it moves in `pose.rs` beside it, where it waits in `home.rs`, its body in `body.rs`, and its bark in `crates/sound/src/bark.rs`. For a picture: `--at 700 --speed 14 --dog 1 --orbit -108,14,3.4`, or `--dog 0` for one that sits in front of the car. Made by silver-cocoa-53.
 
 ## The storm
 
