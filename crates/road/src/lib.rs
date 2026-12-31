@@ -9,7 +9,7 @@ pub mod mile;
 pub mod miles;
 pub mod noise;
 
-pub use mile::{Kind, Land, Mile, Prop, Side, Solid, Step};
+pub use mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid, Step};
 
 use glam::{Vec2, Vec3};
 use mile::Built;
@@ -107,6 +107,20 @@ impl Road {
         }
     }
 
+    /// How hard it storms there, 0 to 1. It belongs to the place, so everybody meets the same storm.
+    pub fn storm(&self, s: f32) -> f32 {
+        let index = self.index_at(s);
+        self.placed(index).built.storm(s - index as f32 * MILE)
+    }
+
+    /// How deep in a puddle a place is, 0 to 1.
+    pub fn puddle(&self, s: f32, lateral: f32) -> f32 {
+        let index = self.index_at(s);
+        let s = s - index as f32 * MILE;
+        let puddles = self.placed(index).built.puddles().iter();
+        puddles.map(|p| p.depth(s, lateral)).fold(0.0, f32::max)
+    }
+
     /// Which mile this distance is in.
     pub fn index_at(&self, s: f32) -> i64 {
         (s / MILE).floor() as i64
@@ -187,6 +201,11 @@ impl<'a> Placed<'a> {
     /// Everything standing in this mile, in its own coordinates: add `origin`.
     pub fn props(&self) -> &'a [Prop] {
         self.built.props()
+    }
+
+    /// `s` in these is from the start of this mile.
+    pub fn puddles(&self) -> &'a [Puddle] {
+        self.built.puddles()
     }
 
     /// The front of each guard rail, as a line on the ground, in its own coordinates.
