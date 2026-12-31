@@ -14,6 +14,8 @@ window.longRoadSound = (...drive) => {
 };
 // Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
 window.longRoadAround = (...around) => send('around', ...around);
+// Metal, scraping, glass and where: see `Smash` in crates/sound/src/crash.rs.
+window.longRoadSmash = (...smash) => send('smash', ...smash);
 // Lightning, this many metres away.
 window.longRoadThunder = metres => send('thunder', metres);
 // The radio: 0 is off, 1.. the stations.

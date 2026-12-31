@@ -20,7 +20,7 @@ pub struct Bumper(pub usize, pub Vec3);
 /// A bumper hangs from one end when its end of the car is folded this far, and falls off at that,
 /// in metres.
 const HANGS: f32 = 0.10;
-const FALLS: f32 = 0.30;
+pub const FALLS: f32 = 0.30;
 /// Bumpers on the road, the newest over the oldest.
 #[derive(Resource, Default)]
 pub struct Fallen {
@@ -89,6 +89,10 @@ pub struct AllCars<'w> {
 }
 
 impl AllCars<'_> {
+    pub fn yours(&self) -> &Drive {
+        &self.drive
+    }
+
     /// See [`Battered::who`].
     pub fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
         let others = &self.others.0;

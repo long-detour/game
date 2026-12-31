@@ -3,7 +3,7 @@
 
 use crate::drive::{Drive, DriveSet};
 use bevy::{input::gamepad::Gamepad, prelude::*};
-use sound::{Drive as Heard, Ground};
+use sound::{Drive as Heard, Ground, Smash};
 
 pub struct SoundPlugin;
 
@@ -19,6 +19,8 @@ impl Plugin for SoundPlugin {
 #[derive(Resource, Default)]
 pub struct Around {
     pub now: sound::Around,
+    /// What was smashed since the last frame: add to it.
+    pub smash: Smash,
     strikes: Vec<f32>,
 }
 
@@ -29,12 +31,23 @@ impl Around {
     }
 }
 
-fn tell_around(mut around: ResMut<Around>, keys: Res<ButtonInput<KeyCode>>, pads: Query<&Gamepad>) {
+fn tell_around(
+    mut around: ResMut<Around>,
+    keys: Res<ButtonInput<KeyCode>>,
+    pads: Query<&Gamepad>,
+    mut last: Local<Smash>,
+) {
     let horn =
         keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
     around.now.horn = f32::from(u8::from(horn));
     play_around(&around.now, &around.strikes);
     around.strikes.clear();
+    let smash = std::mem::take(&mut around.smash);
+    // Once more after the last, to say it's over.
+    if smash != *last || smash != Smash::default() {
+        play_smash(&smash);
+    }
+    *last = smash;
 }
 
 fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
@@ -157,3 +170,17 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn play_around(_: &sound::Around, _: &[f32]) {}
+
+#[cfg(target_arch = "wasm32")]
+fn play_smash(now: &Smash) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longRoadSmash)]
+        fn long_road_smash(metal: f32, scrape: f32, glass: f32, right: f32);
+    }
+    long_road_smash(now.metal, now.scrape, now.glass, now.right);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn play_smash(_: &Smash) {}

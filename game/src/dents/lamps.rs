@@ -1,7 +1,8 @@
 //! Lamps that break when the metal round them folds. The shader leaves out what's gone
 //! (`look/bent.wesl`); here their glass flies, and `night.rs` asks which of yours still shine.
 
-use super::{Battered, bumpers::AllCars, shards::Shards};
+use super::{Battered, bumpers::AllCars, heard::Ears, shards::Shards};
+use crate::sound::Around;
 use bevy::prelude::*;
 use wreck::Wreck;
 
@@ -24,7 +25,12 @@ pub fn broken(wreck: &Wreck) -> [bool; 4] {
 }
 
 /// The glass of a lamp that has just gone flies off.
-pub fn shatter(all: AllCars, mut cars: Query<&mut Battered>, mut shards: Shards) {
+pub fn shatter(
+    all: AllCars,
+    mut cars: Query<&mut Battered>,
+    mut shards: Shards,
+    mut around: ResMut<Around>,
+) {
     for mut hurt in &mut cars {
         let (car, wreck) = all.car(hurt.who);
         let now = broken(wreck);
@@ -33,6 +39,7 @@ pub fn shatter(all: AllCars, mut cars: Query<&mut Battered>, mut shards: Shards)
         }
         let was = std::mem::replace(&mut hurt.dark, now);
         for i in (0..4).filter(|&i| now[i] && !was[i]) {
+            around.smash.glass += Ears::of(all.yours()).hear(car.pos).0;
             let (origin, turn) = car.model();
             let arm = turn * (LAMPS[i] + wreck.moved_at(LAMPS[i]));
             let going = car.vel + car.ang.cross(arm);
