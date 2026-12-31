@@ -53,6 +53,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let ry = dpdy(road_uv);
     let px = dpdx(p);
     let py = dpdy(p);
+    // `fwidth` of both, here because WebGPU doesn't allow it inside an `if`.
+    let fine = abs(rx) + abs(ry);
 
     let broad = noise(p * 0.021);
     let medium = noise(p * 0.11 + 7.0);
@@ -153,13 +155,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let some = hash(vec2<f32>(cell, 13.0));
         let reach = step(0.42, some) * smoothstep(0.0, 0.3, noise(vec2<f32>(lat * 0.5 + cell, 2.0)) - 0.22);
         let tarred = step(0.72, some);
-        let wide_ = mix(0.010, 0.042, tarred) + fwidth(s) * 0.4;
-        let crack = smoothstep(wide_, wide_ * 0.55, gap) * reach * clamp(0.05 / max(fwidth(s), 0.02), 0.0, 1.0);
+        let wide_ = mix(0.010, 0.042, tarred) + fine.y * 0.4;
+        let crack = smoothstep(wide_, wide_ * 0.55, gap) * reach * clamp(0.05 / max(fine.y, 0.02), 0.0, 1.0);
         a.c = mix(a.c, vec3<f32>(0.020), crack * 0.85);
         a.r = mix(a.r, mix(0.95, 0.36, tarred), crack);
 
         // Paint: a broken yellow line, white edges, worn where the stones stand up.
-        let soft = fwidth(lat) * 0.7 + 0.006;
+        let soft = fine.x * 0.7 + 0.006;
         let dash = smoothstep(-0.03, 0.03, 1.5 - abs(fract(s / 8.0) * 8.0 - 4.0));
         let middle = (1.0 - smoothstep(0.055 - soft, 0.055 + soft, abs(lat))) * dash;
         let edges = 1.0 - smoothstep(0.055 - soft, 0.055 + soft, abs(side - 3.38));
