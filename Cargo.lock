@@ -3416,6 +3416,7 @@ dependencies = [
  "sound",
  "traffic",
  "wasm-bindgen",
+ "wreck",
 ]
 
 [[package]]
@@ -5180,6 +5181,7 @@ dependencies = [
  "glam",
  "road",
  "robot",
+ "wreck",
 ]
 
 [[package]]
