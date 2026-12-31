@@ -272,8 +272,18 @@ fn puff(
         if wheel.load < 100.0 {
             continue;
         }
-        let surface = road.0.ground(wheel.contact.x, wheel.contact.z).surface;
+        let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
+        let surface = ground.surface;
+        // Off a wet road the wheels throw up spray.
+        let wet = road.0.storm(drive.s);
+        let deep = wet * (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
         let (rate, colour, strength, life) = match surface {
+            Surface::Asphalt if wet > 0.1 => (
+                (car.vel.length() - 6.0) * (1.6 * wet + 3.0 * deep),
+                Vec3::new(0.62, 0.66, 0.72),
+                0.16 + 0.34 * deep,
+                0.8,
+            ),
             Surface::Asphalt => (
                 (wheel.skid - 3.0) * 5.0,
                 Vec3::new(0.75, 0.73, 0.72),

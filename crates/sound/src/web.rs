@@ -1,6 +1,6 @@
 //! What `web/sound.js` calls, from the browser's sound thread. Plain numbers, so it needs no glue.
 
-use crate::{Drive, Ground, Synth};
+use crate::{Around, Drive, Ground, Synth};
 use std::{cell::RefCell, ptr::addr_of_mut};
 
 /// The browser asks for 128 samples at a time; some may ask for more one day.
@@ -50,6 +50,40 @@ extern "C" fn set(
                 contact,
                 bump,
             });
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn around(
+    rain: f32,
+    horn: f32,
+    right: f32,
+    ahead: f32,
+    speed: f32,
+    rpm: f32,
+    other_horn: f32,
+) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.around(Around {
+                rain,
+                horn,
+                right,
+                ahead,
+                speed,
+                rpm,
+                other_horn,
+            });
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn thunder(metres: f32) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.thunder(metres);
         }
     });
 }

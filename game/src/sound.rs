@@ -2,15 +2,40 @@
 //! outside a browser the game is silent.
 
 use crate::drive::{Drive, DriveSet};
-use bevy::prelude::*;
+use bevy::{input::gamepad::Gamepad, prelude::*};
 use sound::{Drive as Heard, Ground};
 
 pub struct SoundPlugin;
 
 impl Plugin for SoundPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, tell.after(DriveSet));
+        app.init_resource::<Around>()
+            .add_systems(Update, (tell, tell_around).after(DriveSet));
     }
+}
+
+/// What isn't the car. Each part of the game writes its own fields of `now`, every frame if it
+/// likes; `thunder(metres)` goes with a flash.
+#[derive(Resource, Default)]
+pub struct Around {
+    pub now: sound::Around,
+    strikes: Vec<f32>,
+}
+
+impl Around {
+    /// Lightning struck this many metres away. The thunder takes its time by itself.
+    #[allow(dead_code, reason = "for the storm")]
+    pub fn thunder(&mut self, metres: f32) {
+        self.strikes.push(metres);
+    }
+}
+
+fn tell_around(mut around: ResMut<Around>, keys: Res<ButtonInput<KeyCode>>, pads: Query<&Gamepad>) {
+    let horn =
+        keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
+    around.now.horn = f32::from(u8::from(horn));
+    play_around(&around.now, &around.strikes);
+    around.strikes.clear();
 }
 
 fn tell(drive: Res<Drive>, mut before: Local<f32>) {
@@ -89,3 +114,38 @@ fn play(d: &Heard) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn play(_: &Heard) {}
+
+#[cfg(target_arch = "wasm32")]
+fn play_around(now: &sound::Around, strikes: &[f32]) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longRoadAround)]
+        fn long_road_around(
+            rain: f32,
+            horn: f32,
+            right: f32,
+            ahead: f32,
+            speed: f32,
+            rpm: f32,
+            other_horn: f32,
+        );
+        #[wasm_bindgen(js_name = longRoadThunder)]
+        fn long_road_thunder(metres: f32);
+    }
+    long_road_around(
+        now.rain,
+        now.horn,
+        now.right,
+        now.ahead,
+        now.speed,
+        now.rpm,
+        now.other_horn,
+    );
+    for &metres in strikes {
+        long_road_thunder(metres);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn play_around(_: &sound::Around, _: &[f32]) {}

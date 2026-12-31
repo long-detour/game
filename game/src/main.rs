@@ -13,6 +13,7 @@ mod radio;
 mod roadside;
 mod shot;
 mod sound;
+mod storm;
 mod traffic;
 mod world;
 
@@ -68,6 +69,7 @@ fn main() {
         sound::SoundPlugin,
         radio::RadioPlugin,
         roadside::RoadsidePlugin,
+        storm::StormPlugin,
         car_body::CarBodyPlugin,
         traffic::TrafficPlugin,
         dents::DentsPlugin,

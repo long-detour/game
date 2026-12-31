@@ -4,7 +4,12 @@
 //! further out, that dips under the strip. The sun never moves, so what it doesn't reach beyond
 //! the shadow map (behind hills, in the woods) is worked out here once.
 
-use super::{photo, sky::SkyPhoto, sun_direction};
+use super::{
+    photo,
+    sky::SkyPhoto,
+    sun_direction,
+    weather::{Lit, Live},
+};
 use crate::{camera::MainCamera, world::TheRoad};
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::{
@@ -32,8 +37,8 @@ impl Plugin for GroundPlugin {
         embedded_asset!(app, "ground.wesl");
         embedded_asset!(app, "water.wesl");
         app.add_plugins((
-            MaterialPlugin::<GroundMaterial>::default(),
-            MaterialPlugin::<WaterMaterial>::default(),
+            MaterialPlugin::<Lit<GroundMaterial>>::default(),
+            MaterialPlugin::<Lit<WaterMaterial>>::default(),
         ))
         .init_resource::<Lie>()
         .init_resource::<Slabs>()
@@ -80,8 +85,8 @@ impl Material for WaterMaterial {
 
 #[derive(Resource)]
 pub struct Skins {
-    pub ground: Handle<GroundMaterial>,
-    water: Handle<WaterMaterial>,
+    pub ground: Handle<Lit<GroundMaterial>>,
+    water: Handle<Lit<WaterMaterial>>,
 }
 
 macro_rules! ground_photos {
@@ -93,22 +98,23 @@ macro_rules! ground_photos {
 pub fn load(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
-    mut grounds: ResMut<Assets<GroundMaterial>>,
-    mut waters: ResMut<Assets<WaterMaterial>>,
+    mut grounds: ResMut<Assets<Lit<GroundMaterial>>>,
+    mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
     sky: Res<SkyPhoto>,
+    live: Res<Live>,
 ) {
     let colours =
         ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     let bumps =
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     commands.insert_resource(Skins {
-        ground: grounds.add(GroundMaterial {
+        ground: grounds.add(live.lit(GroundMaterial {
             colours: images.add(photo::layers(&colours, true)),
             bumps: images.add(photo::layers(&bumps, false)),
-        }),
-        water: waters.add(WaterMaterial {
+        })),
+        water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
-        }),
+        })),
     });
 }
 
