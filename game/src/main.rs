@@ -3,6 +3,7 @@
 
 mod birds;
 mod bushes;
+mod cafe;
 mod camera;
 mod camp;
 mod car_body;
@@ -110,6 +111,7 @@ fn main() {
         hitch::HitchPlugin,
         walk::WalkPlugin,
         camp::CampPlugin,
+        cafe::CafePlugin,
     ))
     .run();
 }

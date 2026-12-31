@@ -71,7 +71,7 @@ impl Feet {
         for solid in near {
             let flat = Vec2::new(self.at.x, self.at.z);
             let gap = solid.distance(flat);
-            if solid.a.distance(solid.b) > 0.1 {
+            if solid.a.distance(solid.b) > 0.1 && !solid.wall {
                 over = over.max(0.6 * (1.0 - gap.max(0.0) / 0.9));
             } else if gap < 0.35 {
                 // Aside as well as back, so that nobody stands in front of a tree for ever.

@@ -6,6 +6,7 @@
 //! Metres. Y is up. The road sets out towards -Z, so `lateral` (sideways) is positive to the right.
 
 pub mod built;
+pub mod cafe;
 mod mile;
 pub mod miles;
 pub mod noise;

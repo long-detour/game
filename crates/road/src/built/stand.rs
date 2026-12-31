@@ -7,6 +7,7 @@ use crate::{
     noise::{hash, smoothstep},
 };
 use glam::{Vec2, Vec3};
+use std::f32::consts::FRAC_PI_2;
 
 impl Built {
     pub(super) fn stand(&self, kind: Kind, s: f32, lateral: f32, turn: f32) -> Prop {
@@ -27,7 +28,13 @@ impl Built {
         let mut props = vec![];
         props.push(self.stand(Kind::MileSign, 24.0, HALF_WIDTH + 3.0, 0.0));
         for &(kind, s, lateral) in &self.mile.placed {
-            let mut prop = self.stand(kind, s, lateral, 0.0);
+            // A house looks at the road.
+            let turn = if kind == Kind::Cafe {
+                -FRAC_PI_2 * lateral.signum()
+            } else {
+                0.0
+            };
+            let mut prop = self.stand(kind, s, lateral, turn);
             // A tree somebody chose a place for is a fine one.
             if matches!(kind, Kind::Pine | Kind::Broadleaf) {
                 prop.scale = 1.3;

@@ -66,7 +66,7 @@ pub struct Walk {
     /// Whether F would do something now: get out of a car that stands, or into one that's near.
     pub door: bool,
     legs: Legs,
-    /// On a log by the fire.
+    /// On a log by the fire, or on a stool.
     rest: rest::Rest,
     /// Where your eyes are in the boat.
     sits: Vec3,
@@ -79,6 +79,13 @@ pub struct Walk {
     /// Seconds the car has stood still with you in it, and whether you've ever got out.
     stood: f32,
     knows: bool,
+}
+
+impl Walk {
+    /// Where you sit, if you do: one of the places in `camp.rs` or `cafe.rs`.
+    pub fn sits_at(&self) -> Option<Vec3> {
+        self.rest.at()
+    }
 }
 
 /// How far from the car you can still get in, metres.
