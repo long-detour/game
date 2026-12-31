@@ -44,7 +44,7 @@ pictures() {
 flashes() {
     cargo build --locked -p long-road && tools/flashes.sh
 }
-web() { web/build.sh && node web/shot.mjs web 320x180 15 quick; }
+web() { web/build.sh && node web/shot.mjs web 320x180 6 quick; }
 spelling() {
     local typos
     typos=$(command -v typos || fetch_typos) || return 1
