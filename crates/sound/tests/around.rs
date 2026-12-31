@@ -254,3 +254,54 @@ fn a_fire_crackles_and_only_beside_it() {
     assert!(most - middle > 6.0);
     assert!(db(&fire(0.0), 0) < -100.0);
 }
+
+#[test]
+fn the_cafe_plays_inside_and_hums_through_the_wall() {
+    let cafe = |near: f32| {
+        let all = hear(9.0, |_, synth| {
+            synth.around(Around {
+                cafe: near,
+                ..Around::default()
+            });
+        });
+        part(&all, 1.0, 9.0).to_vec()
+    };
+    let (inside, wall, gone) = (cafe(1.0), cafe(0.5), cafe(0.0));
+    // What's left of a sound when each sample is taken from the next: mostly what's high.
+    let dull = |sound: &[[f32; 2]]| {
+        let high: Vec<[f32; 2]> = (sound.windows(2))
+            .map(|w| [w[1][0] - w[0][0], 0.0])
+            .collect();
+        db(sound, 0) - db(&high, 0)
+    };
+    let loud = [&inside, &wall].map(|sound| db(sound, 0) - cruise());
+    println!(
+        "inside {loud:.1?} dB beside a cruising car, dull by {:.1} and {:.1} dB",
+        dull(&inside),
+        dull(&wall)
+    );
+    assert!((-14.0..0.0).contains(&loud[0]) && loud[1] < loud[0] - 6.0);
+    assert!(dull(&wall) > dull(&inside) + 3.0);
+    assert!(db(&gone, 0) < -100.0);
+    assert!(inside.iter().all(|s| s[0].abs() < 0.9));
+}
+
+#[test]
+fn a_bell_and_a_cup_ring_once_and_are_over() {
+    for (what, ting, lasts) in [("the bell", 1.0, 1.0), ("a cup", 2.0, 0.2)] {
+        let heard = hear(4.0, |t, synth| {
+            let now = (t - 1.0).abs() < 0.009;
+            synth.around(Around {
+                ting: if now { ting } else { 0.0 },
+                ..Around::default()
+            });
+        });
+        let ring = db(part(&heard, 1.0, 1.0 + lasts), 0) - cruise();
+        let after = db(part(&heard, 3.6, 4.0), 0) - cruise();
+        println!("{what}: {ring:.0} dB, {after:.0} dB later");
+        assert!(
+            (-24.0..2.0).contains(&ring) && after < ring - 20.0,
+            "{what}"
+        );
+    }
+}

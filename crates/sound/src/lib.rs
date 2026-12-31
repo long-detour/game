@@ -15,6 +15,7 @@ mod limp;
 mod radio;
 mod road_noise;
 mod splash;
+mod ting;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -29,9 +30,10 @@ use engine::Engine;
 use evening::Evening;
 use feet::Feet;
 use limp::Limp;
-use radio::Radio;
 pub use radio::STATIONS;
+use radio::{Jukebox, Radio};
 use road_noise::{Tyres, Wind};
+use ting::Ting;
 
 /// What the wheels are on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -108,6 +110,8 @@ pub struct Synth {
     cabin: Cabin,
     feet: Feet,
     door: Door,
+    ting: Ting,
+    jukebox: Jukebox,
     /// How much of the radio is left where you are.
     radio_left: Glide,
     fade: Glide,
@@ -131,6 +135,8 @@ impl Synth {
             cabin: Cabin::new(sample_rate),
             feet: Feet::new(sample_rate),
             door: Door::new(sample_rate),
+            ting: Ting::new(sample_rate),
+            jukebox: Jukebox::new(sample_rate),
             radio_left: Glide::new(sample_rate, 0.1),
             fade: Glide::new(sample_rate, 0.4),
         }
@@ -150,6 +156,7 @@ impl Synth {
         self.cabin.set(&around);
         self.feet.set(&around);
         self.door.set(&around);
+        self.ting.set(&around);
         self.near = around;
     }
 
@@ -181,7 +188,10 @@ impl Synth {
             let around = self.surroundings.next(&self.near);
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
-            let near = (self.feet.next() + self.door.next()) * self.mix.around;
+            let near = (self.feet.next() + self.door.next() + self.ting.next()) * self.mix.around;
+            let cafe = self.jukebox.next(self.near.cafe);
+            // Walls keep the night out.
+            let indoors = (self.near.cafe * 2.0 - 1.0).max(0.0);
             let fade = self.fade.next(1.0);
             let outside = [0, 1].map(|i| {
                 engine[i]
@@ -190,10 +200,17 @@ impl Synth {
                     + evening[i] * self.mix.evening
                     + around[i] * self.mix.around
             });
-            let heard = self.cabin.next(outside, &self.near);
+            let heard = self
+                .cabin
+                .next(outside, &self.near)
+                .map(|s| s * (1.0 - 0.75 * indoors));
             let side = |i: usize| {
-                let sum =
-                    heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump + near;
+                let sum = heard[i]
+                    + radio[i] * self.mix.radio
+                    + crash[i] * self.mix.crash
+                    + thump
+                    + near
+                    + cafe[i] * self.mix.around;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()
             };

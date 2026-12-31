@@ -66,6 +66,9 @@ pub fn mile() -> Mile {
         .rail(835.0, 995.0, Side::Right)
         .place(Kind::BendRight, 515.0, 7.0)
         .place(Kind::Pine, 805.0, 13.0)
+        // Down in the clear there's coffee.
+        .lay_by(1395.0, 1492.0, Side::Right, 15.5)
+        .place(Kind::Cafe, 1446.0, 13.5)
 }
 
 fn land(l: Land) -> f32 {

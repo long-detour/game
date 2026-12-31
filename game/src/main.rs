@@ -3,6 +3,7 @@
 
 mod birds;
 mod bushes;
+mod cafe;
 mod camera;
 mod camp;
 mod car_body;
@@ -124,6 +125,7 @@ fn game(app: &mut App) {
         hitch::HitchPlugin,
         walk::WalkPlugin,
         camp::CampPlugin,
+        cafe::CafePlugin,
         lighthouse::LighthousePlugin,
     ));
 }

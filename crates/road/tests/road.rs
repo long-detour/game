@@ -1,7 +1,7 @@
 //! What every mile must have, or the next one won't fit and the car may get stuck.
 
-use glam::Vec3;
-use road::{HALF_WIDTH, MILE, Road, SHOULDER, Surface};
+use glam::{Quat, Vec3};
+use road::{HALF_WIDTH, Kind, MILE, Road, SHOULDER, Surface, cafe};
 
 fn each_mile(road: &Road) -> impl Iterator<Item = (i64, String)> {
     (0..road.len() as i64).map(|i| (i, road.placed(i).mile.name.clone()))
@@ -219,4 +219,47 @@ fn rails_swing_in_slowly() {
             }
         }
     }
+}
+
+#[test]
+fn a_cafe_stands_level_and_its_walls_hold() {
+    let road = Road::default();
+    let mut houses = 0;
+    for (index, name) in each_mile(&road) {
+        let mile = road.placed(index);
+        for prop in mile.props().iter().filter(|p| p.kind == Kind::Cafe) {
+            houses += 1;
+            let at = |x: f32, z: f32| {
+                mile.origin + prop.pos + Quat::from_rotation_y(prop.yaw) * Vec3::new(x, 0.0, z)
+            };
+            // Its front looks at the road, and the ground is level under it and before it.
+            let out = |p: Vec3| mile.lateral(p.x, p.z).abs();
+            assert!(out(at(0.0, 5.0)) < out(at(0.0, 0.0)) - 4.9, "{name}");
+            for (x, z) in [
+                (-5.5, -6.0),
+                (5.5, -6.0),
+                (-5.5, 0.0),
+                (5.5, 0.0),
+                (0.0, 7.0),
+            ] {
+                let p = at(x, z);
+                let off = road.height(p.x, p.z) - at(0.0, 0.0).y;
+                assert!(off.abs() < 0.06, "{name}: {off} m at {x}, {z}");
+            }
+            // All along the walls there's something in the way, and in the door nothing.
+            let blocked = |x: f32, z: f32| {
+                let p = at(x, z);
+                let mut near = vec![];
+                road.solids_near(p.x, p.z, 0.3, &mut near);
+                near.iter().any(|solid| solid.wall)
+            };
+            for i in 0..=22 {
+                let x = -5.5 + 0.5 * i as f32;
+                assert!(blocked(x, -6.0), "{name}: the back at {x}");
+                let door = x > cafe::DOOR.0 + 0.3 && x < cafe::DOOR.1 - 0.3;
+                assert_eq!(blocked(x, 0.0), !door, "{name}: the front at {x}");
+            }
+        }
+    }
+    assert!(houses > 0);
 }

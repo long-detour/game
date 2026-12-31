@@ -59,6 +59,8 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
             | Kind::Post
             | Kind::Detour
             | Kind::Cone => {}
+            // cafe.rs.
+            Kind::Cafe => {}
             // Plants and rocks are drawn in plants.rs.
             Kind::Pine | Kind::Broadleaf | Kind::Bush | Kind::Rock => {}
         }
