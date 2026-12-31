@@ -4,7 +4,7 @@
 
 A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-"The Long Road" is a working title. So far there are a car and two miles of road: one to look at, and a plain second one that shows how to add more.
+"The Long Road" is a working title. So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
@@ -49,6 +49,14 @@ python3 -m http.server -d dist               # then open http://localhost:8000
 
 A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -p long-road -- --screenshot out.png --at 785`. `--help` lists the rest.
 
+## Light, night and photo mode
+
+![At night: headlights on the road and the grass, fireflies, another car ahead, and green northern lights with a shooting star](docs/night.jpg)
+
+`look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
+
+To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_ROAD_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
 ## How the car feels
 
 Every number that decides it is in `crates/car/src/tune.rs`. Change one, then:
@@ -65,6 +73,12 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. About one in four is a camper van in no hurry (`game/src/car_body/camper.rs`). Near you each has the same physics as yours. Hoot (`H`) behind a slow one and it lets you by. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
 
 Cars dent where they're hit, yours and theirs. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--knock 0.5,-2.05,12` to the picture command above. Made by tidy-pepper-76.
+
+## The storm
+
+![Forked lightning over a grey pass, with rain and a wet road](docs/storm.jpg)
+
+It hangs over the pass in Mile 3. It belongs to the place and not to a clock, so the simulated people meet the same one: of those who slow down for it, none crash, and at 125 km/h nearly all do (`cargo test -p car storm -- --nocapture`). The rain, the lightning and what they do to the light are in `game/src/storm.rs`. Made by mighty-raven-66.
 
 ## Sound, and the browser
 
@@ -91,6 +105,7 @@ What's in the file:
 | `land` | The height of the land at a place, given how far that is to the side (`across`) and the road's own height there (`level`). It meets the road by itself, and the next mile. |
 | `trees` | How thick the woods are, 0 to 1. The road stays clear. |
 | `water`, `lay_by`, `rail`, `place` | If you want them: a lake, a place to stop, a guard rail, and single things such as a bench or a bend sign. |
+| `storm`, `puddle` | `.storm(120.0, 1260.0)` between those metres: dark cloud, rain, lightning, and wet asphalt with a quarter less grip. It has to be over at both ends of the mile. A `puddle` in it takes a little more grip. |
 
 The mile's sign, roadside posts, and arrows on tight bends come by themselves. `cargo run -p road --example map -- 1 > mile.ppm` draws the second mile from above and prints its bends and slopes.
 

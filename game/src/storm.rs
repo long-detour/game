@@ -42,8 +42,11 @@ impl Plugin for StormPlugin {
 pub struct Storm {
     /// 0 to 1.
     pub rain: f32,
-    /// The lightning's light, 0 to 1.
+    /// The lightning's light on everything, 0 to 1. It comes once and fades: a whole picture that
+    /// flickers in the dark can give some people a seizure.
     pub flash: f32,
+    /// The bolt's own light, which flickers.
+    bolt: f32,
     /// Metres to a flash that began in this frame.
     pub thunder: Option<f32>,
     /// Seconds since the last flash began, and until the next.
@@ -59,6 +62,7 @@ impl Default for Storm {
         Self {
             rain: 0.0,
             flash: 0.0,
+            bolt: 0.0,
             thunder: None,
             since: 99.0,
             next: 0.1,
@@ -116,8 +120,9 @@ fn storm(
             (-(t - from) / fade).exp()
         }
     };
-    let flash = strike(0.0, 0.05) + 0.7 * strike(0.11, 0.05) + 0.5 * strike(0.24, 0.12);
-    storm.flash = if flash < 0.004 { 0.0 } else { flash.min(1.0) };
+    let seen = |light: f32| if light < 0.004 { 0.0 } else { light.min(1.0) };
+    storm.bolt = seen(strike(0.0, 0.05) + 0.7 * strike(0.11, 0.05) + 0.5 * strike(0.24, 0.12));
+    storm.flash = seen(0.8 * strike(0.0, 0.22));
 }
 
 /// The storm's part of what's heard.
@@ -315,7 +320,7 @@ fn splash(
             splash.at = at.pos + at.right * (chance(*n, 12) - 0.5) * 2.0 * at.half_width;
         }
         let size = 0.012 + 0.04 * splash.age.sqrt();
-        let alpha = 0.55 * (1.0 - splash.age);
+        let alpha = 0.32 * (1.0 - splash.age);
         // A little crown, wider at the top.
         let corners = [
             (-right * size * 0.4, 0.0),
@@ -324,7 +329,7 @@ fn splash(
             (right * size, 1.0),
         ];
         for (j, (aside, high)) in corners.into_iter().enumerate() {
-            let p = splash.at + aside + Vec3::Y * (0.01 + high * size * 0.9);
+            let p = splash.at + aside + Vec3::Y * (0.006 + high * size * 0.6);
             positions[i * 4 + j] = p.to_array();
             colours[i * 4 + j] = [0.8, 0.85, 0.95, alpha * (1.0 - high)];
         }
@@ -412,13 +417,13 @@ fn bolt(
         let uvs = vec![[0.0; 2]; points.len()];
         *shape = mesh(points, uvs);
     }
-    let lit = storm.flash > 0.0;
+    let lit = storm.bolt > 0.0;
     visible.set_if_neq(if lit || *frames < 120 {
         Visibility::Visible
     } else {
         Visibility::Hidden
     });
     if lit && let Some(mut material) = materials.get_mut(&material.0) {
-        material.base_color = (LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.flash)).into();
+        material.base_color = (LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.bolt)).into();
     }
 }
