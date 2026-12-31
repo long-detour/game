@@ -59,6 +59,7 @@ jobs:
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: native
           save-if: ${{ github.ref == 'refs/heads/main' }}
       # A pull request is checked out as if merged, so main is the first of its two parents.
       - id: main
@@ -79,6 +80,19 @@ jobs:
             target/pictures/after/*.png
             target/pictures/changed/*.png
           if-no-files-found: ignore
+
+  # Beside the pictures rather than after them, with the engine that job has built on main.
+  flashes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev mesa-vulkan-drivers
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: native
+          save-if: false
+      - run: tools/check.sh flashes
 
   web:
     runs-on: ubuntu-latest
