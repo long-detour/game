@@ -120,6 +120,12 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `
     get: () => (...drive) => { window.speed_ = drive[0]; window.drive_ = drive; tell(...drive); },
     set: real => { tell = real; },
   });
+  // A picture saved in photo mode is a blob first.
+  const link = URL.createObjectURL;
+  URL.createObjectURL = blob => {
+    window.saved_ = blob;
+    return link.call(URL, blob);
+  };
   window.addEventListener('error', event => (window.errors_ ??= []).push(event.message));` });
 await call('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?scale=1` });
 await wait(1);
@@ -168,6 +174,20 @@ await key('keyUp', 'KeyE', 69);
 await frames(4);
 await picture('radio');
 if (await evaluate('window.longRoadStation()') !== 1) problems.push('E does not turn the radio on');
+// Photo mode: time stops, later in the evening, and the picture is saved.
+const press = async (name, code) => { await key('keyDown', name, code); await frames(2); await key('keyUp', name, code); };
+await press('KeyP', 80);
+await key('keyDown', 'Digit2', 50);
+await frames(12);
+await key('keyUp', 'Digit2', 50);
+await picture('photo-mode');
+await evaluate('window.saved_ = null, 0');
+await press('Enter', 13);
+await frames(10);
+const saved = await evaluate('window.saved_ ? window.saved_.size : 0');
+console.log(`photo mode saved ${(saved / 1000).toFixed(0)} kB`);
+if (!(saved > 10_000)) problems.push('Photo mode does not save a picture');
+await press('KeyP', 80);
 if (await evaluate('scrollX + scrollY')) problems.push('The keys scroll the page');
 for (const problem of problems) console.error(problem);
 clearTimeout(deadline);
