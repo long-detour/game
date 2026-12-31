@@ -128,7 +128,7 @@ fn time(
         lateral,
         speed: car.speed().abs(),
         life: drive.life,
-        yours: !drive.driver.drives() && !tape.plays(),
+        yours: !drive.driver.drives() && !tape.plays() && !drive.empty,
         pos,
         rot,
     };

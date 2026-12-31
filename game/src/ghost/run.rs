@@ -104,7 +104,7 @@ pub struct Now {
     /// Another one after it was put back on the road.
     pub life: u32,
     /// Somebody drives, and not a robot or a replay. So watching a crash once more ends the mile, and
-    /// that's meant: with a crash in it, it would hardly be anybody's best.
+    /// that's meant: with a crash in it, it would hardly be anybody's best. So does getting out.
     pub yours: bool,
     pub pos: Vec3,
     pub rot: Quat,

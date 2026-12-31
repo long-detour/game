@@ -113,7 +113,9 @@ impl Material for Fire {
 }
 
 #[derive(Resource, Default)]
-struct Camp {
+pub struct Camp {
+    /// The ground below each log one can sit on.
+    pub seats: Vec<Vec3>,
     flames: Handle<Lit<Fire>>,
     cloth: Handle<StandardMaterial>,
     mile: Option<i64>,
@@ -152,6 +154,7 @@ fn pitch(
         return;
     }
     camp.mile = Some(mile);
+    camp.seats.clear();
     if let Some((old, _)) = camp.there.take() {
         commands.entity(old).despawn();
     }
@@ -185,6 +188,7 @@ fn pitch(
         })
         .id();
     camp.there = Some((fire, spot.fire));
+    camp.seats = [0, 1].map(|log| spot.seat(&road.0, log)).into();
 }
 
 /// How far one hears it, metres.
