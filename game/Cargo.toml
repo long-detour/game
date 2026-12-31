@@ -46,7 +46,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     # Photo mode saves them.
     "png",
     # The table for the tone mapping in look/sky.rs.
-    "tonemapping_luts",
+    "tony_mc_mapface_lut",
     "zstd_rust",
     "multi_threaded",
     "webgpu",
