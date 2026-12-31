@@ -9,6 +9,7 @@ use super::{
     shape::{Shape, hex},
     skin::ring,
 };
+use crate::drivers::Place;
 use bevy::prelude::*;
 use car::WHEEL_RADIUS;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -218,14 +219,15 @@ fn inside(matte: &mut Shape) {
     for x in [-0.40, 0.40] {
         matte.ellipsoid(Vec3::new(x, 1.12, -0.86), Vec3::new(0.24, 0.27, 0.08));
     }
-    matte.colour = hex(0x7a3b22);
-    matte.ellipsoid(Vec3::new(-0.40, 1.14, -1.02), Vec3::new(0.22, 0.17, 0.11));
-    matte.colour = hex(0x9a6a4c);
-    matte.ellipsoid(Vec3::new(-0.40, 1.38, -1.05), Vec3::new(0.078, 0.11, 0.095));
-    // A straw hat.
-    matte.colour = hex(0xc9a45c);
-    matte.ellipsoid(Vec3::new(-0.40, 1.45, -1.05), Vec3::new(0.17, 0.018, 0.17));
-    matte.ellipsoid(Vec3::new(-0.40, 1.48, -1.05), Vec3::new(0.085, 0.055, 0.09));
+    let rim = Place::camper().rim;
+    let ring: Vec<Vec3> = (0..=24)
+        .map(|i| {
+            let (sin, cos) = (TAU * i as f32 / 24.0).sin_cos();
+            rim.transform_point(Vec3::new(cos, sin, 0.0))
+        })
+        .collect();
+    matte.colour = hex(BLACK);
+    matte.tube(&ring, 0.013, 6);
 }
 
 fn board(s: &mut Shapes) {

@@ -60,6 +60,10 @@ pub struct Shot {
     pub ghost: Option<f32>,
     /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp. `orbit` goes round them.
     pub hitch: Option<[f32; 2]>,
+    /// Whoever stops after the crash got out so many seconds ago.
+    pub visit: f32,
+    /// You and whoever is near have a hand up.
+    pub greets: bool,
     /// With the speed and the key hints.
     hud: bool,
     /// Where it's seen from.
@@ -96,6 +100,8 @@ impl Shot {
             photo: false,
             ghost: None,
             hitch: None,
+            visit: 0.0,
+            greets: false,
             hud: false,
             view: View::Chase,
             camera: None,
@@ -118,17 +124,12 @@ impl Shot {
         match flag {
             "--screenshot" => self.path = value.into(),
             "--at" => self.at = number(value),
-            "--view" => {
-                self.view = match value {
-                    "chase" => View::Chase,
-                    "bonnet" => View::Bonnet,
-                    "seat" => View::Seat,
-                    _ => usage(),
-                }
-            }
+            "--view" => self.view = view(value),
             "--hud" => self.hud = value == "yes",
             "--ghost" => self.ghost = Some(number(value)),
             "--hitch" => self.hitch = Some(numbers(value)),
+            "--visit" => self.visit = number(value),
+            "--greet" => self.greets = value == "yes",
             "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
             "--laps" => {
@@ -177,6 +178,15 @@ impl Shot {
     }
 }
 
+fn view(name: &str) -> View {
+    match name {
+        "chase" => View::Chase,
+        "bonnet" => View::Bonnet,
+        "seat" => View::Seat,
+        _ => usage(),
+    }
+}
+
 fn number<T: FromStr>(text: &str) -> T {
     text.parse().unwrap_or_else(|_| usage())
 }
@@ -200,6 +210,8 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
+         \x20   --visit T                   who stops after the crash got out T seconds ago\n\
+         \x20   --greet yes                 you and the nearest driver have a hand up\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car|cones|bush|lake  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\
@@ -291,7 +303,7 @@ fn orbit(
         .as_ref()
         .filter(|one| shot.hitch.is_some() && !one.aboard());
     let car = on_foot.map_or(car, |one| {
-        Transform::from_translation(one.at + Vec3::Y * 0.3)
+        Transform::from_translation(one.feet.at + Vec3::Y * 0.3)
     });
     let from = car.transform_point(Vec3::Y * 0.62 + turn * Vec3::Z * far);
     *camera.0 =

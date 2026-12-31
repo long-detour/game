@@ -22,7 +22,7 @@ pub struct Somebody {
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 5] = [
+pub const PEOPLE: [Somebody; 7] = [
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",
@@ -152,5 +152,57 @@ pub const PEOPLE: [Somebody; 5] = [
         crash: "Remarkable. The car folds exactly where it was hit. I'll take notes outside.",
         wet: "Water level: at my knees, and rising steadily. I'd like to continue on dry land.",
         bye: "Exactly here. Splendid. Safe travels!",
+    },
+    Somebody {
+        name: "Odd",
+        by: "tidy-pepper-76",
+        tall: 1.81,
+        clothes: Clothes {
+            skin: 0xc99a7a,
+            hair: 0x6b5a48,
+            long: 0.05,
+            hat: Hat::Beanie(0x2f3a30),
+            jacket: 0x3f5f7a,
+            trousers: 0x3f5f7a,
+            shoes: 0x1f1c1a,
+            pack: 0xa8452c,
+        },
+        hello: "Ah, lovely. {}, if you would. I straighten cars. Yours looks... straight. For now.",
+        chat: &[
+            "That's a healthy engine. I could sleep to that.",
+            "People always ask how far a bonnet folds. I always say: don't find out.",
+            "I put those cones out myself, you know. Every morning. I don't ask where they go at night.",
+            "A bumper is a promise, not a guarantee.",
+        ],
+        fast: "At this speed I should give you my card.",
+        crash: "Hm. Half a metre at the front, I'd say. I can fix that. Not here, though. I'll go for my tools.",
+        wet: "The engine bay fills first. Watch. There. Now the nose goes. Shall we swim?",
+        bye: "Here's fine. Mind the front end, it's a good one.",
+    },
+    Somebody {
+        name: "Pim",
+        by: "brisk-sage-99",
+        tall: 1.58,
+        clothes: Clothes {
+            skin: 0xc79a72,
+            hair: 0x1c1a1f,
+            long: 0.08,
+            hat: Hat::Brim(0x3b2f4a),
+            jacket: 0x5a3f73,
+            trousers: 0x8a7a5c,
+            shoes: 0x7a2f22,
+            pack: 0xc7a24a,
+        },
+        hello: "Three minutes and nine seconds I've stood here. I mend clocks. {}, please.",
+        chat: &[
+            "If you hear ticking, that's my rucksack. All of it.",
+            "I timed the sunset once. It was late.",
+            "Somebody drove this mile faster than you. I think it was you.",
+            "Sixty to the second, or it isn't smooth. Clocks, I'm talking about clocks.",
+        ],
+        fast: "Slower! You'll get us there before we left!",
+        crash: "Nothing's ticking. No, wait. There. I'll take us both home on foot, the clock and me.",
+        wet: "This watch is good to thirty metres. How deep is it here, would you say?",
+        bye: "On the dot! I don't know which dot, but thank you!",
     },
 ];

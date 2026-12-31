@@ -14,8 +14,8 @@ mod simple;
 mod skin;
 
 pub use coupe::BUMPERS;
-pub use parts::{OtherLamp, OtherWheel, Parts};
-pub use seat::EYE;
+pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
+pub use seat::{EYE, rim};
 pub use shape::{Shape, hex, round};
 pub use skin::headlight;
 
@@ -151,7 +151,7 @@ fn spawn(
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));
             }
-            seat::furnish(car, &parts, parts.driver.clone(), glow, &mut meshes);
+            seat::furnish(car, &parts, glow, &mut meshes);
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))
                     .with_children(|wheel| parts.yours.wheel(wheel, i));

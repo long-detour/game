@@ -1,7 +1,6 @@
-use super::{
-    seen::{LONG, WIDE},
-    *,
-};
+use super::*;
+use crate::person::seen::{LONG, WIDE};
+use std::f32::consts::PI;
 
 const DT: f32 = 1.0 / 60.0;
 
@@ -27,7 +26,7 @@ fn they_stand_along_the_whole_road() {
     for one in &there {
         println!("{:.0} m, to {:.0} m", one.s, one.to);
         assert!(one.to - one.s > RIDE && one.to - one.s < RIDE + MILE + 50.0);
-        assert!(road.nearest(one.at.x, one.at.z).1 > HALF_WIDTH);
+        assert!(road.nearest(one.feet.at.x, one.feet.at.z).1 > HALF_WIDTH);
     }
     assert!(
         there.len() as i32 >= lap - 1,
@@ -57,7 +56,7 @@ fn they_get_in_and_out_again() {
         while one.does != Does::Rides {
             one.meet(&road, None, DT);
             one.live(&road, &you, (one.s + by, 0.0), DT);
-            let p = you.within(one.at);
+            let p = you.within(one.feet.at);
             let inside = p.x.abs() < 0.85 && p.z > -2.0 && p.z < 2.1;
             assert!(!inside || one.aboard(), "walks through the car: {p}");
             said.extend(one.says);
@@ -80,8 +79,8 @@ fn they_get_in_and_out_again() {
             one.live(&road, &there, (s, 0.0), DT);
             said.extend(one.says);
         }
-        assert_eq!((one.does, one.fast), (Does::Stays, 0.0));
-        assert!(road.nearest(one.at.x, one.at.z).1 > HALF_WIDTH);
+        assert_eq!((one.does, one.feet.fast), (Does::Stays, 0.0));
+        assert!(road.nearest(one.feet.at.x, one.feet.at.z).1 > HALF_WIDTH);
         for says in [Says::Hello, Says::Chat(0), Says::Soon, Says::Bye] {
             assert!(said.contains(&says), "never said {says:?}: {said:?}");
         }
@@ -107,13 +106,13 @@ fn wherever_you_stop_they_find_a_place_to_stand() {
         you.turned *= Quat::from_rotation_y(turn);
         one.does = Does::GetsOut(0.0);
         let mut seconds = 0.0;
-        while one.does != Does::Stays || one.fast > 0.0 || seconds < 2.0 {
+        while one.does != Does::Stays || one.feet.fast > 0.0 || seconds < 2.0 {
             one.meet(&road, None, DT);
             one.live(&road, &you, (s, 0.0), DT);
-            let before = one.at;
+            let before = one.feet.at;
             one.mind(&road, &you, DT);
             assert!(
-                one.at.distance(before) < 0.01,
+                one.feet.at.distance(before) < 0.01,
                 "pushed out of the car: {}",
                 you.within(before)
             );
@@ -121,11 +120,11 @@ fn wherever_you_stop_they_find_a_place_to_stand() {
             assert!(
                 seconds < 15.0,
                 "{lateral} m, {turn}: still walks, {}",
-                you.within(one.at)
+                you.within(one.feet.at)
             );
         }
         println!("{lateral} m, {turn}: stands after {seconds:.1} s");
-        assert!(road.nearest(one.at.x, one.at.z).1.abs() > HALF_WIDTH);
+        assert!(road.nearest(one.feet.at.x, one.feet.at.z).1.abs() > HALF_WIDTH);
     }
 }
 
@@ -152,17 +151,17 @@ fn nobody_is_run_over() {
         for aim in [-1.0, -0.5, 0.0, 0.03, 0.5, 1.0] {
             let mut one = someone(&road);
             let f = road.at(one.s);
-            let start = one.at + f.right * aim - f.fwd * 150.0;
+            let start = one.feet.at + f.right * aim - f.fwd * 150.0;
             let mut you = car(&road, one.s, 0.0, speed);
             let (mut nearest, mut t, mut leap) = (f32::MAX, 0.0, 0.0f32);
             while t * speed < 170.0 {
                 you.at = start + f.fwd * speed * t;
-                let before = one.at;
+                let before = one.feet.at;
                 one.meet(&road, None, DT);
                 one.live(&road, &you, (one.s, 0.0), DT);
                 one.mind(&road, &you, DT);
-                leap = leap.max((one.at - before).with_y(0.0).length() / DT);
-                let p = you.within(one.at);
+                leap = leap.max((one.feet.at - before).with_y(0.0).length() / DT);
+                let p = you.within(one.feet.at);
                 if p.z > LONG.0 && p.z < LONG.1 {
                     nearest = nearest.min(p.x.abs());
                 }
@@ -183,7 +182,7 @@ fn they_greet_who_walks_up_and_wait_for_the_driver() {
     let mut said = vec![];
     for i in 0..600 {
         // Up to them, and right on top of them.
-        let feet = one.at + Vec3::X * (5.0 - i as f32 * DT * 2.0).max(0.1);
+        let feet = one.feet.at + Vec3::X * (5.0 - i as f32 * DT * 2.0).max(0.1);
         one.meet(&road, Some(feet), DT);
         said.extend(one.says);
         one.live(&road, &you, (s - 4.0, 0.0), DT);
@@ -221,21 +220,29 @@ fn they_walk_down_to_the_fire_and_sit() {
         let (mut seconds, mut high) = (0.0, 0.0f32);
         while !one.by_the_fire() || seconds < 2.0 {
             one.meet(&road, None, DT);
-            let before = one.at;
+            let before = one.feet.at;
             one.live(&road, &you, (camp.s, 0.0), DT);
             if seconds > 2.0 {
-                assert!(one.at.distance(before) < 0.2, "jumps at {}", one.at);
+                assert!(
+                    one.feet.at.distance(before) < 0.2,
+                    "jumps at {}",
+                    one.feet.at
+                );
             }
-            high = high.max(one.at.y - road.height(one.at.x, one.at.z));
+            high = high.max(one.feet.at.y - road.height(one.feet.at.x, one.feet.at.z));
             seconds += DT;
-            assert!(seconds < 90.0, "{:.0} m short", one.at.distance(camp.seat));
+            assert!(
+                seconds < 90.0,
+                "{:.0} m short",
+                one.feet.at.distance(camp.seat)
+            );
         }
         println!(
             "{:.0} m along: by the fire after {seconds:.0} s, {high:.1} m up on the way",
             camp.s
         );
-        assert!(one.at.distance(camp.seat) < 0.1);
-        one.meet(&road, Some(one.at + Vec3::X * 2.0), DT);
+        assert!(one.feet.at.distance(camp.seat) < 0.1);
+        one.meet(&road, Some(one.feet.at + Vec3::X * 2.0), DT);
         assert_eq!(one.says, Some(Says::Fire));
     }
     assert!(seen > 1);

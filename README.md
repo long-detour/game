@@ -156,11 +156,13 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 
 Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. About one in four is a camper van in no hurry (`game/src/car_body/camper.rs`). Near you each has the same physics as yours. Hoot (`H`) behind a slow one and it lets you by. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
 
+Somebody drives each of them, and people greet each other on a road like this: whoever meets you looks over and lifts a hand from the wheel, and you lift yours. Hoot, and they wave. After a crash one of them stops, walks over and asks if you're all right. **To add a driver, add one to the list in `game/src/drivers.rs`.** How they greet is in `greet.rs` beside it, and how they come over in `visit.rs`. For a picture: `--others 25 --whom 1 --greet yes --orbit 180,10,3`. By silver-cocoa-53.
+
 Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
 
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
 
-And you're not alone out there: if you stand still after a hard crash, somebody stops, half on the verge with their hazard lights on, waits a little, and drives on when you do. The view turns to them by itself, gently (`crates/traffic/src/kind.rs`).
+And you're not alone out there: if you stand still after a hard crash, somebody stops, half on the verge with their hazard lights on, comes over to ask whether you're all right, and drives on after a while, or when you do. The view turns to them by itself, gently (`crates/traffic/src/kind.rs`; the walk to you and what they say are in `game/src/visit.rs`).
 
 ## Somebody with their thumb out
 

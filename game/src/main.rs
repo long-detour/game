@@ -8,9 +8,11 @@ mod camp;
 mod car_body;
 mod dents;
 mod drive;
+mod drivers;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
+mod greet;
 mod hitch;
 mod hud;
 mod lake;
@@ -34,8 +36,10 @@ mod storm;
 mod touch;
 mod traffic;
 mod tumble;
+mod visit;
 mod walk;
 mod world;
+mod you;
 
 use bevy::{
     app::ScheduleRunnerPlugin,

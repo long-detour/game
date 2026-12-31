@@ -2,10 +2,14 @@
 //! body looks like is in `person/body.rs`. It faces -Z, as the cars do, and its feet are at 0.
 
 mod body;
+pub mod feet;
 mod head;
+pub mod seen;
+pub mod talk;
 
-pub use body::{Clothes, Hat, mesh};
+pub use body::{Clothes, Hat, mesh, posed};
 
+use crate::drive::DriveSet;
 use bevy::{
     camera::visibility::NoFrustumCulling,
     mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
@@ -61,6 +65,8 @@ pub struct Pose {
     pub turns: [Quat; JOINTS],
     /// Where the rucksack is from where it is on the back.
     pub pack: Vec3,
+    /// Without a head, for whoever looks out of it.
+    pub headless: bool,
 }
 
 impl Default for Pose {
@@ -70,6 +76,7 @@ impl Default for Pose {
             lift: 0.0,
             turns: [Quat::IDENTITY; JOINTS],
             pack: Vec3::ZERO,
+            headless: false,
         };
         for (i, out) in [-1.0, 1.0].into_iter().enumerate() {
             pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out);
@@ -87,6 +94,7 @@ impl Pose {
             lift: self.lift.lerp(to.lift, share),
             turns: std::array::from_fn(|i| self.turns[i].slerp(to.turns[i], share)),
             pack: self.pack.lerp(to.pack, share),
+            headless: to.headless,
         }
     }
 
@@ -133,20 +141,20 @@ impl Pose {
         self
     }
 
-    /// In a car's seat, the hands in the lap.
+    /// In a car's seat, the legs stretched out and the hands in the lap.
     pub fn sit() -> Self {
         let mut pose = Self::default();
         pose.turns[HIPS] = Quat::from_rotation_x(0.30);
         for i in 0..2 {
             let out = [-1.0, 1.0][i];
-            pose.turns[THIGH[i]] = Quat::from_rotation_x(1.12) * Quat::from_rotation_z(0.10 * out);
-            pose.turns[SHIN[i]] = Quat::from_rotation_x(-0.95);
+            pose.turns[THIGH[i]] = Quat::from_rotation_x(1.30) * Quat::from_rotation_z(0.10 * out);
+            pose.turns[SHIN[i]] = Quat::from_rotation_x(-0.35);
             pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out) * Quat::from_rotation_x(0.25);
             pose.turns[FOREARM[i]] = Quat::from_rotation_y(0.55 * out) * Quat::from_rotation_x(1.0);
         }
         pose.turns[HEAD] = Quat::from_rotation_x(-0.26);
-        // At their feet.
-        pose.pack = Vec3::new(0.0, -0.75, -0.85);
+        // On the back seat.
+        pose.pack = Vec3::new(0.0, 0.20, 0.42);
         pose
     }
 
@@ -172,6 +180,12 @@ impl Pose {
         pose
     }
 
+    /// Has no rucksack.
+    pub fn unladen(mut self) -> Self {
+        self.pack = Vec3::Y * -90.0;
+        self
+    }
+
     /// Looks so far to the left, and up, radians.
     pub fn look(mut self, left: f32, up: f32) -> Self {
         let (left, up) = (left.clamp(-1.25, 1.25), up.clamp(-0.6, 0.5));
@@ -189,8 +203,80 @@ impl Pose {
             PACK => at - REST[on].1 + self.pack,
             _ => at - REST[on].1,
         };
-        Transform::from_translation(at).with_rotation(self.turns[i])
+        let size = if i == HEAD && self.headless {
+            0.001
+        } else {
+            1.0
+        };
+        Transform::from_translation(at)
+            .with_rotation(self.turns[i])
+            .with_scale(Vec3::splat(size))
     }
+
+    /// Where a joint is in the whole body.
+    fn whole(&self, i: usize) -> Transform {
+        let here = self.joint(i);
+        if i == HIPS {
+            here
+        } else {
+            self.whole(REST[i].0) * here
+        }
+    }
+
+    /// How each joint moves what hangs on it, from how a body is made.
+    fn bones(&self) -> [Mat4; JOINTS] {
+        std::array::from_fn(|i| self.whole(i).to_matrix() * Mat4::from_translation(-REST[i].1))
+    }
+
+    /// The lower of the two heels.
+    #[cfg(test)]
+    pub fn heel(&self) -> f32 {
+        let heel = |i: usize| {
+            let sole = Vec3::new(0.0, -REST[FOOT[i]].1.y, 0.07);
+            self.whole(FOOT[i]).transform_point(sole).y
+        };
+        heel(0).min(heel(1))
+    }
+
+    /// The knuckles of the left or right hand.
+    #[cfg(test)]
+    pub fn hand(&self, side: usize) -> Vec3 {
+        let palm = REST[FINGERS[side]].1 - REST[FOREARM[side]].1;
+        self.whole(FOREARM[side]).transform_point(palm)
+    }
+
+    /// Puts the left or right hand there, the elbow low and outside, and closes it: the palm
+    /// looks to `palm`.
+    pub fn reach(&mut self, side: usize, to: Vec3, palm: Vec3) {
+        let out = [-1.0, 1.0][side];
+        let (arm, forearm) = (ARM[side], FOREARM[side]);
+        let shoulder = self.whole(arm).translation;
+        let upper = REST[forearm].1 - REST[arm].1;
+        let lower = REST[FINGERS[side]].1 - REST[forearm].1;
+        let (a, b) = (upper.length(), lower.length());
+        let way = to - shoulder;
+        let far = way.length().clamp((a - b).abs() + 0.01, a + b - 0.005);
+        let way = way.normalize_or(Vec3::NEG_Z);
+        // The triangle of shoulder, elbow and hand.
+        let along = (a * a - b * b + far * far) / (2.0 * far);
+        let aside = (a * a - along * along).max(0.0).sqrt();
+        let low = Vec3::new(0.55 * out, -1.0, 0.1);
+        let low = (low - way * low.dot(way)).normalize();
+        let elbow = way * along + low * aside;
+        let chest = self.whole(CHEST).rotation;
+        let turned = Quat::from_rotation_arc(upper.normalize(), elbow.normalize());
+        let hand = frame(way * far - elbow, palm) * frame(lower, Vec3::X * -out).inverse();
+        self.turns[arm] = chest.inverse() * turned;
+        self.turns[forearm] = turned.inverse() * hand;
+        self.turns[FINGERS[side]] = Quat::from_rotation_z(-1.6 * out);
+    }
+}
+
+/// Turned so that x points along `ahead`, and y to `side` as nearly as it can.
+fn frame(ahead: Vec3, side: Vec3) -> Quat {
+    let x = ahead.normalize();
+    let y = side.reject_from_normalized(x).normalize();
+    Quat::from_mat3(&Mat3::from_cols(x, y, x.cross(y)))
 }
 
 /// On the entity that is the whole person: how they hold themselves now.
@@ -219,7 +305,10 @@ pub struct PersonPlugin;
 
 impl Plugin for PersonPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, prepare)
+        app.init_resource::<talk::Talk>()
+            .add_systems(PreStartup, prepare)
+            .add_systems(Startup, talk::spawn)
+            .add_systems(Update, talk::speak.after(DriveSet))
             .add_systems(PostUpdate, hold.before(TransformSystems::Propagate));
     }
 }
