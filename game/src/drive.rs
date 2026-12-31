@@ -16,6 +16,8 @@ impl Plugin for DrivePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PreStartup, start)
             .add_systems(Update, drive.in_set(DriveSet));
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(Update, tell.after(DriveSet));
     }
 }
 
@@ -144,6 +146,18 @@ fn asked() -> (Option<f32>, bool, Option<Kind>) {
     let at = long_road_start();
     let at = (at.is_finite() && at.abs() < 20_000.0).then_some(at);
     (at, long_road_auto(), Kind::named(&long_road_crash()))
+}
+
+/// Tells the page where on the road the car is, so that a slow frame has a place: see `?smooth`.
+#[cfg(target_arch = "wasm32")]
+fn tell(drive: Res<Drive>) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longRoadHere)]
+        fn long_road_here(s: f32);
+    }
+    long_road_here(drive.s);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

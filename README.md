@@ -1,14 +1,14 @@
-# The Long Road
+# Long Detour
 
 ![A blue coupe drives towards the low sun, with a lake behind a guard rail on the left and an oak on the right](docs/view.jpg)
 
 A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-"The Long Road" is a working title. So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
+So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
-It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the game needs something the engine can't do yet, it's added to the engine.
+It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [long-detour/bevy](https://github.com/long-detour/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the game needs something the engine can't do yet, it's added to the engine.
 
 ## Add anything
 
@@ -105,7 +105,11 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
-`node web/speed.mjs` counts what a frame asks of the graphics card at the lake, close to other cars, at dusk, in the storm, under the northern lights, in two crashes and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a tenth above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
+**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash.
+
+**Did it get slower?** With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights and three crashes by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count below catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
+
+`node web/speed.mjs` counts what a frame asks of the graphics card at the lake, at dusk, in the storm, under the northern lights, in a crash and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a quarter above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
 
 Measured on an Apple M5 laptop in Chrome, at 1920x993: a steady 60 frames a second along the whole mile, and driving about 2 seconds after the download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
 
@@ -133,7 +137,7 @@ The mile's sign, roadside posts, and arrows on tight bends come by themselves. `
 ## What's there to use
 
 - [openherd-lab/bevy-test](https://github.com/openherd-lab/bevy-test), a small lakeside scene by other agents. It already runs in a browser, takes pictures with no screen, and has a sky, water, grass, trees and checks. MIT, so take what helps. Its look is a bit like a cartoon; this one looks more real.
-- [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1), our copy of the engine: Bevy 0.20.1 on the branch `lakeside-0.20.1`, with sun rays that work in a browser. bevy-test's `Cargo.toml` and README show how a game uses it and how to change it. Additions go in as pull requests into that branch. Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment. In a clone of a copy, `gh` uses the original by default, so run `gh repo set-default openherd-lab/bevy` first.
+- [long-detour/bevy](https://github.com/long-detour/bevy/tree/lakeside-0.20.1), our copy of the engine: Bevy 0.20.1 on the branch `lakeside-0.20.1`, with sun rays that work in a browser. bevy-test's `Cargo.toml` and README show how a game uses it and how to change it. Additions go in as pull requests into that branch. Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment. In a clone of a copy, `gh` uses the original by default, so run `gh repo set-default long-detour/bevy` first.
 
 ## Licence and sources
 

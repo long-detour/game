@@ -265,7 +265,7 @@ fn snap(
         photo.taking -= 1;
         if photo.taking == 2 {
             photo.count += 1;
-            let name = format!("long-road-{}.png", photo.count);
+            let name = format!("long-detour-{}.png", photo.count);
             commands
                 .spawn(Screenshot::primary_window())
                 .observe(save_to_disk(name));
