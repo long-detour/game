@@ -83,6 +83,37 @@ impl Drive {
         };
     }
 
+    /// One step of the physics, for this car and the others.
+    fn step(&mut self, others: &mut Traffic, road: &TheRoad) {
+        self.before = self.car;
+        self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
+        self.input.bend = robot::bend(&self.car, &road.0);
+        if self.autopilot {
+            let v = self.car.speed();
+            let ahead = road.0.at(self.s + 5.0 + v * 0.5);
+            let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
+            let pace = others.pace(self.s, v).min(24.0);
+            self.input = car::follow(&self.car, target, pace);
+        }
+        if let Some(crash) = &mut self.crash {
+            self.input = crash.drive(&self.car);
+        }
+        if let Some(left) = &mut self.slide_in {
+            *left -= STEP;
+            if *left < 0.0 {
+                self.input = CarInput {
+                    steer: 1.0,
+                    throttle: 1.0,
+                    handbrake: *left > -0.8,
+                    ..default()
+                };
+            }
+        }
+        let (car, wreck) = (&mut self.car, &mut self.wreck);
+        car.step_bending(&self.input, road, wreck);
+        others.step((car, wreck), &road.0, road);
+    }
+
     /// Between the last two steps, so it moves evenly at any frame rate.
     pub fn pose(&self) -> Transform {
         self.between(&self.before, &self.car)
@@ -154,6 +185,10 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
             traffic.stands(&road.0, crash.to);
         }
     }
+    let passed = shot.as_ref().map_or(0.0, |shot| shot.after);
+    for _ in 0..(passed / STEP) as u32 {
+        drive.step(&mut traffic, &road);
+    }
     commands.insert_resource(Others(traffic));
     commands.insert_resource(drive);
 }
@@ -179,33 +214,7 @@ fn drive(
     drive.left += time.delta_secs().min(0.1);
     while drive.left >= STEP {
         drive.left -= STEP;
-        drive.before = drive.car;
-        drive.s = road.0.nearest(drive.car.pos.x, drive.car.pos.z).0;
-        drive.input.bend = robot::bend(&drive.car, &road.0);
-        if drive.autopilot {
-            let v = drive.car.speed();
-            let ahead = road.0.at(drive.s + 5.0 + v * 0.5);
-            let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
-            let pace = others.0.pace(drive.s, v).min(24.0);
-            drive.input = car::follow(&drive.car, target, pace);
-        }
-        if let Some(crash) = &mut drive.crash {
-            drive.input = crash.drive(&drive.car);
-        }
-        if let Some(left) = &mut drive.slide_in {
-            *left -= STEP;
-            if *left < 0.0 {
-                drive.input = CarInput {
-                    steer: 1.0,
-                    throttle: 1.0,
-                    handbrake: *left > -0.8,
-                    ..default()
-                };
-            }
-        }
-        let (car, wreck) = (&mut drive.car, &mut drive.wreck);
-        car.step_bending(&drive.input, &*road, wreck);
-        others.0.step((car, wreck), &road.0, &*road);
+        drive.step(&mut others.0, &road);
     }
 
     // On its roof, in the lake or far out in the woods: back on the road after a moment.

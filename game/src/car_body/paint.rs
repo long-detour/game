@@ -1,6 +1,7 @@
 //! What cars are made of.
 
 use super::parts::Material;
+use crate::look::{Bends, CarMaterial};
 use bevy::prelude::*;
 
 /// Yours is the first.
@@ -35,7 +36,8 @@ pub struct Paints {
 }
 
 impl Paints {
-    pub fn new(materials: &mut Assets<StandardMaterial>) -> Self {
+    pub fn new(materials: &mut Assets<CarMaterial>, bends: &Bends) -> Self {
+        let mut add = |base| materials.add(bends.on(base));
         let lens = StandardMaterial {
             base_color: Color::srgb(0.75, 0.75, 0.72),
             perceptual_roughness: 0.1,
@@ -44,17 +46,17 @@ impl Paints {
         };
         Self {
             all: PAINTS
-                .map(|(r, g, b)| materials.add(lacquer(Color::srgb(r, g, b), 0.45)))
+                .map(|(r, g, b)| add(lacquer(Color::srgb(r, g, b), 0.45)))
                 .to_vec(),
-            cream: materials.add(lacquer(CREAM, 0.0)),
-            chrome: materials.add(StandardMaterial {
+            cream: add(lacquer(CREAM, 0.0)),
+            chrome: add(StandardMaterial {
                 base_color: Color::srgb(0.80, 0.80, 0.81),
                 perceptual_roughness: 0.18,
                 metallic: 1.0,
                 ..default()
             }),
             // Rubber, seats, seams, the number plate: the colours are in the mesh.
-            matte: materials.add(StandardMaterial {
+            matte: add(StandardMaterial {
                 base_color: Color::WHITE,
                 perceptual_roughness: 0.8,
                 reflectance: 0.25,
@@ -62,18 +64,18 @@ impl Paints {
                 cull_mode: None,
                 ..default()
             }),
-            glass: materials.add(StandardMaterial {
+            glass: add(StandardMaterial {
                 base_color: Color::srgba(0.03, 0.04, 0.045, 0.55),
                 perceptual_roughness: 0.06,
                 reflectance: 0.6,
                 alpha_mode: AlphaMode::Blend,
                 ..default()
             }),
-            your_lens: materials.add(lens.clone()),
-            lens: materials.add(lens),
+            your_lens: add(lens.clone()),
+            lens: add(lens),
             tail: [
-                GLASS.map(|glow| materials.add(lamp(Color::srgb(0.30, 0.012, 0.010), 0.12, glow))),
-                BULBS.map(|glow| materials.add(lamp(Color::srgb(0.45, 0.02, 0.015), 0.3, glow))),
+                GLASS.map(|glow| add(lamp(Color::srgb(0.30, 0.012, 0.010), 0.12, glow))),
+                BULBS.map(|glow| add(lamp(Color::srgb(0.45, 0.02, 0.015), 0.3, glow))),
             ],
         }
     }

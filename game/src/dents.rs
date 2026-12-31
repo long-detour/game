@@ -1,22 +1,19 @@
 //! Dents, and bumpers that come off. A knock pushes the metal in where it landed, on your car and
 //! on the others. R puts you back on the road in a whole car.
 //!
-//! It costs nothing until something is hit, and then only once: the meshes are bent, not animated.
+//! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
-mod metal;
 
 pub use self::bumpers::Bumper;
-use self::{
-    bumpers::{Fallen, hang, tumble},
-    metal::{Dent, bend_mesh},
-};
+use self::bumpers::{Fallen, hang, tumble};
 use crate::{
     drive::{Drive, DriveSet},
+    look::{Bends, bent_tag},
     sparks::Sparks,
     traffic::Others,
 };
-use bevy::prelude::*;
+use bevy::{mesh::MeshTag, prelude::*, render::renderer::RenderQueue};
 use car::Car;
 use wreck::Wreck;
 
@@ -36,7 +33,8 @@ pub struct Battered {
     pub who: Option<usize>,
     /// Changes when it's another car, or a whole one again.
     life: u32,
-    dents: Vec<Dent>,
+    /// The shape of it that the graphics card knows, see `Wreck::version`.
+    sent: u32,
     /// How far the front and the rear are folded, in metres, and at which version of the wreck.
     ends: [f32; 2],
     seen: u32,
@@ -90,9 +88,6 @@ impl Battered {
         }
         // Scraping along a rail is a dent every now and then, not one a frame.
         self.wait = 0.15;
-        if self.dents.len() < MOST_DENTS {
-            self.dents.push(Dent::new(&knock));
-        }
         if knock.at.z.abs() > 1.2 {
             self.side = if knock.at.x < 0.0 { -1.0 } else { 1.0 };
         }
@@ -101,22 +96,10 @@ impl Battered {
 
 /// On a part of a car that bends with it.
 #[derive(Component)]
-pub struct Metal {
-    /// As it left the factory.
-    whole: Handle<Mesh>,
-    /// How many of the car's dents it has.
-    done: usize,
-}
-
-impl Metal {
-    pub fn new(whole: Handle<Mesh>) -> Self {
-        Self { whole, done: 0 }
-    }
-}
+pub struct Metal;
 
 /// Slower knocks than this leave nothing, m/s.
 const SCRATCH: f32 = 2.0;
-const MOST_DENTS: usize = 24;
 
 /// What has happened to each car since the last frame.
 fn knocks(
@@ -164,32 +147,36 @@ fn folded(wreck: &Wreck, z: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
+/// The cars whose metal has moved go to the graphics card, and their parts learn that they're bent.
 fn bend(
-    cars: Query<(&Battered, &Children)>,
-    mut metal: Query<(&mut Metal, &mut Mesh3d, Option<&Bumper>)>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut commands: Commands,
+    drive: Res<Drive>,
+    others: Res<Others>,
+    mut cars: Query<(&mut Battered, &Children)>,
+    metal: Query<(Option<&Bumper>, Option<&MeshTag>), With<Metal>>,
+    (bends, queue): (Res<Bends>, Res<RenderQueue>),
 ) {
-    for (hurt, children) in &cars {
+    for (mut hurt, children) in &mut cars {
+        let slot = hurt.who.map_or(0, |who| who + 1);
+        let wreck = hurt.who.map_or(&drive.wreck, |who| &others.0.wrecks[who]);
+        let version = wreck.version();
+        if version != 0 && hurt.sent != version {
+            bends.send(&queue, slot, wreck.moved());
+        }
+        hurt.sent = version;
         for &child in children {
-            let Ok((mut metal, mut shown, bumper)) = metal.get_mut(child) else {
+            let Ok((bumper, has)) = metal.get(child) else {
                 continue;
             };
-            if metal.done > hurt.dents.len() {
-                // A whole car again.
-                metal.done = 0;
-                shown.0 = metal.whole.clone();
-            }
-            if metal.done == hurt.dents.len() {
-                continue;
-            }
-            let Some(whole) = meshes.get(&metal.whole).cloned() else {
-                continue;
+            let wanted = if version == 0 {
+                MeshTag::new(0)
+            } else {
+                bent_tag(slot, bumper.map(|b| b.0))
             };
-            let mut mesh = meshes.get(&shown.0).unwrap_or(&whole).clone();
-            let offset = bumper.map_or(Vec3::ZERO, |b| b.1);
-            bend_mesh(&mut mesh, &whole, &hurt.dents[metal.done..], offset);
-            shown.0 = meshes.add(mesh);
-            metal.done = hurt.dents.len();
+            // Most have none, which is the same as 0.
+            if has.map_or(0, |tag| tag.value) != wanted.value {
+                commands.entity(child).insert(wanted);
+            }
         }
     }
 }
