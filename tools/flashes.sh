@@ -24,6 +24,13 @@ drives() {
     # What the road alone doesn't show. If yours flashes when something happens, add a line.
     echo "crash --at 760 --speed 24 --slide yes --frames 150"
     echo "bonnet --at 3700 --speed 24 --view bonnet --frames 300"
+    echo "seat --at 3700 --speed 24 --view seat --frames 300"
+    # Into a car in the storm: lamps break, glass cracks, sparks fly, and the car may spin.
+    echo "storm-crash --at 3700 --crash car --view seat --frames 210"
+    echo "rail --at 300 --crash rail --frames 210"
+    # The same tree again in slow motion: the picture jumps to the roadside and back.
+    echo "replay --at 300 --crash tree --after 5 --again 0 --frames 330"
+    echo "photo --at 3700 --photo yes --frames 60"
 }
 
 one() {
