@@ -27,6 +27,10 @@ pub struct Shot {
     pub speed: f32,
     /// The car is thrown into a slide.
     pub slide: bool,
+    /// Metres to the first car in front; the first that comes towards you is twice as far.
+    pub others: f32,
+    /// Something hits the car: where across and along it, and how fast.
+    pub knock: Option<car::Knock>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
     /// With the speed and the key hints.
@@ -51,6 +55,8 @@ impl Shot {
             at: 100.0,
             speed: 22.0,
             slide: false,
+            others: 150.0,
+            knock: None,
             weather: None,
             hud: false,
             bonnet: false,
@@ -67,6 +73,18 @@ impl Shot {
                 "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
                 "--bonnet" => shot.bonnet = value == "yes",
                 "--hud" => shot.hud = value == "yes",
+                "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
+                "--knock" => {
+                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let [x, z, speed] = n[..] else { usage() };
+                    let push = if z.abs() > 1.7 {
+                        Vec3::Z * -z.signum()
+                    } else {
+                        Vec3::X * -x.signum()
+                    };
+                    let at = Vec3::new(x, 0.5, z);
+                    shot.knock = Some(car::Knock { at, push, speed });
+                }
                 "--slide" => shot.slide = value == "yes",
                 "--weather" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -119,6 +137,8 @@ fn usage() -> ! {
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --bonnet yes                 seen from the bonnet\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
+         \x20   --others M                  metres to the first car in front\n\
+         \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
