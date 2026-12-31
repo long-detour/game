@@ -1,5 +1,5 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
-// colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel), height over the water / 10.
+// colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel; on the asphalt, how deep a puddle), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
 import long_road::look::light::{SUN, sun_light, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
 
@@ -180,8 +180,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var pool = 0.0;
     if (soaked > 0.0) {
         let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
-        let deep = noise(vec2<f32>(lat * 0.8, s * 0.11) + 60.0) * 0.75 + noise(vec2<f32>(lat * 2.3, s * 0.5) + 80.0) * 0.25 + track * 0.16 - k.h * 0.10;
-        pool = smoothstep(0.57, 0.66, deep) * smoothstep(0.35, 0.9, soaked) * paved;
+        let deep = noise(vec2<f32>(lat * 0.8, s * 0.11) + 60.0) * 0.75 + noise(vec2<f32>(lat * 2.3, s * 0.5) + 80.0) * 0.25 + track * 0.12 - k.h * 0.10;
+        // The puddles that take hold of the wheels, with a ragged edge.
+        let puddle = smoothstep(0.12, 0.30, max(in.color.b, 0.0) + (noise(vec2<f32>(lat * 1.7, s * 0.9) + 30.0) - 0.5) * 0.22);
+        pool = max(smoothstep(0.60, 0.72, deep) * 0.7, puddle) * smoothstep(0.35, 0.9, soaked) * paved;
         k.c *= mix(1.0, mix(0.72, 0.42, paved), soaked) * (1.0 - 0.45 * pool);
         k.r = mix(mix(k.r, k.r * mix(0.85, 0.45, paved), soaked), 0.06, pool);
         k.n *= 1.0 - 0.95 * pool;

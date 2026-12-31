@@ -36,6 +36,7 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
 | Sound off and on | M | |
+| Photo mode: stop time, frame and save a picture | P | Select |
 
 To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
 
