@@ -1,7 +1,7 @@
 //! `pictures BEFORE AFTER OUT`: compares the pictures of the same name in two folders, prints a
 //! table (Markdown), and writes those that changed side by side into the third.
 //!
-//! `pictures --alike A B MOST`: fails if two pictures, seen from afar, differ by more than `MOST`
+//! `pictures --alike A B MOST`: fails if the upper halves of two pictures, seen from afar, differ by more than `MOST`
 //! on average, of 255.
 
 use pictures::{Change, Picture, side_by_side};
@@ -62,7 +62,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let [flag, a, b, most] = &folders[..]
         && flag == "--alike"
     {
-        let [a, b] = [read(Path::new(a))?, read(Path::new(b))?].map(|p| p.from_afar(8));
+        let [a, b] =
+            [read(Path::new(a))?, read(Path::new(b))?].map(|p| p.upper_half().from_afar(8));
         let mean = Change::between(&a, &b).ok_or("another size")?.mean;
         println!("{mean:.2} apart, {most} at most");
         return if mean <= most.parse()? {

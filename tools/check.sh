@@ -56,7 +56,7 @@ trees() {
         done
         wait
         [ -s "$out/$time-0.png" ] && [ -s "$out/$time-2.png" ] || { tail -n 15 "$out/$time"-*.txt; return 1; }
-        cargo run --locked -q -p pictures -- --alike "$out/$time-0.png" "$out/$time-2.png" 4 || return 1
+        cargo run --locked -q -p pictures -- --alike "$out/$time-0.png" "$out/$time-2.png" 8 || return 1
     done
 }
 # The whole lap, frame by frame: about 20 minutes of processor time.

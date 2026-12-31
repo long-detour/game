@@ -9,6 +9,13 @@ pub struct Picture {
 }
 
 impl Picture {
+    /// The sky and what stands against it.
+    pub fn upper_half(mut self) -> Self {
+        self.high /= 2;
+        self.rgb.truncate(self.wide * self.high * 3);
+        self
+    }
+
     /// As one sees it from further away: each square of `side` pixels becomes one. Two pictures of
     /// the same tree are then alike, though no leaf is on the same pixel.
     pub fn from_afar(&self, side: usize) -> Self {

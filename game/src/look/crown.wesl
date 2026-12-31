@@ -8,11 +8,15 @@ import long_detour::look::light::{SUN, sun_light, PI, sky_light, lamps, weather}
 /// `far`: half the far picture's width; how far off it takes over; its size in pixels.
 struct Form { leaf: vec4<f32>, crown: vec4<f32>, far: vec4<f32> }
 
-/// How much of a plant `away` metres off is drawn from its far picture, 0 to 1.
-fn faraway(away: f32, reach: f32) -> f32 { return smoothstep(0.78, 0.98, away / (reach * weather.eye.w)); }
+/// How far a plant `away` metres off has gone from model to far picture, 0 to 1. In the first half the
+/// picture comes, in the second the model goes: both by halves at once would let the sky through.
+fn faraway(away: f32, reach: f32) -> f32 { return clamp((away / (reach * weather.eye.w) - 0.76) / 0.22, 0.0, 1.0); }
+fn picture_there(gone: f32) -> f32 { return min(gone * 2.0, 1.0); }
+fn model_gone(gone: f32) -> f32 { return max(gone * 2.0 - 1.0, 0.0); }
 
 /// Between 0 and 1, another for each pixel, evenly spread among neighbours (Jimenez's interleaved
-/// gradient noise). The model leaves out the pixels below `faraway`, the picture those above.
+/// gradient noise). The picture is there in the pixels below `picture_there`, the model in those above
+/// `model_gone`.
 fn sieve(at: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(floor(at), vec2<f32>(0.06711056, 0.00583715))));
 }

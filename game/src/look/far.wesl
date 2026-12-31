@@ -5,7 +5,7 @@
 // A picture knows how far each of its points is towards us. So between two sides it can be turned
 // for real, and one side becomes the next without a jump.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, sieve, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, sieve, wind, leant, tinted, through_crown, lit}};
 import long_detour::look::light::weather;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
@@ -41,7 +41,7 @@ fn vertex(packed: Vertex) -> Seen {
     let ahead = normalize(vec3<f32>(to.x, 0.0, to.z));
     let right = vec3<f32>(ahead.z, 0.0, -ahead.x);
     let size = v.normal.x;
-    let drawn = faraway(distance(weather.eye.xyz, foot), form.far.y);
+    let drawn = picture_there(faraway(distance(weather.eye.xyz, foot), form.far.y));
     out.eye = vec2<f32>(max(length(to.xz), 1.0), to.y) / size;
     // What's nearer to us than the trunk looks larger, so there's room for it.
     let room = 1.0 + form.far.x / max(out.eye.x - form.far.x, form.far.x * 3.0);

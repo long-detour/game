@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, sunshine, haze, weather}, crown::{Form, faraway, sieve, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::{light::{exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, sieve, wind, leant, tinted, through_crown, lit}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -92,7 +92,7 @@ fn vertex(packed: Vertex) -> Lit {
         let arm = normalize(q) * length(v.position - vec3<f32>(0.0, form.crown.x, 0.0));
         let past = mix(f32((tag >> 16u) & 255u), f32(tag >> 24u), smoothstep(0.1, 0.9, up / form.crown.w)) / 255.0;
         let reach = form.far.y * weather.eye.w;
-        out.shade = vec3<f32>(past * through_crown(arm / form.crown.yzy, form.crown.yz * size), smoothstep(0.35, 0.78, away / reach), faraway(away, form.far.y));
+        out.shade = vec3<f32>(past * through_crown(arm / form.crown.yzy, form.crown.yz * size), smoothstep(0.35, 0.78, away / reach), model_gone(faraway(away, form.far.y)));
     }
     out.air = vec4<f32>(exposed(air.rgb), air.a);
     out.world = p;
