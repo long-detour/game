@@ -5,6 +5,7 @@ use super::{
     sheet::{BEND_LEFT, BEND_RIGHT, CHEVRON_LEFT, CHEVRON_RIGHT, DETOUR, MILE_FACE},
 };
 use bevy::prelude::*;
+use std::f32::consts::TAU;
 
 pub const STEEL: [f32; 3] = [0.42, 0.43, 0.44];
 pub const WOOD: [f32; 3] = [0.17, 0.105, 0.06];
@@ -96,10 +97,13 @@ pub fn mile_sign(solid: &mut Parts, faces: &mut Parts, place: Transform) {
     faces.face(place, Vec2::new(1.36, 0.85), 0.024, MILE_FACE);
 }
 
+/// How deep the things go that break off: hardly, for what stuck in the ground stays there.
+const SUNK: f32 = 0.05;
+
 pub fn bend_sign(solid: &mut Parts, faces: &mut Parts, place: Transform, left: bool) {
     solid.block(
         place,
-        Vec3::new(-0.03, -0.5, -0.05),
+        Vec3::new(-0.03, -SUNK, -0.05),
         Vec3::new(0.03, 2.6, 0.0),
         STEEL,
     );
@@ -119,7 +123,7 @@ pub fn bend_sign(solid: &mut Parts, faces: &mut Parts, place: Transform, left: b
 pub fn chevron(solid: &mut Parts, faces: &mut Parts, place: Transform, left: bool) {
     solid.block(
         place,
-        Vec3::new(-0.03, -0.5, -0.05),
+        Vec3::new(-0.03, -SUNK, -0.05),
         Vec3::new(0.03, 1.8, 0.0),
         STEEL,
     );
@@ -140,7 +144,7 @@ pub fn detour(solid: &mut Parts, faces: &mut Parts, place: Transform) {
     const LINE: Vec2 = Vec2::new(0.88, 0.16);
     for x in [-0.6, 0.6] {
         let (from, to) = (
-            Vec3::new(x - 0.03, -0.5, -0.06),
+            Vec3::new(x - 0.03, -SUNK, -0.06),
             Vec3::new(x + 0.03, 1.9, 0.0),
         );
         solid.block(place, from, to, STEEL);
@@ -157,7 +161,7 @@ pub fn detour(solid: &mut Parts, faces: &mut Parts, place: Transform) {
 pub fn post(solid: &mut Parts, place: Transform) {
     solid.block(
         place,
-        Vec3::new(-0.045, -0.3, -0.02),
+        Vec3::new(-0.045, -SUNK, -0.02),
         Vec3::new(0.045, 1.0, 0.02),
         WHITE,
     );
@@ -202,5 +206,35 @@ pub fn bench(solid: &mut Parts, place: Transform, side: f32) {
             Vec3::new(0.85, y + 0.12, -0.16),
             WOOD,
         );
+    }
+}
+
+/// A traffic cone.
+pub fn cone(parts: &mut Parts, place: Transform) {
+    const TALL: f32 = 0.72;
+    /// Half its foot, which is square.
+    const FOOT: f32 = 0.19;
+    /// Height above the ground and radius, from the foot up, and the colour from there on.
+    const RINGS: [(f32, f32, [f32; 3]); 6] = [
+        (0.03, 0.135, ORANGE),
+        (0.27, 0.098, WHITE),
+        (0.41, 0.077, ORANGE),
+        (0.50, 0.063, WHITE),
+        (0.59, 0.049, ORANGE),
+        (TALL, 0.028, ORANGE),
+    ];
+    const SIDES: usize = 12;
+    let foot = Vec3::new(FOOT, 0.0, FOOT);
+    parts.block(place, -foot, foot.with_y(0.03), BLACK);
+    let on = |i: usize, (up, radius, _): (f32, f32, [f32; 3])| {
+        let (sin, cos) = (i as f32 / SIDES as f32 * TAU).sin_cos();
+        Vec3::new(sin * radius, up, cos * radius)
+    };
+    for ring in RINGS.windows(2) {
+        let (low, high) = (ring[0], ring[1]);
+        for i in 0..SIDES {
+            let corners = [on(i, low), on(i + 1, low), on(i + 1, high), on(i, high)];
+            parts.quad(place, corners, [[0.0; 2]; 4], low.2);
+        }
     }
 }
