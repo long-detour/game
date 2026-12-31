@@ -14,6 +14,7 @@ pub struct LookPlugin;
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<Weather>();
         load_shader_library!(app, "light.wesl");
         app.add_plugins((sky::SkyPlugin, ground::GroundPlugin, plants::PlantsPlugin));
     }
@@ -36,4 +37,13 @@ fn leaves_out(word: &str) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_ROAD_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
+}
+
+// STAND-IN
+#[derive(Resource, Default)]
+pub struct Weather {
+    pub night: f32,
+    pub cloud: f32,
+    pub wet: f32,
+    pub flash: f32,
 }
