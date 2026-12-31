@@ -28,7 +28,7 @@ impl Plugin for MarksPlugin {
 
 /// Pieces of tyre mark kept; the oldest go first.
 const PIECES: usize = 600;
-const PUFFS: usize = 150;
+const PUFFS: usize = 90;
 
 #[derive(Component)]
 struct MarkMesh;
@@ -64,6 +64,8 @@ struct Puff {
     /// 0 to 1; 1 and over is gone.
     age: f32,
     life: f32,
+    /// Metres it grows to, from its middle.
+    grows: f32,
 }
 
 #[derive(Resource)]
@@ -263,6 +265,7 @@ fn puff(
     drawn: Single<(&Mesh3d, &mut Visibility), With<PuffMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut shown: Local<bool>,
+    mut without: Local<Option<bool>>,
 ) {
     let dt = time.delta_secs().min(0.1);
     let (mesh, mut visible) = drawn.into_inner();
@@ -275,14 +278,18 @@ fn puff(
         let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
         let surface = ground.surface;
         // Off a wet road the wheels throw up spray.
-        let wet = road.0.storm(drive.s);
+        let wet = if *without.get_or_insert_with(|| crate::look::leaves_out("nospray")) {
+            0.0
+        } else {
+            road.0.storm(drive.s)
+        };
         let deep = wet * (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
         let (rate, colour, strength, life) = match surface {
             Surface::Asphalt if wet > 0.1 => (
-                (car.vel.length() - 6.0) * (1.5 * wet + 3.0 * deep),
+                (car.vel.length() - 6.0) * (0.6 * wet + 1.0 * deep),
                 Vec3::new(0.62, 0.66, 0.72),
-                0.34 + 0.4 * deep,
-                0.8,
+                0.42 + 0.4 * deep,
+                0.5,
             ),
             Surface::Asphalt => (
                 (wheel.skid - 3.0) * 5.0,
@@ -297,6 +304,12 @@ fn puff(
                 1.6,
             ),
             Surface::Grass => (wheel.skid * 2.5, Vec3::new(0.40, 0.34, 0.24), 0.22, 0.9),
+        };
+        // Spray stays small: big soft balls right behind the car cover the picture many times over.
+        let grows = if surface == Surface::Asphalt && wet > 0.1 {
+            0.5 + 0.3 * deep
+        } else {
+            1.5
         };
         puffs.due[i] += rate.clamp(0.0, 30.0) * dt;
         while puffs.due[i] >= 1.0 {
@@ -316,6 +329,7 @@ fn puff(
                 strength,
                 age: 0.0,
                 life: life * (1.0 + random() * 0.5),
+                grows,
             };
             puffs.next = (puffs.next + 1) % PUFFS;
         }
@@ -331,13 +345,17 @@ fn puff(
         any = true;
         puff.at += puff.going * dt;
         puff.going *= 1.0 - (1.8 * dt).min(1.0);
-        let size = 0.25 + 1.5 * puff.age.sqrt();
+        let size = 0.25 + puff.grows * puff.age.sqrt();
         let (right, up) = (camera.right() * size, camera.up() * size);
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
         // Not in the driver's eyes.
         let clear = ((at.distance(camera.translation) - 2.5) / 4.0).clamp(0.0, 1.0);
         let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
+        // Too faint to see is still drawn, unless it's left out.
+        if fade < 0.006 {
+            continue;
+        }
         for (j, corner) in [-right + up, right + up, -right - up, right - up]
             .into_iter()
             .enumerate()
