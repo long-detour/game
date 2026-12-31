@@ -217,3 +217,25 @@ fn a_wreck_still_drives() {
     );
     assert!(car.pos.distance(from) > 40.0, "it still gets home");
 }
+
+/// What a step costs, whole and in the moment of the crash. The same crash again and again, and the
+/// quickest of each step: what the computer does besides drops out.
+#[test]
+fn costs_next_to_nothing() {
+    let mut steps = [f32::MAX; 600];
+    for _ in 0..12 {
+        let (mut car, mut w) = (going(90.0, Vec3::Z * 5.0, 0.0), Wreck::new());
+        for quickest in &mut steps {
+            let start = Instant::now();
+            car.step_bending(&NONE, &TREE, &mut w);
+            *quickest = quickest.min(start.elapsed().as_secs_f32() * 1e3);
+        }
+    }
+    let dearest = steps.iter().copied().fold(0.0, f32::max);
+    let (whole, settled) = (steps[5], steps[599]);
+    println!(
+        "a step takes {whole:.4} ms, {dearest:.3} at worst in the crash, {settled:.4} settled"
+    );
+    assert!(settled < dearest * 0.5, "a wreck at rest costs nothing");
+    assert!(dearest < 2.0, "a crash may not cost a frame");
+}

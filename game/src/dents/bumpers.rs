@@ -9,9 +9,10 @@ use car::{Car, Ground};
 #[derive(Component)]
 pub struct Bumper(pub usize, pub Vec3);
 
-/// A bumper hangs from one end after this much, and falls off after that much.
-const HANGS: f32 = 3.0;
-const FALLS: f32 = 7.5;
+/// A bumper hangs from one end when its end of the car is folded this far, and falls off at that,
+/// in metres.
+const HANGS: f32 = 0.10;
+const FALLS: f32 = 0.30;
 /// Bumpers on the road, oldest first.
 #[derive(Resource, Default)]
 pub struct Fallen(Vec<Entity>);
