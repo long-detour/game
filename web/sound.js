@@ -4,17 +4,22 @@ let context, port, player, latest;
 let station = 0;
 let muted = false;
 
+const send = (...message) => {
+  if (port) port.postMessage(message);
+  else player?.[message[0]](...message.slice(1));
+};
 window.longRoadSound = (...drive) => {
   latest = drive;
-  if (port) port.postMessage({ drive });
-  else player?.set(...drive);
+  send('set', ...drive);
 };
-
+// Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
+window.longRoadAround = (...around) => send('around', ...around);
+// Lightning, this many metres away.
+window.longRoadThunder = metres => send('thunder', metres);
 // The radio: 0 is off, 1.. the stations.
 window.longRoadRadio = number => {
   station = number;
-  if (port) port.postMessage({ station });
-  else player?.tune(station);
+  send('tune', number);
 };
 
 async function start() {
