@@ -64,6 +64,11 @@ fn lamps(s: &mut Shapes) {
             Vec3::new(0.081, 0.081, 0.018),
         );
 
+        for (front, y) in [(true, 0.50), (false, 0.64)] {
+            let at = Vec3::new(0.76 * side, y, skin_z(front, 0.76, y));
+            s.amber.ellipsoid(at, Vec3::new(0.055, 0.036, 0.032));
+        }
+
         let mut lamp = [0.44 * side, 0.70 * side];
         lamp.sort_by(f32::total_cmp);
         let frame = panel(&mut s.tail, false, lamp, [0.585, 0.695], 0.014);

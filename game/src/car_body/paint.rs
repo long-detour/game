@@ -21,6 +21,7 @@ pub const LENS_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.85, 0.6);
 /// The lamps of the dials.
 pub const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.72, 0.40);
 pub const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.035, 0.012);
+const AMBER_GLOW: LinearRgba = LinearRgba::rgb(5.0, 1.15, 0.02);
 /// How bright, driving and braking. They are never quite dark: it's evening.
 pub const GLASS: [f32; 2] = [0.05, 1.6];
 pub const BULBS: [f32; 2] = [0.9, 9.0];
@@ -35,6 +36,7 @@ pub struct Paints {
     pub your_lens: Material,
     /// Glass and bulbs, each dark and braking.
     pub tail: [[Material; 2]; 2],
+    pub amber: Material,
 }
 
 impl Paints {
@@ -84,6 +86,10 @@ impl Paints {
             )),
             your_lens: add(lens.clone()),
             lens: add(lens),
+            amber: add(StandardMaterial {
+                emissive: AMBER_GLOW,
+                ..lamp(Color::srgb(0.60, 0.22, 0.02), 0.2, 0.0)
+            }),
             tail: [
                 GLASS.map(|glow| add(lamp(Color::srgb(0.30, 0.012, 0.010), 0.12, glow))),
                 BULBS.map(|glow| add(lamp(Color::srgb(0.45, 0.02, 0.015), 0.3, glow))),
