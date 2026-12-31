@@ -1,4 +1,4 @@
-// Plants too far for leaves: pictures of their own models from eight sides (tools/far.py), which turn
+// Plants too far for leaves: pictures of their own models from sixteen sides (tools/far.py), which turn
 // to face us. position: the foot. normal: size, which way the plant is turned. uv: corner.
 // uv_b: sun at its foot and at its top, past the woods. colour: tint, sun past the hills.
 //
@@ -15,7 +15,7 @@ import long_detour::look::light::weather;
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var deep: texture_2d<f32>;
 
 const TURN: f32 = 6.2831853;
-const SIDES: f32 = 8.0;
+const SIDES: f32 = 16.0;
 
 struct Seen {
     @builtin(position) position: vec4<f32>,
@@ -23,10 +23,12 @@ struct Seen {
     @location(0) at: vec2<f32>,
     @location(1) world: vec3<f32>,
     @location(2) @interpolate(flat) foot: vec3<f32>,
-    /// Size, the side we look from in eighths of a turn, how much of it is drawn from here.
+    /// Size, the side we look from in sixteenths of a turn, how much of it is drawn from here.
     @location(3) @interpolate(flat) how: vec3<f32>,
     @location(4) @interpolate(flat) sun: vec3<f32>,
     @location(5) @interpolate(flat) tint: vec3<f32>,
+    /// Where we are, in metres of the model: how far off, and how high above its foot.
+    @location(6) @interpolate(flat) eye: vec2<f32>,
 }
 
 @vertex
@@ -40,7 +42,10 @@ fn vertex(packed: Vertex) -> Seen {
     let right = vec3<f32>(ahead.z, 0.0, -ahead.x);
     let size = v.normal.x;
     let drawn = faraway(distance(weather.eye.xyz, foot), form.far.y);
-    out.at = vec2<f32>((v.uv.x * 2.0 - 1.0) * form.far.x, (1.0 - v.uv.y) * form.crown.w);
+    out.eye = vec2<f32>(max(length(to.xz), 1.0), to.y) / size;
+    // What's nearer to us than the trunk looks larger, so there's room for it.
+    let room = 1.0 + form.far.x / max(out.eye.x - form.far.x, form.far.x * 3.0);
+    out.at = vec2<f32>((v.uv.x * 2.0 - 1.0) * form.far.x * room, (1.0 - v.uv.y) * form.crown.w * room);
     var p = foot + (right * out.at.x + vec3<f32>(0.0, out.at.y, 0.0)) * size;
     // As its leaves do on average.
     let sway = 0.45 * (1.0 - v.uv.y) * wind(foot);
@@ -58,26 +63,30 @@ fn vertex(packed: Vertex) -> Seen {
 
 struct Point { colour: vec4<f32>, deep: vec3<f32>, towards: f32 }
 
-/// What's at `at` on the picture from `side`, when we stand `off` further round.
-fn look(side: f32, off: f32, at: vec2<f32>, lod: f32) -> Point {
+/// What's at `at` on the picture from `side`, when we stand `off` further round and at `eye`.
+fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
     let c = cos(off);
     let s = sin(off);
     let half_ = form.far.x;
     let place = vec2<f32>(side % 4.0, floor(side / 4.0));
-    let up = clamp(1.0 - at.y / form.crown.w, 0.004, 0.996);
     var x = at.x / c;
+    var y = at.y;
     var z = 0.0;
     var uv = vec2<f32>(0.0);
-    for (var i = 0; i < 2; i++) {
-        uv = (place + vec2<f32>(clamp(x / half_ * 0.5 + 0.5, 0.01, 0.99), up)) * vec2<f32>(0.25, 0.5);
-        z = (textureSampleLevel(deep, photo_sampler, uv, lod).r * 2.0 - 1.0) * half_;
-        x = (at.x + z * s) / c;
+    var spot = vec2<f32>(0.0);
+    // How deep it is there says where to look, and there it may be deeper or less: from coarse to fine.
+    for (var i = 0; i < 4; i++) {
+        spot = vec2<f32>(x / half_ * 0.5 + 0.5, 1.0 - y / form.crown.w);
+        uv = (place + clamp(spot, vec2<f32>(0.01, 0.004), vec2<f32>(0.99, 0.996))) * 0.25;
+        if (i == 3) { break; }
+        z = (textureSampleLevel(deep, photo_sampler, uv, lod + 2.0 - f32(i)).r * 2.0 - 1.0) * half_;
+        let nearer = 1.0 - (z * c + x * s) / eye.x;
+        x = (at.x * nearer + z * s) / c;
+        y = eye.y + (at.y - eye.y) * nearer;
     }
-    let across = x / half_ * 0.5 + 0.5;
-    uv = (place + vec2<f32>(clamp(across, 0.01, 0.99), up)) * vec2<f32>(0.25, 0.5);
     var out: Point;
     out.colour = textureSampleLevel(photo, photo_sampler, uv, lod);
-    if (across < 0.0 || across > 1.0) { out.colour.a = 0.0; }
+    if (any(spot < vec2<f32>(0.0)) || any(spot > vec2<f32>(1.0))) { out.colour.a = 0.0; }
     out.deep = textureSampleLevel(deep, photo_sampler, uv, max(lod - 1.0, 0.0)).rgb;
     out.towards = z * c + x * s;
     return out;
@@ -87,14 +96,14 @@ fn look(side: f32, off: f32, at: vec2<f32>, lod: f32) -> Point {
 fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let step_ = max(length(dpdx(in.at)), length(dpdy(in.at)));
     if (sieve(in.position.xy) >= in.how.z) { discard; }
-    let lod = max(log2(step_ / form.crown.w * form.far.w * 0.5), 0.0);
+    let lod = max(log2(step_ / form.crown.w * form.far.w * 0.25), 0.0);
     let side = floor(in.how.y) % SIDES;
     let between = fract(in.how.y);
-    let next = smoothstep(0.3, 0.7, between);
+    let next = smoothstep(0.35, 0.65, between);
     var it: Point;
-    if (next < 1.0) { it = look(side, between * TURN / SIDES, in.at, lod); }
+    if (next < 1.0) { it = look(side, between * TURN / SIDES, in.at, in.eye, lod); }
     if (next > 0.0) {
-        let other = look((side + 1.0) % SIDES, (between - 1.0) * TURN / SIDES, in.at, lod);
+        let other = look((side + 1.0) % SIDES, (between - 1.0) * TURN / SIDES, in.at, in.eye, lod);
         if (next < 1.0) {
             // By how much of each is there, or the colour next to a leaf would come through.
             let share = next * other.colour.a / max(mix(it.colour.a, other.colour.a, next), 0.001);

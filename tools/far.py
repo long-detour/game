@@ -1,8 +1,12 @@
-"""The far picture of a plant is a picture of its near model, so nobody sees one become the other.
-Eight sides, from the south on. Colour, and beside it how far each point is towards us, how open to
+"""far.py SPECIES OUT: from OUT/SPECIES.webp and .bin, SPECIES-far.webp and -deep.webp.
+The far picture of a plant is a picture of its near model, so nobody sees one become the other.
+Sixteen sides, from the south on. Colour, and beside it how far each point is towards us, how open to
 the sky, and whether it's wood."""
-import numpy as np,cv2
-SIDES=8
+import numpy as np,cv2,struct,sys
+from PIL import Image
+SIDES=16
+# pixels high: as many as it has on the screen where it takes over, or a few more
+ROWS=dict(pine=384,pine2=384,oak=256,leafy=256,shrub=128,scrub=128)
 def card(a,cut=.42): return a>cut
 def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
     """leaf, wood: vertices (rows of ten, as in the .bin) and triangles. Metres `wide` to each side, `tall` from the ground up."""
@@ -30,7 +34,7 @@ def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
     # averages are of light
     col=np.sqrt(sm(rgb**2)/n[...,None]);deep=np.clip(sm(np.where(a>0,zb,0)/wide)/n*.5+.5,0,1);mo=sm(more)/n[...,None]
     return np.dstack([col,al]),np.dstack([deep,mo,al])
-def sheet(leaf,wood,atlas,wide,tall,bleed,rows=384):
+def sheet(leaf,wood,atlas,wide,tall,bleed,rows):
     """The colours with their alpha, and what else the shader wants to know at half the size; then half the width of a picture in metres."""
     w=max(int(round(rows*2*wide/tall/16)),6)*16;edge=4;A=[];B=[]
     # an edge of its own, so that sides don't run into each other when small
@@ -38,5 +42,23 @@ def sheet(leaf,wood,atlas,wide,tall,bleed,rows=384):
     for j in range(SIDES):
         c,d=side(leaf,wood,atlas,j*2*np.pi/SIDES,wide,tall,w,rows)
         A.append(bleed(c));B.append(cv2.resize(bleed(d)[...,:3],(w//2,rows//2),interpolation=cv2.INTER_AREA))
-    lay=lambda t:np.vstack([np.hstack(t[:4]),np.hstack(t[4:])])
+    lay=lambda t:np.vstack([np.hstack(t[i:i+4]) for i in range(0,SIDES,4)])
     return lay(A),lay(B),wide
+def make(name,out,bleed):
+    """Reads what the game reads, and writes the width of a picture into the .bin."""
+    b=bytearray(open(f'{out}/{name}.bin','rb').read());at=28;parts=[]
+    head=list(struct.unpack('<7f',b[:28]))
+    for _ in range(2):
+        n,m=struct.unpack('<2I',b[at:at+8]);at+=8
+        V=np.frombuffer(b,'<f4',n*10,at).reshape(-1,10).copy();at+=n*40
+        I=np.frombuffer(b,'<u2',m,at).copy();at+=m*2;parts.append((V,I))
+    P=np.concatenate([p[0] for p in parts]);wide=np.hypot(P[:,0],P[:,2]).max()*1.01;tall=P[:,1].max()*1.01
+    atlas=np.asarray(Image.open(f'{out}/{name}.webp').convert('RGBA')).astype('f4')/255
+    A,B,wide=sheet(*parts,atlas,wide,tall,bleed,ROWS[name])
+    u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
+    u1(A).save(f'{out}/{name}-far.webp',quality=70,alpha_quality=70,method=6,exact=True)
+    u1(B).save(f'{out}/{name}-deep.webp',quality=80,method=6)
+    head[1:3]=wide,tall;b[:28]=struct.pack('<7f',*head);open(f'{out}/{name}.bin','wb').write(b);return A,wide,tall
+if __name__=='__main__':
+    from bake import bleed
+    make(sys.argv[1],sys.argv[2],bleed)

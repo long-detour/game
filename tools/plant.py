@@ -1,4 +1,4 @@
-"""plant.py SPECIES OUT [SCAN]: SPECIES.webp (four sprays), .bin (the model), -far.webp and -deep.webp (the model from eight sides, see far.py).
+"""plant.py SPECIES OUT [SCAN]: SPECIES.webp (four sprays), .bin (the model), -far.webp and -deep.webp (the model from all sides, see far.py).
 With SCAN, also a picture there of the scanned plant beside the model."""
 import sys;sys.path.insert(0,sys.path[0])
 from bake import *
@@ -98,20 +98,17 @@ for k,(P,T,UV,N,X) in enumerate(wood):
     for p,n,cc in zip(vv,nn,col): WV.append([*p,*n,cc[0],cc[1],cc[2],.12*p[1]/H])
     WI+=(ff+b).ravel().tolist()
 import struct
-VA=np.array(V);WA=np.array(WV);wide=np.hypot(*np.r_[VA,WA][:,[0,2]].T).max()*1.01;tall=max(VA[:,1].max(),WA[:,1].max())*1.01
-A,B,wide=far.sheet((VA,I),(WA,WI),atlas,wide,tall,bleed,256 if name in('shrub','scrub') else 384)
-u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
-u1(A).save(f'{out}/{name}-far.webp',quality=70,alpha_quality=70,method=6,exact=True)
-u1(B).save(f'{out}/{name}-deep.webp',quality=80,method=6)
 with open(f'{out}/{name}.bin','wb') as f:
-    f.write(struct.pack('<7f',H,wide,tall,ctr[1],rr[0],rr[1],rad))
+    f.write(struct.pack('<7f',H,0,0,ctr[1],rr[0],rr[1],rad))
     for v,i in((V,I),(WV,WI)):
         f.write(struct.pack('<2I',len(v),len(i)));f.write(np.array(v,'<f4').tobytes());f.write(np.array(i,'<u2' if len(v)<65536 else '<u4').tobytes())
+A,wide,tall=far.make(name,out,bleed)
 print(name,'H',H,'rad',rad,'leaf tris',len(I)//3,'wood tris',len(WI)//3,os.path.getsize(f'{out}/{name}.webp')//1000,'KB',os.path.getsize(f'{out}/{name}.bin')//1000,'KB')
 if len(sys.argv)>3:
-    w=A.shape[1]//4;h=A.shape[0]//2;rows=[]
+    w=A.shape[1]//4;h=A.shape[0]//4;rows=[]
+    u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
     for j in(0,3):
-        s_,_=render(leaf+wood,look(j*np.pi/4),np.array([0,tall/2,0]),wide,tall/2,w,h,dens=4,shade=max(rad,H/2)*.10);m=A[j//4*h:(j//4+1)*h,j%4*w:(j%4+1)*w]
+        s_,_=render(leaf+wood,look(j*np.pi/8),np.array([0,tall/2,0]),wide,tall/2,w,h,dens=4,shade=max(rad,H/2)*.10);m=A[j//4*h:(j//4+1)*h,j%4*w:(j%4+1)*w]
         print('covered, scan and model',s_[...,3].mean().round(3),m[...,3].mean().round(3),'colour',(s_[...,:3]*s_[...,3:]).sum((0,1))/s_[...,3].sum(),(m[...,:3]*m[...,3:]).sum((0,1))/m[...,3].sum())
         rows+=[s_,m]
     p=np.hstack(rows);p=p[...,:3]*p[...,3:]+np.array([.75,.8,.9])*(1-p[...,3:]);u1(p).save(sys.argv[3])

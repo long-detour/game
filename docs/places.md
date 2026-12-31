@@ -68,7 +68,7 @@ Grass and bushes give way to the car: `gives_way` in `game/src/look/plants.wesl`
 
 A tree within 50 metres is a model with about 900 leaf cards and a trunk. Further off it's one flat picture, or the woods would be too much to draw. You aren't meant to see one become the other (by silver-cocoa-53):
 
-- **The picture is of the model.** `tools/far.py` takes it from eight sides, so both have the same branches in the same places. Both are lit by the same lines, `game/src/look/crown.wesl`.
+- **The picture is of the model.** `tools/far.py` takes it from sixteen sides, so both have the same branches in the same places. Both are lit by the same lines, `game/src/look/crown.wesl`.
 - **One dissolves into the other** between 39 and 49 metres. Each pixel shows one of the two, and what the model leaves out is what the picture draws. Its shadow on the ground comes and goes the same way.
 - **The picture knows its depth.** Between two of its sides it's turned by that, and one side blends into the next.
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.

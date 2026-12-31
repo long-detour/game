@@ -215,7 +215,7 @@ fn load(
             let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
             let photo = images.add(image);
             let (mesh, shape) = plant_mesh(bin);
-            let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 2, 0.5));
+            let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
             let kind = if i < BUSH { 0.0 } else { 0.25 };
             let form = Form {
                 leaf: Vec4::new(through, pixels.x, pixels.y, kind),
@@ -230,7 +230,7 @@ fn load(
                 })),
                 far: fars.add(live.lit(Far {
                     photo: images.add(image),
-                    deep: images.add(photo::numbers(deep, photo::Tiles::plain(4, 2))),
+                    deep: images.add(photo::numbers(deep, photo::Tiles::plain(4, 4))),
                     form,
                 })),
                 half: shape.wide.max(shape.tall * 0.5),
