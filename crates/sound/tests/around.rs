@@ -1,0 +1,169 @@
+//! Measures what goes on around the car: rain, thunder, another car, horns.
+
+use sound::{Around, Drive, Synth};
+
+const RATE: f32 = 48_000.0;
+
+/// Only the surroundings, in frames of a sixtieth of a second.
+fn hear(seconds: f32, mut each: impl FnMut(f32, &mut Synth)) -> Vec<[f32; 2]> {
+    let mut synth = Synth::new(RATE);
+    (synth.mix.engine, synth.mix.tyres) = (0.0, 0.0);
+    (synth.mix.wind, synth.mix.evening) = (0.0, 0.0);
+    let mut out = Vec::new();
+    while (out.len() as f32) < seconds * RATE {
+        each(out.len() as f32 / RATE, &mut synth);
+        let (mut l, mut r) = ([0.0; 800], [0.0; 800]);
+        synth.render(&mut l, &mut r);
+        out.extend(l.iter().zip(r).map(|(&l, r)| [l, r]));
+    }
+    out
+}
+
+fn db(samples: &[[f32; 2]], side: usize) -> f32 {
+    let power = samples.iter().map(|s| s[side] * s[side]).sum::<f32>() / samples.len() as f32;
+    10.0 * power.max(1e-12).log10()
+}
+
+fn part(all: &[[f32; 2]], from: f32, to: f32) -> &[[f32; 2]] {
+    &all[(from * RATE) as usize..(to * RATE) as usize]
+}
+
+/// A cruising car, for comparison.
+fn cruise() -> f32 {
+    let mut synth = Synth::new(RATE);
+    synth.set(Drive {
+        speed: 22.0,
+        rpm: 2400.0,
+        throttle: 0.35,
+        gear: 4,
+        contact: 1.0,
+        ..Drive::default()
+    });
+    let (mut l, mut r) = (vec![0.0; 144_000], vec![0.0; 144_000]);
+    synth.render(&mut l, &mut r);
+    db(&l[96_000..].iter().map(|&s| [s, s]).collect::<Vec<_>>(), 0)
+}
+
+#[test]
+fn an_empty_dry_road_is_silent() {
+    assert!(db(&hear(1.0, |_, _| ()), 0) < -100.0);
+}
+
+#[test]
+fn harder_rain_is_louder_but_not_deafening() {
+    let levels = [0.25, 0.5, 1.0].map(|rain| {
+        let all = hear(3.0, |_, synth| {
+            synth.around(Around {
+                rain,
+                ..Around::default()
+            });
+        });
+        db(part(&all, 2.0, 3.0), 0) - cruise()
+    });
+    println!("rain beside a cruising car: {levels:.1?} dB");
+    assert!(levels.windows(2).all(|w| w[1] > w[0] + 2.0));
+    assert!((-6.0..3.0).contains(&levels[2]));
+}
+
+#[test]
+fn thunder_comes_late_and_is_louder_from_nearby() {
+    let strike = |metres: f32| {
+        let mut struck = false;
+        hear(14.0, |_, synth| {
+            if !struck {
+                synth.thunder(metres);
+                struck = true;
+            }
+        })
+    };
+    let (near, far) = (strike(200.0), strike(2000.0));
+    let first = |all: &[[f32; 2]]| all.iter().position(|s| s[0].abs() > 0.003).unwrap();
+    let after = [&near, &far].map(|all| first(all) as f32 / RATE);
+    let loud = [&near, &far].map(|all| {
+        let from = first(all) as f32 / RATE;
+        db(part(all, from, from + 1.5), 0) - cruise()
+    });
+    println!("thunder after {after:.2?} s, {loud:.1?} dB beside a cruising car");
+    assert!((0.55..0.75).contains(&after[0]) && (5.7..6.3).contains(&after[1]));
+    assert!(loud[0] > loud[1] + 6.0 && loud[1] > -8.0 && loud[0] < 12.0);
+}
+
+/// How much of one pitch there is.
+fn tone(samples: &[[f32; 2]], hz: f32) -> f32 {
+    let (mut re, mut im) = (0.0f64, 0.0f64);
+    let n = samples.len() as f64;
+    for (i, s) in samples.iter().enumerate() {
+        let turn = std::f64::consts::TAU * i as f64;
+        let window = 0.5 - 0.5 * (turn / n).cos();
+        let (sin, cos) = (turn * f64::from(hz / RATE)).sin_cos();
+        re += f64::from(s[0]) * window * cos;
+        im += f64::from(s[0]) * window * sin;
+    }
+    ((re * re + im * im).sqrt() / n) as f32
+}
+
+#[test]
+fn a_car_goes_by() {
+    // It comes towards us on the left at 45 m/s, its horn on, and passes after two seconds.
+    let all = hear(4.0, |t, synth| {
+        synth.around(Around {
+            right: -3.5,
+            ahead: 90.0 - 45.0 * t,
+            speed: 22.0,
+            rpm: 2500.0,
+            other_horn: 1.0,
+            ..Around::default()
+        });
+    });
+    let [before, beside, after] =
+        [(0.9, 1.2), (1.9, 2.2), (2.9, 3.2)].map(|(a, b)| part(&all, a, b));
+    let levels = [before, beside, after].map(|s| db(s, 0) - cruise());
+    println!(
+        "before, beside, after: {levels:.1?} dB; the other ear {:.1}",
+        db(beside, 1) - cruise()
+    );
+    assert!(levels[1] > levels[0] + 6.0 && levels[1] > levels[2] + 6.0);
+    assert!(db(beside, 0) > db(beside, 1) + 2.0);
+    assert!((-3.0..12.0).contains(&levels[1]));
+    let quiet = hear(1.0, |_, synth| {
+        synth.around(Around {
+            right: -3.5,
+            ahead: 0.0,
+            speed: 22.0,
+            rpm: 2500.0,
+            ..Around::default()
+        });
+    });
+    let quiet = db(part(&quiet, 0.5, 1.0), 0) - cruise();
+    println!("beside, without the horn: {quiet:.1} dB");
+    assert!((-6.0..6.0).contains(&quiet));
+    // The pitch falls from 15 per cent high to 12 per cent low.
+    let pitch = |s: &[[f32; 2]], around: std::ops::Range<i32>| {
+        around
+            .max_by(|&a, &b| tone(s, a as f32).total_cmp(&tone(s, b as f32)))
+            .unwrap() as f32
+    };
+    // The lower of its two trumpets.
+    let (coming, going) = (pitch(before, 350..420), pitch(after, 270..345));
+    println!("its horn: {coming} Hz, then {going} Hz");
+    assert!((1.2..1.4).contains(&(coming / going)));
+}
+
+#[test]
+fn nothing_clips_when_everything_happens() {
+    let all = hear(5.0, |t, synth| {
+        if (t * 60.0) as u32 % 90 == 0 {
+            synth.thunder(60.0);
+        }
+        synth.around(Around {
+            rain: 1.0,
+            horn: 1.0,
+            right: 2.5,
+            ahead: 0.0,
+            speed: 40.0,
+            rpm: 6000.0,
+            other_horn: 1.0,
+        });
+    });
+    assert!(all.iter().flatten().all(|s| s.is_finite() && s.abs() < 1.0));
+}
