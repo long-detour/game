@@ -7,7 +7,7 @@ use crate::{
     greet::Greets,
     person::{self, Clothes, HEAD, Hat, Held, Person, Pose, Skin},
 };
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 pub struct YouPlugin;
 
@@ -35,6 +35,8 @@ struct You(Person);
 fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skin: Res<Skin>) {
     let body = meshes.add(person::mesh(&CLOTHES));
     let person = skin.person(&mut commands, body);
+    // The car's own shadow hides theirs.
+    commands.entity(person.skin).insert(NotShadowCaster);
     commands.insert_resource(You(person));
 }
 
