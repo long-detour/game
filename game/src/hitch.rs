@@ -11,6 +11,7 @@ use crate::{
     person::{self, CHEST, Held, Person, Pose, Skin},
     replay::Tape,
     shot::Shot,
+    sound::Around,
     traffic::Others,
     world::TheRoad,
 };
@@ -120,6 +121,7 @@ fn live(
     (drive, others, road): (Res<Drive>, Res<Others>, Res<TheRoad>),
     (time, tape): (Res<Time>, Res<Tape>),
     mut near: ResMut<Near>,
+    mut around: ResMut<Around>,
 ) {
     // Seeing a crash again, they sit as they sat.
     if tape.plays() {
@@ -132,7 +134,11 @@ fn live(
     let you = yours(&drive);
     let on_foot = others.0.afoot;
     hiker.meet(&road.0, on_foot, dt);
+    let before = hiker.aboard();
     hiker.live(&road.0, &you, (drive.s, drive.wreck.taken), dt);
+    if hiker.at_door(before) {
+        around.now.door = 0.8;
+    }
     hiker.mind(&road.0, &you, dt);
     for other in &others.0.others {
         let seen = Seen {
