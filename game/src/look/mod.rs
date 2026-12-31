@@ -41,12 +41,3 @@ fn leaves_out(word: &str) -> bool {
 fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_ROAD_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
 }
-
-// STAND-IN
-#[derive(Resource, Default)]
-pub struct Weather {
-    pub night: f32,
-    pub cloud: f32,
-    pub wet: f32,
-    pub flash: f32,
-}
