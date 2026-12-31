@@ -82,8 +82,8 @@ struct Verge {
     side: f32,
     middle: Vec3,
     sun: f32,
-    /// The ground on a coarse net, and whether grass grows there.
-    net: Vec<[(Vec3, bool); COLUMNS]>,
+    /// The ground on a coarse net, whether grass grows there, and how much sun gets past the woods.
+    net: Vec<[(Vec3, bool, f32); COLUMNS]>,
 }
 
 impl Verge {
@@ -100,7 +100,8 @@ impl Verge {
                     let g = road.ground(p.x, p.z);
                     let grows = g.surface == Surface::Grass
                         || (column == 0 && g.lateral.abs() < GRAVEL + 0.2);
-                    (p.with_y(g.height), grows && g.normal.y > 0.75)
+                    let woods = lie.woods(p.x, g.height + 0.2, p.z, 2.0);
+                    (p.with_y(g.height), grows && g.normal.y > 0.75, woods)
                 })
             })
             .collect();
@@ -125,7 +126,7 @@ impl Verge {
             // Thickest just past the gravel.
             let out = self.dice(i, 0).powf(1.9);
             let lateral = GRAVEL + out * REACH;
-            let Some(p) = self.ground(out, self.dice(i, 1)) else {
+            let Some((p, woods)) = self.ground(out, self.dice(i, 1)) else {
                 continue;
             };
             // Patches where it's thin, and a ragged start.
@@ -134,15 +135,15 @@ impl Verge {
             let ragged = self.dice(i, 2);
             let sparse = 4.9 + 2.6 * ragged * ragged + 0.9 * patch;
             if self.dice(i, 3) >= 0.35 * patch && lateral >= sparse {
-                self.tuft(&mut sheet, i, p, lateral, patch);
+                self.tuft(&mut sheet, i, (p, woods), lateral, patch);
             }
         }
         sheet
     }
 
-    /// The point between the knots of the net, `out` across and `along`, both 0 to 1. `None` where
-    /// nothing grows.
-    fn ground(&self, out: f32, along: f32) -> Option<Vec3> {
+    /// The point between the knots of the net, `out` across and `along`, both 0 to 1, and the sun
+    /// it gets past the woods. `None` where nothing grows.
+    fn ground(&self, out: f32, along: f32) -> Option<(Vec3, f32)> {
         let across = out.powf(1.0 / 1.5) * (COLUMNS - 1) as f32;
         let along = along * ROWS as f32;
         let (row, column) = (
@@ -151,12 +152,15 @@ impl Verge {
         );
         let (u, v) = (across - column as f32, along - row as f32);
         let knots = [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(r, c)| self.net[row + r][column + c]);
-        let [a, b, c, d] = knots.map(|knot| knot.0);
+        let [a, b, c, d] = knots.map(|knot| knot.0.extend(knot.2));
         let grows = knots.iter().all(|knot| knot.1);
-        grows.then(|| a.lerp(b, u).lerp(c.lerp(d, u), v))
+        grows.then(|| {
+            let at = a.lerp(b, u).lerp(c.lerp(d, u), v);
+            (at.truncate(), at.w)
+        })
     }
 
-    fn tuft(&self, sheet: &mut Sheet, i: u32, p: Vec3, lateral: f32, patch: f32) {
+    fn tuft(&self, sheet: &mut Sheet, i: u32, (p, woods): (Vec3, f32), lateral: f32, patch: f32) {
         let r = |k| self.dice(i, k);
         let p = p - Vec3::Y * 0.04;
         // Low at the gravel, taller away from it.
@@ -173,7 +177,7 @@ impl Verge {
         for [u, v] in CARD {
             let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - self.middle;
             sheet.positions.push(q.to_array());
-            sheet.normals.push([unit(i, 41), 1.0, 0.0]);
+            sheet.normals.push([unit(i, 41), 1.0, woods]);
             sheet
                 .uvs
                 .push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);

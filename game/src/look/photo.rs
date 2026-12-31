@@ -139,14 +139,102 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     image
 }
 
-/// One picture. The atlases have eight squares, so they stop shrinking before those run together.
-pub fn atlas(webp: &[u8]) -> (Image, Vec2) {
+/// How an atlas is divided, and from which alpha on its leaves are drawn, 0 if it has none.
+#[derive(Clone, Copy)]
+pub struct Tiles {
+    across: usize,
+    down: usize,
+    cut: f32,
+}
+
+impl Tiles {
+    pub fn plain(across: usize, down: usize) -> Self {
+        let cut = 0.0;
+        Self { across, down, cut }
+    }
+
+    /// Small copies cover as much of each tile as the large one: thin leaves would be lost.
+    pub fn leaves(across: usize, down: usize, cut: f32) -> Self {
+        Self { across, down, cut }
+    }
+
+    /// They stop shrinking before tiles run together.
+    fn levels(self, w: u32, h: u32) -> u32 {
+        (w / self.across as u32).min(h / self.down as u32).ilog2() + 1 - 3
+    }
+
+    /// Makes up in each smaller copy for what fell below the cut (Castaño, "Computing alpha mipmaps").
+    fn keep_leaves(self, w: u32, h: u32, levels: u32, data: &mut [u8]) {
+        let (mut w, mut h, mut start) = (w as usize, h as usize, 0);
+        let mut wanted = vec![0.0; self.across * self.down];
+        for level in 0..levels {
+            let (tw, th) = (w / self.across, h / self.down);
+            for (tile, wanted) in wanted.iter_mut().enumerate() {
+                let corner = (tile / self.across * th) * w + tile % self.across * tw;
+                let texels = || {
+                    (0..th).flat_map(move |y| {
+                        (0..tw).map(move |x| start + (corner + y * w + x) * 4 + 3)
+                    })
+                };
+                let mut counts = [0usize; 256];
+                texels().for_each(|i| counts[data[i] as usize] += 1);
+                if level == 0 {
+                    *wanted = covered(&counts, self.cut * 255.0) / (tw * th) as f32;
+                    continue;
+                }
+                let more = stretch(&counts, self.cut * 255.0, *wanted * (tw * th) as f32);
+                texels().for_each(|i| data[i] = (data[i] as f32 * more).min(255.0) as u8);
+            }
+            start += w * h * 4;
+            (w, h) = ((w / 2).max(1), (h / 2).max(1));
+        }
+    }
+}
+
+/// How many texels are above `cut`, with those near it in part, as they're drawn.
+fn covered(counts: &[usize; 256], cut: f32) -> f32 {
+    let part = |alpha: usize| ((alpha as f32 - cut) / 90.0 + 0.5).clamp(0.0, 1.0);
+    counts
+        .iter()
+        .enumerate()
+        .map(|(a, &n)| part(a) * n as f32)
+        .sum()
+}
+
+/// What to multiply alpha by so that `wanted` texels are above `cut`.
+fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
+    let (mut low, mut high) = (0.7, 3.0);
+    for _ in 0..12 {
+        let middle = (low + high) * 0.5;
+        if covered(counts, cut / middle) < wanted {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    (low + high) * 0.5
+}
+
+/// Several pictures side by side.
+pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     let (w, h, data) = unpack(webp);
-    let levels = h.ilog2() + 1 - 4;
-    let data = with_mips(w, h, data, true, levels);
+    let levels = tiles.levels(w, h);
+    let mut data = with_mips(w, h, data, true, levels);
+    if tiles.cut > 0.0 {
+        tiles.keep_leaves(w, h, levels, &mut data);
+    }
     let mut image = image(w, h, 1, data, true, levels);
     image.sampler = sampler(false, 1);
     (image, Vec2::new(w as f32, h as f32))
+}
+
+/// The same for what isn't colour.
+pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
+    let (w, h, data) = unpack(webp);
+    let levels = tiles.levels(w, h);
+    let mut image = image(w, h, 1, with_mips(w, h, data, false, levels), false, levels);
+    image.sampler = sampler(false, 1);
+    image
 }
 
 /// One picture as it is.
