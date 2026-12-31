@@ -30,6 +30,7 @@ mod radio;
 mod replay;
 mod roadside;
 mod rumble;
+mod shore;
 mod shot;
 mod sound;
 mod sparks;
@@ -125,5 +126,6 @@ fn game(app: &mut App) {
         walk::WalkPlugin,
         camp::CampPlugin,
         lighthouse::LighthousePlugin,
+        shore::ShorePlugin,
     ));
 }

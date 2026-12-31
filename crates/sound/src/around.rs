@@ -3,6 +3,7 @@
 use crate::{
     dsp::{Glide, LowPass, Noise, Svf},
     fire::Fire,
+    lake::Lake,
 };
 use std::f32::consts::TAU;
 
@@ -36,6 +37,9 @@ pub struct Around {
     pub away: f32,
     /// How near a campfire is: 1 beside it, 0 out of earshot.
     pub fire: f32,
+    /// How near the water is: 1 at its edge, 0 out of earshot. And how far the night has come, 0..1.
+    pub shore: f32,
+    pub night: f32,
 }
 
 impl Default for Around {
@@ -57,6 +61,8 @@ impl Default for Around {
             door: 0.0,
             away: 0.0,
             fire: 0.0,
+            shore: 0.0,
+            night: 0.0,
         }
     }
 }
@@ -73,6 +79,7 @@ pub struct Surroundings {
     horn: Horn,
     wings: Wings,
     fire: Fire,
+    lake: Lake,
 }
 
 impl Surroundings {
@@ -85,6 +92,7 @@ impl Surroundings {
             horn: Horn::new(rate, 1.0),
             wings: Wings::new(rate),
             fire: Fire::new(rate),
+            lake: Lake::new(rate),
         }
     }
 
@@ -117,7 +125,8 @@ impl Surroundings {
         let middle = self.horn.next(now.horn, 1.0) * 0.16
             + self.wings.next(now.wings)
             + self.fire.next(now.fire);
-        [out[0] + l + middle, out[1] + r + middle]
+        let lake = self.lake.next(now.shore, now.night);
+        [out[0] + l + middle + lake[0], out[1] + r + middle + lake[1]]
     }
 }
 
