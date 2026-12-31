@@ -57,6 +57,7 @@ pub struct Other {
     answers: f32,
 }
 
+#[derive(Clone)]
 pub struct Traffic {
     pub others: Vec<Other>,
     /// The cage of each, in the same order.

@@ -7,7 +7,7 @@ mod bumpers;
 mod lamps;
 mod shards;
 
-use self::bumpers::{Fallen, hang, tumble};
+use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
     lamps::broken,
@@ -30,7 +30,7 @@ impl Plugin for DentsPlugin {
             .add_plugins(shards::ShardsPlugin)
             .add_systems(
                 Update,
-                (knocks, bend, hang, tumble, lamps::shatter)
+                (rewind, knocks, bend, hang, tumble, lamps::shatter)
                     .chain()
                     .after(DriveSet),
             );

@@ -3,7 +3,7 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
-use crate::{shot::Shot, traffic::Others, world::TheRoad};
+use crate::{replay::Tape, shot::Shot, traffic::Others, world::TheRoad};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
@@ -25,7 +25,14 @@ impl Plugin for DrivePlugin {
 #[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DriveSet;
 
-#[derive(Resource)]
+#[derive(Clone, Copy, Default)]
+pub struct Driver {
+    pub autopilot: bool,
+    /// On its way into a crash, for measuring; until you press something.
+    crash: Option<Crash>,
+}
+
+#[derive(Resource, Clone)]
 pub struct Drive {
     pub car: Car,
     /// How it's bent.
@@ -37,12 +44,11 @@ pub struct Drive {
     pub s: f32,
     /// Changes when it's put back on the road, whole again.
     pub life: u32,
-    pub autopilot: bool,
+    /// Who drives, if you don't.
+    pub driver: Driver,
     pub input: CarInput,
     /// Seconds it has been in a place it can't drive out of.
     lost: f32,
-    /// On its way into a crash, for measuring; until you press something.
-    crash: Option<Crash>,
     /// For pictures: slide the car from this many seconds on.
     slide_in: Option<f32>,
 }
@@ -59,10 +65,9 @@ impl Drive {
             left: 0.0,
             s,
             life: 0,
-            autopilot: false,
+            driver: Driver::default(),
             input: CarInput::default(),
             lost: 0.0,
-            crash: None,
             slide_in: None,
         }
     }
@@ -71,9 +76,22 @@ impl Drive {
         self.car = crash.car(&road.0);
         self.before = self.car;
         self.s = crash.from;
-        self.crash = Some(crash);
+        self.driver.crash = Some(crash);
         self.slide_in = None;
-        self.autopilot = false;
+        self.driver.autopilot = false;
+    }
+
+    /// Everybody a few seconds before the first such crash after `at`, if there is one.
+    pub fn before_crash(kind: Kind, at: f32, road: &TheRoad) -> Option<(Self, Traffic)> {
+        let crash = Crash::find(kind, &road.0, at)?;
+        let mut drive = Self::at(road, at);
+        drive.runs_into(crash, road);
+        // The others are too far away to have a part in it.
+        let mut traffic = Traffic::new(&road.0, crash.from, 300.0, 11);
+        if kind == Kind::Car {
+            traffic.stands(&road.0, crash.to);
+        }
+        Some((drive, traffic))
     }
 
     /// Back on the road, in a whole car.
@@ -85,19 +103,18 @@ impl Drive {
         };
     }
 
-    /// One step of the physics, for this car and the others.
-    fn step(&mut self, others: &mut Traffic, road: &TheRoad) {
-        self.before = self.car;
+    /// What's done with the pedals and the wheel in the next step, by whoever drives.
+    pub fn decide(&mut self, others: &Traffic, road: &TheRoad) {
         self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
         self.input.bend = robot::bend(&self.car, &road.0);
-        if self.autopilot {
+        if self.driver.autopilot {
             let v = self.car.speed();
             let ahead = road.0.at(self.s + 5.0 + v * 0.5);
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
             let pace = others.pace(self.s, v).min(24.0);
             self.input = car::follow(&self.car, target, pace);
         }
-        if let Some(crash) = &mut self.crash {
+        if let Some(crash) = &mut self.driver.crash {
             self.input = crash.drive(&self.car);
         }
         if let Some(left) = &mut self.slide_in {
@@ -111,6 +128,12 @@ impl Drive {
                 };
             }
         }
+    }
+
+    /// One step of the physics, for this car and the others.
+    pub fn step(&mut self, others: &mut Traffic, road: &TheRoad) {
+        self.before = self.car;
+        self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
         let (car, wreck) = (&mut self.car, &mut self.wreck);
         car.step_bending(&self.input, road, wreck);
         others.step((car, wreck), &road.0, road);
@@ -172,10 +195,10 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(6.0);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
     let mut drive = Drive::at(&road, at);
-    drive.autopilot = auto;
+    drive.driver.autopilot = auto;
     if let Some(shot) = &shot {
         // Pictures show the car on the move.
-        drive.autopilot = true;
+        drive.driver.autopilot = true;
         drive.slide_in = shot.slide.then_some(0.1);
         drive.car.vel = drive.car.forward() * shot.speed;
         drive.car.gear = 3;
@@ -190,18 +213,15 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
             other.looks = looks;
         }
     }
-    if let Some(crash) = crash.and_then(|kind| Crash::find(kind, &road.0, at)) {
-        drive.runs_into(crash, &road);
-        // The others are too far away to have a part in it.
-        traffic = Traffic::new(&road.0, crash.from, 300.0, 11);
-        if crash.kind == Kind::Car {
-            traffic.stands(&road.0, crash.to);
-        }
+    if let Some(crash) = crash.and_then(|kind| Drive::before_crash(kind, at, &road)) {
+        (drive, traffic) = crash;
     }
     let passed = shot.as_ref().map_or(0.0, |shot| shot.after);
+    let mut tape = Tape::default();
     for _ in 0..(passed / STEP) as u32 {
-        drive.step(&mut traffic, &road);
+        tape.step(&mut drive, &mut traffic, &road);
     }
+    commands.insert_resource(tape);
     commands.insert_resource(Others(traffic));
     commands.insert_resource(drive);
 }
@@ -209,25 +229,33 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
 fn drive(
     mut drive: ResMut<Drive>,
     mut others: ResMut<Others>,
+    mut tape: ResMut<Tape>,
     road: Res<TheRoad>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
 ) {
     let drive = &mut *drive;
-    if keys.just_pressed(KeyCode::KeyR) {
-        drive.again(&road);
-    }
-    drive.input = read(&keys, &pads);
-    if keys.get_just_pressed().len() > 0 {
-        drive.crash = None;
+    if !tape.plays() {
+        if keys.just_pressed(KeyCode::KeyR) {
+            drive.again(&road);
+            tape.forget();
+        }
+        drive.input = read(&keys, &pads);
+        // V only asks to see it again.
+        if keys.get_just_pressed().any(|key| *key != KeyCode::KeyV) {
+            drive.driver.crash = None;
+        }
     }
 
     // After a long pause (another tab), don't catch up.
     drive.left += time.delta_secs().min(0.1);
     while drive.left >= STEP {
         drive.left -= STEP;
-        drive.step(&mut others.0, &road);
+        tape.step(drive, &mut others.0, &road);
+    }
+    if tape.plays() {
+        return;
     }
 
     // On its roof, in the lake or far out in the woods: back on the road after a moment.
@@ -244,6 +272,7 @@ fn drive(
     };
     if drive.lost > 1.5 {
         drive.again(&road);
+        tape.forget();
     }
 }
 
