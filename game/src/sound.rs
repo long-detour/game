@@ -38,9 +38,18 @@ fn tell_around(mut around: ResMut<Around>, keys: Res<ButtonInput<KeyCode>>, pads
     around.strikes.clear();
 }
 
-fn tell(drive: Res<Drive>, mut before: Local<f32>) {
+fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
     let car = &drive.car;
-    let heard = heard(car, *before);
+    let mut heard = heard(car, *before);
+    // Time stands still in photo mode: no engine, no wind.
+    if time.is_paused() {
+        heard.speed = 0.0;
+        heard.rpm = 0.0;
+        heard.throttle = 0.0;
+        heard.slip_front = 0.0;
+        heard.slip_rear = 0.0;
+        heard.bump = 0.0;
+    }
     *before = car.felt.y;
     play(&heard);
 }

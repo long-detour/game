@@ -1,6 +1,6 @@
 //! What the light is like, and how our shaders learn of it.
 
-use super::sky::UNIT;
+use super::sky::{Skies, UNIT};
 use crate::camera::MainCamera;
 use bevy::{
     ecs::system::SystemParamItem,
@@ -165,6 +165,7 @@ fn shine(
         ),
         With<MainCamera>,
     >,
+    skies: Res<Skies>,
     mut sun: Single<&mut DirectionalLight>,
     mut last: Local<Option<Weather>>,
 ) {
@@ -198,6 +199,15 @@ fn shine(
         density: 0.0010 * (1.0 + 3.2 * cloud * cloud),
     };
 
+    // It's dim by then, so nobody sees them change.
+    let mirrored = if night > 0.45 || cloud > 0.6 {
+        &skies.grey
+    } else {
+        &skies.fair
+    };
+    if sky.specular_map != mirrored.1 {
+        (sky.diffuse_map, sky.specular_map) = mirrored.clone();
+    }
     sky.intensity = UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) + 2.0 * flash);
     let day = Vec3::new(8.6, 4.9, 2.05)
         * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), ease(0.0, 0.4))
