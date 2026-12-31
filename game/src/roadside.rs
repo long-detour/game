@@ -11,6 +11,7 @@ use self::{
 };
 use crate::{
     drive::{Drive, DriveSet},
+    lettering::Plate,
     world::TheRoad,
 };
 use bevy::{
@@ -53,16 +54,36 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
     (solid.mesh(), faces.mesh())
 }
 
+/// A mile's roadside on its way, a step a frame: all at once it held the picture up for 80 ms.
+enum Work {
+    Drawn(Plate),
+    /// The signs' picture with its smaller sizes, and how many there are.
+    Pictured(Vec<u8>, u32),
+}
+
+impl Work {
+    fn begin(mile: &Placed) -> Self {
+        Self::Drawn(draw_sheet(&mile.mile.name, &mile.mile.by))
+    }
+
+    fn pictured(self) -> (Vec<u8>, u32) {
+        match self {
+            Self::Drawn(plate) => plate.into_mips(),
+            Self::Pictured(bytes, levels) => (bytes, levels),
+        }
+    }
+}
+
 /// Spawns one mile's roadside, as children of the returned entity.
-pub fn spawn(
+fn spawn(
     commands: &mut Commands,
     mile: &Placed,
+    (bytes, levels): (Vec<u8>, u32),
     meshes: &mut Assets<Mesh>,
     images: &mut Assets<Image>,
     materials: &mut Assets<StandardMaterial>,
 ) -> Entity {
     let (solid, faces) = build(mile);
-    let (bytes, levels) = draw_sheet(&mile.mile.name, &mile.mile.by).into_mips();
     let mut sheet = Image::new_uninit(
         Extent3d {
             width: SHEET as u32,
@@ -126,16 +147,24 @@ impl Plugin for RoadsidePlugin {
     }
 }
 
+/// The miles that stand there, and the next one on its way.
+#[derive(Default)]
+struct Near {
+    there: Vec<(i64, Entity)>,
+    work: Option<(i64, Work)>,
+}
+
 /// Has the miles the car can see, and drops the others.
 fn keep_near(
     mut commands: Commands,
     drive: Res<Drive>,
     road: Res<TheRoad>,
-    mut there: Local<Vec<(i64, Entity)>>,
+    mut near: Local<Near>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let Near { there, work } = &mut *near;
     let wanted = road.0.index_at(drive.s - 300.0)..=road.0.index_at(drive.s + 900.0);
     there.retain(|&(index, entity)| {
         let keep = wanted.contains(&index);
@@ -144,17 +173,31 @@ fn keep_near(
         }
         keep
     });
+    // Where it starts, everything stands there at once; later there's time, 900 m of it.
+    let hurry = there.is_empty();
     for index in wanted {
-        if there.iter().all(|t| t.0 != index) {
-            let mile = road.0.placed(index);
-            let entity = spawn(
-                &mut commands,
-                &mile,
-                &mut meshes,
-                &mut images,
-                &mut materials,
-            );
-            there.push((index, entity));
+        if there.iter().any(|t| t.0 == index) {
+            continue;
         }
+        let mile = road.0.placed(index);
+        let begun = work.take().filter(|w| w.0 == index).map(|w| w.1);
+        let pictured = match begun {
+            Some(Work::Pictured(bytes, levels)) => (bytes, levels),
+            begun if hurry => begun.unwrap_or_else(|| Work::begin(&mile)).pictured(),
+            begun => {
+                let next = match begun {
+                    None => Work::begin(&mile),
+                    Some(begun) => {
+                        let (bytes, levels) = begun.pictured();
+                        Work::Pictured(bytes, levels)
+                    }
+                };
+                *work = Some((index, next));
+                return;
+            }
+        };
+        let (meshes, images, materials) = (&mut meshes, &mut images, &mut materials);
+        let entity = spawn(&mut commands, &mile, pictured, meshes, images, materials);
+        there.push((index, entity));
     }
 }

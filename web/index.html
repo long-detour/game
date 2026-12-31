@@ -63,6 +63,8 @@ if (!window.isSecureContext) {
   message.replaceWith(document.getElementById('no-webgpu').content);
 } else {
   try {
+    const plain = new URLSearchParams(location.search).has('plain');
+    const pipelines = !plain && await import('./pipelines.js');
     const [{ default: init }, response] = await Promise.all([
       import('./game.js'), fetch('./game_bg.wasm'),
     ]);
@@ -83,6 +85,12 @@ if (!window.isSecureContext) {
       await init({ module_or_path: wasm });
     } catch (error) {
       if (!isControlFlow(error)) throw error;
+    }
+    if (pipelines) {
+      message.textContent = 'Getting the picture ready';
+      // Nobody knows how long the driver takes: without a value the bar just moves.
+      bar.removeAttribute('value');
+      await pipelines.settled();
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
