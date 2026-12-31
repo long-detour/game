@@ -33,6 +33,7 @@ export async function fetchGame(progress) {
     },
   });
   const { 'game_bg.wasm': game, ...others } = FILES;
+  // They stay: the game asks for them only once it has the graphics card, and may ask again.
   const there = new Map();
   window.longDetourAsset = name => {
     if (!there.has(name)) throw new Error(`game/assets/${name} isn't beside the game`);
@@ -46,9 +47,8 @@ export async function fetchGame(progress) {
   const { body } = await response;
   return {
     wasm: new Response(body.pipeThrough(count()), { headers: { 'Content-Type': 'application/wasm' } }),
-    /** Once the game has started: forgets what it has taken, and what older builds had. */
+    /** Once the game has started: forgets what older builds had. */
     async tidy() {
-      there.clear();
       const now = new Set(Object.values(FILES).map(key));
       for (const old of await store?.keys() ?? []) if (!now.has(old.url)) await store.delete(old);
     },
