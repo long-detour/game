@@ -79,6 +79,9 @@ jobs:
             target/pictures/after/*.png
             target/pictures/changed/*.png
           if-no-files-found: ignore
+      # Also when the pictures fail, so that one push can put both right.
+      - run: tools/check.sh flashes
+        if: ${{ !cancelled() }}
 
   web:
     runs-on: ubuntu-latest

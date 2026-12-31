@@ -12,7 +12,7 @@ QUICK=(spelling format robot lint)
 format() { cargo fmt --all --check; }
 lint() { cargo clippy --locked --workspace --all-targets -- -D warnings; }
 robot() {
-    cargo test --locked -p road -p car -p robot -p sound -p traffic -p pictures -- --nocapture &&
+    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
         node web/pacer.test.mjs
 }
 # Says how much the picture changed. A change isn't a fault; it only fails if there's no picture.
@@ -25,6 +25,10 @@ pictures() {
             printf '\nBefore, after and the difference side by side: `pictures`, under Artifacts. A change is no fault; it is there to see whether it is the one you meant.\n'
         } >>"$GITHUB_STEP_SUMMARY"
     fi
+}
+# The whole lap, frame by frame: about 20 minutes of processor time.
+flashes() {
+    cargo build --locked -p long-road && tools/flashes.sh
 }
 web() { web/build.sh && node web/shot.mjs web 320x180; }
 spelling() {
@@ -41,6 +45,7 @@ advice() {
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
     web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
+    flashes) echo "Something flashes three times or more within a second over a quarter of the picture, which can give some people a seizure. Above, the drives with 3 or more: the metre where it began and the second when it was worst. Let a big light come once and fade, wait longer before the next, or make it cover less of the picture: Storm::flash in game/src/storm.rs does the first. If a drive says 'nothing came out', the game stopped: run that line of tools/flashes.sh alone." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
     esac
