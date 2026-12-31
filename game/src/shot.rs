@@ -28,6 +28,8 @@ pub struct Shot {
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
     pub others: f32,
+    /// Something hits the car: where across and along it, and how fast.
+    pub knock: Option<car::Knock>,
     /// With the speed and the key hints.
     hud: bool,
     /// Seen from the bonnet.
@@ -51,6 +53,7 @@ impl Shot {
             speed: 22.0,
             slide: false,
             others: 150.0,
+            knock: None,
             hud: false,
             bonnet: false,
             camera: None,
@@ -67,6 +70,17 @@ impl Shot {
                 "--bonnet" => shot.bonnet = value == "yes",
                 "--hud" => shot.hud = value == "yes",
                 "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
+                "--knock" => {
+                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let [x, z, speed] = n[..] else { usage() };
+                    let push = if z.abs() > 1.7 {
+                        Vec3::Z * -z.signum()
+                    } else {
+                        Vec3::X * -x.signum()
+                    };
+                    let at = Vec3::new(x, 0.5, z);
+                    shot.knock = Some(car::Knock { at, push, speed });
+                }
                 "--slide" => shot.slide = value == "yes",
                 "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
                 "--cam" => {
@@ -108,6 +122,7 @@ fn usage() -> ! {
          \x20   --bonnet yes                 seen from the bonnet\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --others M                  metres to the first car in front\n\
+         \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\

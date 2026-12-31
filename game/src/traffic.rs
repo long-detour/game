@@ -2,6 +2,7 @@
 
 use crate::{
     car_body::{OtherLamp, OtherWheel, Parts},
+    dents::Battered,
     drive::{Drive, DriveSet},
 };
 use ::traffic::{COUNT, Other, Traffic};
@@ -46,6 +47,7 @@ fn dress(
     if seats.is_empty() {
         for who in 0..COUNT {
             commands.spawn((
+                Battered::who(who),
                 Seat {
                     who,
                     life: u32::MAX,

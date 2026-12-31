@@ -2,7 +2,10 @@
 //!
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
-use crate::drive::{Drive, DriveSet};
+use crate::{
+    dents::{Battered, Bumper, Metal},
+    drive::{Drive, DriveSet},
+};
 use bevy::{
     asset::RenderAssetUsages,
     light::NotShadowCaster,
@@ -130,6 +133,8 @@ struct Set {
     /// Glass and bulbs.
     tail: [Handle<Mesh>; 2],
     wheel: [(Handle<Mesh>, Material); 2],
+    /// Front and rear.
+    bumpers: [(Handle<Mesh>, Material); 2],
 }
 
 /// What every car is put together from, yours and the others'.
@@ -145,6 +150,8 @@ pub struct Parts {
     far_material: Material,
     far_lens: Handle<Mesh>,
     lens: Material,
+    /// The headlamps of your own car, so that they can be switched on.
+    pub your_lens: Material,
     paints: Vec<Material>,
 }
 
@@ -175,6 +182,7 @@ impl Parts {
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),
+                Metal::new(self.theirs.tail[i].clone()),
                 Mesh3d(self.theirs.tail[i].clone()),
                 MeshMaterial3d(self.tail[i][0].clone()),
             ));
@@ -214,11 +222,30 @@ impl Parts {
 
 impl Set {
     fn body(&self, car: &mut ChildSpawnerCommands, paint: &Material) {
-        car.spawn((Mesh3d(self.paint.clone()), MeshMaterial3d(paint.clone())));
+        let mut part = |mesh: &Handle<Mesh>, material: &Material, at: Vec3| {
+            car.spawn((
+                Metal::new(mesh.clone()),
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                Transform::from_translation(at),
+            ))
+            .id()
+        };
+        part(&self.paint, paint, Vec3::ZERO);
         for (mesh, material) in &self.fixed {
-            car.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone())));
+            part(mesh, material, Vec3::ZERO);
+        }
+        let bumpers = [0, 1].map(|end| {
+            let (mesh, material) = &self.bumpers[end];
+            (part(mesh, material, BUMPERS[end]), end)
+        });
+        for (entity, end) in bumpers {
+            car.commands()
+                .entity(entity)
+                .insert(Bumper(end, BUMPERS[end]));
         }
         car.spawn((
+            Metal::new(self.glass.0.clone()),
             Mesh3d(self.glass.0.clone()),
             MeshMaterial3d(self.glass.1.clone()),
             NotShadowCaster,
@@ -302,7 +329,11 @@ fn spawn(
         .iter()
         .map(|&(r, g, b)| meshes.add(whole(&shapes, &tyre, &rim, Color::srgb(r, g, b))))
         .collect();
-    let mut set = |simpler: Option<f32>| {
+    let your_lens = {
+        let same = materials.get(&lens).unwrap().clone();
+        materials.add(same)
+    };
+    let mut set = |simpler: Option<f32>, lens: &Material| {
         let mut add = |shape: &Shape| {
             let shape = simpler.map_or_else(|| shape.clone(), |size| shape.simpler(size));
             meshes.add(shape.mesh())
@@ -317,9 +348,10 @@ fn spawn(
             glass: (add(&shapes.glass), glass.clone()),
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
             wheel: [(add(&tyre), matte.clone()), (add(&rim), chrome.clone())],
+            bumpers: [0, 1].map(|i| (add(&shapes.bumpers[i]), chrome.clone())),
         }
     };
-    let (yours, theirs) = (set(None), set(Some(CLOSE_BY)));
+    let (yours, theirs) = (set(None, &your_lens), set(Some(CLOSE_BY), &lens));
     let far_lens = meshes.add(shapes.lens.simpler(0.05).mesh());
     let parts = Parts {
         yours,
@@ -341,11 +373,13 @@ fn spawn(
         }),
         far_lens,
         lens,
+        your_lens,
         paints,
     };
     commands
         .spawn((
             Body,
+            Battered::default(),
             Name::new("car"),
             Transform::default(),
             Visibility::default(),
@@ -355,6 +389,7 @@ fn spawn(
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),
+                    Metal::new(parts.yours.tail[i].clone()),
                     Mesh3d(parts.yours.tail[i].clone()),
                     MeshMaterial3d(parts.tail[i][0].clone()),
                 ));
@@ -395,6 +430,9 @@ fn whole(shapes: &Shapes, tyre: &Shape, rim: &Shape, paint: Color) -> Mesh {
     let here = Transform::IDENTITY;
     join(&shapes.paint, paint.to_linear(), here);
     join(&shapes.chrome, grey(0.35), here);
+    for (bumper, at) in shapes.bumpers.iter().zip(BUMPERS) {
+        join(bumper, grey(0.35), Transform::from_translation(at));
+    }
     join(&shapes.matte, grey(1.0), here);
     join(&shapes.glass, grey(0.02), here);
     join(&shapes.tail, LinearRgba::rgb(0.35, 0.01, 0.01), here);
@@ -630,7 +668,14 @@ struct Shapes {
     tail: Shape,
     bulbs: Shape,
     lens: Shape,
+    /// Front and rear, each around its own middle, [`BUMPERS`].
+    bumpers: [Shape; 2],
 }
+
+const BUMPERS: [Vec3; 2] = [
+    Vec3::new(0.0, 0.425, FRONT - 0.045),
+    Vec3::new(0.0, 0.445, REAR + 0.045),
+];
 
 const BLACK: u32 = 0x0a0a0b;
 const SEAM: u32 = 0x040607;
@@ -701,7 +746,7 @@ fn build() -> Shapes {
     // The skin runs to a point in the very middle of the nose and the tail; this closes it.
     for z in [FRONT + 0.012, REAR - 0.012] {
         s.paint
-            .cuboid(Vec3::new(0.0, 0.53, z), Vec3::new(0.36, 0.36, 0.022));
+            .cuboid(Vec3::new(0.0, 0.575, z), Vec3::new(0.36, 0.23, 0.022));
     }
     // The underside, and what fills the arches.
     s.matte.colour = hex(BLACK);
@@ -817,6 +862,18 @@ fn inside(s: &mut Shapes) {
     }
     s.matte
         .ellipsoid(Vec3::new(0.0, 0.88, 0.98), Vec3::new(0.52, 0.11, 0.09));
+    // Whoever drives: a head and shoulders, enough for a shape behind the glass.
+    s.matte.colour = hex(0x2b3138);
+    s.matte
+        .ellipsoid(Vec3::new(-0.33, 0.86, 0.20), Vec3::new(0.21, 0.13, 0.10));
+    s.matte.colour = hex(0x6b4836);
+    s.matte
+        .ellipsoid(Vec3::new(-0.33, 1.05, 0.17), Vec3::new(0.075, 0.105, 0.09));
+    s.matte.colour = hex(0x1c1410);
+    s.matte.ellipsoid(
+        Vec3::new(-0.33, 1.085, 0.19),
+        Vec3::new(0.082, 0.082, 0.092),
+    );
     s.matte.colour = hex(BLACK);
     s.matte
         .ellipsoid(Vec3::new(0.0, 0.89, -0.42), Vec3::new(0.60, 0.05, 0.14));
@@ -899,17 +956,18 @@ fn ends(s: &mut Shapes) {
         }
     }
 
-    for (front, y) in [(true, 0.425), (false, 0.445)] {
+    for (end, middle) in BUMPERS.into_iter().enumerate() {
+        let front = end == 0;
         // A bar round the end, and a little way along the flanks.
         let path: Vec<Vec3> = (0..=40)
             .map(|i| {
                 let a = -1.16 + 2.32 * i as f32 / 40.0;
                 let p = if front { a } else { 4.0 - a };
                 let at = ring(p, FRONT - 0.045, REAR + 0.045, HALF_WIDTH + 0.028, 6.0);
-                Vec3::new(at.x, y, at.y)
+                Vec3::new(at.x, middle.y, at.y) - middle
             })
             .collect();
-        s.chrome.ribbon(&path, 0.05, 0.022);
+        s.bumpers[end].ribbon(&path, 0.05, 0.022);
     }
     s.chrome.colour = LinearRgba::WHITE;
     for x in [-0.52, -0.44] {
@@ -1056,8 +1114,8 @@ impl Shape {
         for n in &mut simple.normals {
             *n = Vec3::from(*n).normalize_or(Vec3::Y).to_array();
         }
-        for t in self.indices.chunks_exact(3) {
-            let [a, b, c] = [t[0], t[1], t[2]].map(|i| to[i as usize]);
+        for &[a, b, c] in self.indices.as_chunks::<3>().0 {
+            let [a, b, c] = [a, b, c].map(|i| to[i as usize]);
             if a != b && b != c && a != c {
                 simple.indices.extend([a, b, c]);
             }
@@ -1068,7 +1126,8 @@ impl Shape {
     fn mesh(self) -> Mesh {
         Mesh::new(
             PrimitiveTopology::TriangleList,
-            RenderAssetUsages::RENDER_WORLD,
+            // Kept at hand too, for the dents.
+            RenderAssetUsages::default(),
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)

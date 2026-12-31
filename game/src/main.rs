@@ -3,6 +3,7 @@
 
 mod camera;
 mod car_body;
+mod dents;
 mod drive;
 mod hud;
 mod lettering;
@@ -67,6 +68,7 @@ fn main() {
         roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
         traffic::TrafficPlugin,
+        dents::DentsPlugin,
     ))
     .run();
 }

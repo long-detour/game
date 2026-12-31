@@ -29,6 +29,8 @@ pub struct Drive {
     left: f32,
     /// How far along the road the car is, metres.
     pub s: f32,
+    /// Changes when it's put back on the road, whole again.
+    pub life: u32,
     pub autopilot: bool,
     pub input: CarInput,
     /// Seconds it has been in a place it can't drive out of.
@@ -47,11 +49,21 @@ impl Drive {
             before: car,
             left: 0.0,
             s,
+            life: 0,
             autopilot: false,
             input: CarInput::default(),
             lost: 0.0,
             slide_in: None,
         }
+    }
+
+    /// Back on the road, in a whole car.
+    fn again(&mut self, road: &TheRoad) {
+        let life = self.life + 1;
+        *self = Self {
+            life,
+            ..Self::at(road, self.s)
+        };
     }
 
     /// Between the last two steps, so it moves evenly at any frame rate.
@@ -106,6 +118,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
             wheel.spin = shot.speed / car::WHEEL_RADIUS;
         }
         drive.before = drive.car;
+        drive.car.knock = shot.knock;
     }
     commands.insert_resource(Others(Traffic::new(&road.0, at, first, 11)));
     commands.insert_resource(drive);
@@ -121,7 +134,7 @@ fn drive(
 ) {
     let drive = &mut *drive;
     if keys.just_pressed(KeyCode::KeyR) {
-        *drive = Drive::at(&road, drive.s);
+        drive.again(&road);
     }
     drive.input = read(&keys, &pads);
 
@@ -167,7 +180,7 @@ fn drive(
         0.0
     };
     if drive.lost > 1.5 {
-        *drive = Drive::at(&road, drive.s);
+        drive.again(&road);
     }
 }
 
