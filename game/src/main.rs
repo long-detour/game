@@ -15,6 +15,7 @@ mod hud;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
 mod lettering;
+mod lighthouse;
 mod look;
 mod marks;
 mod night;
@@ -101,6 +102,7 @@ fn main() {
         birds::BirdsPlugin,
         walk::WalkPlugin,
         camp::CampPlugin,
+        lighthouse::LighthousePlugin,
     ))
     .run();
 }
