@@ -4,17 +4,23 @@
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
+mod heard;
 mod lamps;
 mod shards;
 
-use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
     lamps::broken,
 };
+use self::{
+    bumpers::{Fallen, hang, rewind, tumble},
+    heard::Ears,
+};
 use crate::{
     drive::{Drive, DriveSet},
     look::{Bends, Part, bent_tag},
+    replay::Tape,
+    sound::Around,
     sparks::Sparks,
     traffic::Others,
 };
@@ -49,6 +55,8 @@ pub struct Battered {
     /// How far the front and the rear are folded, in metres, and at which version of the wreck.
     ends: [f32; 2],
     seen: u32,
+    /// Joules in its metal at the last look.
+    taken: f32,
     /// The side that was hit last, -1 left, 1 right: there a bumper lets go first.
     side: f32,
     dropped: [bool; 2],
@@ -65,6 +73,22 @@ impl Battered {
             who: Some(who),
             life: u32::MAX,
             ..default()
+        }
+    }
+
+    /// Takes over what a car had been through before a crash that's watched again: what broke then
+    /// doesn't break once more.
+    fn remember(&mut self, wreck: &Wreck) {
+        self.look(wreck);
+        self.dropped = self.ends.map(|end| end >= bumpers::FALLS);
+        self.dark = broken(wreck);
+        self.taken = wreck.taken;
+    }
+
+    fn look(&mut self, wreck: &Wreck) {
+        if self.seen != wreck.version() {
+            self.seen = wreck.version();
+            self.ends = [Wreck::LOW.z, Wreck::HIGH.z].map(|z| folded(wreck, z));
         }
     }
 
@@ -124,8 +148,10 @@ fn knocks(
     mut drive: ResMut<Drive>,
     mut others: ResMut<Others>,
     mut cars: Query<&mut Battered>,
-    mut sparks: ResMut<Sparks>,
+    (mut sparks, mut around): (ResMut<Sparks>, ResMut<Around>),
+    tape: Res<Tape>,
 ) {
+    let ears = Ears::of(&drive);
     for mut hurt in &mut cars {
         let (car, wreck, life): (&mut Car, &Wreck, u32) = match hurt.who {
             None => {
@@ -145,11 +171,15 @@ fn knocks(
                 life,
                 ..default()
             };
+            if tape.rewound {
+                hurt.remember(wreck);
+            }
             continue;
         }
-        if hurt.seen != wreck.version() {
-            hurt.seen = wreck.version();
-            hurt.ends = [Wreck::LOW.z, Wreck::HIGH.z].map(|z| folded(wreck, z));
+        hurt.look(wreck);
+        // In photo mode time stands still, and a scrape with it.
+        if time.delta_secs() > 0.0 {
+            hurt.heard(car, wreck, &ears, &mut around);
         }
         hurt.sparks(car, time.delta_secs(), &mut sparks);
         hurt.strike(car, time.delta_secs());
@@ -201,5 +231,32 @@ fn bend(
                 commands.entity(child).insert(wanted);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::world::TheRoad;
+    use car::STEP;
+    use robot::crash::Kind;
+
+    /// A car that was a wreck before the crash that's watched again.
+    #[test]
+    fn what_broke_before_doesnt_break_again() {
+        let road = TheRoad::default();
+        let (mut drive, mut others) =
+            Drive::before_crash(Kind::Tree, 100.0, &road).expect("a tree");
+        for _ in 0..(6.0 / STEP) as usize {
+            drive.decide(&others, &road);
+            drive.step(&mut others, &road);
+        }
+        let mut hurt = Battered::default();
+        hurt.remember(&drive.wreck);
+        assert!(hurt.taken > 0.0 && hurt.dropped[0], "{} J", hurt.taken);
+        assert_eq!(hurt.dark, broken(&drive.wreck));
+        let (car, mut around) = (&drive.car, Around::default());
+        hurt.heard(car, &drive.wreck, &Ears::of(&drive), &mut around);
+        assert_eq!(around.smash.metal, 0.0, "an old crash is heard again");
     }
 }
