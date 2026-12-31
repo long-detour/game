@@ -28,7 +28,7 @@ const STYLE = `
   #thumbs div { position: absolute; pointer-events: auto; }
   #thumbs .steer { left: 0; bottom: 0; width: 48%; height: 75%; }
   #thumbs .wheel { left: 24px; bottom: 60px; width: 190px; height: 64px; border-radius: 32px; pointer-events: none; }
-  #thumbs .knob { left: 67px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff6e688; }
+  #thumbs .knob { left: 67px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff6e688; pointer-events: none; }
   #thumbs .small { top: 10px; left: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: none; }
   #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; }
   #thumbs .hand { right: 20px; bottom: 188px; }
