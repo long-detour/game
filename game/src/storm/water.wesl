@@ -31,9 +31,11 @@ struct Drop {
     @location(2) strength: f32,
     @location(3) spray: f32,
     @location(4) light: vec3<f32>,
+    /// Its own number, another each time it bursts.
+    @location(5) @interpolate(flat) own: f32,
 }
 
-struct Placed { at: vec3<f32>, wide: f32, high: f32, age: f32, strength: f32 }
+struct Placed { at: vec3<f32>, wide: f32, high: f32, age: f32, strength: f32, own: f32 }
 
 /// Each time it comes round it bursts somewhere else, and stays there while it does.
 fn burst(seed: vec3<f32>) -> Placed {
@@ -45,9 +47,9 @@ fn burst(seed: vec3<f32>) -> Placed {
     let t = ahead / STEP - f32(i);
     let at = mix(water.middle[i].xyz, water.middle[i + 1u].xyz, t)
         + mix(water.edge[i].xyz, water.edge[i + 1u].xyz, t) * (place.y * 2.0 - 1.0);
-    let size = 0.025 + 0.045 * sqrt(age);
+    let size = (0.025 + 0.045 * sqrt(age)) * (0.65 + 0.7 * place.y);
     let falls = step(seed.y, water.going.w);
-    return Placed(at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)));
+    return Placed(at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)), place.x);
 }
 
 /// It left its wheel a moment ago, where the wheel was then, and slows down in the air.
@@ -63,7 +65,7 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 2.5) / 4.0, 0.0, 1.0);
     let fade = (1.0 - age) * min(age * 10.0, 1.0);
-    return Placed(at, size, size * 2.0, age, 0.6 * wheel.w * fade * clear);
+    return Placed(at, size, size * 2.0, age, 0.6 * wheel.w * fade * clear, 0.0);
 }
 
 @vertex
@@ -86,6 +88,7 @@ fn vertex(v: Vertex) -> Drop {
     out.position = position_world_to_clip(world);
     out.uv = corner;
     out.age = p.age;
+    out.own = p.own;
     out.strength = p.strength;
     out.spray = select(0.0, 1.0, sprays);
     // By night the sky gives next to nothing: then it's the car's own lamps that show the water,
@@ -107,13 +110,17 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
     let x = in.uv.x;
     // A soft ball.
     let ball = clamp(1.0 - length(vec2<f32>(x, in.uv.y * 2.0 - 1.0)), 0.0, 1.0);
-    // A ring that spreads on the wet road, and three droplets thrown up from it.
+    // A ring that spreads on the wet road, and up to four droplets thrown up from it, no two alike.
     let across = vec2<f32>(x, (in.uv.y - 0.16) * 6.5) / (0.25 + 0.65 * in.age);
-    var splash = smoothstep(0.35, 0.0, abs(length(across) - 0.9)) * 0.7;
-    let up = 0.16 + 3.0 * in.age * (1.0 - in.age);
-    for (var k = -1.0; k < 1.5; k += 1.0) {
-        let off = vec2<f32>(x - k * (0.1 + 0.6 * in.age), in.uv.y - up * (1.0 - 0.3 * abs(k)));
-        splash = max(splash, smoothstep(0.13, 0.04, length(off)));
+    var splash = smoothstep(0.35, 0.0, abs(length(across) - 0.9)) * (0.3 + 0.5 * hash(vec2<f32>(in.own * 613.0, 9.0)));
+    for (var k = 0.0; k < 3.5; k += 1.0) {
+        let a = hash(vec2<f32>(in.own * 911.0, k));
+        let b = hash(vec2<f32>(k + 5.0, in.own * 733.0));
+        // It leaves a little later than the ring, and some don't leave at all.
+        let t = in.age * (1.0 + 0.5 * b) - 0.3 * a;
+        let up = 0.14 + (1.2 + 2.2 * b) * t * (1.0 - t);
+        let off = vec2<f32>(x - (a - 0.5) * (0.3 + 1.7 * in.age), in.uv.y - up);
+        splash = max(splash, smoothstep(0.07 + 0.07 * b, 0.03, length(off)) * step(0.4, fract(a * 7.0 + b)) * step(0.0, t));
     }
     let shape = mix(splash * 0.6, ball * ball * (3.0 - 2.0 * ball), in.spray);
     return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength, 0.0, 1.0));
