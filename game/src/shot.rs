@@ -5,7 +5,7 @@
 use crate::{
     camera::{Fixed, MainCamera},
     drive::{Drive, DriveSet},
-    look::Weather,
+    look::{Weather, WeatherSet},
     traffic::Others,
 };
 use bevy::{
@@ -38,6 +38,8 @@ pub struct Shot {
     pub knock: Option<car::Knock>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
+    /// P is pressed on the third frame.
+    photo: bool,
     /// With the speed and the key hints.
     hud: bool,
     /// Seen from the bonnet.
@@ -65,6 +67,7 @@ impl Shot {
             whom: 0,
             knock: None,
             weather: None,
+            photo: false,
             hud: false,
             bonnet: false,
             camera: None,
@@ -80,6 +83,7 @@ impl Shot {
                 "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
                 "--bonnet" => shot.bonnet = value == "yes",
                 "--hud" => shot.hud = value == "yes",
+                "--photo" => shot.photo = value == "yes",
                 "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
                 "--knock" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -146,6 +150,7 @@ fn usage() -> ! {
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --bonnet yes                 seen from the bonnet\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
+         \x20   --photo yes                 in photo mode\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
@@ -172,8 +177,18 @@ impl Plugin for ShotPlugin {
             .add_systems(Startup, aim)
             .add_systems(Update, orbit.after(DriveSet))
             .add_systems(Update, capture)
+            .add_systems(PreUpdate, press.after(bevy::input::InputSystems))
             // Last, over whatever the game has set.
-            .add_systems(PostUpdate, weather.before(TransformSystems::Propagate));
+            .add_systems(PostUpdate, weather.before(WeatherSet));
+    }
+}
+
+fn press(shot: Res<Shot>, mut keys: ResMut<ButtonInput<KeyCode>>, mut frame: Local<u32>) {
+    *frame += 1;
+    if shot.photo && *frame == 3 {
+        keys.press(KeyCode::KeyP);
+    } else {
+        keys.release(KeyCode::KeyP);
     }
 }
 

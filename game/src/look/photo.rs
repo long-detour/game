@@ -198,3 +198,31 @@ pub fn cube(raw: &[u8], size: u32, levels: u32) -> Image {
     image.sampler = sampler(false, 1);
     image
 }
+
+/// The same cube as it would be under a grey or a night sky: no sunset in it, only where it's
+/// lighter and darker.
+pub fn grey(raw: &[u8]) -> Vec<u8> {
+    let float = |h: u16| {
+        let (power, rest) = ((h >> 10) & 31, (h & 1023) as f32 / 1024.0);
+        match power {
+            0 => rest * 2.0f32.powi(-14),
+            _ => (1.0 + rest) * 2.0f32.powi(power as i32 - 15),
+        }
+    };
+    let half = |x: f32| {
+        let power = x.max(1e-4).log2().floor().clamp(-14.0, 15.0);
+        let rest = (x.max(1e-4) / power.exp2() - 1.0).clamp(0.0, 0.999);
+        ((power as i32 + 15) as u16) << 10 | (rest * 1024.0) as u16
+    };
+    raw.as_chunks::<8>()
+        .0
+        .iter()
+        .flat_map(|texel| {
+            let part = |i: usize| float(u16::from_le_bytes([texel[i * 2], texel[i * 2 + 1]]));
+            let bright = part(0) * 0.3 + part(1) * 0.6 + part(2) * 0.1;
+            let bright = bright / (1.0 + bright);
+            [0.82 * bright, 0.95 * bright, 1.20 * bright, 1.0].map(half)
+        })
+        .flat_map(u16::to_le_bytes)
+        .collect()
+}
