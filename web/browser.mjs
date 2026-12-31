@@ -59,6 +59,8 @@ const SOFTWARE = [
   '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',
   '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader',
   '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface',
+  // Shaders take long to compile here, and Chrome would take that for a hang and end it.
+  '--disable-gpu-watchdog',
 ];
 
 // Runs in the page. Drawn in software, a WebGPU canvas is missing from the browser's own pictures of
@@ -137,6 +139,8 @@ export async function open(width, height, { webgpu = true } = {}) {
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  // Also when the check gives up on it.
+  process.on('exit', () => browser.kill('SIGKILL'));
   const port = await new Promise((found, failed) => {
     let text = '';
     browser.on('error', failed);

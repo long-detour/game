@@ -1,0 +1,151 @@
+//! Crashes to order, for measuring and looking at them: the same one every time.
+
+use crate::ground;
+use car::{Car, Input, WHEEL_RADIUS};
+use glam::{Vec2, Vec3};
+use road::{HALF_WIDTH, Road, Solid};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Kind {
+    /// Straight into a tree, at 50 km/h.
+    Tree,
+    /// Along a guard rail, at 80 km/h.
+    Rail,
+    /// Into the back of a car that stands in the lane, at 60 km/h.
+    Car,
+}
+
+impl Kind {
+    pub fn named(name: &str) -> Option<Self> {
+        match name {
+            "tree" => Some(Self::Tree),
+            "rail" => Some(Self::Rail),
+            "car" => Some(Self::Car),
+            _ => None,
+        }
+    }
+
+    /// M/s, and how many metres before it one starts: three to four seconds.
+    fn run_up(self) -> (f32, f32) {
+        match self {
+            Self::Tree => (50.0 / 3.6, 45.0),
+            Self::Rail => (80.0 / 3.6, 70.0),
+            Self::Car => (60.0 / 3.6, 55.0),
+        }
+    }
+}
+
+/// A drive that ends in a crash.
+#[derive(Clone, Copy, Debug)]
+pub struct Crash {
+    pub kind: Kind,
+    /// Where along the road it starts, and where whatever it hits is.
+    pub from: f32,
+    pub to: f32,
+    start: Vec3,
+    target: Vec3,
+    speed: f32,
+    /// It has hit something: hands off, feet off.
+    over: bool,
+}
+
+impl Crash {
+    /// The first place after `s` where it can happen; `None` if there's none within a mile.
+    pub fn find(kind: Kind, road: &Road, s: f32) -> Option<Self> {
+        (0..800).find_map(|i| Self::at(kind, road, s + i as f32 * 2.0))
+    }
+
+    fn at(kind: Kind, road: &Road, from: f32) -> Option<Self> {
+        let (speed, far) = kind.run_up();
+        let to = from + far;
+        let lane = HALF_WIDTH * 0.5;
+        // A rail comes closer slowly.
+        let room = if kind == Kind::Rail { 18.0 } else { 3.5 };
+        [1.0, -1.0].into_iter().find_map(|side| {
+            // From the lane farther away it meets the rail less flatly.
+            let rail = kind == Kind::Rail;
+            let start = road.beside(from, if rail { -lane * side } else { lane });
+            let target = if kind == Kind::Car {
+                road.beside(to, lane)
+            } else {
+                middle(&beside(kind, road, to, side)?)
+            };
+            let way = target - start;
+            let fits = match kind {
+                // A graze: the rail runs on before and after, and always at about this angle.
+                Kind::Rail => [-10.0, -5.0, 0.0, 10.0].iter().all(|d| {
+                    beside(kind, road, to + d, side)
+                        .is_some_and(|rail| (3.0..16.0).contains(&between(way, rail.b - rail.a)))
+                }),
+                _ => between(way, road.at(from).fwd) < 14.0,
+            };
+            (fits && clear(road, start, target, room)).then_some(Self {
+                kind,
+                from,
+                to,
+                start,
+                target,
+                speed,
+                over: false,
+            })
+        })
+    }
+
+    /// The car as it sets out, already at speed.
+    pub fn car(&self, road: &Road) -> Car {
+        let up = ground(road, self.start.x, self.start.z).normal;
+        let way = self.target - self.start;
+        let mut car = Car::new(self.start, (way - up * way.dot(up)).normalize(), up);
+        car.vel = car.forward() * self.speed;
+        car.gear = 3;
+        for wheel in &mut car.wheels {
+            wheel.spin = self.speed / WHEEL_RADIUS;
+        }
+        car
+    }
+
+    /// What the driver does.
+    pub fn drive(&mut self, car: &Car) -> Input {
+        self.over |= car.thump > 1.0;
+        if self.over {
+            return Input::default();
+        }
+        // Aims past it, so that the wheel stays still when it's near.
+        let way = (self.target - self.start).normalize();
+        car::follow(car, self.target + way * 30.0, self.speed)
+    }
+}
+
+/// A tree or a piece of rail on that side of the road.
+fn beside(kind: Kind, road: &Road, s: f32, side: f32) -> Option<Solid> {
+    let mut near = vec![];
+    let place = road.beside(s, (HALF_WIDTH + 3.0) * side);
+    road.solids_near(place.x, place.z, 4.0, &mut near);
+    let here = Vec2::new(place.x, place.z);
+    near.retain(|solid| (solid.a == solid.b) == (kind == Kind::Tree));
+    near.into_iter()
+        .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
+}
+
+fn middle(solid: &Solid) -> Vec3 {
+    (solid.a + solid.b) * 0.5
+}
+
+/// Degrees between two ways along the ground.
+fn between(a: Vec3, b: Vec3) -> f32 {
+    Vec2::new(a.x, a.z)
+        .angle_to(Vec2::new(b.x, b.z))
+        .to_degrees()
+        .abs()
+}
+
+/// Nothing in the way, no ditch and no bank, until `room` metres before it.
+fn clear(road: &Road, start: Vec3, target: Vec3, room: f32) -> bool {
+    let far = start.distance(target);
+    let mut near: Vec<Solid> = vec![];
+    (0..(far - room) as usize).all(|i| {
+        let p = start.lerp(target, i as f32 / far);
+        road.solids_near(p.x, p.z, 1.3, &mut near);
+        near.is_empty() && (road.height(p.x, p.z) - p.y).abs() < 0.7
+    })
+}
