@@ -104,6 +104,17 @@ pub const DETOUR: Thing = Thing {
     metal: 4.0,
 };
 
+/// All that `thing` knows.
+pub const KINDS: [Kind; 7] = [
+    Kind::Cone,
+    Kind::Post,
+    Kind::BendLeft,
+    Kind::BendRight,
+    Kind::ChevronLeft,
+    Kind::ChevronRight,
+    Kind::Detour,
+];
+
 /// `None`: it stands there whatever comes, or it's a plant.
 pub fn thing(kind: Kind) -> Option<&'static Thing> {
     match kind {

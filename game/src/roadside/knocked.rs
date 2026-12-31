@@ -2,7 +2,7 @@
 //! that a crash that's watched again goes the same way.
 
 use super::{
-    kinds::{Thing, thing},
+    kinds::{KINDS, Thing, thing},
     parts::Parts,
     things,
 };
@@ -48,17 +48,22 @@ fn look(kind: Kind, thing: &Thing) -> (Mesh, Option<Mesh>) {
     (solid.mesh(), written.then(|| faces.mesh()))
 }
 
-/// The meshes of each kind, made once.
-#[derive(Default)]
+/// The meshes of each kind, all made at the start: each costs the graphics card a few new buffers, and
+/// nobody should wait for those on the road.
 pub struct Looks {
     kinds: HashMap<Kind, (Handle<Mesh>, Option<Handle<Mesh>>)>,
     material: Handle<StandardMaterial>,
 }
 
 impl Looks {
-    pub fn new(materials: &mut Assets<StandardMaterial>) -> Self {
+    pub fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
+        let kinds = KINDS.into_iter().filter_map(|kind| {
+            let (solid, faces) = look(kind, thing(kind)?);
+            let faces = faces.map(|faces| meshes.add(faces));
+            Some((kind, (meshes.add(solid), faces)))
+        });
         Self {
-            kinds: HashMap::default(),
+            kinds: kinds.collect(),
             material: materials.add(StandardMaterial {
                 perceptual_roughness: 0.58,
                 ..default()
@@ -68,20 +73,17 @@ impl Looks {
 
     /// Puts up everything of this mile that can be knocked over; they're in its own coordinates.
     pub fn put_up(
-        &mut self,
+        &self,
         commands: &mut ChildSpawnerCommands,
         mile: &Placed,
         sheet: &Handle<StandardMaterial>,
-        meshes: &mut Assets<Mesh>,
     ) {
         for prop in mile.props() {
-            let Some(thing) = thing(prop.kind) else {
+            let (Some(thing), Some((solid, faces))) =
+                (thing(prop.kind), self.kinds.get(&prop.kind))
+            else {
                 continue;
             };
-            let (solid, faces) = self.kinds.entry(prop.kind).or_insert_with(|| {
-                let (solid, faces) = look(prop.kind, thing);
-                (meshes.add(solid), faces.map(|faces| meshes.add(faces)))
-            });
             // Nobody puts cones down all the same way round.
             let askew = if prop.kind == Kind::Cone {
                 prop.variety - 0.5
@@ -321,5 +323,17 @@ mod tests {
         cone.strike(131.0, place(12.0), Body::default());
         assert_eq!(cone.back(135.0), Some(place(9.0)));
         assert!(cone.body.rests() && cone.back(136.0).is_none());
+    }
+
+    /// One that's forgotten there wouldn't be drawn at all.
+    #[test]
+    fn every_kind_has_its_mesh() {
+        let road = TheRoad::default();
+        for index in 0..road.0.len() as i64 {
+            for prop in road.0.placed(index).props() {
+                let known = KINDS.contains(&prop.kind);
+                assert_eq!(known, thing(prop.kind).is_some(), "{:?}", prop.kind);
+            }
+        }
     }
 }

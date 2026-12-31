@@ -123,7 +123,7 @@ fn spawn(
         perceptual_roughness: 0.5,
         ..default()
     });
-    let looks = looks.get_or_insert_with(|| Looks::new(materials));
+    let looks = looks.get_or_insert_with(|| Looks::new(meshes, materials));
     commands
         .spawn((
             Name::new(format!("Roadside of {}", mile.mile.name)),
@@ -142,7 +142,7 @@ fn spawn(
                 })),
             ));
             here.spawn((Mesh3d(meshes.add(faces)), MeshMaterial3d(sheet.clone())));
-            looks.put_up(here, mile, &sheet, meshes);
+            looks.put_up(here, mile, &sheet);
         })
         .id()
 }
