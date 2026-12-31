@@ -6,6 +6,8 @@ const PASSES = 128;
 const pool = [];
 let device, set, resolved;
 let used = 0;
+// What was last read. An empty pass may write nothing, and then its place still has an old time.
+const before = new BigUint64Array(PASSES * 2);
 
 const askDevice = GPUAdapter.prototype.requestDevice;
 GPUAdapter.prototype.requestDevice = async function (what = {}) {
@@ -35,6 +37,18 @@ for (const name of ['beginRenderPass', 'beginComputePass']) {
   };
 }
 
+/** Ms from the first start to the last end, as passes overlap on many cards; `undefined` if none is new. */
+export function span(stamps, old) {
+  let first, last;
+  for (let i = 0; i < stamps.length; i += 2) {
+    const [start, end] = [stamps[i], stamps[i + 1]];
+    if (start === old[i] || end === old[i + 1] || end < start) continue;
+    if (first === undefined || start < first) first = start;
+    if (last === undefined || end > last) last = end;
+  }
+  return first === undefined ? undefined : Number(last - first) / 1e6;
+}
+
 /** Call when the game has sent a frame off; `frame.card` gets its milliseconds a little later. */
 export function time(frame) {
   const count = used;
@@ -47,13 +61,8 @@ export function time(frame) {
   device.queue.submit([encoder.finish()]);
   buffer.mapAsync(GPUMapMode.READ).then(() => {
     const stamps = new BigUint64Array(buffer.getMappedRange(0, count * 16));
-    // Passes overlap on many cards, so from the first start to the last end.
-    let [first, last] = [stamps[0], stamps[1]];
-    for (let i = 0; i < count * 2; i += 2) {
-      if (stamps[i] < first) first = stamps[i];
-      if (stamps[i + 1] > last) last = stamps[i + 1];
-    }
-    frame.card = Number(last - first) / 1e6;
+    frame.card = span(stamps, before);
+    before.set(stamps);
     buffer.unmap();
     pool.push(buffer);
   }, () => {});
