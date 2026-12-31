@@ -118,6 +118,19 @@ fn beam_mesh() -> Mesh {
         let k = across * along;
         *colour = [k, k, k, 1.0];
     }
+    // A halo before each lamp, for whoever comes the other way.
+    for x in [-0.59, 0.59] {
+        let first = shape.positions.len();
+        let middle = Vec3::new(x, 0.605, FRONT - 0.12);
+        shape.grid(7, 17, middle + Vec3::Z, |r, c| {
+            let (sin, cos) = (TAU * c as f32 / 16.0).sin_cos();
+            middle + Vec3::new(cos, sin, 0.0) * 0.10 * r as f32
+        });
+        for (i, colour) in shape.colours[first..].iter_mut().enumerate() {
+            let k = 9.0 * (1.0 - (i / 17) as f32 / 6.0).powi(3);
+            *colour = [k, k, k, 1.0];
+        }
+    }
     shape.mesh()
 }
 
@@ -176,6 +189,7 @@ pub struct Parts {
     far: Vec<Handle<Mesh>>,
     far_material: Material,
     far_lens: Handle<Mesh>,
+    far_bulbs: Handle<Mesh>,
     lens: Material,
     /// The headlamps of your own car, so that they can be switched on.
     #[expect(dead_code, reason = "for the headlights, which come next")]
@@ -221,18 +235,23 @@ impl Parts {
         }
     }
 
-    /// The same in two pieces, without moving parts.
+    /// The same in three pieces, without moving parts.
     pub fn far(&self, car: &mut ChildSpawnerCommands, looks: u32) {
         let mesh = &self.far[looks as usize % self.far.len()];
         car.spawn((
             Mesh3d(mesh.clone()),
             MeshMaterial3d(self.far_material.clone()),
         ));
-        car.spawn((
-            Mesh3d(self.far_lens.clone()),
-            MeshMaterial3d(self.lens.clone()),
-            NotShadowCaster,
-        ));
+        for (mesh, material) in [
+            (&self.far_lens, &self.lens),
+            (&self.far_bulbs, &self.tail[1][0]),
+        ] {
+            car.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                NotShadowCaster,
+            ));
+        }
     }
 
     pub fn lamp(&self, lamp: usize, braking: bool) -> Material {
@@ -247,7 +266,7 @@ impl Parts {
             }
         };
         let on = (night / 0.5).clamp(0.0, 1.0);
-        glow(&self.lens, LENS_GLOW * (0.7 + 13.0 * on));
+        glow(&self.lens, LENS_GLOW * (0.7 + 40.0 * on));
         for (lamp, idle, lit) in [(0, GLASS[0], 0.35), (1, BULBS[0], 3.0)] {
             glow(&self.tail[lamp][0], TAIL_GLOW * (idle + (lit - idle) * on));
         }
@@ -405,6 +424,7 @@ fn spawn(
         }
     };
     let (yours, theirs) = (set(None, &your_lens), set(Some(CLOSE_BY), &lens));
+    let far_bulbs = meshes.add(shapes.bulbs.simpler(0.03).mesh());
     let far_lens = meshes.add(shapes.lens.simpler(0.05).mesh());
     let parts = Parts {
         yours,
@@ -435,6 +455,7 @@ fn spawn(
             ..default()
         }),
         far_lens,
+        far_bulbs,
         lens,
         your_lens,
         paints,

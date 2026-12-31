@@ -60,7 +60,7 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 
 ## The others on the road
 
-Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. Near you each has the same physics as yours. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
+Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. Near you each has the same physics as yours. Hoot (`H`) behind a slow one and it lets you by. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
 
 Cars dent where they're hit, yours and theirs. A bumper hangs after a knock and falls off after a harder one. R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--knock 0.5,-2.05,12` to the picture command above. Made by tidy-pepper-76.
 
