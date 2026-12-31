@@ -33,11 +33,11 @@ debug = false
 [profile.release]
 debug = false
 
-# What the browser downloads: the engine small, because it's the most of the download, and our own
-# code, which works every frame, fast.
+# What the browser downloads. Fast, because the engine works in every frame too: made small instead
+# ("s"), it's 1 MB less to download, and every frame takes longer.
 [profile.web]
 inherits = "release"
-opt-level = "s"
+opt-level = 2
 # With it, the download is no smaller and a build takes nine minutes, not two.
 lto = "off"
 codegen-units = 1
@@ -52,7 +52,6 @@ robot.opt-level = 3
 sound.opt-level = 3
 # Unpacks the pictures at the start.
 image-webp.opt-level = 3
-long-detour.opt-level = 2
 
 # `forbid`, so that nobody can switch these off for one place: what's too big is cut up. The numbers
 # are in clippy.toml.
