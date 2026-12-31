@@ -20,8 +20,8 @@ const RINGS: [(f32, f32, [f32; 3]); 13] = [
     (-1.5, 2.45, STONE),
     (0.45, 2.38, STONE),
     (0.45, 2.05, WHITE),
-    (4.6, 1.72, RED),
-    (6.6, 1.57, WHITE),
+    (6.3, 1.62, RED),
+    (8.3, 1.47, WHITE),
     (10.0, 1.35, WHITE),
     (10.35, 1.95, IRON),
     (10.5, 1.95, IRON),
@@ -58,13 +58,13 @@ fn wall(parts: &mut Parts, place: Transform, low: (f32, f32), high: (f32, f32), 
 }
 
 /// Where its windows are: which way they look, and how high.
-pub const WINDOWS: [(f32, f32); 4] = [(0.0, 3.5), (0.0, 7.6), (PI * 0.75, 5.6), (-PI * 0.6, 8.6)];
+pub const WINDOWS: [(f32, f32); 4] = [(0.0, 3.5), (0.0, 7.3), (PI * 0.75, 5.2), (-PI * 0.6, 9.1)];
 /// Half a window's width and height.
 pub const PANE: Vec2 = Vec2::new(0.24, 0.40);
 
 /// The middle of the wall `y` metres up, towards `turn`, facing out along +Z.
 pub fn on_wall(turn: f32, y: f32) -> Transform {
-    let r = 2.05 - (y - 0.45) * 0.0733;
+    let r = 1.98 - (y - 0.45) * 0.0733;
     let turn = Quat::from_rotation_y(turn);
     Transform::from_translation(turn * Vec3::new(0.0, y, r)).with_rotation(turn)
 }

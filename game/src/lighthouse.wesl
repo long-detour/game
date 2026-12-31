@@ -58,7 +58,7 @@ fn vertex(packed: Vertex) -> Light {
         let across = cross(along, to);
         // Looked at end on, it's the lamp one sees.
         out.bright *= smoothstep(0.04, 0.35, length(across)) * (0.65 + 0.35 * dot(along, to));
-        p += normalize(across) * v.uv.y * (0.45 + far * 0.028);
+        p += normalize(across) * v.uv.y * (0.5 + far * 0.034);
     } else if (v.normal.x < 3.5) {
         let to = vec3<f32>(eye.x - p.x, 0.0, eye.z - p.z);
         let flat_ = length(to);
@@ -91,13 +91,17 @@ fn fragment(in: Light) -> @location(0) vec4<f32> {
     } else if (in.kind < 2.5) {
         let body = 1.0 - in.at.y * in.at.y;
         let far = in.at.x * in.at.x;
-        c = WARM * body * body * (0.085 / (1.0 + 9.0 * far)) * (1.0 - far) * (1.0 + 0.8 * cloud());
+        c = WARM * body * body * (0.42 / (1.0 + 7.0 * far)) * (1.0 - far) * (1.0 + 0.8 * cloud());
     } else if (in.kind < 3.5) {
         let t = globals.time;
         let p = in.world.xz;
-        let ripple = 0.5 + 0.5 * sin(dot(p, vec2<f32>(1.7, 2.3)) + t * 1.4 + 2.0 * sin(dot(p, vec2<f32>(-1.1, 0.6)) + t * 0.7));
+        // Finer up close; far off it's one calm streak.
+        let far = distance(p, view.world_position.xz);
+        let waves = sin(dot(p, vec2<f32>(3.9, 5.1)) + t * 1.9 + 2.2 * sin(dot(p, vec2<f32>(-2.3, 1.7)) + t * 1.1))
+            + sin(dot(p, vec2<f32>(-6.7, 4.3)) + t * 2.6 + 1.7 * sin(dot(p, vec2<f32>(1.3, 2.9)) - t * 0.9));
+        let ripple = mix(smoothstep(-0.2, 1.7, waves), 0.45, smoothstep(30.0, 120.0, far));
         let body = max(1.0 - in.at.y * in.at.y, 0.0);
-        c = WARM * body * body * (0.12 + 0.6 * ripple * ripple) * 0.5;
+        c = WARM * body * body * (0.06 + 0.9 * ripple) * 0.8 * smoothstep(1.5, 14.0, far);
     } else {
         // A cross of wood in front of the lamp in the room.
         let bars = smoothstep(0.05, 0.12, abs(in.at.x)) * smoothstep(0.03, 0.08, abs(in.at.y));
