@@ -23,7 +23,7 @@ drives() {
     done
     # What the road alone doesn't show. If yours flashes when something happens, add a line.
     echo "crash --at 760 --speed 24 --slide yes --frames 150"
-    echo "bonnet --at 3700 --speed 24 --bonnet yes --frames 300"
+    echo "bonnet --at 3700 --speed 24 --view bonnet --frames 300"
 }
 
 one() {

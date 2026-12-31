@@ -1,7 +1,8 @@
-//! The camera: behind the car, or on its bonnet (C changes). Much of what speed feels like is
+//! The camera: behind the car, on its bonnet, or in the driver's seat (C changes). Much of what speed feels like is
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
 use crate::{
+    car_body::EYE,
     drive::{Drive, DriveSet},
     world::TheRoad,
 };
@@ -40,6 +41,7 @@ pub enum View {
     #[default]
     Chase,
     Bonnet,
+    Seat,
 }
 
 /// What the camera remembers from frame to frame.
@@ -62,8 +64,8 @@ const NARROW: f32 = 46.0;
 const WIDE: f32 = 64.0;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
-    if shot.is_some_and(|shot| shot.bonnet) {
-        *view = View::Bonnet;
+    if let Some(shot) = shot {
+        *view = shot.view;
     }
     commands.spawn((
         MainCamera,
@@ -89,7 +91,8 @@ fn change(
     if keys.just_pressed(KeyCode::KeyC) || pad {
         *view = match *view {
             View::Chase => View::Bonnet,
-            View::Bonnet => View::Chase,
+            View::Bonnet => View::Seat,
+            View::Seat => View::Chase,
         };
     }
 }
@@ -119,6 +122,17 @@ impl Rig {
             (rough * 1.2 + 0.0012 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
         let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
         Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake
+    }
+
+    /// From the driver's seat. The head goes where the car doesn't: back when it pulls away, out in
+    /// a bend.
+    fn seat(&self, pose: Transform, shake: Vec3) -> Transform {
+        let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
+        let eye = pose.transform_point(EYE + sway.clamp_length_max(0.035));
+        let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
+        place.rotate_local_y(-self.lead * 0.5);
+        place.rotate_local_x(-0.05);
+        place
     }
 
     /// Where the camera is this frame, and its field of view in degrees.
@@ -197,6 +211,7 @@ impl Rig {
                 place.rotate_local_y(-self.lead * 0.7);
                 (place, fov + 6.0)
             }
+            View::Seat => (self.seat(pose, shake), fov + 10.0),
         }
     }
 }
@@ -300,7 +315,14 @@ mod tests {
             0.0,
             0.12,
         );
-        // Turning the whole view too suddenly makes people ill.
+        let (most, sudden) = turning(&film);
+        within("fastest turning of the view, degrees/s", most, 10.0, 45.0);
+        within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
+    }
+
+    /// Turning the whole view too suddenly makes people ill: how fast at most, in degrees a second,
+    /// and how suddenly that changes.
+    fn turning(film: &[(f32, Transform, f32, Vec2)]) -> (f32, f32) {
         let yaw = |t: &Transform| {
             let f = t.forward();
             f.x.atan2(-f.z).to_degrees()
@@ -312,13 +334,16 @@ mod tests {
             sudden += ((rate - last) / w[1].0).powi(2);
             last = rate;
         }
-        within("fastest turning of the view, degrees/s", most, 10.0, 45.0);
-        within(
-            "suddenness of it, degrees/s2",
-            (sudden / film.len() as f32).sqrt(),
-            5.0,
-            140.0,
-        );
+        (most, (sudden / film.len() as f32).sqrt())
+    }
+
+    #[test]
+    fn the_seat_is_calm_too() {
+        for view in [View::Bonnet, View::Seat] {
+            let (most, sudden) = turning(&film(5.0, 60.0, view, robot_drives()));
+            within("fastest turning, degrees/s", most, 10.0, 45.0);
+            within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
+        }
     }
 
     #[test]

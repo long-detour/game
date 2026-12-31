@@ -3,7 +3,7 @@
 //! driver (Mesa's lavapipe) is enough. The autopilot drives while the frames pass.
 
 use crate::{
-    camera::{Fixed, MainCamera},
+    camera::{Fixed, MainCamera, View},
     drive::{Drive, DriveSet},
     look::{Weather, WeatherSet},
     traffic::Others,
@@ -53,8 +53,8 @@ pub struct Shot {
     photo: bool,
     /// With the speed and the key hints.
     hud: bool,
-    /// Seen from the bonnet.
-    pub bonnet: bool,
+    /// Where it's seen from.
+    pub view: View,
     camera: Option<Transform>,
     /// A camera that looks at the car: degrees round it (0 is behind), degrees up, metres away.
     orbit: Option<Vec3>,
@@ -84,7 +84,7 @@ impl Shot {
             laps: 0,
             photo: false,
             hud: false,
-            bonnet: false,
+            view: View::Chase,
             camera: None,
             orbit: None,
             size: UVec2::new(1280, 720),
@@ -105,7 +105,14 @@ impl Shot {
         match flag {
             "--screenshot" => self.path = value.into(),
             "--at" => self.at = number(value),
-            "--bonnet" => self.bonnet = value == "yes",
+            "--view" => {
+                self.view = match value {
+                    "chase" => View::Chase,
+                    "bonnet" => View::Bonnet,
+                    "seat" => View::Seat,
+                    _ => usage(),
+                }
+            }
             "--hud" => self.hud = value == "yes",
             "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
@@ -169,7 +176,7 @@ fn usage() -> ! {
          long-road --screenshot out.png    take a picture, with no screen needed\n\
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
-         \x20   --bonnet yes                 seen from the bonnet\n\
+         \x20   --view chase|bonnet|seat     where it's seen from\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --others M                  metres to the first car in front\n\

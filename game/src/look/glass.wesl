@@ -129,6 +129,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var glass = in;
     glass.color = vec4<f32>(1.0);
     var pbr = pbr_input_from_standard_material(glass, is_front);
+    if (!is_front) {
+        // From inside one looks through it, not at it. The light on its cracks still comes from outside.
+        pbr.material.base_color.a = 0.06;
+        pbr.material.reflectance = vec3<f32>(0.1);
+    }
     if (bad > 0.0) {
         var white = 0.0;
         if (in.color.w > 0.5) { white = crumbs(p, pixel); } else { white = web(p, bad, pixel); }

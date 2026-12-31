@@ -40,6 +40,8 @@ pub struct Set {
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
+    /// Who drives yours.
+    pub driver: Shape,
     /// Coupe and camper.
     theirs: [Set; 2],
     pub paints: Paints,
@@ -74,13 +76,18 @@ impl Parts {
         plain: &mut Assets<StandardMaterial>,
         bends: &Bends,
     ) -> Self {
-        let (coupe, camper) = (coupe::build(), camper::build());
+        let (mut coupe, camper) = (coupe::build(), camper::build());
+        // In yours, whoever drives and the wheel are parts of their own: see seat.rs.
+        let yours = coupe.clone();
+        coupe.matte.join(&yours.driver);
+        coupe.matte.join(&yours.wheel);
         let wheel = ends::wheel();
         let kinds = [&coupe, &camper];
         Self {
-            yours: Set::new(&coupe, &wheel, &paints, &paints.your_lens, |shape| {
+            yours: Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
                 meshes.add(shape.clone().mesh())
             }),
+            driver: yours.driver,
             theirs: kinds.map(|shapes| {
                 Set::new(shapes, &wheel, &paints, &paints.lens, |shape| {
                     meshes.add(shape.simpler(CLOSE_BY).mesh())

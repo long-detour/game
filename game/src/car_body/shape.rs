@@ -101,6 +101,15 @@ impl Shape {
         .with_inserted_indices(Indices::U32(self.indices))
     }
 
+    /// Adds all of another one.
+    pub fn join(&mut self, other: &Shape) {
+        let first = self.positions.len() as u32;
+        self.positions.extend(&other.positions);
+        self.normals.extend(&other.normals);
+        self.colours.extend(&other.colours);
+        self.indices.extend(other.indices.iter().map(|i| i + first));
+    }
+
     /// Marks all corners since `first` as one window, for `look/glass.wesl`: where its middle is
     /// along the car or across it, how high, 1 for a side window, and which end or side it's on.
     pub fn pane(&mut self, first: usize) {
