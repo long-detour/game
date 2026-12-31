@@ -1,0 +1,9 @@
+{
+  "draws": 320,
+  "triangles": 500000,
+  "bytes": 280000,
+  "buffers": 6.5,
+  "solid": 7,
+  "blended": 3,
+  "download": 14.5
+}

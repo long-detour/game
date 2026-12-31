@@ -149,7 +149,7 @@ fn bend(
                 bent_tag(slot, bumper.map(|b| b.0))
             };
             // Most have none, which is the same as 0.
-            if has.map_or(0, |tag| tag.value()) != wanted.value() {
+            if has.map_or(0, |tag| tag.value) != wanted.value {
                 commands.entity(child).insert(wanted);
             }
         }

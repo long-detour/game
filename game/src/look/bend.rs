@@ -57,7 +57,11 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
     });
     // In the spare numbers: how high the bumpers sit.
     let [front, rear] = crate::car_body::BUMPERS.map(|at| at.y);
-    queue.write_buffer(&buffer, 0, &bytes(&[Wreck::LOW.extend(front), Wreck::HIGH.extend(rear)]));
+    queue.write_buffer(
+        &buffer,
+        0,
+        &bytes(&[Wreck::LOW.extend(front), Wreck::HIGH.extend(rear)]),
+    );
     commands.insert_resource(Bends(buffer));
 }
 
