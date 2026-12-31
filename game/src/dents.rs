@@ -4,14 +4,19 @@
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
+mod heard;
 mod lamps;
 mod shards;
 
-use self::bumpers::{Fallen, hang, tumble};
 pub use self::{bumpers::Bumper, lamps::broken};
+use self::{
+    bumpers::{Fallen, hang, tumble},
+    heard::Ears,
+};
 use crate::{
     drive::{Drive, DriveSet},
     look::{Bends, Part, bent_tag},
+    sound::Around,
     sparks::Sparks,
     traffic::Others,
 };
@@ -46,6 +51,8 @@ pub struct Battered {
     /// How far the front and the rear are folded, in metres, and at which version of the wreck.
     ends: [f32; 2],
     seen: u32,
+    /// Joules in its metal at the last look.
+    taken: f32,
     /// The side that was hit last, -1 left, 1 right: there a bumper lets go first.
     side: f32,
     dropped: [bool; 2],
@@ -121,8 +128,9 @@ fn knocks(
     mut drive: ResMut<Drive>,
     mut others: ResMut<Others>,
     mut cars: Query<&mut Battered>,
-    mut sparks: ResMut<Sparks>,
+    (mut sparks, mut around): (ResMut<Sparks>, ResMut<Around>),
 ) {
+    let ears = Ears::of(&drive);
     for mut hurt in &mut cars {
         let (car, wreck, life): (&mut Car, &Wreck, u32) = match hurt.who {
             None => {
@@ -147,6 +155,10 @@ fn knocks(
         if hurt.seen != wreck.version() {
             hurt.seen = wreck.version();
             hurt.ends = [Wreck::LOW.z, Wreck::HIGH.z].map(|z| folded(wreck, z));
+        }
+        // In photo mode time stands still, and a scrape with it.
+        if time.delta_secs() > 0.0 {
+            hurt.heard(car, wreck, &ears, &mut around);
         }
         hurt.sparks(car, time.delta_secs(), &mut sparks);
         hurt.strike(car, time.delta_secs());

@@ -51,6 +51,10 @@ pub struct AllCars<'w> {
 }
 
 impl AllCars<'_> {
+    pub fn yours(&self) -> &Drive {
+        &self.drive
+    }
+
     /// See [`Battered::who`].
     pub fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
         let others = &self.others.0;
