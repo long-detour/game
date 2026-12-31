@@ -36,6 +36,8 @@ pub struct Shot {
     pub row: Option<[f32; 3]>,
     /// How much dust and mud is on the car.
     pub dirt: Option<[f32; 2]>,
+    /// How far your doors are open, left and right, 0 to 1.
+    pub doors: Option<[f32; 2]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -63,7 +65,7 @@ pub struct Shot {
     photo: bool,
     /// A ghost drives so many metres ahead, see `ghost.rs`.
     pub ghost: Option<f32>,
-    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp. `orbit` goes round them.
+    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp, 5 in the café. `orbit` goes round them.
     pub hitch: Option<[f32; 2]>,
     /// Whoever stops after the crash got out so many seconds ago.
     pub visit: f32,
@@ -97,6 +99,7 @@ impl Shot {
             walk: None,
             row: None,
             dirt: None,
+            doors: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -168,6 +171,7 @@ impl Shot {
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
             "--dirt" => self.dirt = Some(numbers(value)),
+            "--doors" => self.doors = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
             _ => self.see(flag, value),
         }
@@ -233,7 +237,7 @@ fn usage() -> ! {
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
-         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
+         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp, 5 in the café\n\
          \x20   --dog D                     the dog: 0 sits 4 m ahead, 1 rides, 2 runs beside the car, 3 in the boat\n\
          \x20   --train T                   the train on the far shore set out T seconds ago\n\
          \x20   --visit T                   who stops after the crash got out T seconds ago\n\
@@ -246,6 +250,7 @@ fn usage() -> ! {
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --dirt dust,mud              on the car, each 0 to 1\n\
+         \x20   --doors left,right          how far they're open, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --quality Q                 low, normal, high or ultra\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\

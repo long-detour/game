@@ -29,7 +29,7 @@ A good first change is [a mile of your own](docs/add-a-mile.md): one new file an
 | --- | --- |
 | `crates/road/src/miles/` | the road, one file a mile |
 | `crates/car/` | how the car drives; its numbers are in `tune.rs` |
-| `crates/traffic/`, `wreck/`, `sound/`, `robot/` | the other cars, dents, every sound, and the driver that tests the road. None of them needs the engine |
+| `crates/traffic/`, `wreck/`, `coach/`, `sound/`, `robot/` | the other cars, dents, how car bodies are cut into parts, every sound, and the driver that tests the road. None of them needs the engine |
 | `game/src/` | what you see and press, one file for each thing: `birds.rs`, `storm.rs`, `radio.rs` |
 | `game/src/look/` | sky, light, water, plants, and the shaders (`.wesl`) |
 | `web/` | the page, thumbs, and what measures speed |

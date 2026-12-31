@@ -42,7 +42,7 @@ impl Plugin for CafePlugin {
 }
 
 /// How much higher one sits on a stool than on a log, metres.
-const STOOL: f32 = 0.27;
+pub const STOOL: f32 = 0.27;
 /// On a bench at a table.
 const BENCH: f32 = 0.17;
 /// From farther away one can't see who's in there, metres.
@@ -79,7 +79,7 @@ struct House {
 }
 
 /// The café in this mile: where it stands, and how it's turned.
-fn place(road: &Road, mile: i64) -> Option<Transform> {
+pub fn place(road: &Road, mile: i64) -> Option<Transform> {
     let placed = road.placed(mile);
     let prop = placed.props().iter().find(|p| p.kind == Kind::Cafe)?;
     let turn = Quat::from_rotation_y(prop.yaw);

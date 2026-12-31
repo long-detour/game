@@ -117,8 +117,10 @@ impl Shape {
             .extend(sheet.positions.iter().map(|p| p.to_array()));
         self.normals
             .extend(sheet.normals.iter().map(|n| n.to_array()));
-        let colour = self.colour.to_f32_array();
-        self.colours.resize(self.positions.len(), colour);
+        let [r, g, b, _] = self.colour.to_f32_array();
+        // `look/bent_car.wesl` darkens it.
+        self.colours
+            .extend(sheet.open.iter().map(|&open| [r, g, b, open]));
         self.indices.extend(sheet.indices.iter().map(|i| i + first));
     }
 

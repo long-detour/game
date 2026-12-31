@@ -231,6 +231,10 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
     }
     s.paint.join(&half);
     s.paint.join(&half.mirrored());
+    let mut seal = Shape::default();
+    cutout.seal(&mut seal);
+    s.matte.join(&seal);
+    s.matte.join(&seal.mirrored());
     s.paint.grid(13, 97, CABIN, |r, c| {
         roof(8.0 * c as f32 / 96.0, r as f32 / 12.0)
     });

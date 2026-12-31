@@ -32,7 +32,7 @@ const FOLD: Fold = Fold {
     steps: 3,
 };
 /// The window's frame: where round the cabin it begins and ends, and how high it goes.
-const FRAME: ([f32; 2], f32) = ([1.05, 2.08], 0.972);
+const FRAME: ([f32; 2], f32) = ([1.085, 2.08], 0.955);
 /// The door's skin ends in here, under the glass, metres from the middle of the car.
 const UNDER_GLASS: f32 = 0.70;
 
@@ -62,9 +62,13 @@ impl Cutout {
             Vec2::new(FRONT_EDGE, 3.0),
         ];
         let ([from, to], top) = FRAME;
-        let frame = [(from, -0.6), (to, -0.6), (to, top), (from, top)]
-            .map(|(p, t)| cabin(p, t))
-            .map(|at| Vec2::new(at.z, at.y));
+        // The pillars aren't quite straight.
+        let up = |i: usize| -0.6 + (top + 0.6) * i as f32 / 8.0;
+        let frame: Vec<Vec2> = (0..=8)
+            .map(|i| cabin(from, up(i)))
+            .chain((0..=8).rev().map(|i| cabin(to, up(i))))
+            .map(|at| Vec2::new(at.z, at.y))
+            .collect();
         Self {
             skin: Outline::new(&skin, 0.045),
             frame: Outline::new(&frame, 0.02),
@@ -89,6 +93,21 @@ impl Cutout {
     /// to `t` upwards.
     pub fn wall(&self, piece: Piece) -> Sheet {
         piece.cut(|p| GAP - self.frame(p))
+    }
+
+    /// The rubber round the opening for the window's frame, right behind the gap.
+    pub fn seal(&self, matte: &mut Shape) {
+        let ([from, to], top) = FRAME;
+        let steps = |a: f32, b: f32| (0..=12).map(move |i| a + (b - a) * i as f32 / 12.0);
+        let path: Vec<Vec3> = steps(0.0, top)
+            .map(|t| (from, t))
+            .chain(steps(from, to).map(|p| (p, top)))
+            .chain(steps(top, 0.0).map(|t| (to, t)))
+            .map(|(p, t)| cabin(p, t))
+            .map(|at| at - (at - Vec3::new(0.0, at.y, 0.38)).normalize() * 0.024)
+            .collect();
+        matte.colour = hex(BLACK);
+        matte.tube(&path, 0.015, 6);
     }
 }
 

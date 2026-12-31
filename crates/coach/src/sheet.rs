@@ -8,6 +8,8 @@ use std::collections::HashMap;
 pub struct Sheet {
     pub positions: Vec<Vec3>,
     pub normals: Vec<Vec3>,
+    /// How much light gets there: 1 in the open, next to nothing deep in a gap.
+    pub open: Vec<f32>,
     pub indices: Vec<u32>,
 }
 
@@ -26,6 +28,7 @@ pub struct Fold {
 #[derive(Clone, Copy)]
 struct Corner {
     grid: [f32; 2],
+    normal: Vec3,
     off: f32,
     /// The grid points it lies between; the same twice for one of them.
     between: [usize; 2],
@@ -35,12 +38,10 @@ struct Corner {
 struct Cutter<S, D> {
     surface: S,
     off: D,
-    /// 1 or -1: which side of the grid is out.
-    out: f32,
     sheet: Sheet,
     known: HashMap<[usize; 2], u32>,
-    /// Edges that were cut, and where on the grid their ends are.
-    rim: Vec<[(u32, [f32; 2]); 2]>,
+    /// Edges that were cut.
+    rim: Vec<[u32; 2]>,
 }
 
 /// Cuts a sheet out of a surface. `surface` says where a place on the grid of `rows` by `cols` is;
@@ -53,37 +54,26 @@ pub fn cut(
     surface: impl Fn(f32, f32) -> Vec3,
     off: impl Fn(Vec3) -> f32,
 ) -> Sheet {
-    let offs: Vec<f32> = (0..rows * cols)
-        .map(|i| off(surface((i / cols) as f32, (i % cols) as f32)))
+    let points: Vec<Vec3> = (0..rows * cols)
+        .map(|i| surface((i / cols) as f32, (i % cols) as f32))
         .collect();
+    let offs: Vec<f32> = points.iter().map(|&p| off(p)).collect();
     let mut cutter = Cutter {
         surface,
         off,
-        out: 1.0,
         sheet: Sheet::default(),
         known: HashMap::new(),
         rim: vec![],
     };
-    // The same side is out all over: the one that mostly looks away from `inside`.
-    let looks: f32 = (0..rows * cols)
-        .map(|i| {
-            let at = [(i / cols) as f32, (i % cols) as f32];
-            cutter.ways(at)[2].dot(cutter.at(at) - inside)
-        })
-        .sum();
-    cutter.out = looks.signum();
+    let normals = normals([rows, cols], inside, &points);
     let corner = |i: usize| Corner {
         grid: [(i / cols) as f32, (i % cols) as f32],
+        normal: normals[i],
         off: offs[i],
         between: [i, i],
     };
-    for row in 0..rows - 1 {
-        for col in 0..cols - 1 {
-            let i = row * cols + col;
-            for triangle in [[i, i + 1, i + cols], [i + 1, i + cols + 1, i + cols]] {
-                cutter.triangle(triangle.map(corner));
-            }
-        }
+    for triangle in triangles([rows, cols]) {
+        cutter.triangle(triangle.map(corner));
     }
     if let Some(fold) = fold {
         cutter.fold(fold);
@@ -91,18 +81,36 @@ pub fn cut(
     cutter.sheet
 }
 
+/// The two triangles of each square of the grid.
+fn triangles([rows, cols]: [usize; 2]) -> impl Iterator<Item = [usize; 3]> {
+    (0..(rows - 1) * cols)
+        .filter(move |i| i % cols + 1 < cols)
+        .flat_map(move |i| [[i, i + 1, i + cols], [i + 1, i + cols + 1, i + cols]])
+}
+
+/// The way out at every point: what the triangles round it say, the larger the more. The same side
+/// of the grid is out all over: the one that mostly looks away from `inside`.
+fn normals(size: [usize; 2], inside: Vec3, points: &[Vec3]) -> Vec<Vec3> {
+    let mut normals = vec![Vec3::ZERO; points.len()];
+    let mut looks = 0.0;
+    for triangle in triangles(size) {
+        let [a, b, c] = triangle.map(|i| points[i]);
+        let normal = (b - a).cross(c - a);
+        looks += normal.dot(a - inside);
+        for i in triangle {
+            normals[i] += normal;
+        }
+    }
+    let out = f32::signum(looks);
+    normals
+        .into_iter()
+        .map(|n| (n * out).normalize_or(Vec3::Y))
+        .collect()
+}
+
 impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
     fn at(&self, [r, c]: [f32; 2]) -> Vec3 {
         (self.surface)(r, c)
-    }
-
-    /// Two ways along the surface, for a step on the grid, and the way out of it.
-    fn ways(&self, [r, c]: [f32; 2]) -> [Vec3; 3] {
-        const STEP: f32 = 0.02;
-        let one = self.at([r + STEP, c]) - self.at([r - STEP, c]);
-        let two = self.at([r, c + STEP]) - self.at([r, c - STEP]);
-        let normal = one.cross(two).normalize_or(Vec3::Y * self.out);
-        [one, two, normal * self.out]
     }
 
     fn corner(&mut self, corner: Corner) -> u32 {
@@ -110,7 +118,8 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
         let known = *self.known.entry(corner.between).or_insert(next);
         if known == next {
             self.sheet.positions.push(self.at(corner.grid));
-            self.sheet.normals.push(self.ways(corner.grid)[2]);
+            self.sheet.normals.push(corner.normal);
+            self.sheet.open.push(1.0);
         }
         known
     }
@@ -127,9 +136,11 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
                 far = half;
             }
         }
+        let normal = a.normal.lerp(b.normal, near).normalize_or(a.normal);
         let [a, b] = [a.between[0], b.between[0]];
         Corner {
             grid: way(near),
+            normal,
             off: 0.0,
             between: [a.min(b), a.max(b)],
         }
@@ -161,8 +172,7 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
             .filter(|&i| kept[i].between[0] != kept[i].between[1])
             .collect();
         if let [a, b] = cut[..] {
-            self.rim
-                .push([(at[a], kept[a].grid), (at[b], kept[b].grid)]);
+            self.rim.push([at[a], at[b]]);
         }
     }
 
@@ -186,30 +196,23 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
     }
 
     /// The way from the sheet over its edge, along the surface.
-    fn over(&self, grid: [f32; 2]) -> Vec3 {
-        let [one, two, normal] = self.ways(grid);
-        let at = self.at(grid);
+    fn over(&self, at: Vec3, normal: Vec3) -> Vec3 {
         const STEP: f32 = 1e-3;
         // How the distance grows along two ways at right angles.
-        let side = one.reject_from(normal).normalize_or(Vec3::X);
+        let side = normal.any_orthonormal_vector();
         let other = normal.cross(side);
         let grows = |way: Vec3| (self.off)(at + way * STEP) - (self.off)(at - way * STEP);
-        let out = (side * grows(side) + other * grows(other)).normalize_or(Vec3::ZERO);
-        if out == Vec3::ZERO {
-            two.normalize_or(Vec3::X)
-        } else {
-            out
-        }
+        (side * grows(side) + other * grows(other)).normalize_or(side)
     }
 
     fn fold(&mut self, fold: Fold) {
         let mut done: HashMap<u32, u32> = HashMap::new();
         for ends in std::mem::take(&mut self.rim) {
-            let [a, b] = ends.map(|(edge, grid)| {
+            let [a, b] = ends.map(|edge| {
                 if let Some(&first) = done.get(&edge) {
                     return first;
                 }
-                let first = self.lip(edge, grid, fold);
+                let first = self.lip(edge, fold);
                 done.insert(edge, first);
                 first
             });
@@ -221,10 +224,11 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
     }
 
     /// The corners from one point of the edge round the bend and in.
-    fn lip(&mut self, edge: u32, grid: [f32; 2], fold: Fold) -> u32 {
+    fn lip(&mut self, edge: u32, fold: Fold) -> u32 {
         let first = self.sheet.positions.len() as u32;
-        let (at, out) = (self.sheet.positions[edge as usize], self.over(grid));
+        let at = self.sheet.positions[edge as usize];
         let up = self.sheet.normals[edge as usize];
+        let out = self.over(at, up);
         for i in 0..=fold.steps {
             let turn = std::f32::consts::FRAC_PI_2 * i as f32 / fold.steps as f32;
             let (sin, cos) = turn.sin_cos();
@@ -232,10 +236,12 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
                 .positions
                 .push(at + out * fold.radius * sin - up * fold.radius * (1.0 - cos));
             self.sheet.normals.push(up * cos + out * sin);
+            self.sheet.open.push(1.0 - 0.8 * sin);
         }
         let last = at + out * fold.radius - up * fold.deep.max(fold.radius);
         self.sheet.positions.push(last);
         self.sheet.normals.push(out);
+        self.sheet.open.push(0.02);
         first
     }
 }
@@ -255,6 +261,7 @@ impl Sheet {
                 .map(|(p, n)| p - n * thick)
                 .collect(),
             normals: self.normals.iter().map(|n| -*n).collect(),
+            open: self.open.clone(),
             indices,
         }
     }

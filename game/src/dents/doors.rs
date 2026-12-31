@@ -13,6 +13,7 @@ use crate::{
     drive::Drive,
     look::{Part, bent_tag},
     replay::Tape,
+    shot::Shot,
     traffic::Others,
     world::TheRoad,
 };
@@ -147,7 +148,7 @@ pub fn swing(
     (drive, others, road, tape): (Res<Drive>, Res<Others>, Res<TheRoad>, Res<Tape>),
     mut doors: ResMut<Doors>,
     mut leaving: Leaving,
-    parts: Res<Parts>,
+    (parts, shot): (Res<Parts>, Option<Res<Shot>>),
 ) {
     let doors = doors.bypass_change_detection();
     if doors.life != drive.life || tape.rewound {
@@ -160,6 +161,9 @@ pub fn swing(
             continue;
         }
         door.pass(&hinge, &drive.car, time.delta_secs());
+        if let Some(open) = shot.as_ref().and_then(|shot| shot.doors) {
+            door.swing.angle = open[i] * hinge.opens;
+        }
         let now = door.held.after(&hinge, &drive.wreck);
         let at = place(&hinge, door.swing.angle, &drive.wreck);
         let tip = drive.pose() * at * hinge.latch;

@@ -3,16 +3,21 @@
 // every time, to about one percent, on any computer: see count.js. How dear each pixel is it can't
 // see; that takes a real graphics card.
 // node web/speed.mjs [dist] [main's dist]     needs Node 22+ and chromium (or CHROMIUM=path)
+// node web/speed.mjs [dist] --quality high    what another graphics setting asks for, beside normal
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
+import { NAMES } from './names.js';
 import { MEASURES, show, tooMuch } from './limits.mjs';
 import { MILE, address as asks, scenes } from './scenes.js';
 
-const [dist = 'dist', mainDist = 'target/main-dist'] = process.argv.slice(2);
+const { values: { quality }, positionals } = parseArgs({ allowPositionals: true, options: { quality: { type: 'string' } } });
+const [dist = 'dist', mainDist = 'target/main-dist'] = positionals;
+if (quality && !NAMES.includes(quality)) throw new Error(`No such setting: ${quality}. There are ${NAMES.join(', ')}.`);
 const FRAMES = 60;
 const EVERY = 20;
 const KEPT = 'counts.json';
@@ -115,8 +120,8 @@ async function milesOf(folder) {
   return Number(/MILES = (\d+);/.exec(text)?.[1]);
 }
 
-function table(mine, main, limits) {
-  const lines = ['| place | what | main | here | limit |', '|---|---|---:|---:|---:|'];
+function table(mine, main, limits, names = ['main', 'here', 'limit']) {
+  const lines = [`| place | what | ${names.join(' | ')} |`, '|---|---|---:|---:|---:|'];
   for (const [place, counts] of mine) {
     for (const [key, value] of Object.entries(counts)) {
       const before = main?.get(place)?.[key];
@@ -131,6 +136,15 @@ function table(mine, main, limits) {
 // takes about half a minute, most of it for the shaders.
 const places = scenes(miles).filter(({ crash, clock }) => !clock && (!crash || crash === 'car'));
 const limits = await readJson(new URL('speed.json', import.meta.url));
+if (quality) {
+  // No crash: what's drawn in one differs little. Nothing here is too much, it's only good to know.
+  const some = places.filter(({ crash }) => !crash);
+  const other = some.map(place => ({ ...place, name: `${place.name}, ${quality}`, quality }));
+  const counted = await measure(dist, [...some, ...other]);
+  const of = these => new Map(these.map(({ name }, i) => [some[i].name, counted.get(name)]));
+  console.log(table(of(other), of(some), limits, ['normal', quality, 'limit of normal']));
+  process.exit();
+}
 const hasMain = existsSync(join(mainDist, 'game_bg.wasm'));
 if (!hasMain) console.log(`No build of main in ${mainDist}, so only the limits in web/speed.json hold.`);
 // On a longer road dusk and night come later, so only the first mile still looks the same. The rest
