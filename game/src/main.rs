@@ -9,6 +9,7 @@ mod camp;
 mod car_body;
 mod dents;
 mod dirt;
+mod dog;
 mod drive;
 mod drivers;
 #[cfg(not(target_arch = "wasm32"))]
@@ -129,6 +130,7 @@ fn game(app: &mut App) {
         walk::WalkPlugin,
         camp::CampPlugin,
         cafe::CafePlugin,
+        dog::DogPlugin,
         lighthouse::LighthousePlugin,
         shore::ShorePlugin,
     ));
