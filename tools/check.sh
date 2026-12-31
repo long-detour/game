@@ -41,6 +41,11 @@ pictures() {
     fi
 }
 web() { web/build.sh && node web/shot.mjs web 320x180; }
+# Counts what a frame asks of the graphics card. Needs the build that `web` makes; with a build of
+# main in target/main-dist it compares with that too.
+speed() {
+    node web/limits.test.mjs && node web/count.test.mjs && node web/speed.mjs dist target/main-dist
+}
 spelling() {
     local typos
     typos=$(command -v typos || fetch_typos) || return 1
@@ -56,6 +61,7 @@ advice() {
     unused) echo "A crate is in a Cargo.toml and nothing uses it. Take that line out, and run 'cargo check' so that Cargo.lock follows." ;;
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
     web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
+    speed) echo "A frame asks more of the graphics card than it did, or than there is room for; above is where, what of, and what usually helps. The goal is 60 frames a second at 1920x1080. If it's worth what it costs, raise that number in web/speed.json in the same pull request and say why. To compare here: build main, copy its dist/ to target/main-dist, then build yours." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
@@ -102,7 +108,7 @@ fetch() {
 failed=()
 for check in "${@:-${QUICK[@]}}"; do
     if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch* ]]; then
-        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures web" >&2
+        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures web speed" >&2
         exit 2
     fi
     echo "== $check"
