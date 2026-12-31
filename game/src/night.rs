@@ -1,0 +1,195 @@
+//! Evening turns into night as you drive, and the headlights come on by themselves.
+//!
+//! The first mile keeps its low sun. It sets in the second, the last one is driven in the dark,
+//! and back at the start it's morning. N makes it night at once, and N again gives the road its
+//! own time back.
+
+use crate::{
+    car_body::{Parts, headlight},
+    drive::{Drive, DriveSet},
+    look::Weather,
+    shot::Shot,
+    world::TheRoad,
+};
+use bevy::prelude::*;
+use road::MILE;
+
+pub struct NightPlugin;
+
+impl Plugin for NightPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Lamps>()
+            .add_systems(PostStartup, spawn)
+            // By now everybody has had a say in last frame's weather, photo mode too.
+            .add_systems(First, switch)
+            .add_systems(
+                Update,
+                (fall.run_if(not(resource_exists::<Shot>)), place).after(DriveSet),
+            );
+    }
+}
+
+/// How far the night has come after `s` metres on a road of so many miles: 0 is the low sun, 0.4 it
+/// has just gone, 0.65 blue dusk, 1 night.
+fn night_at(s: f32, miles: usize) -> f32 {
+    // Miles from the start of this lap. A road of two miles is as dark at the end as one of three.
+    let lap = miles as f32;
+    let at = (s / MILE).rem_euclid(lap);
+    let dawn = if s >= lap * MILE {
+        1.0 - smooth(at / 0.45)
+    } else {
+        0.0
+    };
+    // Counted from the end of the lap, so that the last mile is always the dark one.
+    let left = lap - at;
+    let dusk = if s < 0.0 {
+        0.0
+    } else {
+        0.65 * smooth((2.0 - left) / 0.95) + 0.35 * smooth((0.72 - left) / 0.3)
+    };
+    dawn.max(dusk)
+}
+
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn fall(
+    time: Res<Time<Virtual>>,
+    drive: Res<Drive>,
+    road: Res<TheRoad>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut weather: ResMut<Weather>,
+    mut now: Local<Option<f32>>,
+    mut always: Local<bool>,
+) {
+    // Photo mode has stopped time, and the hour is its own.
+    if time.is_paused() {
+        return;
+    }
+    if keys.just_pressed(KeyCode::KeyN) {
+        *always = !*always;
+    }
+    let wanted = if *always {
+        1.0
+    } else {
+        night_at(drive.s, road.0.len())
+    };
+    // Put back on the road somewhere else, or N pressed: a few seconds, not a jump.
+    let before = now.unwrap_or(wanted);
+    let step = 0.35 * time.delta_secs();
+    let night = before + (wanted - before).clamp(-step, step);
+    *now = Some(night);
+    weather.night = night;
+}
+
+#[derive(Component)]
+struct Beam;
+
+/// Lumens, in the strong light this evening is painted in.
+const BRIGHT: f32 = 3.6e7;
+
+/// How bright the headlights are now, 0..1.
+#[derive(Resource, Default)]
+struct Lamps(Option<f32>);
+
+/// Where on the car something sits.
+#[derive(Component)]
+struct OnCar(Transform);
+
+const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
+/// How much the glass of the lamps glows, off and on.
+const GLASS: [f32; 2] = [0.7, 30.0];
+
+fn spawn(mut commands: Commands) {
+    for side in [-1.0, 1.0] {
+        let at = headlight() * Vec3::new(side, 1.0, 1.0) + Vec3::NEG_Z * 0.1;
+        // Down a little, and each a little outwards.
+        let aim = Vec3::new(0.05 * side, -0.032, -1.0);
+        commands.spawn((
+            Beam,
+            OnCar(Transform::from_translation(at).looking_to(aim, Vec3::Y)),
+            SpotLight {
+                color: WARM.into(),
+                intensity: 0.0,
+                range: 140.0,
+                inner_angle: 0.10,
+                outer_angle: 0.56,
+                shadow_maps_enabled: false,
+                ..default()
+            },
+        ));
+    }
+}
+
+/// On when the sun has gone or a storm is over you, and not off again for a moment's light.
+fn switch(
+    // The lamps go on warming up when photo mode has stopped the game's time.
+    time: Res<Time<Real>>,
+    weather: Res<Weather>,
+    parts: Option<Res<Parts>>,
+    mut lamps: ResMut<Lamps>,
+    mut beams: Query<&mut SpotLight, With<Beam>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let Some(parts) = parts else { return };
+    let was = lamps.0;
+    let dark = weather.night.max(0.8 * weather.cloud);
+    let on = dark > if was.unwrap_or(0.0) > 0.5 { 0.22 } else { 0.30 };
+    let wanted = f32::from(u8::from(on));
+    // In a picture they're already warm.
+    let now = match was {
+        None => wanted,
+        Some(was) if (wanted - was).abs() < 0.01 => wanted,
+        Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
+    };
+    // Only when it changes: touching a material sends it to the graphics card again.
+    if was == Some(now) {
+        return;
+    }
+    lamps.0 = Some(now);
+    for mut beam in &mut beams {
+        beam.intensity = now * BRIGHT;
+    }
+    if let Some(mut lens) = materials.get_mut(&parts.your_lens) {
+        lens.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
+    }
+}
+
+fn place(drive: Res<Drive>, mut places: Query<(&OnCar, &mut Transform)>) {
+    let car = drive.pose();
+    for (on_car, mut place) in &mut places {
+        *place = car * on_car.0;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lap_from_sunset_to_morning() {
+        let at = |miles: f32| night_at(miles * MILE, 3);
+        // The first mile is the one with the sun.
+        for i in 0..100 {
+            assert_eq!(at(i as f32 / 100.0), 0.0);
+        }
+        // Late dusk going into the storm, night 900 metres on, still night at the end.
+        assert!((0.55..0.75).contains(&at(2.0)), "{}", at(2.0));
+        assert!(at(2.25) < 0.7);
+        assert!(at(2.0 + 960.0 / MILE) > 0.97);
+        assert!(at(2.99) > 0.99);
+        // Morning in the second lap's first mile, and evening again after it.
+        assert!(at(3.01) > 0.95 && at(3.46) < 0.01 && at(3.9) < 0.01);
+        assert!((0.55..0.75).contains(&at(5.0)));
+        // Never a jump, on this road and longer ones.
+        for miles in 2..6 {
+            for i in 0..12_000 {
+                let s = i as f32;
+                let step = night_at(s + 1.0, miles) - night_at(s, miles);
+                assert!(step.abs() < 0.006, "{step} at {s} of {miles}");
+            }
+        }
+    }
+}

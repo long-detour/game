@@ -9,6 +9,7 @@ mod hud;
 mod lettering;
 mod look;
 mod marks;
+mod night;
 mod photo_mode;
 mod radio;
 mod roadside;
@@ -69,6 +70,7 @@ fn main() {
         marks::MarksPlugin,
         sound::SoundPlugin,
         radio::RadioPlugin,
+        night::NightPlugin,
         roadside::RoadsidePlugin,
         storm::StormPlugin,
         car_body::CarBodyPlugin,
