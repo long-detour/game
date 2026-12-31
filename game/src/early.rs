@@ -11,9 +11,9 @@ use bevy::{diagnostic::FrameCount, ecs::system::SystemParam, prelude::*};
 pub enum Turn {
     Rain,
     Splashes,
-    Bolt,
+    /// Lightning and sparks.
+    Glow,
     Marks,
-    Sparks,
     Glass,
     Lamps,
     Birds,

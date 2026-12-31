@@ -3,21 +3,16 @@
 use crate::{
     camera::MainCamera,
     drive::Drive,
-    early::{Early, Turn},
+    glow::{Glow, GlowPlugin, shape},
 };
-use bevy::{
-    asset::RenderAssetUsages,
-    camera::visibility::NoFrustumCulling,
-    light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
-    prelude::*,
-};
+use bevy::{camera::visibility::NoFrustumCulling, light::NotShadowCaster, prelude::*};
 
 pub struct SparksPlugin;
 
 impl Plugin for SparksPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Sparks>()
+        app.add_plugins(GlowPlugin)
+            .init_resource::<Sparks>()
             .add_systems(Startup, spawn)
             .add_systems(PostUpdate, fly.before(TransformSystems::Propagate));
     }
@@ -86,30 +81,25 @@ struct SparkMesh;
 fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut glows: ResMut<Assets<Glow>>,
 ) {
     let corners = MOST * 3;
-    let mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; corners])
-    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; corners])
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; corners])
-    .with_inserted_indices(Indices::U32((0..corners as u32).collect()));
+    let mesh = shape(
+        vec![[0.0; 3]; corners],
+        vec![[0.0; 4]; corners],
+        (0..corners as u32).collect(),
+    );
     commands.spawn((
         SparkMesh,
         Mesh3d(meshes.add(mesh)),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            unlit: true,
-            alpha_mode: AlphaMode::Add,
-            cull_mode: None,
-            ..default()
+        MeshMaterial3d(glows.add(Glow {
+            colour: LinearRgba::WHITE,
         })),
         NoFrustumCulling,
         NotShadowCaster,
         Transform::default(),
-        Visibility::Visible,
+        // Lightning has the same shader, and has made it ready.
+        Visibility::Hidden,
     ));
 }
 
@@ -121,12 +111,11 @@ fn fly(
     mut sparks: ResMut<Sparks>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<SparkMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    early: Early,
 ) {
     let (mesh, mut visible) = drawn.into_inner();
     let dt = time.delta_secs().min(0.05);
     let any = sparks.all.iter().any(|spark| spark.left > 0.0);
-    visible.set_if_neq(if any || early.getting_ready(Turn::Sparks) {
+    visible.set_if_neq(if any {
         Visibility::Visible
     } else {
         Visibility::Hidden

@@ -18,6 +18,7 @@ mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
+mod glow;
 mod greet;
 mod hitch;
 mod hud;
