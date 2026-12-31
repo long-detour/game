@@ -1,4 +1,4 @@
-//! The Long Road: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
+//! Long Detour: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
 //! what they share. `--screenshot out.png` takes a picture instead of opening a window.
 
 mod camera;
@@ -38,7 +38,7 @@ fn main() {
 
     let window = WindowPlugin {
         primary_window: (!taking_picture).then(|| Window {
-            title: "The Long Road".into(),
+            title: "Long Detour".into(),
             canvas: Some("#game".into()),
             fit_canvas_to_parent: true,
             prevent_default_event_handling: true,
