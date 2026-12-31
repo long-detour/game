@@ -105,8 +105,8 @@ pub fn load(
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     commands.insert_resource(Skins {
         ground: grounds.add(live.lit(GroundMaterial {
-            colours: images.add(photo::layers(&colours, true)),
-            bumps: images.add(photo::layers(&bumps, false)),
+            colours: images.add(photo::layers(&colours, true, true)),
+            bumps: images.add(photo::layers(&bumps, false, false)),
         })),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
