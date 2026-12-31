@@ -44,14 +44,17 @@ for (const [pass, draws] of [
   }
 }
 
-// While it loads, the game waits for them: its first frames would be half empty.
+// While it loads, the game waits for them: its first frames would be half empty. A few it may have at
+// once, behind the loading page: it asks for a third of its pipelines only in the second frame, and
+// those can then compile beside the first ones instead of after them.
+let early = 3;
 const next = window.requestAnimationFrame.bind(window);
 const cancel = window.cancelAnimationFrame.bind(window);
 // A frame that waits is asked for again and gets a new number; the game may cancel it by the first.
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (loading && waiting) return void numbers.set(first, next(turn));
+    if (loading && waiting && early-- <= 0) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
