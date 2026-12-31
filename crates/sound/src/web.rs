@@ -69,6 +69,7 @@ extern "C" fn around(
     other_horn: f32,
     inside: f32,
     wiper: f32,
+    wings: f32,
 ) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
@@ -82,6 +83,7 @@ extern "C" fn around(
                 other_horn,
                 inside,
                 wiper,
+                wings,
             });
         }
     });

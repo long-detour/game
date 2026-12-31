@@ -22,6 +22,8 @@ pub struct Around {
     pub inside: f32,
     /// Where the wipers are: 0 to 1 is once up and back, from 1 on they rest.
     pub wiper: f32,
+    /// 0..1: how loud the wings of birds are that fly up.
+    pub wings: f32,
 }
 
 impl Default for Around {
@@ -37,6 +39,7 @@ impl Default for Around {
             other_horn: 0.0,
             inside: 0.0,
             wiper: 99.0,
+            wings: 0.0,
         }
     }
 }
@@ -51,6 +54,7 @@ pub struct Surroundings {
     thunder: [Thunder; 3],
     other: Other,
     horn: Horn,
+    wings: Wings,
 }
 
 impl Surroundings {
@@ -61,6 +65,7 @@ impl Surroundings {
             thunder: [307, 401, 503].map(|seed| Thunder::new(rate, seed)),
             other: Other::new(rate),
             horn: Horn::new(rate, 1.0),
+            wings: Wings::new(rate),
         }
     }
 
@@ -90,8 +95,8 @@ impl Surroundings {
             out[1] += r;
         }
         let [l, r] = self.other.next(now);
-        let horn = self.horn.next(now.horn, 1.0) * 0.16;
-        [out[0] + l + horn, out[1] + r + horn]
+        let middle = self.horn.next(now.horn, 1.0) * 0.16 + self.wings.next(now.wings);
+        [out[0] + l + middle, out[1] + r + middle]
     }
 }
 
@@ -127,6 +132,41 @@ impl Rain {
         let hiss = self.hiss.next(white, 4200.0, 0.6).band;
         let roof = self.roof.next(white * self.drop, 620.0, 1.3).band;
         rain * (0.22 * wash + 0.15 * hiss) + roof * 1.1 * rain.sqrt()
+    }
+}
+
+/// A flock flying up: soft claps of air, a few birds' beats at once and never quite together.
+struct Wings {
+    rate: f32,
+    loud: Glide,
+    beats: [f32; 4],
+    noise: Noise,
+    air: Svf,
+}
+
+impl Wings {
+    fn new(rate: f32) -> Self {
+        Self {
+            rate,
+            loud: Glide::new(rate, 0.02),
+            beats: [0.0, 0.3, 0.55, 0.8],
+            noise: Noise::new(701),
+            air: Svf::new(rate),
+        }
+    }
+
+    fn next(&mut self, loud: f32) -> f32 {
+        let loud = self.loud.next(loud.clamp(0.0, 1.0));
+        if loud < 1e-4 {
+            return 0.0;
+        }
+        let mut claps = 0.0;
+        for (beat, hz) in self.beats.iter_mut().zip([7.1, 8.3, 9.2, 10.7]) {
+            *beat = (*beat + hz / self.rate).fract();
+            claps += (*beat * TAU).sin().max(0.0).powi(4);
+        }
+        let air = self.air.next(self.noise.next(), 1100.0, 0.7);
+        (air.band + 0.4 * air.low) * claps * loud * 0.35
     }
 }
 
