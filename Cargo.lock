@@ -2061,6 +2061,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "coach"
+version = "0.1.0"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3414,6 +3421,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "car",
+ "coach",
  "flashes",
  "image-webp",
  "road",

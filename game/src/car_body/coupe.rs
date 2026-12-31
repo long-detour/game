@@ -1,7 +1,9 @@
 //! The coupe, put together from its skin. No real make.
 
 use super::{
-    ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR, ends,
+    ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR,
+    doors::{self, Cutout, Door, Piece},
+    ends,
     shape::{Shape, hex, round},
     skin::*,
     under::under,
@@ -10,8 +12,9 @@ use bevy::prelude::*;
 use car::WHEEL_RADIUS;
 use std::f32::consts::{PI, TAU};
 
-/// Which of the windows is `quarter`.
+/// Which of the windows is `quarter`, and which are in the doors, left and right.
 const QUARTER: usize = 4;
+const DOORS: [usize; 2] = [5, 1];
 
 /// The windows: where round the cabin, and how high.
 const WINDOWS: [([f32; 2], [f32; 2]); 6] = [
@@ -42,6 +45,22 @@ pub struct Shapes {
     pub quarter: Shape,
     /// Front and rear, each around its own middle, [`BUMPERS`].
     pub bumpers: [Shape; 2],
+    /// Left and right. The rest has a hole for them.
+    pub doors: [Door; 2],
+}
+
+impl Shapes {
+    /// The same with its doors shut, as one piece.
+    pub fn shut(&self) -> Shapes {
+        let mut all = self.clone();
+        for door in std::mem::take(&mut all.doors) {
+            all.paint.join(&door.paint);
+            all.matte.join(&door.matte);
+            all.chrome.join(&door.chrome);
+            all.glass.join(&door.glass);
+        }
+        all
+    }
 }
 
 pub const BUMPERS: [Vec3; 2] = [
@@ -63,21 +82,26 @@ pub fn build() -> Shapes {
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;
     const DECK: usize = 40;
-    let skin = |row: usize, col: usize| {
-        let z = zs[col];
-        if row <= FLANK {
+    let rows = FLANK + DECK + 1;
+    let skin = |row: f32, col: f32| {
+        let i = (col.max(0.0) as usize).min(zs.len() - 2);
+        let z = zs[i] + (zs[i + 1] - zs[i]) * (col - i as f32).clamp(0.0, 1.0);
+        if row <= FLANK as f32 {
             let low = lower_edge(z).min(shoulder(z));
-            flank(z, low + (shoulder(z) - low) * row as f32 / FLANK as f32)
+            flank(z, low + (shoulder(z) - low) * row.max(0.0) / FLANK as f32)
         } else {
-            deck(z, (row - FLANK) as f32 / DECK as f32)
+            deck(z, ((row - FLANK as f32) / DECK as f32).min(1.0))
         }
     };
-    let rows = FLANK + DECK + 1;
+    let cutout = Cutout::new();
+    let side = cutout.body([rows, zs.len()], CENTRE, skin);
     for mirror in [1.0, -1.0] {
         let flip = Vec3::new(mirror, 1.0, 1.0);
-        s.paint
-            .grid(rows, zs.len(), CENTRE, |r, c| skin(r, c) * flip);
-
+        s.paint.sheet(&if mirror > 0.0 {
+            side.clone()
+        } else {
+            side.clone().mirrored()
+        });
         arches(&mut s.matte, flip);
         // The sill's black lower edge, between the wheels.
         s.matte.grid(2, 12, CENTRE, |r, c| {
@@ -85,7 +109,6 @@ pub fn build() -> Shapes {
             let y = 0.235 + 0.05 * r as f32;
             (flank(z, y) + Vec3::X * 0.004) * flip
         });
-        details(&mut s, flip);
     }
     // The skin runs to a point in the very middle of the nose and the tail; this closes it.
     for z in [FRONT + 0.012, REAR - 0.012] {
@@ -94,7 +117,10 @@ pub fn build() -> Shapes {
     }
     underside(&mut s.matte);
     under(&mut s.matte, Vec3::new(-0.48, 0.285, 1.80));
-    cabin_walls(&mut s);
+    cabin_walls(&mut s, &cutout);
+    for side in [1.0, -1.0] {
+        details(&mut s, Vec3::new(side, 1.0, 1.0));
+    }
     inside(&mut s);
     ends::ends(&mut s);
     s
@@ -184,13 +210,46 @@ fn patch(shape: &mut Shape, p: [f32; 2], t: [f32; 2], push: f32) {
     });
 }
 
-fn cabin_walls(s: &mut Shapes) {
-    surround(&mut s.paint, 0.0);
+/// All of the cabin's wall between the windows, with holes for the doors, and the roof.
+fn walls(s: &mut Shapes, cutout: &Cutout) {
+    // The left half is the right one's mirror image: from the middle of the windscreen to that of
+    // the rear window.
+    let mut half = Shape::default();
+    let mut from = 0.0;
+    for (p, t) in &WINDOWS[..4] {
+        let p = [p[0].max(0.0), p[1].min(4.0)];
+        let all = Piece {
+            p: [from, p[1]],
+            t: [0.0, 1.0],
+        };
+        for piece in all.without(Piece { p, t: *t }) {
+            if piece.p[1] > piece.p[0] {
+                half.sheet(&cutout.wall(piece));
+            }
+        }
+        from = p[1];
+    }
+    s.paint.join(&half);
+    s.paint.join(&half.mirrored());
+    s.paint.grid(13, 97, CABIN, |r, c| {
+        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0)
+    });
+}
+
+fn cabin_walls(s: &mut Shapes, cutout: &Cutout) {
+    walls(s, cutout);
+    let (p, t) = WINDOWS[DOORS[1]];
+    let door = doors::right(cutout, Piece { p, t });
+    s.doors = [door.mirrored(), door];
     for (i, (p, t)) in WINDOWS.into_iter().enumerate() {
-        let glass = if i == QUARTER {
-            &mut s.quarter
-        } else {
-            &mut s.glass
+        let door = DOORS.iter().position(|&window| window == i);
+        let (glass, chrome) = match door {
+            Some(door) => {
+                let door = &mut s.doors[door];
+                (&mut door.glass, &mut door.chrome)
+            }
+            None if i == QUARTER => (&mut s.quarter, &mut s.chrome),
+            None => (&mut s.glass, &mut s.chrome),
         };
         let first = glass.positions.len();
         patch(glass, p, t, -0.006);
@@ -209,7 +268,7 @@ fn cabin_walls(s: &mut Shapes) {
             path.push(cabin(p[0] + (p[1] - p[0]) * a, t[0] + (t[1] - t[0]) * b));
         }
         path.push(path[0]);
-        s.chrome.tube(&path, 0.009, 6);
+        chrome.tube(&path, 0.009, 6);
     }
 }
 
@@ -221,14 +280,6 @@ fn details(s: &mut Shapes, flip: Vec3) {
             .map(|i| at(from + (to - from) * i as f32 / 24.0) * flip)
             .collect()
     };
-    // The door.
-    for z in [-0.52, 0.66] {
-        s.matte
-            .tube(&line(0.29, shoulder(z), &|y| flank(z, y)), 0.0035, 4);
-        s.matte.tube(&line(0.0, 0.42, &|k| deck(z, k)), 0.0035, 4);
-    }
-    s.matte
-        .tube(&line(-0.52, 0.66, &|z| flank(z, 0.29)), 0.0035, 4);
     // Bonnet and boot lid.
     for (from, to) in [(-0.66, -1.86), (1.46, 1.98)] {
         s.matte
@@ -238,17 +289,21 @@ fn details(s: &mut Shapes, flip: Vec3) {
     }
     // A thin chrome line along the flank.
     let strip = |z: f32| flank(z, 0.655) + Vec3::X * 0.002;
-    s.chrome.tube(&line(-0.86, 0.86, &strip), 0.007, 6);
-    // The door handle and the mirror.
-    let handle = |z: f32| flank(z, 0.70) + Vec3::X * 0.022;
-    s.chrome.tube(&line(0.46, 0.60, &handle), 0.009, 6);
+    let door = &mut s.doors[usize::from(flip.x > 0.0)].chrome;
+    let ends = [doors::FRONT_EDGE, doors::REAR_EDGE];
+    s.chrome
+        .tube(&line(-0.86, ends[0] - 0.006, &strip), 0.007, 6);
+    door.tube(&line(ends[0] + 0.002, ends[1] - 0.002, &strip), 0.007, 6);
+    s.chrome
+        .tube(&line(ends[1] + 0.006, 0.86, &strip), 0.007, 6);
+    // The mirror.
     let foot = deck_at(-0.42, 0.745);
-    s.chrome.tube(
+    door.tube(
         &[foot * flip, (foot + Vec3::new(0.075, 0.085, 0.0)) * flip],
         0.008,
         6,
     );
-    s.chrome.ellipsoid(
+    door.ellipsoid(
         (foot + Vec3::new(0.095, 0.115, 0.0)) * flip,
         Vec3::new(0.072, 0.045, 0.034),
     );

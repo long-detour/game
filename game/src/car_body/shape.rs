@@ -110,6 +110,30 @@ impl Shape {
         self.indices.extend(other.indices.iter().map(|i| i + first));
     }
 
+    /// Adds sheet metal, in the colour set now.
+    pub fn sheet(&mut self, sheet: &coach::Sheet) {
+        let first = self.positions.len() as u32;
+        self.positions
+            .extend(sheet.positions.iter().map(|p| p.to_array()));
+        self.normals
+            .extend(sheet.normals.iter().map(|n| n.to_array()));
+        let colour = self.colour.to_f32_array();
+        self.colours.resize(self.positions.len(), colour);
+        self.indices.extend(sheet.indices.iter().map(|i| i + first));
+    }
+
+    /// The same on the other side of the car.
+    pub fn mirrored(&self) -> Shape {
+        let mut other = self.clone();
+        for v in other.positions.iter_mut().chain(&mut other.normals) {
+            v[0] = -v[0];
+        }
+        for triangle in other.indices.as_chunks_mut::<3>().0 {
+            triangle.swap(1, 2);
+        }
+        other
+    }
+
     /// Marks all corners since `first` as one window, for `look/glass.wesl`: where its middle is
     /// along the car or across it, how high, 1 for a side window, and which end or side it's on.
     pub fn pane(&mut self, first: usize) {
