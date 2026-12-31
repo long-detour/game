@@ -315,7 +315,7 @@ fn splash(
             splash.at = at.pos + at.right * (chance(*n, 12) - 0.5) * 2.0 * at.half_width;
         }
         let size = 0.012 + 0.04 * splash.age.sqrt();
-        let alpha = 0.55 * (1.0 - splash.age);
+        let alpha = 0.32 * (1.0 - splash.age);
         // A little crown, wider at the top.
         let corners = [
             (-right * size * 0.4, 0.0),
@@ -324,7 +324,7 @@ fn splash(
             (right * size, 1.0),
         ];
         for (j, (aside, high)) in corners.into_iter().enumerate() {
-            let p = splash.at + aside + Vec3::Y * (0.01 + high * size * 0.9);
+            let p = splash.at + aside + Vec3::Y * (0.006 + high * size * 0.6);
             positions[i * 4 + j] = p.to_array();
             colours[i * 4 + j] = [0.8, 0.85, 0.95, alpha * (1.0 - high)];
         }
