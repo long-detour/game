@@ -6,6 +6,7 @@
 use super::{
     ground::{Built, GroundMaterial, Lie, SLAB, Skins, Slabs, reaches},
     photo,
+    weather::{Lit, Live},
 };
 use crate::{camera::MainCamera, world::TheRoad};
 use bevy::platform::collections::{HashMap, HashSet};
@@ -31,8 +32,8 @@ impl Plugin for PlantsPlugin {
         embedded_asset!(app, "plants_shadow.wesl");
         embedded_asset!(app, "far.wesl");
         app.add_plugins((
-            MaterialPlugin::<Leaves>::default(),
-            MaterialPlugin::<Far>::default(),
+            MaterialPlugin::<Lit<Leaves>>::default(),
+            MaterialPlugin::<Lit<Far>>::default(),
         ))
         .init_resource::<Garden>()
         .add_systems(Startup, load.after(super::ground::load))
@@ -113,8 +114,8 @@ impl Material for Far {
 /// One scanned plant.
 struct Species {
     mesh: Handle<Mesh>,
-    near: Handle<Leaves>,
-    far: Handle<Far>,
+    near: Handle<Lit<Leaves>>,
+    far: Handle<Lit<Far>>,
     /// Half the width of its far picture.
     half: f32,
     /// Times this it's the size `Prop::scale` means by 1.
@@ -133,8 +134,8 @@ const NEAR: f32 = 50.0;
 struct Nursery {
     species: Vec<Species>,
     rocks: Vec<Handle<Mesh>>,
-    rock: Handle<GroundMaterial>,
-    grass: Handle<Leaves>,
+    rock: Handle<Lit<GroundMaterial>>,
+    grass: Handle<Lit<Leaves>>,
 }
 
 struct Plant {
@@ -247,8 +248,9 @@ fn load(
     skins: Res<Skins>,
     mut images: ResMut<Assets<Image>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut leaves: ResMut<Assets<Leaves>>,
-    mut fars: ResMut<Assets<Far>>,
+    mut leaves: ResMut<Assets<Lit<Leaves>>>,
+    mut fars: ResMut<Assets<Lit<Far>>>,
+    live: Res<Live>,
 ) {
     // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
@@ -273,11 +275,11 @@ fn load(
             let (mesh, half) = plant_mesh(bin, if through < 0.4 { 1.0 } else { 0.0 });
             Species {
                 mesh: meshes.add(mesh),
-                near: leaves.add(Leaves {
+                near: leaves.add(live.lit(Leaves {
                     photo: photo.clone(),
                     leaf,
-                }),
-                far: fars.add(Far { photo, leaf }),
+                })),
+                far: fars.add(live.lit(Far { photo, leaf })),
                 half,
                 size,
                 reach: reach.min(most),
@@ -289,10 +291,10 @@ fn load(
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
         rock: skins.ground.clone(),
-        grass: leaves.add(Leaves {
+        grass: leaves.add(live.lit(Leaves {
             photo: images.add(image),
             leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
-        }),
+        })),
     });
 }
 
