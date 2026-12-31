@@ -104,6 +104,9 @@ if (!await browser.started()) await finish(1);
 console.log(`ready after ${((Date.now() - began) / 1000).toFixed(1)} s`);
 const loaded = await used();
 console.log(`starting took ${loaded.game.toFixed(1)} s of the game's own work`);
+// Only the pictures are drawn; everything else goes on as it does for a player. A drawn frame takes
+// half a minute on GitHub's machines.
+await browser.draw(false);
 await frames(4);
 const first = await picture('start');
 // The gravel right of the car. Without the ground's photographs it's nearly black (28; 81 with
@@ -111,8 +114,6 @@ const first = await picture('start');
 const gravel = await brightness(first, [0.83, 0.92, 0.77, 0.84]);
 console.log(`the gravel's brightness: ${gravel?.toFixed(0)} of 255`);
 if (!(gravel > 50)) problems.push('The ground is black: its photographs are missing');
-// From here on only the pictures are drawn; everything else goes on as it does for a player.
-await browser.draw(false);
 
 await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
