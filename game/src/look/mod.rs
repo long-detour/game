@@ -11,7 +11,7 @@ mod sky;
 mod slab;
 mod weather;
 
-pub use bend::{Bends, CarMaterial, POINTS, at as grid_point, tag as bent_tag};
+pub use bend::{Bends, CarMaterial, tag as bent_tag};
 pub use sky::sun_direction;
 pub use weather::{Weather, WeatherSet};
 

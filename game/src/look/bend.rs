@@ -19,15 +19,12 @@ use bevy::{
     },
     shader::{ShaderRef, load_shader_library},
 };
+use wreck::{ACROSS, ALONG, POINTS, UP, Wreck};
 
 /// Points across, up and along: x fastest, then y, then z.
-pub const GRID: [usize; 3] = [5, 3, 9];
-pub const POINTS: usize = GRID[0] * GRID[1] * GRID[2];
+const GRID: [usize; 3] = [ACROSS, UP, ALONG];
 /// You and the others.
-pub const CARS: usize = 1 + ::traffic::COUNT;
-/// The grid's corners in the car's frame: just outside the body.
-pub const LOW: Vec3 = Vec3::new(-0.90, 0.12, -2.14);
-pub const HIGH: Vec3 = Vec3::new(0.90, 1.42, 2.24);
+const CARS: usize = 1 + ::traffic::COUNT;
 
 const VEC4: usize = 16;
 const BINDING: u32 = 100;
@@ -60,7 +57,7 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
     });
     // In the spare numbers: how high the bumpers sit.
     let [front, rear] = crate::car_body::BUMPERS.map(|at| at.y);
-    queue.write_buffer(&buffer, 0, &bytes(&[LOW.extend(front), HIGH.extend(rear)]));
+    queue.write_buffer(&buffer, 0, &bytes(&[Wreck::LOW.extend(front), Wreck::HIGH.extend(rear)]));
     commands.insert_resource(Bends(buffer));
 }
 
@@ -92,13 +89,7 @@ pub fn tag(slot: usize, bumper: Option<usize>) -> MeshTag {
 
 /// Metres between the points.
 fn cell() -> Vec3 {
-    (HIGH - LOW) / Vec3::from(GRID.map(|n| (n - 1) as f32))
-}
-
-/// Where each point is on a whole car.
-pub fn at(i: usize) -> Vec3 {
-    let [x, y, _] = GRID;
-    LOW + cell() * Vec3::new((i % x) as f32, (i / x % y) as f32, (i / (x * y)) as f32)
+    (Wreck::HIGH - Wreck::LOW) / Vec3::from(GRID.map(|n| (n - 1) as f32))
 }
 
 /// Adds how much the metal round each point is squeezed or torn: 0 not at all, 1 a third or more.
@@ -170,15 +161,6 @@ impl AsBindGroup for Bends {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn the_grid_holds_the_whole_car() {
-        assert!((at(0) - LOW).length() < 1e-5);
-        assert!((at(POINTS - 1) - HIGH).length() < 1e-5);
-        // x fastest, then y, then z.
-        assert!(at(1).x > at(0).x && at(GRID[0]).y > at(0).y);
-        assert!(at(GRID[0] * GRID[1]).z > at(0).z);
-    }
 
     #[test]
     fn only_what_is_squeezed_is_strained() {

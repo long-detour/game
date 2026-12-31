@@ -12,6 +12,7 @@ image-webp = "0.2"
 sound.workspace = true
 robot.workspace = true
 traffic.workspace = true
+wreck.workspace = true
 # No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

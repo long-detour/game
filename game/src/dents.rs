@@ -4,13 +4,9 @@
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
-mod metal;
 
 pub use self::bumpers::Bumper;
-use self::{
-    bumpers::{Fallen, hang, tumble},
-    metal::{Dent, moved},
-};
+use self::bumpers::{Fallen, hang, tumble};
 use crate::{
     drive::{Drive, DriveSet},
     look::{Bends, bent_tag},
@@ -36,9 +32,8 @@ pub struct Battered {
     pub who: Option<usize>,
     /// Changes when it's another car, or a whole one again.
     life: u32,
-    dents: Vec<Dent>,
-    /// How many of them the graphics card knows.
-    sent: usize,
+    /// The shape of it that the graphics card knows, see `Wreck::version`.
+    sent: u32,
     /// How much the front and the rear have taken.
     ends: [f32; 2],
     /// The side that was hit last, -1 left, 1 right: there a bumper lets go first.
@@ -65,7 +60,7 @@ pub struct Metal;
 
 /// Slower knocks than this leave nothing, m/s.
 const SCRATCH: f32 = 2.0;
-const MOST_DENTS: usize = 24;
+
 /// Takes each car's hardest knock and writes it down.
 fn knocks(
     time: Res<Time>,
@@ -120,9 +115,6 @@ fn knocks(
         }
         // Scraping along a rail is a dent every now and then, not one a frame.
         hurt.wait = 0.15;
-        if hurt.dents.len() < MOST_DENTS {
-            hurt.dents.push(Dent::new(&knock));
-        }
         if knock.at.z.abs() > 1.2 {
             hurt.ends[usize::from(knock.at.z > 0.0)] += knock.speed - 1.0;
             hurt.side = if knock.at.x < 0.0 { -1.0 } else { 1.0 };
@@ -133,26 +125,28 @@ fn knocks(
 /// The cars whose metal has moved go to the graphics card, and their parts learn that they're bent.
 fn bend(
     mut commands: Commands,
+    drive: Res<Drive>,
+    others: Res<Others>,
     mut cars: Query<(&mut Battered, &Children)>,
     metal: Query<(Option<&Bumper>, Option<&MeshTag>), With<Metal>>,
-    bends: Res<Bends>,
-    queue: Res<RenderQueue>,
+    (bends, queue): (Res<Bends>, Res<RenderQueue>),
 ) {
     for (mut hurt, children) in &mut cars {
         let slot = hurt.who.map_or(0, |who| who + 1);
-        let bent = !hurt.dents.is_empty();
-        if bent && hurt.sent != hurt.dents.len() {
-            bends.send(&queue, slot, &moved(&hurt.dents));
+        let wreck = hurt.who.map_or(&drive.wreck, |who| &others.0.wrecks[who]);
+        let version = wreck.version();
+        if version != 0 && hurt.sent != version {
+            bends.send(&queue, slot, wreck.moved());
         }
-        hurt.sent = hurt.dents.len();
+        hurt.sent = version;
         for &child in children {
             let Ok((bumper, has)) = metal.get(child) else {
                 continue;
             };
-            let wanted = if bent {
-                bent_tag(slot, bumper.map(|b| b.0))
-            } else {
+            let wanted = if version == 0 {
                 MeshTag::new(0)
+            } else {
+                bent_tag(slot, bumper.map(|b| b.0))
             };
             // Most have none, which is the same as 0.
             if has.map_or(0, |tag| tag.value()) != wanted.value() {
