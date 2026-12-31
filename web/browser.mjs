@@ -1,4 +1,4 @@
-// A headless Chromium with software WebGL 2, and a server for a build of the game. For the checks:
+// A headless Chromium with software WebGPU, and a server for a build of the game. For the checks:
 // `shot.mjs` and `speed.mjs`. Needs Node 22+ and chromium (or CHROMIUM=path).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -53,13 +53,75 @@ const complain = ({ method, params }) => {
   }
 };
 
-/** Opens a browser with one page of this size. */
-export async function open(width, height) {
+// Chrome only draws WebGPU without a graphics card when asked. Without the last three, the first
+// thing drawn into a canvas ends its graphics process.
+const SOFTWARE = [
+  '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist',
+  '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader',
+  '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface',
+];
+
+// Runs in the page. Drawn in software, a WebGPU canvas is missing from the browser's own pictures of
+// the page, so this copies what the game drew at the end of a frame, before the browser takes it.
+const watchCanvas = () => {
+  let context, device, drawn, wanted;
+  const { configure, getCurrentTexture } = GPUCanvasContext.prototype;
+  GPUCanvasContext.prototype.configure = function (how) {
+    [context, device] = [this, how.device];
+    const usage = (how.usage ?? GPUTextureUsage.RENDER_ATTACHMENT) | GPUTextureUsage.COPY_SRC;
+    return configure.call(this, { ...how, usage });
+  };
+  GPUCanvasContext.prototype.getCurrentTexture = function () {
+    const texture = getCurrentTexture.call(this);
+    if (this === context) drawn = texture;
+    return texture;
+  };
+  const copy = async texture => {
+    const { width, height, format } = texture;
+    const bytesPerRow = Math.ceil(width * 4 / 256) * 256;
+    const buffer = device.createBuffer({
+      size: bytesPerRow * height, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+    });
+    const encoder = device.createCommandEncoder();
+    encoder.copyTextureToBuffer({ texture }, { buffer, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
+    const from = new Uint8Array(buffer.getMappedRange());
+    const image = new ImageData(width, height);
+    const [red, blue] = format.startsWith('bgra') ? [2, 0] : [0, 2];
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const [i, k] = [y * bytesPerRow + x * 4, (y * width + x) * 4];
+        image.data.set([from[i + red], from[i + 1], from[i + blue], 255], k);
+      }
+    }
+    buffer.destroy();
+    const paper = new OffscreenCanvas(width, height);
+    paper.getContext('2d').putImageData(image, 0, 0);
+    const reader = new FileReader();
+    reader.readAsDataURL(await paper.convertToBlob());
+    await new Promise(done => { reader.onload = done; });
+    return reader.result.split(',')[1];
+  };
+  const next = window.requestAnimationFrame;
+  window.requestAnimationFrame = callback => next.call(window, time => {
+    drawn = null;
+    callback(time);
+    if (!drawn || !wanted) return;
+    const [ready, failed] = wanted;
+    wanted = null;
+    copy(drawn).then(ready, failed);
+  });
+  /** The next frame, as a PNG in base64. */
+  window.picture_ = () => new Promise((...both) => { wanted = both; });
+};
+
+/** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it. */
+export async function open(width, height, { webgpu = true } = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'long-road-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
-    '--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    `--window-size=${width},${height}`, 'about:blank',
+    '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${width},${height}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const port = await new Promise((found, failed) => {
     let text = '';
@@ -76,6 +138,7 @@ export async function open(width, height) {
   const system = await connect((await ask('/version')).webSocketDebuggerUrl);
   await call('Runtime.enable');
   await call('Page.enable');
+  if (webgpu) await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchCanvas})()` });
   await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 
   const evaluate = async expression =>
@@ -83,6 +146,12 @@ export async function open(width, height) {
   return {
     call,
     evaluate,
+    /** What the game draws next, as a PNG. The page's own words, over it, aren't in it. */
+    picture: async () => Buffer.from(await evaluate('window.picture_()') ?? '', 'base64'),
+    /** The whole page, words and all, as a PNG; the game itself may be missing. */
+    async page() {
+      return Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64');
+    },
     key: (type, name, code) =>
       call('Input.dispatchKeyEvent', { type, key: name, code: name, windowsVirtualKeyCode: code }),
     /** Seconds of processor time so far, of the game's own work and of the drawing. */
@@ -95,7 +164,7 @@ export async function open(width, height) {
     async started() {
       while (!await evaluate("document.getElementById('loading')?.classList.contains('done')")) {
         if (await evaluate("document.getElementById('bar')?.hidden")) {
-          console.error(await evaluate("document.getElementById('message').textContent"));
+          console.error(await evaluate("document.getElementById('loading').innerText"));
           return false;
         }
         await wait(0.1);

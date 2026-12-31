@@ -45,13 +45,14 @@ canvas.addEventListener('contextmenu', event => event.preventDefault());
 // winit leaves its event loop by throwing this; it isn't an error.
 const isControlFlow = error => String(error).includes('Using exceptions for control flow');
 
-// A browser may know WebGPU and still have none for this computer's graphics card.
+// A browser may know WebGPU and still have none for this computer's graphics card. It's asked more
+// than once, because it also says no while its graphics are only just starting.
 const canDraw = async () => {
-  try {
-    return Boolean(await navigator.gpu?.requestAdapter());
-  } catch {
-    return false;
+  for (let tries = 0; navigator.gpu && tries < 3; tries++) {
+    if (await navigator.gpu.requestAdapter().catch(() => null)) return true;
+    await new Promise(done => setTimeout(done, 300));
   }
+  return false;
 };
 
 if (!window.isSecureContext) {
