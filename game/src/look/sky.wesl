@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_road::look::light::{SUN, exposed, horizon, noise, hash, night, cloud, left, lightning};
+import long_road::look::light::{SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -71,5 +71,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let b = 0.004 + 0.062 * ridge(az, 4.7, 31.0);
     c = mix(c, far * 0.64 + vec3<f32>(0.0, 0.006, 0.016), smoothstep(edge, -edge, elev - b));
     c = mix(c, far * 0.9, smoothstep(0.022, -0.012, elev) * 0.75);
+    if (n > 0.35 && elev > -0.01 && elev < 0.03) {
+        let window = windows(az);
+        c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * smoothstep(0.0013, 0.0006, abs(elev - window.y));
+    }
     return vec4<f32>(exposed(c), 1.0);
 }

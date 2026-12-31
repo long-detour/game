@@ -80,6 +80,13 @@ fn spawn_sun(mut commands: Commands) {
     ));
 }
 
+/// What shining things mirror: the evening, or a sky without a sunset.
+#[derive(Resource)]
+pub struct Skies {
+    pub fair: (Handle<Image>, Handle<Image>),
+    pub grey: (Handle<Image>, Handle<Image>),
+}
+
 fn dress_camera(
     mut commands: Commands,
     camera: Single<Entity, With<MainCamera>>,
@@ -89,6 +96,20 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
+    let (diffuse, specular) = (
+        include_bytes!("../../assets/sky_diffuse.bin"),
+        include_bytes!("../../assets/sky_specular.bin"),
+    );
+    let mut pair = |diffuse: &[u8], specular: &[u8]| {
+        (
+            images.add(photo::cube(diffuse, 8, 1)),
+            images.add(photo::cube(specular, 64, 7)),
+        )
+    };
+    let skies = Skies {
+        fair: pair(diffuse, specular),
+        grey: pair(&photo::grey(diffuse), &photo::grey(specular)),
+    };
     commands.entity(*camera).insert((
         Hdr,
         // One look at the shadow map per pixel. The others take nine.
@@ -117,20 +138,13 @@ fn dress_camera(
             falloff: FogFalloff::Exponential { density: 0.0010 },
         },
         EnvironmentMapLight {
-            diffuse_map: images.add(photo::cube(
-                include_bytes!("../../assets/sky_diffuse.bin"),
-                8,
-                1,
-            )),
-            specular_map: images.add(photo::cube(
-                include_bytes!("../../assets/sky_specular.bin"),
-                64,
-                7,
-            )),
+            diffuse_map: skies.fair.0.clone(),
+            specular_map: skies.fair.1.clone(),
             intensity: UNIT,
             ..default()
         },
     ));
+    commands.insert_resource(skies);
     let mut camera = commands.entity(*camera);
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();

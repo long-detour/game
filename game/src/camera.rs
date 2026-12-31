@@ -17,6 +17,10 @@ pub struct MainCamera;
 #[derive(Component)]
 pub struct Fixed;
 
+/// After this the camera is where it'll be this frame.
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct CameraSet;
+
 pub struct CameraPlugin;
 
 impl Plugin for CameraPlugin {
@@ -24,7 +28,10 @@ impl Plugin for CameraPlugin {
         app.init_resource::<View>()
             .init_resource::<Rig>()
             .add_systems(PreStartup, spawn)
-            .add_systems(Update, (change, follow).chain().after(DriveSet));
+            .add_systems(
+                Update,
+                (change, follow).chain().in_set(CameraSet).after(DriveSet),
+            );
     }
 }
 

@@ -9,6 +9,7 @@ mod hud;
 mod lettering;
 mod look;
 mod marks;
+mod photo_mode;
 mod radio;
 mod roadside;
 mod shot;
@@ -71,6 +72,7 @@ fn main() {
         roadside::RoadsidePlugin,
         storm::StormPlugin,
         car_body::CarBodyPlugin,
+        photo_mode::PhotoModePlugin,
         traffic::TrafficPlugin,
         dents::DentsPlugin,
     ))

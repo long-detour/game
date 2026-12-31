@@ -54,6 +54,17 @@ fn lamps(p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum / PI;
 }
 
+/// Lit windows on the far shore, in direction `az`: how bright, how high above the water, how yellow.
+fn windows(az: f32) -> vec3<f32> {
+    let cell = floor(az * 260.0);
+    // They stand together, as houses do.
+    let village = smoothstep(0.60, 0.80, noise(vec2<f32>(az * 9.0, 4.0)));
+    let one = hash(vec2<f32>(cell, 71.0));
+    let near = abs(fract(az * 260.0) - 0.5);
+    return vec3<f32>(step(1.0 - 0.62 * village, one) * smoothstep(0.30, 0.10, near) * smoothstep(0.35, 0.6, weather.night) * (1.0 - 0.8 * weather.cloud),
+        0.0025 + 0.011 * hash(vec2<f32>(cell, 23.0)), hash(vec2<f32>(cell, 5.0)));
+}
+
 fn hash(p: vec2<f32>) -> f32 {
     var q = fract(vec3<f32>(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
@@ -75,7 +86,7 @@ fn horizon(d: vec3<f32>) -> vec3<f32> {
     let warm = exp(night() * vec3<f32>(-6.0, -7.6, -8.0));
     let fair = vec3<f32>(0.300, 0.285, 0.330) * left()
         + (vec3<f32>(2.05, 1.32, 0.70) * exp(-away * 2.1) + vec3<f32>(6.0, 3.3, 1.1) * exp(-away * 8.0)) * warm;
-    return mix(fair, vec3<f32>(0.125, 0.140, 0.160) * left() + fair * 0.05, cloud()) + lightning() * 0.5;
+    return mix(fair, vec3<f32>(0.125, 0.140, 0.160) * left() + min(fair, vec3<f32>(0.6)) * 0.05, cloud()) + lightning() * 0.5;
 }
 
 /// What the sky gives a surface facing `n`, already averaged.
