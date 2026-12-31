@@ -33,6 +33,8 @@ pub struct Shot {
     pub walk: Option<[f32; 4]>,
     /// In the rowing boat: metres out, turned right and up, degrees.
     pub row: Option<[f32; 3]>,
+    /// How much dust and mud is on the car.
+    pub dirt: Option<[f32; 2]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -62,6 +64,8 @@ pub struct Shot {
     pub hitch: Option<[f32; 2]>,
     /// Whoever stops after the crash got out so many seconds ago.
     pub visit: f32,
+    /// You and whoever is near have a hand up.
+    pub greets: bool,
     /// With the speed and the key hints.
     hud: bool,
     /// Where it's seen from.
@@ -85,6 +89,7 @@ impl Shot {
             speed: 22.0,
             walk: None,
             row: None,
+            dirt: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -99,6 +104,7 @@ impl Shot {
             ghost: None,
             hitch: None,
             visit: 0.0,
+            greets: false,
             hud: false,
             view: View::Chase,
             camera: None,
@@ -121,19 +127,10 @@ impl Shot {
         match flag {
             "--screenshot" => self.path = value.into(),
             "--at" => self.at = number(value),
-            "--view" => {
-                self.view = match value {
-                    "chase" => View::Chase,
-                    "bonnet" => View::Bonnet,
-                    "seat" => View::Seat,
-                    _ => usage(),
-                }
-            }
-            "--hud" => self.hud = value == "yes",
             "--ghost" => self.ghost = Some(number(value)),
             "--hitch" => self.hitch = Some(numbers(value)),
             "--visit" => self.visit = number(value),
-            "--photo" => self.photo = value == "yes",
+            "--greet" => self.greets = value == "yes",
             "--flashes" => self.watch = value == "yes",
             "--laps" => {
                 self.laps = number(value);
@@ -157,7 +154,18 @@ impl Shot {
             }
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
+            "--dirt" => self.dirt = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
+            _ => self.see(flag, value),
+        }
+    }
+
+    /// From where, and what lies over the picture.
+    fn see(&mut self, flag: &str, value: &str) {
+        match flag {
+            "--view" => self.view = view(value),
+            "--hud" => self.hud = value == "yes",
+            "--photo" => self.photo = value == "yes",
             "--cam" => {
                 let [x, y, z, yaw, pitch] = numbers(value);
                 self.camera = Some(Transform::from_xyz(x, y, z).with_rotation(Quat::from_euler(
@@ -178,6 +186,15 @@ impl Shot {
             "--frames" => self.frames = number(value),
             _ => usage(),
         }
+    }
+}
+
+fn view(name: &str) -> View {
+    match name {
+        "chase" => View::Chase,
+        "bonnet" => View::Bonnet,
+        "seat" => View::Seat,
+        _ => usage(),
     }
 }
 
@@ -205,6 +222,7 @@ fn usage() -> ! {
          \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
          \x20   --visit T                   who stops after the crash got out T seconds ago\n\
+         \x20   --greet yes                 you and the nearest driver have a hand up\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car|cones|bush|lake  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\
@@ -212,6 +230,7 @@ fn usage() -> ! {
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
+         \x20   --dirt dust,mud              on the car, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\

@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     dents::{Bumper, Lamp, Metal},
+    drivers::{DRIVERS, Place, who},
     look::{Bends, CarMaterial, GlassMaterial},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -42,10 +43,10 @@ pub struct Set {
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
-    /// Who drives yours.
-    pub driver: Shape,
     /// Coupe and camper.
     theirs: [Set; 2],
+    /// Everybody in `DRIVERS`, at the wheel of each.
+    drivers: [Vec<Handle<Mesh>>; 2],
     pub paints: Paints,
     shade: (Handle<Mesh>, Flat),
     /// The light of the others' headlamps on the road.
@@ -67,6 +68,10 @@ pub fn kind(looks: u32) -> usize {
 #[derive(Component)]
 pub struct OtherWheel(pub usize);
 
+/// Whoever drives another car.
+#[derive(Component)]
+pub struct OtherDriver;
+
 /// Tail lamps of another car: `lamp` is 0 for the glass, 1 for the bulbs.
 #[derive(Component)]
 pub struct OtherLamp(pub usize);
@@ -79,23 +84,31 @@ impl Parts {
         plain: &mut Assets<StandardMaterial>,
         bends: &Bends,
     ) -> Self {
-        let (mut coupe, camper) = (coupe::build(), camper::build());
-        // In yours, whoever drives and the wheel are parts of their own: see seat.rs.
+        let (mut coupe, mut camper) = (coupe::build(), camper::build());
+        // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let yours = coupe.clone();
-        coupe.matte.join(&yours.driver);
         coupe.matte.join(&yours.wheel);
         let wheel = ends::wheel();
+        let places = [Place::coupe(0.0), Place::camper()];
+        let drivers = places.each_ref().map(|place| {
+            let mut add = |by| meshes.add(place.taken(by).mesh());
+            DRIVERS.iter().map(&mut add).collect()
+        });
+        let theirs = [&coupe, &camper].map(|shapes| {
+            Set::new(shapes, &wheel, &paints, &paints.lens, |shape| {
+                meshes.add(shape.simpler(CLOSE_BY).mesh())
+            })
+        });
+        // From far away they are a part of the car.
+        coupe.matte.join(&places[0].taken(&DRIVERS[0]));
+        camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
         Self {
+            drivers,
             yours: Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
                 meshes.add(shape.clone().mesh())
             }),
-            driver: yours.driver,
-            theirs: kinds.map(|shapes| {
-                Set::new(shapes, &wheel, &paints, &paints.lens, |shape| {
-                    meshes.add(shape.simpler(CLOSE_BY).mesh())
-                })
-            }),
+            theirs,
             far: kinds.map(|shapes| {
                 let colour = |&(r, g, b): &(f32, f32, f32)| Color::srgb(r, g, b);
                 PAINTS[1..]
@@ -125,6 +138,12 @@ impl Parts {
         let paint = &self.paints.all[1 + looks as usize % (PAINTS.len() - 1)];
         let theirs = &self.theirs[kind(looks)];
         theirs.body(car, paint, &self.paints.amber);
+        car.spawn((
+            OtherDriver,
+            Metal,
+            Mesh3d(self.drivers[kind(looks)][who(looks)].clone()),
+            MeshMaterial3d(self.paints.matte.clone()),
+        ));
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),

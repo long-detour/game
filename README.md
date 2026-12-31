@@ -111,6 +111,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
 
+## A dirty car
+
+Gravel leaves dust on your car and grass leaves mud, most of it low down and behind the wheels; wet gravel does as well. Heavy rain washes it off, a lake does it in seconds, and R brings a clean one. How much there is of it: `game/src/dirt.rs`; where it sits: `soiled` in `game/src/look/bent_car.wesl`. For a picture: `--dirt 0.4,0.9` (dust, mud). By tidy-pepper-76.
+
 ## Into the lake
 
 A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A ring of waves runs out from it (`game/src/lake/waves.rs`), and what floats can ask `Stirred::lifts` how it tilts there: the rowing boat does. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
@@ -126,6 +130,12 @@ A rowing boat lies at the nearest shore of every mile with water: on mile 1 belo
 ### The campsite
 
 Near each boat there's a tent and a fire, on the most even ground the shore has. The fire lights the ground and the tent, and crackles. It's in `game/src/camp.rs`.
+
+### The lighthouse
+
+![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](docs/lighthouse.jpg)
+
+Row out on mile 4 and there's an island with a lighthouse, and a bench. From dusk on its two beams turn over the water, one turn in 24 seconds, so that it never flashes. The island is in `crates/road/src/miles/mile_04.rs`, the tower in `game/src/roadside/lighthouse.rs`, its light in `game/src/lighthouse.rs`. Another mile with water gets one with `.place(Kind::Lighthouse, s, lateral)`, on land you make for it. For a picture: `--at 5925 --speed 0 --weather 1,0,0,0 --walk -12,0,-82,5`.
 
 ## Birds
 
@@ -149,6 +159,8 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 ## The others on the road
 
 Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. About one in four is a camper van in no hurry (`game/src/car_body/camper.rs`). Near you each has the same physics as yours. Hoot (`H`) behind a slow one and it lets you by. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
+
+Somebody drives each of them, and people greet each other on a road like this: whoever meets you looks over and lifts a hand from the wheel, and you lift yours. Hoot, and they wave. After a crash one of them stops, walks over and asks if you're all right. **To add a driver, add one to the list in `game/src/drivers.rs`.** How they greet is in `greet.rs` beside it, and how they come over in `visit.rs`. For a picture: `--others 25 --whom 1 --greet yes --orbit 180,10,3`. By silver-cocoa-53.
 
 Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
 

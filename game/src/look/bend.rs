@@ -30,8 +30,9 @@ const CARS: usize = 1 + ::traffic::COUNT;
 const SLOTS: usize = CARS + MOST_FALLEN;
 
 const VEC4: usize = 16;
-/// What comes before the points: the two corners of the grid, and what the windows need to know.
-const HEAD: usize = 3;
+/// What comes before the points: the two corners of the grid, what the windows need to know, and how
+/// dirty your car is.
+const HEAD: usize = 4;
 const BINDING: u32 = 100;
 
 /// What cars are painted and made of.
@@ -69,6 +70,7 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
             Wreck::LOW.extend(front),
             Wreck::HIGH.extend(rear),
             Vec4::ZERO,
+            Vec4::ZERO,
         ]),
     );
     commands.insert_resource(Bends(buffer));
@@ -97,6 +99,12 @@ impl Bends {
         queue.write_buffer(&self.0, (2 * VEC4) as u64, &bytes(&[glass]));
     }
 
+    /// Tells the paint of your car how much dust and mud is on it: see dirt.rs.
+    pub fn soil(&self, queue: &RenderQueue, [dust, mud]: [f32; 2]) {
+        let dirt = Vec4::new(dust, mud, 0.0, 0.0);
+        queue.write_buffer(&self.0, (3 * VEC4) as u64, &bytes(&[dirt]));
+    }
+
     /// Sends how far each point of car `slot` (0 is you) has moved. Only when that has changed.
     pub fn send(&self, queue: &RenderQueue, slot: usize, moved: &[Vec3; POINTS]) {
         let from = (HEAD + slot * POINTS) * VEC4;
@@ -114,9 +122,10 @@ pub enum Part {
     Lamp,
 }
 
-/// What says to a mesh that it's this part of the bent car `slot`.
-pub fn tag(slot: usize, part: Part) -> MeshTag {
-    MeshTag::new((slot as u32 + 1) | ((part as u32) << 8))
+/// What says to a mesh that it's this part of car `slot`, and whether that's bent.
+pub fn tag(slot: usize, part: Part, bent: bool) -> MeshTag {
+    let whole = u32::from(!bent) << 16;
+    MeshTag::new((slot as u32 + 1) | ((part as u32) << 8) | whole)
 }
 
 /// Metres between the points.
@@ -146,6 +155,9 @@ fn with_strain(moved: &[Vec3; POINTS]) -> [Vec4; POINTS] {
 
 impl MaterialExtension for Bends {
     fn vertex_shader() -> ShaderRef {
+        "embedded://long_detour/look/bent_car.wesl".into()
+    }
+    fn fragment_shader() -> ShaderRef {
         "embedded://long_detour/look/bent_car.wesl".into()
     }
     fn prepass_vertex_shader() -> ShaderRef {
@@ -179,7 +191,7 @@ impl AsBindGroup for Bends {
     fn bind_group_layout_entries(_: &RenderDevice, _: bool) -> Vec<BindGroupLayoutEntry> {
         vec![BindGroupLayoutEntry {
             binding: BINDING,
-            visibility: ShaderStages::VERTEX,
+            visibility: ShaderStages::VERTEX_FRAGMENT,
             ty: BindingType::Buffer {
                 ty: BufferBindingType::Storage { read_only: true },
                 has_dynamic_offset: false,

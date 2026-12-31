@@ -3,8 +3,8 @@
 import bevy_pbr::render::mesh_functions;
 
 /// How far a point has moved, and how much the metal round it is squeezed or torn, 0 to 1.
-/// `glass` is what the windows need to know: see glass.rs.
-struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, moved: array<vec4<f32>> }
+/// `glass` is what the windows need to know: see glass.rs. `dirt`: dust and mud on your car.
+struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>, moved: array<vec4<f32>> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage, read> bent: Bent;
 
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
@@ -67,10 +67,16 @@ fn lost(car: u32, at: vec3<f32>) -> bool {
     return length(moved(car, centre).xyz) > BREAKS;
 }
 
+/// 0 for a whole car. Else the car's number from 1, and above that which part it is: 1 the front bumper,
+/// 2 the rear one, 3 lamps. See `tag` in bend.rs.
+fn hurt(instance: u32) -> u32 {
+    let tag = mesh_functions::get_tag(instance);
+    return select(tag, 0u, (tag >> 16u) == 1u);
+}
+
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
-    // 0 for a whole car. Else the car's number from 1, and which part it is: 1 the front bumper, 2 the rear one, 3 lamps.
-    let tag = mesh_functions::get_tag(instance);
+    let tag = hurt(instance);
     if (tag == 0u) { return Metal(position, normal, colour); }
     let car = (tag & 255u) - 1u;
     let part = tag >> 8u;

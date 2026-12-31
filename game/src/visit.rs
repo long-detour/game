@@ -3,8 +3,9 @@
 
 use crate::{
     drive::{Drive, DriveSet},
+    drivers::{self, DRIVERS},
     person::{
-        self, Clothes, Hat, Held, Person, Pose, Skin,
+        self, Held, Person, Pose, Skin,
         feet::{Feet, yaw_of},
         seen::{Seen, looks},
         talk::{self, Talk},
@@ -36,39 +37,6 @@ const DOOR: Vec3 = Vec3::new(-1.25, 0.0, 0.25);
 /// How near they come to somebody on foot, metres.
 const NEAR: f32 = 1.5;
 
-const DRIVERS: [Clothes; 3] = [
-    Clothes {
-        skin: 0xc48f70,
-        hair: 0x5a4028,
-        long: 0.02,
-        hat: Hat::None,
-        jacket: 0x3d5a45,
-        trousers: 0x3a3f4a,
-        shoes: 0x2b2420,
-        pack: 0x3a3f4a,
-    },
-    Clothes {
-        skin: 0x6b4630,
-        hair: 0x17110e,
-        long: 0.10,
-        hat: Hat::None,
-        jacket: 0xa8552f,
-        trousers: 0x2c3444,
-        shoes: 0x4a3a2c,
-        pack: 0x3a3f4a,
-    },
-    Clothes {
-        skin: 0xe2b79c,
-        hair: 0xb58a4c,
-        long: 0.05,
-        hat: Hat::Beanie(0x2f4a6b),
-        jacket: 0x8a8f96,
-        trousers: 0x4a4038,
-        shoes: 0x26282c,
-        pack: 0x3a3f4a,
-    },
-];
-
 const ASKS: [&str; 3] = [
     "Are you all right? That sounded terrible from back there.",
     "Hey, are you hurt? Take your time, I'll wait a moment.",
@@ -91,10 +59,10 @@ enum Does {
 }
 
 #[derive(Resource, Default)]
-struct Visit {
+pub struct Visit {
     does: Does,
     feet: Feet,
-    /// How many there have been, so that it isn't always the same one.
+    /// How many there have been, so that they don't all say the same.
     count: usize,
 }
 
@@ -117,6 +85,11 @@ enum News {
 }
 
 impl Visit {
+    /// Whoever stopped isn't in their car.
+    pub fn out(&self) -> bool {
+        self.does != Does::Drives
+    }
+
     fn live(&mut self, road: &Road, scene: &Scene, dt: f32) -> Option<News> {
         let cars = [scene.theirs, scene.yours];
         let door = scene.theirs.at + scene.theirs.turned * DOOR;
@@ -230,10 +203,10 @@ fn visit(
             visit.feet.mind(&road.0, &seen(pose, other.car.vel), dt);
         }
     }
-    let which = visit.count % DRIVERS.len();
+    let which = visit.count % ASKS.len();
     match news {
         Some(News::GotOut) => {
-            let body = meshes.add(person::mesh(&DRIVERS[which]));
+            let body = meshes.add(person::mesh(&DRIVERS[drivers::who(helper.looks)]));
             commands.entity(figure.0.skin).insert(Mesh3d(body));
             around.now.door = 0.5;
         }
@@ -264,14 +237,14 @@ fn hold(
         Some(you) => you + Vec3::Y * 1.6,
         None => drive.car.pos + Vec3::Y,
     };
-    let mut wanted = if feet.fast > 0.0 {
+    let wanted = if feet.fast > 0.0 {
         Pose::walk(feet.step, feet.fast)
     } else {
         let (left, up) = looks(turned, spot + Vec3::Y * 1.6, your_eyes);
         Pose::default().look(left, up)
     };
-    // Only out of the car for a moment, so the rucksack stays there.
-    wanted.pack = Vec3::Y * -90.0;
+    // Only out of the car for a moment.
+    let wanted = wanted.unladen();
     let share = 1.0 - (-time.delta_secs() * 9.0).exp();
     held.0 = held.0.towards(&wanted, share);
     held.0.pack = wanted.pack;
