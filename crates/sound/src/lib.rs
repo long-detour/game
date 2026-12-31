@@ -3,6 +3,7 @@
 //! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
 
 mod around;
+mod bark;
 mod cabin;
 mod crash;
 mod door;
@@ -11,6 +12,7 @@ mod engine;
 mod evening;
 mod feet;
 mod fire;
+mod lake;
 mod limp;
 mod radio;
 mod road_noise;
@@ -21,6 +23,7 @@ mod web;
 
 pub use around::Around;
 use around::Surroundings;
+use bark::Bark;
 use cabin::Cabin;
 use crash::Crash;
 pub use crash::Smash;
@@ -111,6 +114,7 @@ pub struct Synth {
     feet: Feet,
     door: Door,
     ting: Ting,
+    bark: Bark,
     jukebox: Jukebox,
     /// How much of the radio is left where you are.
     radio_left: Glide,
@@ -136,6 +140,7 @@ impl Synth {
             feet: Feet::new(sample_rate),
             door: Door::new(sample_rate),
             ting: Ting::new(sample_rate),
+            bark: Bark::new(sample_rate),
             jukebox: Jukebox::new(sample_rate),
             radio_left: Glide::new(sample_rate, 0.1),
             fade: Glide::new(sample_rate, 0.4),
@@ -157,6 +162,7 @@ impl Synth {
         self.feet.set(&around);
         self.door.set(&around);
         self.ting.set(&around);
+        self.bark.set(&around);
         self.near = around;
     }
 
@@ -188,7 +194,8 @@ impl Synth {
             let around = self.surroundings.next(&self.near);
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
-            let near = (self.feet.next() + self.door.next() + self.ting.next()) * self.mix.around;
+            let near = (self.feet.next() + self.door.next() + self.ting.next() + self.bark.next())
+                * self.mix.around;
             let cafe = self.jukebox.next(self.near.cafe);
             // Walls keep the night out.
             let indoors = (self.near.cafe * 2.0 - 1.0).max(0.0);

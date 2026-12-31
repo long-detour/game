@@ -127,6 +127,10 @@ Stop, press `F`, and you stand beside your car. The keys you drive with walk, th
 
 A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
+### The lake's sound
+
+Small waves lap at the shore and against the boat, and at night a loon calls from far out, about once a minute; sometimes another one answers. `crates/sound/src/lake.rs` makes them, and `game/src/shore.rs` says how near the water is.
+
 ### The café
 
 ![At night: a low red house with lit windows and a sign that says HALFWAY, under green and purple northern lights](docs/cafe.jpg)
@@ -185,6 +189,14 @@ And you're not alone out there: if you stand still after a hard crash, somebody 
 Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. If there's a campsite in the mile they're going to, they walk down to it and sit by the fire. You can sit there as well: get out, walk down, and stand still beside the other log. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
 
 **To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting; `--at 5840 --speed 0 --hitch 3,4 --orbit 150,10,5` is the fourth, by the fire. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
+
+## Moss
+
+![A brown and white dog with a red collar looks out of the rear window of a blue car](docs/moss.jpg)
+
+A dog sits by the bench in mile 1. Get out, walk up to it, and it comes along: it runs ahead of you on foot, jumps in when you get in, and rides with its head out of the window. In the rain, or above 120 km/h, it stays inside. It barks back when you hoot. Leave it behind and it's waiting somewhere up the road. Nobody can run it over, and it doesn't swim. The car doesn't feel it, so lap times and replays are the same with it on board.
+
+What it does is in `game/src/dog/does.rs`, how it gets in and out in `seat.rs`, how it moves in `pose.rs` beside it, where it waits in `home.rs`, its body in `body.rs`, and its bark in `crates/sound/src/bark.rs`. For a picture: `--at 700 --speed 14 --dog 1 --orbit -108,14,3.4`, or `--dog 0` for one that sits in front of the car. Made by silver-cocoa-53.
 
 ## The storm
 

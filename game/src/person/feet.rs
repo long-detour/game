@@ -49,6 +49,12 @@ impl Feet {
     /// There, on the ground, and round cars that stand in the way. True on arrival.
     pub fn walk(&mut self, road: &Road, cars: &[Seen], to: Vec3, dt: f32) -> bool {
         let far = (to - self.at).with_y(0.0).length();
+        self.walk_at(road, cars, to, if far > 4.0 { 2.6 } else { 1.5 }, dt)
+    }
+
+    /// The same at so many metres a second.
+    pub fn walk_at(&mut self, road: &Road, cars: &[Seen], to: Vec3, fast: f32, dt: f32) -> bool {
+        let far = (to - self.at).with_y(0.0).length();
         if far < 0.06 {
             self.fast = 0.0;
             return true;
@@ -57,8 +63,7 @@ impl Feet {
         let next = round.into_iter().find(|p| *p != to).unwrap_or(to);
         let way = (next - self.at).with_y(0.0);
         let near = way.length().max(0.01);
-        let wanted = if far > 4.0 { 2.6 } else { 1.5 };
-        self.fast += (wanted - self.fast) * (dt * 5.0).min(1.0);
+        self.fast += (fast - self.fast) * (dt * 5.0).min(1.0);
         self.go(road, way / near * (self.fast * dt).min(near), dt);
         false
     }

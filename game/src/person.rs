@@ -289,7 +289,7 @@ struct Joints(Vec<Entity>);
 /// What all people share.
 #[derive(Resource)]
 pub struct Skin {
-    material: Handle<StandardMaterial>,
+    pub material: Handle<StandardMaterial>,
     rest: Handle<SkinnedMeshInverseBindposes>,
 }
 

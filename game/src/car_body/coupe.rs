@@ -10,6 +10,9 @@ use bevy::prelude::*;
 use car::WHEEL_RADIUS;
 use std::f32::consts::{PI, TAU};
 
+/// Which of the windows is `quarter`.
+const QUARTER: usize = 4;
+
 /// The windows: where round the cabin, and how high.
 const WINDOWS: [([f32; 2], [f32; 2]); 6] = [
     ([-0.93, 0.93], [0.07, 0.95]),
@@ -35,6 +38,8 @@ pub struct Shapes {
     pub cream: Shape,
     /// The steering wheel, of those that nobody looks out of.
     pub wheel: Shape,
+    /// The rear window on the left, which goes down for the dog in yours.
+    pub quarter: Shape,
     /// Front and rear, each around its own middle, [`BUMPERS`].
     pub bumpers: [Shape; 2],
 }
@@ -181,10 +186,15 @@ fn patch(shape: &mut Shape, p: [f32; 2], t: [f32; 2], push: f32) {
 
 fn cabin_walls(s: &mut Shapes) {
     surround(&mut s.paint, 0.0);
-    for (p, t) in WINDOWS {
-        let first = s.glass.positions.len();
-        patch(&mut s.glass, p, t, -0.006);
-        s.glass.pane(first);
+    for (i, (p, t)) in WINDOWS.into_iter().enumerate() {
+        let glass = if i == QUARTER {
+            &mut s.quarter
+        } else {
+            &mut s.glass
+        };
+        let first = glass.positions.len();
+        patch(glass, p, t, -0.006);
+        glass.pane(first);
 
         // A chrome edge.
         let mut path = Vec::new();
@@ -276,7 +286,9 @@ mod tests {
 
     #[test]
     fn every_window_knows_which_it_is() {
-        let glass = build().glass;
+        let all = build();
+        let mut glass = all.glass;
+        glass.join(&all.quarter);
         let mut panes = glass.colours.clone();
         panes.dedup();
         assert_eq!(panes.len(), WINDOWS.len());

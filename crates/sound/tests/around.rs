@@ -255,6 +255,49 @@ fn a_fire_crackles_and_only_beside_it() {
     assert!(db(&fire(0.0), 0) < -100.0);
 }
 
+/// Waves come and go at the shore, softer than the car, and only at night there's a loon in between.
+#[test]
+fn the_lake_laps_and_at_night_a_loon_calls() {
+    let lake = |shore: f32, night: f32| {
+        hear(24.0, |_, synth| {
+            synth.around(Around {
+                shore,
+                night,
+                ..Around::default()
+            });
+        })
+    };
+    let day = lake(1.0, 0.0);
+    let steady = part(&day, 2.0, 24.0);
+    let mut waves: Vec<f32> = steady.chunks(12_000).map(|c| db(c, 0)).collect();
+    waves.sort_by(f32::total_cmp);
+    let (calm, high) = (waves[waves.len() / 8], waves[waves.len() - 3]);
+    println!(
+        "lake {:.0} dB beside a cruising car, a wave {high:.0}, between them {calm:.0}",
+        db(steady, 0) - cruise()
+    );
+    assert!((-30.0..-10.0).contains(&(db(steady, 0) - cruise())));
+    assert!(high - calm > 5.0, "it only hisses");
+    // Around the pitch of the loon's long note, which the waves hardly touch.
+    let note = |all: &[[f32; 2]]| {
+        let (mut s, mut c) = (0.0, 0.0);
+        let mut most = 0.0f32;
+        for (i, x) in all.iter().enumerate() {
+            let turn = i as f32 / RATE * 975.0 * std::f32::consts::TAU;
+            (s, c) = (
+                s * 0.9995 + x[0] * turn.sin(),
+                c * 0.9995 + x[0] * turn.cos(),
+            );
+            most = most.max(s.hypot(c));
+        }
+        20.0 * most.log10()
+    };
+    let (by_day, by_night) = (note(steady), note(part(&lake(1.0, 1.0), 2.0, 24.0)));
+    println!("at the loon's pitch: {by_day:.0} dB by day, {by_night:.0} at night");
+    assert!(by_night > by_day + 6.0);
+    assert!(db(&lake(0.0, 1.0), 0) < -100.0);
+}
+
 #[test]
 fn the_cafe_plays_inside_and_hums_through_the_wall() {
     let cafe = |near: f32| {
