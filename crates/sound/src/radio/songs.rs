@@ -129,7 +129,7 @@ fn note(root: i32, degree: i32) -> i32 {
 }
 
 /// The same chord note, moved by octaves to lie at `low` or within the octave above it.
-fn near(note: i32, low: i32) -> i32 {
+pub(super) fn near(note: i32, low: i32) -> i32 {
     low + (note - low).rem_euclid(12)
 }
 

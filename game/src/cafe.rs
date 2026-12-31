@@ -16,12 +16,16 @@ use crate::{
         talk::{self, Talk},
     },
     shot::Shot,
+    sound::Around,
     traffic::Others,
     walk::Walk,
     world::TheRoad,
 };
 use bevy::{camera::visibility::NoFrustumCulling, light::NotShadowCaster, prelude::*};
-use road::{Kind, Road, cafe::STOOLS};
+use road::{
+    Kind, Road,
+    cafe::{DEEP, HALF, STOOLS},
+};
 
 pub struct CafePlugin;
 
@@ -214,15 +218,27 @@ fn before(stool: usize) -> Vec3 {
     Vec3::new(STOOLS[stool].x + 0.12, BAR, road::cafe::COUNTER.0 - 0.12)
 }
 
+/// How near its music is to somebody there, in its own coordinates: see `sound::Around::cafe`.
+fn heard(p: Vec3) -> f32 {
+    /// Metres from the wall to where it's gone.
+    const FAR: f32 = 24.0;
+    let out = Vec2::new(p.x.abs() - HALF, (p.z + DEEP / 2.0).abs() - DEEP / 2.0);
+    let far = out.max(Vec2::ZERO).length();
+    // It opens up as you come through the door.
+    let inside = (-out.max_element() / 0.8).clamp(0.0, 1.0);
+    0.5 * (1.0 - far / FAR).max(0.0) + 0.5 * inside
+}
+
 /// Whoever runs it sees you, and the cup comes to where you sit.
 fn serve(
     (house, walk, others): (Res<House>, Res<Walk>, Res<Others>),
     (drive, time): (Res<Drive>, Res<Time<Virtual>>),
-    (mut cafe, mut talk): (ResMut<Cafe>, ResMut<Talk>),
+    (mut cafe, mut talk, mut around): (ResMut<Cafe>, ResMut<Talk>, ResMut<Around>),
     mut places: Query<(&mut Transform, &mut Visibility)>,
     mut people: Query<&mut Held>,
     shot: Option<Res<Shot>>,
 ) {
+    around.now.cafe = 0.0;
     if cafe.seats.is_empty() {
         return;
     }
@@ -234,8 +250,10 @@ fn serve(
     let sits = walk.sits_at();
     let stool = sits.and_then(|at| cafe.seats.iter().position(|seat| seat.distance(at) < 0.1));
     let dt = time.delta_secs().min(0.05);
-    if let Some(words) = cafe.keeper.live(you.map(home), stool, dt) {
+    around.now.cafe = heard(home(you.unwrap_or(drive.car.pos)));
+    if let Some((words, ting)) = cafe.keeper.live(you.map(home), stool, dt) {
         talk.say(words.into());
+        around.now.ting = ting;
     }
     // For a picture it has been poured already.
     if shot.is_some() && stool.is_some() && cafe.keeper.cup.is_none() {
@@ -291,5 +309,20 @@ fn light(
         if let Some(mut material) = materials.get_mut(handle) {
             material.emissive = emissive;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn its_music_gets_nearer_all_the_way_in() {
+        // From the road to the door, and to the counter.
+        let way = [40.0, 24.5, 12.0, 3.0, 0.1, -0.4, -0.8, -3.0];
+        let near = way.map(|z| heard(Vec3::new(3.0, 0.0, z)));
+        println!("{near:.2?}");
+        assert!(near.is_sorted() && near[0] == 0.0 && near[7] == 1.0);
+        assert!((0.45..0.51).contains(&near[4]));
     }
 }

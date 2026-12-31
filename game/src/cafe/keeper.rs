@@ -35,6 +35,10 @@ const LEAVES: [&str; 3] = [
     "Mind the first bend, it's still wet. Bye!",
 ];
 
+/// The bell over the door, and the cup on its saucer.
+const BELL: f32 = 1.0;
+const CUP: f32 = 2.0;
+
 /// Seconds on the stool until there's a cup, and how long it takes to pour it.
 const WAITS: f32 = 1.2;
 const POURING: f32 = 2.2;
@@ -60,13 +64,14 @@ fn within(p: Vec3) -> bool {
 }
 
 impl Keeper {
-    /// `you` is where you stand and `stool` the one you sit on. Says what they say.
+    /// `you` is where you stand and `stool` the one you sit on. Answers with what they say, and what rings:
+    /// `sound::Around::ting`.
     pub fn live(
         &mut self,
         you: Option<Vec3>,
         stool: Option<usize>,
         dt: f32,
-    ) -> Option<&'static str> {
+    ) -> Option<(&'static str, f32)> {
         self.clock += dt;
         let inside = you.is_some_and(within);
         let came = inside && !self.inside;
@@ -80,15 +85,15 @@ impl Keeper {
         if came {
             self.inside = true;
             self.visits += 1;
-            return Some(HELLO[(self.visits - 1) % HELLO.len()]);
+            return Some((HELLO[(self.visits - 1) % HELLO.len()], BELL));
         }
         if left {
             (self.inside, self.cup) = (false, None);
-            return Some(LEAVES[which]);
+            return Some((LEAVES[which], BELL));
         }
         if pours && self.sat > WAITS + POURING {
             self.cup = stool;
-            return Some(POURS[which]);
+            return Some((POURS[which], CUP));
         }
         None
     }
@@ -121,7 +126,7 @@ mod tests {
         let mut said = vec![];
         let mut stay = |you: Option<Vec3>, stool, seconds: f32| {
             for _ in 0..(seconds * 60.0) as u32 {
-                said.extend(keeper.live(you, stool, 1.0 / 60.0));
+                said.extend(keeper.live(you, stool, 1.0 / 60.0).map(|(words, _)| words));
             }
         };
         let (door, bar) = (Vec3::new(3.0, 0.0, 1.5), Vec3::new(-1.1, 0.0, -3.0));

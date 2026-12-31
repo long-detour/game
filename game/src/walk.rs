@@ -276,6 +276,8 @@ fn walk(
         around.now.step = hard;
         around.now.soft = match road.0.ground(legs.at.x, legs.at.z).surface {
             _ if place.water.is_some_and(|water| water > legs.at.y + 0.03) => 3.0,
+            // The café's tiles.
+            _ if around.now.cafe > 0.5 => 4.0,
             Surface::Asphalt => 0.0,
             Surface::Gravel => 1.0,
             Surface::Grass => 2.0,

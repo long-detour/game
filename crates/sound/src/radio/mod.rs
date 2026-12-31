@@ -1,9 +1,11 @@
 //! The car's radio: three stations whose music is made as it plays. They go on without you:
 //! come back to one later and its song has moved on.
 
+mod jukebox;
 mod songs;
 mod voices;
 
+pub use jukebox::Jukebox;
 pub use songs::STATIONS;
 
 use crate::dsp::{Glide, LowPass, Noise, Svf};
