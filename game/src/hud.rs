@@ -10,7 +10,7 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn)
+        app.add_systems(Startup, (spawn, letters))
             .add_systems(Update, (fit, (update, dial).after(DriveSet)));
     }
 }
@@ -147,6 +147,32 @@ fn update(
     } else {
         Visibility::Hidden
     });
+}
+
+/// Everything that's written while one drives, once, where nobody sees it. The letters are kept in one
+/// picture, and a letter it hasn't had yet sends all of that to the graphics card again: a megabyte
+/// for every new digit of the speed.
+fn letters(mut commands: Commands) {
+    let all: String = (' '..='~').chain(['é']).collect();
+    for (size, text) in [
+        (54.0, "0123456789"),
+        (20.0, "R0123456789"),
+        (18.0, &all),
+        (24.0, &all),
+    ] {
+        commands.spawn((
+            Text::new(text),
+            TextFont {
+                font_size: FontSize::Px(size),
+                ..default()
+            },
+            Node {
+                position_type: PositionType::Absolute,
+                ..default()
+            },
+            Visibility::Hidden,
+        ));
+    }
 }
 
 /// On foot there's nothing to read. Only when that changes, as photo mode hides it as well.
