@@ -26,7 +26,7 @@ unused() {
     "$machete" .
 }
 robot() {
-    cargo test --locked -p road -p car -p robot -p sound -p traffic -p pictures -- --nocapture &&
+    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
         node web/pacer.test.mjs
 }
 # Says how much the picture changed. A change isn't a fault; it only fails if there's no picture.
@@ -40,12 +40,16 @@ pictures() {
         } >>"$GITHUB_STEP_SUMMARY"
     fi
 }
-web() { web/build.sh && node web/shot.mjs web 320x180; }
 # Counts what a frame asks of the graphics card. Needs the build that `web` makes; with a build of
 # main in target/main-dist it compares with that too.
 speed() {
     node web/limits.test.mjs && node web/count.test.mjs && node web/speed.mjs dist target/main-dist
 }
+# The whole lap, frame by frame: about 20 minutes of processor time.
+flashes() {
+    cargo build --locked -p long-road && tools/flashes.sh
+}
+web() { web/build.sh && node web/shot.mjs web 320x180 15 quick; }
 spelling() {
     local typos
     typos=$(command -v typos || fetch_typos) || return 1
@@ -60,9 +64,10 @@ advice() {
     size) echo "A file is too long to keep in one's head; above is which. Move a part that stands on its own into a file beside it, as game/src/dents.rs does with game/src/dents/. Shorter lines or fewer comments don't help anybody." ;;
     unused) echo "A crate is in a Cargo.toml and nothing uses it. Take that line out, and run 'cargo check' so that Cargo.lock follows." ;;
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
-    web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
     speed) echo "A frame asks more of the graphics card than it did, or than there is room for; above is where, what of, and what usually helps. The goal is 60 frames a second at 1920x1080. If it's worth what it costs, raise that number in web/speed.json in the same pull request and say why. To compare here: build main, copy its dist/ to target/main-dist, then build yours." ;;
+    web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out', which also slides, turns the radio on and saves a picture." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
+    flashes) echo "Something flashes three times or more within a second over a quarter of the picture, which can give some people a seizure. Above, the drives with 3 or more: the metre where it began and the second when it was worst. Let a big light come once and fade, wait longer before the next, or make it cover less of the picture: Storm::flash in game/src/storm.rs does the first. If a drive says 'nothing came out', the game stopped, and its last words are above." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
     esac
