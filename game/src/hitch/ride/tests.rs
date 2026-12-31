@@ -1,0 +1,125 @@
+use super::*;
+
+const DT: f32 = 1.0 / 60.0;
+
+fn someone(road: &Road) -> Hiker {
+    (0..9).find_map(|k| Hiker::waits(road, k)).unwrap()
+}
+
+/// A car on the road at `s`, so far right of its middle.
+fn car(road: &Road, s: f32, lateral: f32, speed: f32) -> Seen {
+    let f = road.at(s);
+    Seen {
+        at: road.beside(s, lateral),
+        turned: Quat::from_rotation_y(yaw_of(f.fwd)),
+        going: f.fwd * speed,
+    }
+}
+
+#[test]
+fn they_stand_along_the_whole_road() {
+    let road = Road::default();
+    let lap = (road.len() as f32 * MILE / APART) as i32;
+    let there: Vec<Hiker> = (0..lap).filter_map(|k| Hiker::waits(&road, k)).collect();
+    for one in &there {
+        println!("{:.0} m, to {:.0} m", one.s, one.to);
+        assert!(one.to - one.s > RIDE && one.to - one.s < RIDE + MILE + 50.0);
+        assert!(road.nearest(one.at.x, one.at.z).1 > HALF_WIDTH);
+    }
+    assert!(
+        there.len() as i32 >= lap - 1,
+        "only {} of {lap}",
+        there.len()
+    );
+}
+
+#[test]
+fn they_get_in_and_out_again() {
+    let road = Road::default();
+    // However you stand: in the lane, on the verge, past them, and on the wrong side.
+    for (by, lateral, wrong) in [
+        (-3.0, 1.8, false),
+        (-9.0, 2.6, false),
+        (6.0, 1.8, false),
+        (0.0, 2.2, true),
+        (2.0, -1.8, false),
+    ] {
+        let mut one = someone(&road);
+        let mut said = vec![];
+        let mut you = car(&road, one.s + by, lateral, 0.0);
+        if wrong {
+            you.turned *= Quat::from_rotation_y(PI);
+        }
+        let mut seconds = 0.0;
+        while one.does != Does::Rides {
+            one.live(&road, &you, (one.s + by, 0.0), DT);
+            let p = you.within(one.at);
+            let inside = p.x.abs() < 0.85 && p.z > -2.0 && p.z < 2.1;
+            assert!(!inside || one.aboard(), "walks through the car: {p}");
+            said.extend(one.says);
+            seconds += DT;
+            assert!(seconds < 15.0, "{by}, {lateral}: {:?} at {p}", one.does);
+        }
+        println!("{by} m along, {lateral} m aside: in after {seconds:.1} s");
+        // On the way, at 25 m/s, and then a stop where they want to go.
+        let mut s = one.s;
+        while s < one.to {
+            s += 25.0 * DT;
+            one.live(&road, &car(&road, s, 1.8, 25.0), (s, 0.0), DT);
+            said.extend(one.says);
+            assert_eq!(one.does, Does::Rides);
+        }
+        let there = car(&road, s, 1.8, 0.0);
+        for _ in 0..600 {
+            one.live(&road, &there, (s, 0.0), DT);
+            said.extend(one.says);
+        }
+        assert_eq!((one.does, one.fast), (Does::Stays, 0.0));
+        assert!(road.nearest(one.at.x, one.at.z).1 > HALF_WIDTH);
+        for says in [Says::Hello, Says::Chat(0), Says::Soon, Says::Bye] {
+            assert!(said.contains(&says), "never said {says:?}: {said:?}");
+        }
+    }
+}
+
+#[test]
+fn after_a_crash_they_would_rather_walk() {
+    let road = Road::default();
+    let mut one = someone(&road);
+    let s = one.s;
+    one.does = Does::Rides;
+    one.live(&road, &car(&road, s, 1.8, 20.0), (s, 9000.0), DT);
+    assert_eq!(one.says, Some(Says::Crash));
+    for _ in 0..60 {
+        one.live(&road, &car(&road, s, 1.8, 0.0), (s, 9000.0), DT);
+    }
+    assert!(matches!(one.does, Does::GetsOut(_)));
+}
+
+#[test]
+fn nobody_is_run_over() {
+    let road = Road::default();
+    for speed in [3.0, 8.0, 15.0, 25.0, 40.0, 60.0] {
+        for aim in [-1.0, -0.5, 0.0, 0.03, 0.5, 1.0] {
+            let mut one = someone(&road);
+            let f = road.at(one.s);
+            let start = one.at + f.right * aim - f.fwd * 150.0;
+            let mut you = car(&road, one.s, 0.0, speed);
+            let (mut nearest, mut t, mut leap) = (f32::MAX, 0.0, 0.0f32);
+            while t * speed < 170.0 {
+                you.at = start + f.fwd * speed * t;
+                let before = one.at;
+                one.live(&road, &you, (one.s, 0.0), DT);
+                one.mind(&road, &you, DT);
+                leap = leap.max((one.at - before).with_y(0.0).length() / DT);
+                let p = you.within(one.at);
+                if p.z > LONG.0 && p.z < LONG.1 {
+                    nearest = nearest.min(p.x.abs());
+                }
+                t += DT;
+            }
+            println!("{speed} m/s, {aim} m off: {nearest:.2} m from the middle, {leap:.1} m/s");
+            assert!(nearest >= WIDE - 0.01 && leap < 7.5);
+        }
+    }
+}

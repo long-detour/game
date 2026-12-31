@@ -139,6 +139,14 @@ For eight seconds after a crash, V shows it again: slowly, and from the roadside
 
 And you're not alone out there: if you stand still after a hard crash, somebody stops, half on the verge with their hazard lights on, waits a little, and drives on when you do. The view turns to them by itself, gently (`crates/traffic/src/kind.rs`).
 
+## Somebody with their thumb out
+
+![A person in a yellow jacket and a red hat at the roadside, thumb out, with a green rucksack beside them](docs/thumb.jpg)
+
+Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
+
+**To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
+
 ## The storm
 
 ![Forked lightning over a grey pass, with rain and a wet road](docs/storm.jpg)
