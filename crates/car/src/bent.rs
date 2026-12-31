@@ -20,7 +20,9 @@ pub struct Bent {
 /// Even a wreck can be driven to the next bend: nobody has to press R.
 const MOST_TOE: f32 = 0.07;
 const MOST_SHIFT: f32 = 0.16;
-const MOST_RUB: f32 = 260.0;
+pub const MOST_RUB: f32 = 260.0;
+/// Room between a tyre and the wing round it, in metres.
+const ARCH: f32 = 0.05;
 const MOST_WEAK: f32 = 0.45;
 
 impl Bent {
@@ -39,7 +41,10 @@ impl Bent {
             bent.toe[i] = (turn * 0.35).clamp(-MOST_TOE, MOST_TOE);
             let shift = (here * 0.4).with_y(0.0);
             bent.shift[i] = shift.clamp_length_max(MOST_SHIFT);
-            bent.rub[i] = ((here.length() - 0.12) * 900.0).clamp(0.0, MOST_RUB);
+            // The wing beyond the wheel is pushed onto the tyre, from the end or from the side.
+            let wing = wreck.moved_at(at + Vec3::Z * at.z.signum() * 0.35);
+            let onto = (-wing.z * at.z.signum()).max(-wing.x * at.x.signum());
+            bent.rub[i] = ((onto - ARCH) * 900.0).clamp(0.0, MOST_RUB);
         }
         let engine = wreck.moved_at(Vec3::new(0.0, 0.5, -1.4)).length();
         bent.weak = ((engine - 0.15) * 0.8).clamp(0.0, MOST_WEAK);

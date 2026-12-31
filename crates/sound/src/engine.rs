@@ -81,7 +81,7 @@ impl Engine {
     }
 
     /// What the cylinders blow into the two pipes, and suck in, at this moment of the cycle.
-    fn fire(&mut self, load: f32, revs: f32) -> ([f32; 2], f32) {
+    fn fire(&mut self, load: f32, revs: f32, weak: f32) -> ([f32; 2], f32) {
         // How much of the cycle a puff takes. Pulling hard makes it shorter and sharper.
         let width = 0.21 - 0.05 * load;
         let mut puffs = [0.0; 2];
@@ -92,6 +92,17 @@ impl Engine {
             if phase < self.last_phase[i] {
                 let uneven = 0.05 + 0.10 * (1.0 - load);
                 self.firing[i] = STRENGTH[i] * (1.0 + uneven * self.noise.next());
+                // Damaged, one cylinder hardly burns, and now and then another skips a beat.
+                if weak > 0.0 {
+                    let burns = if i == 2 {
+                        1.0 - 2.2 * weak
+                    } else if self.noise.next().abs() < 0.35 * weak {
+                        0.15
+                    } else {
+                        1.0
+                    };
+                    self.firing[i] *= burns.max(0.05);
+                }
                 if load < 0.08 && revs > 0.45 && self.noise.next() > 0.97 {
                     self.pop = 1.0;
                 }
@@ -134,7 +145,7 @@ impl Engine {
         // Lifting off at speed leaves a little unburnt fuel to pop in the pipe.
         self.pop *= 1.0 - 90.0 / self.rate;
 
-        let (puffs, suck) = self.fire(load, revs);
+        let (puffs, suck) = self.fire(load, revs, drive.weak);
         let push = 0.50 + 0.50 * load;
         let rough = 1.0 + hiss * (0.10 + 0.22 * load);
         let mut gas = 0.0;
