@@ -3,7 +3,8 @@
 import bevy_pbr::render::mesh_functions;
 
 /// How far a point has moved, and how much the metal round it is squeezed or torn, 0 to 1.
-struct Bent { low: vec4<f32>, high: vec4<f32>, moved: array<vec4<f32>> }
+/// `glass` is what the windows need to know: see glass.rs.
+struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, moved: array<vec4<f32>> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<storage, read> bent: Bent;
 
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);

@@ -1,6 +1,7 @@
 // The windows of a car, as Bevy draws them, and cracked once the car was hit hard enough.
 import bevy_pbr::render::{
     mesh_functions,
+    mesh_view_bindings::globals,
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
@@ -12,6 +13,22 @@ import long_detour::look::bent::{bend, bent, moved};
 /// until it's all white. A door gives less, and its window is of the kind that crumbles.
 const END: vec2<f32> = vec2<f32>(0.15, 0.35);
 const DOOR: vec2<f32> = vec2<f32>(0.07, 0.10);
+
+/// How much longer the big windows are than they're high.
+const LEANS: f32 = 2.0;
+/// The kinds of windows.
+const WINDSCREEN: f32 = 0.0;
+const OTHER: f32 = 1.0;
+const SIDE: f32 = 2.0;
+
+/// Where the wipers turn, on the windscreen, and how long they are, metres.
+const PIVOTS: array<vec2<f32>, 2> = array<vec2<f32>, 2>(vec2<f32>(-0.45, -0.33), vec2<f32>(0.08, -0.33));
+const REACH: f32 = 0.57;
+/// At rest they lie to the right; from there they go up and over. Radians, 0 is up.
+const REST: f32 = 1.63;
+const OVER: f32 = 1.95;
+/// Seconds for up and back, as in glass.rs.
+const SWEEP: f32 = 1.3;
 
 /// How badly a pane is cracked, 0 to 1, and how far to the side it was hit.
 fn cracked(car: u32, pane: vec4<f32>) -> vec2<f32> {
@@ -40,16 +57,16 @@ fn vertex(packed: Vertex) -> VertexOutput {
     // The mesh says, as its colour, which pane this is: see `pane` in car_body/shape.rs.
     let pane = v.color;
     let tag = mesh_functions::get_tag(i);
-    out.color = vec4<f32>(0.0);
-    if (tag > 0u) {
-        let hit = cracked((tag & 255u) - 1u, pane);
-        let along = select(v.position.x, v.position.z, pane.z > 0.5) - pane.x;
-        // One in the middle of the car is wide enough to be hit on one side.
-        let aside = select(0.0, 0.3 * hit.y, abs(pane.x) < 0.01);
-        // The big ones lean: longer than they are high.
-        let up = (v.position.y - pane.y) * select(1.8, 1.0, pane.z > 0.5);
-        out.color = vec4<f32>(along - aside, up, hit.x, pane.z);
-    }
+    var hit = vec2<f32>(0.0);
+    if (tag > 0u) { hit = cracked((tag & 255u) - 1u, pane); }
+    let along = select(v.position.x, v.position.z, pane.z > 0.5) - pane.x;
+    // The big ones lean: longer than they are high.
+    let up = (v.position.y - pane.y) * select(LEANS, 1.0, pane.z > 0.5);
+    // One in the middle of the car is wide enough to be hit on one side; the one in front has wipers.
+    let whole = abs(pane.x) < 0.01;
+    var kind = select(OTHER, WINDSCREEN, whole && pane.w < 0.0);
+    if (pane.z > 0.5) { kind = SIDE; }
+    out.color = vec4<f32>(along, up, hit.x, kind * 10.0 + select(0.0, 0.3 * hit.y, whole));
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = i;
     return out;
@@ -121,9 +138,73 @@ fn crumbs(p: vec2<f32>, pixel: f32) -> f32 {
     return 0.35 + 0.5 * line((near.y - near.x) * 0.5 * EACH, 0.0016, pixel);
 }
 
+/// How long ago a wiper was here, in seconds, and how much of one is here now, 0 to 1.
+fn wiped(p: vec2<f32>, pixel: f32) -> vec2<f32> {
+    let now = bent.glass.x;
+    let at = REST - OVER * (0.5 - 0.5 * cos(6.28318 * min(now, 1.0)));
+    var since = 99.0;
+    var arm = 0.0;
+    for (var i = 0u; i < 2u; i++) {
+        let d = p - PIVOTS[i];
+        let r = length(d);
+        let turn = atan2(d.x, d.y);
+        let away = r * sin(turn - at);
+        // The blade, and the arm that holds it, which is wider at its foot.
+        let wide = select(0.0035, 0.009 - 0.012 * r, r < 0.28);
+        if (cos(turn - at) > 0.0 && r < REACH) { arm = max(arm, 1.0 - smoothstep(wide, wide + pixel, abs(away))); }
+        let share = (REST - turn) / OVER;
+        if (share < 0.0 || share > 1.0 || r < 0.06 || r > REACH) { continue; }
+        // It comes by twice in each sweep: on its way up, and on its way back.
+        let first = acos(1.0 - 2.0 * share) / 6.28318;
+        var ago = now - (1.0 - first);
+        if (ago < 0.0) { ago = now - first; }
+        if (ago < 0.0) { ago = now + bent.glass.w - (1.0 - first); }
+        since = min(since, ago * SWEEP);
+    }
+    return vec2<f32>(since, arm);
+}
+
+/// Drops on the outside, seen from inside: how much of one is here, and how light it is there. Each
+/// shows the world upside down: the sky below, the dark land above. Only those that have landed
+/// since the glass was wiped.
+fn drops(p: vec2<f32>, since: f32, pixel: f32) -> vec2<f32> {
+    const EACH: f32 = 0.022;
+    const STAYS: f32 = 5.0;
+    let wet = bent.glass.y;
+    var found = vec2<f32>(0.0);
+    let cell = floor(p / EACH);
+    let turn = globals.time / STAYS + dice(cell).x;
+    let own = dice(cell + 17.0 * (floor(turn) % 64.0) + 3.0);
+    let more = dice(cell.yx + 11.0 * (floor(turn) % 64.0) + 9.0);
+    let age = fract(turn);
+    if (more.x < 0.9 * wet && age * STAYS < since) {
+        let size = (0.0018 + 0.0052 * own.x * own.x) * (1.0 - smoothstep(0.8, 1.0, age));
+        let q = (p - (cell + 0.3 + 0.4 * more) * EACH) / max(size, 1e-4);
+        let r = length(q);
+        found = vec2<f32>(1.0 - smoothstep(1.0 - pixel / max(size, 1e-4), 1.0, r), clamp(0.5 - 0.5 * q.y, 0.0, 1.0) * (1.0 - 0.5 * r * r));
+    }
+    // Some run up in the wind, and leave a trail.
+    let row = vec2<f32>(0.034, 0.21);
+    let lane = floor(p.x / row.x);
+    let mine = dice(vec2<f32>(lane, 5.0));
+    let y = p.y / row.y - bent.glass.z * (0.5 + mine.x) / row.y + mine.y;
+    let which = dice(vec2<f32>(lane, floor(y) % 512.0) + 23.0);
+    if (which.x < 0.5 * wet && since > 0.5 + 1.5 * which.y) {
+        let x = (p.x / row.x - lane - 0.3 - 0.4 * which.y - 0.05 * sin(y * 19.0)) * row.x;
+        let behind = (0.85 - fract(y)) * row.y;
+        let head = 1.0 - smoothstep(0.8, 1.0, length(vec2<f32>(x, min(behind, 0.0) * 0.8)) / 0.0042);
+        let trail = (1.0 - smoothstep(0.0, 0.12, behind)) * step(0.0, behind);
+        let one = head * trail;
+        if (one > found.x) { found = vec2<f32>(one, 0.35 + 0.4 * clamp(-x / 0.0042, -1.0, 1.0)); }
+    }
+    return found;
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    let p = in.color.xy;
+    let kind = round(in.color.w / 10.0);
+    let on = in.color.xy;
+    let p = on - vec2<f32>(in.color.w - kind * 10.0, 0.0);
     let bad = in.color.z;
     let pixel = max(length(fwidth(p)) * 0.7, 1e-5);
     var glass = in;
@@ -136,9 +217,21 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
     if (bad > 0.0) {
         var white = 0.0;
-        if (in.color.w > 0.5) { white = crumbs(p, pixel); } else { white = web(p, bad, pixel); }
+        if (kind == SIDE) { white = crumbs(p, pixel); } else { white = web(p, bad, pixel); }
         pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(0.72, 0.78, 0.78, 0.95), white);
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.6, white);
+    }
+    var since = 99.0;
+    if (kind == WINDSCREEN) {
+        let wiper = wiped(on, pixel);
+        since = wiper.x;
+        pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(0.012, 0.012, 0.013, 1.0), wiper.y);
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.7, wiper.y);
+        since *= 1.0 - wiper.y;
+    }
+    if (!is_front && bent.glass.y > 0.0) {
+        let drop = drops(on, since, pixel);
+        pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(vec3<f32>(0.25 + 2.0 * drop.y), 0.55), drop.x);
     }
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(pbr, apply_pbr_lighting(pbr));
