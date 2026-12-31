@@ -13,6 +13,7 @@ mod radio;
 mod roadside;
 mod shot;
 mod sound;
+mod storm;
 mod world;
 
 use bevy::{
@@ -67,6 +68,7 @@ fn main() {
         sound::SoundPlugin,
         radio::RadioPlugin,
         roadside::RoadsidePlugin,
+        storm::StormPlugin,
         car_body::CarBodyPlugin,
         photo_mode::PhotoModePlugin,
     ))
