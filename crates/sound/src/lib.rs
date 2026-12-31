@@ -7,6 +7,7 @@ mod crash;
 mod dsp;
 mod engine;
 mod evening;
+mod limp;
 mod radio;
 mod road_noise;
 #[cfg(target_arch = "wasm32")]
@@ -19,6 +20,7 @@ pub use crash::Smash;
 use dsp::{Glide, Noise};
 use engine::Engine;
 use evening::Evening;
+use limp::Limp;
 use radio::Radio;
 pub use radio::STATIONS;
 use road_noise::{Tyres, Wind};
@@ -50,6 +52,10 @@ pub struct Drive {
     pub contact: f32,
     /// 0..1: a knock from the suspension this frame.
     pub bump: f32,
+    /// 0..1: how hard bent metal rubs on a tyre.
+    pub rub: f32,
+    /// 0..1: how much of its pull the engine has lost. It misses some of its beats.
+    pub weak: f32,
 }
 
 /// How loud each part is. For tests, and for somebody who wants to hear one alone.
@@ -90,6 +96,7 @@ pub struct Synth {
     radio: Radio,
     thump: Thump,
     crash: Crash,
+    limp: Limp,
     fade: Glide,
 }
 
@@ -107,6 +114,7 @@ impl Synth {
             radio: Radio::new(sample_rate),
             thump: Thump::new(sample_rate),
             crash: Crash::new(sample_rate),
+            limp: Limp::new(sample_rate),
             fade: Glide::new(sample_rate, 0.4),
         }
     }
@@ -149,7 +157,7 @@ impl Synth {
             let evening = self.evening.next(&self.now);
             let radio = self.radio.next();
             let around = self.surroundings.next(&self.near);
-            let thump = self.thump.next() * self.mix.tyres;
+            let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
             let fade = self.fade.next(1.0);
             let side = |i: usize| {

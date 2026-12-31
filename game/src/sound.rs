@@ -99,6 +99,8 @@ fn heard(car: &car::Car, felt_before: f32) -> Heard {
         },
         contact: (load / 9000.0).clamp(0.0, 1.0),
         bump: ((jolt - 1.2) / 8.0).max(car.thump / 6.0).clamp(0.0, 1.0),
+        rub: car.bent.rub.iter().fold(0.0f32, |most, rub| most.max(*rub)) / car::MOST_RUB,
+        weak: car.bent.weak,
     }
 }
 
@@ -118,6 +120,8 @@ fn play(d: &Heard) {
             ground: i32,
             contact: f32,
             bump: f32,
+            rub: f32,
+            weak: f32,
         );
     }
     long_detour_sound(
@@ -130,6 +134,8 @@ fn play(d: &Heard) {
         d.ground as i32,
         d.contact,
         d.bump,
+        d.rub,
+        d.weak,
     );
 }
 
