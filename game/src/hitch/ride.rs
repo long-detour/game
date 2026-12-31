@@ -1,9 +1,9 @@
 //! What a hitchhiker does: waits, comes to the car, rides along, gets out, and keeps out of the way
 //! of every car. Nothing here draws.
 
+use super::goal::Goal;
 use super::people::turn;
 use crate::{
-    camp,
     person::{
         feet::{Feet, yaw_of},
         seen::Seen,
@@ -22,7 +22,7 @@ const NEAR: f32 = 16.0;
 /// Seconds you have to stand before they believe it.
 const STANDS: f32 = 0.5;
 /// Metres they ride at least.
-const RIDE: f32 = 900.0;
+pub const RIDE: f32 = 900.0;
 /// The door on the passenger's side, and the seat, in the car. The feet are at a body's 0.
 const DOOR: Vec3 = Vec3::new(1.22, 0.0, 0.25);
 pub const SEAT: Vec3 = Vec3::new(0.33, -0.51, 0.02);
@@ -47,8 +47,8 @@ pub enum Says {
     Hello,
     /// You came up to them on foot.
     Meet,
-    /// You came to the fire they sit at.
-    Fire,
+    /// You came to where they sit.
+    Join,
     /// You drove off without them.
     Hey,
     Chat(usize),
@@ -63,30 +63,6 @@ pub enum Says {
     Bye,
 }
 
-/// A log by the fire.
-#[derive(Clone, Copy, Debug)]
-pub struct Camp {
-    /// Where one stops for it, along the road.
-    s: f32,
-    /// The ground below the log, and the fire.
-    seat: Vec3,
-    fire: Vec3,
-}
-
-/// They walk to the camp from so far along the road, metres.
-const CAMP_NEAR: f32 = 150.0;
-
-impl Camp {
-    fn find(road: &Road, mile: i64) -> Option<Self> {
-        let spot = camp::spot(road, mile)?;
-        Some(Self {
-            s: road.nearest(spot.fire.x, spot.fire.z).0,
-            seat: spot.seat(road, 0),
-            fire: spot.fire,
-        })
-    }
-}
-
 #[derive(Clone, Debug)]
 pub struct Hiker {
     pub who: u32,
@@ -98,8 +74,11 @@ pub struct Hiker {
     /// What they say now, if anything.
     pub says: Option<Says>,
     home: Vec3,
-    /// The campsite, if that's where they want to go.
-    pub camp: Option<Camp>,
+    /// Where they'd like to sit, if they do, how much of the way there they've walked, and how far
+    /// up they are on a stool, metres.
+    pub goal: Option<Goal>,
+    turns: usize,
+    pub up: f32,
     /// Seconds you've stood still.
     stood: f32,
     /// Seconds since they last said something, on the ride.
@@ -147,11 +126,11 @@ impl Hiker {
         let at = road.beside(s, ASIDE);
         // Just after the sign of a mile that's far enough.
         let mile = road.index_at(s + RIDE) + 1;
-        let camp = Camp::find(road, mile);
+        let goal = Goal::from(road, s);
         Some(Self {
             who: turn(k),
             s,
-            to: camp.map_or(mile as f32 * MILE + 40.0, |camp| camp.s),
+            to: goal.map_or(mile as f32 * MILE + 40.0, |goal| goal.s),
             does: Does::Waits,
             feet: Feet {
                 at,
@@ -160,7 +139,9 @@ impl Hiker {
             },
             says: None,
             home: at,
-            camp,
+            goal,
+            turns: 0,
+            up: 0.0,
             stood: 0.0,
             quiet: 0.0,
             chats: 0,
@@ -181,10 +162,16 @@ impl Hiker {
         one.feet.yaw = yaw_of(-road.at(s).fwd);
         one.does =
             [Does::Waits, Does::Rides, Does::Stays, Does::GetsIn(CLIMB)][does.min(3) as usize];
-        one.camp = Camp::find(road, road.index_at(s)).filter(|_| does == 4);
-        if let Some(camp) = one.camp {
-            (one.does, one.feet.at, one.home) = (Does::Stays, camp.seat, camp.seat);
-            one.feet.yaw = yaw_of(camp.fire - camp.seat);
+        let mile = road.index_at(s);
+        one.goal = match does {
+            4 => Goal::camp(road, mile),
+            5 => Goal::cafe(road, mile),
+            _ => None,
+        };
+        if let Some(goal) = one.goal {
+            (one.does, one.turns, one.up) = (Does::Stays, 9, goal.high);
+            (one.feet.at, one.home) = (goal.seat(), goal.seat());
+            one.feet.yaw = yaw_of(goal.faces - goal.seat());
         }
         Some(one)
     }
@@ -198,9 +185,10 @@ impl Hiker {
         self.aboard() && !was_aboard || self.does == Does::GetsOut(0.0)
     }
 
-    /// Whether they sit by the fire.
-    pub fn by_the_fire(&self) -> bool {
-        self.does == Does::Stays && self.camp.is_some() && self.feet.fast == 0.0
+    /// Whether they sit where they wanted to.
+    pub fn sits(&self) -> bool {
+        let there = self.goal.is_some_and(|goal| goal.last(self.turns));
+        self.does == Does::Stays && there && self.feet.fast == 0.0
     }
 
     /// How far into the seat they are, 0 to 1.
@@ -270,11 +258,25 @@ impl Hiker {
             }
             Does::GetsOut(_) => self.arrive(road, you, s),
             Does::Stays => {
-                self.feet.walk(road, &[*you], self.home, dt);
-                if self.feet.fast == 0.0 {
-                    let to = self.camp.map_or(you.at, |camp| camp.fire);
-                    self.feet.turn(yaw_of(to - self.feet.at), 3.0 * dt);
+                let to = self.goal.map_or(self.home, |goal| goal.next(self.turns));
+                let there = self.feet.walk(road, &[*you], to, dt);
+                match self.goal {
+                    Some(goal) if !goal.last(self.turns) => {
+                        // On through the door without a stop.
+                        let near = (to - self.feet.at).with_y(0.0).length() < 0.3;
+                        self.turns += usize::from(there || near);
+                    }
+                    goal if there => {
+                        let to = goal.map_or(you.at, |goal| goal.faces);
+                        self.feet.turn(yaw_of(to - self.feet.at), 3.0 * dt);
+                    }
+                    _ => {}
                 }
+                let high = self
+                    .goal
+                    .filter(|_| self.sits())
+                    .map_or(0.0, |goal| goal.high);
+                self.up += (high - self.up) * (1.0 - (-7.0 * dt).exp());
             }
         }
     }
@@ -284,11 +286,11 @@ impl Hiker {
         self.does = Does::Stays;
         self.s = s;
         self.met = false;
-        if let Some(camp) = self.camp.filter(|camp| (camp.s - s).abs() < CAMP_NEAR) {
-            self.home = camp.seat;
+        self.goal = self.goal.filter(|goal| goal.near(s));
+        if let Some(goal) = self.goal {
+            (self.turns, self.home) = (0, goal.seat());
             return;
         }
-        self.camp = None;
         // At the edge, on whichever side the door is; out in the fields, a few steps off.
         let (_, side) = road.nearest(self.feet.at.x, self.feet.at.z);
         self.home = if side.abs() < 9.0 {
@@ -309,7 +311,7 @@ impl Hiker {
         let far = way.length();
         let hello = match self.does {
             Does::Waits => Some(Says::Meet),
-            Does::Stays if self.by_the_fire() => Some(Says::Fire),
+            Does::Stays if self.sits() => Some(Says::Join),
             _ => None,
         };
         if let Some(hello) = hello
@@ -318,22 +320,23 @@ impl Hiker {
         {
             self.say(hello);
         }
-        // By the fire there's time to talk.
-        if far < 4.0 && self.by_the_fire() {
+        // Where they sit there's time to talk.
+        if far < 4.0 && self.sits() {
             self.quiet += dt;
             if self.quiet > 14.0 {
                 self.chats += 1;
                 self.say(Says::Chat(self.chats - 1));
             }
         }
-        if !self.by_the_fire() {
+        if !self.sits() {
             self.feet.room(road, you, dt);
         }
     }
 
     /// Out of the way of a car.
     pub fn mind(&mut self, road: &Road, car: &Seen, dt: f32) {
-        if !self.aboard() {
+        let indoors = self.goal.is_some_and(|goal| goal.indoors(self.turns));
+        if !self.aboard() && !indoors {
             self.feet.mind(road, car, dt);
         }
     }
