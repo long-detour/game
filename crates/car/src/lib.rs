@@ -3,6 +3,7 @@
 //! It knows nothing of roads or rendering: the world is a [`Ground`]. Metres, seconds, newtons,
 //! Y up, and the car's own frame is right = +X, up = +Y, forward = -Z.
 
+mod bent;
 mod controls;
 mod driver;
 mod gearbox;
@@ -10,11 +11,13 @@ mod hits;
 mod tune;
 mod wheels;
 
+pub use bent::Bent;
 pub use driver::follow;
-pub use hits::bump;
+pub use hits::{bump, crash};
 pub use tune::*;
 
 use glam::{Quat, Vec3};
+use wreck::Wreck;
 
 /// What's under (or in the way of) the car.
 pub trait Ground {
@@ -131,6 +134,8 @@ pub struct Car {
     pub thump: f32,
     /// The hardest knock since somebody last took it, for dents and noise.
     pub knock: Option<Knock>,
+    /// What crashes have done to the way it drives.
+    pub bent: Bent,
     since_shift: f32,
     steer_rate: f32,
     /// Seconds the same steering key has been down.
@@ -176,6 +181,7 @@ impl Car {
             felt: Vec3::ZERO,
             thump: 0.0,
             knock: None,
+            bent: Bent::default(),
             since_shift: 9.0,
             steer_rate: 0.0,
             held: 0.0,
@@ -219,8 +225,17 @@ impl Car {
         -self.ang.dot(self.rot * Vec3::Y)
     }
 
-    /// One fixed step of [`STEP`] seconds.
+    /// One fixed step of [`STEP`] seconds, for a car that doesn't bend.
     pub fn step(&mut self, input: &Input, ground: &impl Ground) {
+        self.advance(input, ground, None);
+    }
+
+    /// The same for one that does: `wreck` is its cage.
+    pub fn step_bending(&mut self, input: &Input, ground: &impl Ground, wreck: &mut Wreck) {
+        self.advance(input, ground, Some(wreck));
+    }
+
+    fn advance(&mut self, input: &Input, ground: &impl Ground, mut wreck: Option<&mut Wreck>) {
         let before = self.vel;
         self.controls(input);
         self.gearbox(input);
@@ -238,8 +253,11 @@ impl Car {
         }
         for _ in 0..SUBSTEPS {
             self.substep(input, &hits, STEP / SUBSTEPS as f32);
+            if let Some(wreck) = &mut wreck {
+                self.crumple(ground, wreck, STEP / SUBSTEPS as f32);
+            }
         }
-        self.collide(ground);
+        self.collide(ground, wreck.is_some());
 
         let felt = self.rot.inverse() * ((self.vel - before) / STEP);
         self.felt += (felt.clamp_length_max(30.0) - self.felt) * (STEP / 0.08);

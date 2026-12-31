@@ -7,6 +7,7 @@ use robot::{
     keys,
 };
 use traffic::{COUNT, Traffic};
+use wreck::Wreck;
 
 fn you(track: &Track, s: f32) -> Car {
     let f = track.0.at(s);
@@ -26,6 +27,7 @@ struct Seen {
 fn watch(seconds: f32, s: f32, mut hands: impl FnMut(f32, &Car, &Track) -> Input) -> (Seen, Car) {
     let track = Track::default();
     let mut car = you(&track, s);
+    let mut wreck = Wreck::new();
     let mut traffic = Traffic::new(&track.0, s, 150.0, 11);
     let mut seen = Seen {
         knocks: 0,
@@ -41,7 +43,7 @@ fn watch(seconds: f32, s: f32, mut hands: impl FnMut(f32, &Car, &Track) -> Input
     for i in 0..(seconds / STEP) as usize {
         let input = hands(i as f32 * STEP, &car, &track);
         car.step(&input, &track);
-        traffic.step(&mut car, &track.0, &track);
+        traffic.step((&mut car, &mut wreck), &track.0, &track);
         let here = track.0.nearest(car.pos.x, car.pos.z).0;
         for (k, other) in traffic.others.iter().enumerate() {
             assert!(other.car.pos.is_finite());
@@ -183,6 +185,7 @@ fn keep_to_the_road_in_a_storm() {
 fn a_hoot_makes_room() {
     let track = Track::default();
     let mut car = you(&track, 300.0);
+    let mut wreck = Wreck::new();
     let mut traffic = Traffic::new(&track.0, 300.0, 25.0, 11);
     let (mut widest, mut before) = (0.0f32, 0.0);
     for i in 0..(9.0 / STEP) as usize {
@@ -199,7 +202,7 @@ fn a_hoot_makes_room() {
             bends: 3.0,
         };
         car.step(&keys(&car, &track.0, &style), &track);
-        traffic.step(&mut car, &track.0, &track);
+        traffic.step((&mut car, &mut wreck), &track.0, &track);
         let other = &traffic.others[0].car;
         widest = widest.max(track.0.nearest(other.pos.x, other.pos.z).1);
     }
@@ -217,11 +220,12 @@ fn somebody_shaken_stands_still() {
     let mut you = crash.car(&track.0);
     let mut traffic = Traffic::new(&track.0, crash.from, 300.0, 11);
     traffic.stands(&track.0, crash.to);
+    let mut wreck = Wreck::new();
     let mut hardest = 0.0f32;
     for _ in 0..(6.0 / STEP) as usize {
         let input = crash.drive(&you);
-        you.step(&input, &track);
-        traffic.step(&mut you, &track.0, &track);
+        you.step_bending(&input, &track, &mut wreck);
+        traffic.step((&mut you, &mut wreck), &track.0, &track);
         let other = &traffic.others[0];
         if hardest < 1.0 {
             assert!(
