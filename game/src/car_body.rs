@@ -14,7 +14,7 @@ mod simple;
 mod skin;
 
 pub use coupe::BUMPERS;
-pub use parts::{OtherLamp, OtherWheel, Parts};
+pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{EYE, rim};
 pub use shape::{Shape, hex, round};
 pub use skin::headlight;
