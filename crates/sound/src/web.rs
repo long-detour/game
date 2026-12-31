@@ -32,6 +32,8 @@ extern "C" fn set(
     ground: i32,
     contact: f32,
     bump: f32,
+    rub: f32,
+    weak: f32,
 ) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
@@ -49,6 +51,8 @@ extern "C" fn set(
                 },
                 contact,
                 bump,
+                rub,
+                weak,
             });
         }
     });

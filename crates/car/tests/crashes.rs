@@ -243,7 +243,8 @@ fn a_wreck_still_drives() {
 /// quickest of each step: what the computer does besides drops out.
 #[test]
 fn costs_next_to_nothing() {
-    let mut steps = [f32::MAX; 600];
+    // Leaning on the tree it may creep for some seconds: of 96 crashes the longest took 7.3.
+    let mut steps = [f32::MAX; 1000];
     for _ in 0..12 {
         let (mut car, mut w) = (going(90.0, Vec3::Z * 5.0, 0.0), Wreck::new());
         for quickest in &mut steps {
@@ -253,10 +254,28 @@ fn costs_next_to_nothing() {
         }
     }
     let dearest = steps.iter().copied().fold(0.0, f32::max);
-    let (whole, settled) = (steps[5], steps[599]);
+    let (whole, settled) = (steps[5], steps[999]);
     println!(
         "a step takes {whole:.4} ms, {dearest:.3} at worst in the crash, {settled:.4} settled"
     );
     assert!(settled < dearest * 0.5, "a wreck at rest costs nothing");
     assert!(dearest < 2.0, "a crash may not cost a frame");
+}
+
+/// A corner that's pushed in rubs on its own tyre; a nose folded in the middle on none.
+#[test]
+fn a_wing_rubs_on_its_tyre() {
+    let rubs = |name: &str, right: f32, kmh: f32, degrees: f32, yard: &Yard| {
+        let mut w = Wreck::new();
+        let mut car = going(kmh, Vec3::X * right, degrees);
+        run(&mut car, &mut w, yard, 5.0, NONE);
+        println!("{name}: rubs {:.0?} Nm", car.bent.rub);
+        car.bent.rub
+    };
+    assert_eq!(rubs("tree, the middle", 0.0, 50.0, 0.0, &TREE), [0.0; 4]);
+    assert_eq!(rubs("rail, a graze", 0.0, 80.0, 6.0, &RAIL), [0.0; 4]);
+    let some = rubs("tree, the left wing", 0.5, 50.0, 0.0, &TREE);
+    let much = rubs("tree, the left corner", 0.8, 50.0, 0.0, &TREE);
+    assert!(some[0] > 10.0 && much[0] > 2.0 * some[0] && some[1] == 0.0);
+    assert!(rubs("rail, steeply", 0.0, 80.0, 45.0, &RAIL)[1] > 100.0);
 }

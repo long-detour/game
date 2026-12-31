@@ -11,7 +11,7 @@ mod hits;
 mod tune;
 mod wheels;
 
-pub use bent::Bent;
+pub use bent::{Bent, MOST_RUB};
 pub use driver::follow;
 pub use hits::{bump, crash};
 pub use tune::*;
