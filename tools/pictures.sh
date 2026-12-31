@@ -33,8 +33,8 @@ build() {
     local name
     # It was called something else once.
     name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$1/game/Cargo.toml" | head -1)
-    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -q -p "$name")
-    cp "target/debug/$name" "$2"
+    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -q -p "$name") &&
+        cp "target/debug/$name" "$2"
 }
 # All pictures by the game $1, into the folder $2, two at a time.
 take() {
@@ -51,16 +51,19 @@ before=$games/$base
 if [ ! -x "$before" ]; then
     echo "Building the game as it was at ${base:0:7}"
     git worktree add --force --detach "$all/source" "$base" >/dev/null
-    build "$all/source" "$before"
+    # A main that doesn't build is no reason to turn down what repairs it.
+    build "$all/source" "$before" || echo "Main doesn't build at ${base:0:7}, so there's nothing to compare with."
     git worktree remove --force "$all/source"
 fi
 if [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD; then
+    [ -x "$before" ] || exit 1
     echo "Nothing changed since ${base:0:7}. Its game is there for whatever comes next."
     exit
 fi
 build . "$all/yours"
 # What only your game can picture is new, not wrong.
-take "$before" "$all/before" || echo "The game before yours can't take those; yours has to."
+rm -rf "$all/before" && mkdir -p "$all/before"
+[ ! -x "$before" ] || take "$before" "$all/before" || echo "The game before yours can't take those; yours has to."
 take "$all/yours" "$all/after"
 rm -rf "$all/changed"
 cargo run --locked -q -p pictures -- "$all/before" "$all/after" "$all/changed" | tee "$all/table.md"
