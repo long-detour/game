@@ -1,6 +1,6 @@
 //! What `web/sound.js` calls, from the browser's sound thread. Plain numbers, so it needs no glue.
 
-use crate::{Around, Drive, Ground, Synth};
+use crate::{Around, Drive, Ground, Smash, Synth};
 use std::{cell::RefCell, ptr::addr_of_mut};
 
 /// The browser asks for 128 samples at a time; some may ask for more one day.
@@ -74,6 +74,20 @@ extern "C" fn around(
                 speed,
                 rpm,
                 other_horn,
+            });
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn smash(metal: f32, scrape: f32, glass: f32, right: f32) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.smash(Smash {
+                metal,
+                scrape,
+                glass,
+                right,
             });
         }
     });
