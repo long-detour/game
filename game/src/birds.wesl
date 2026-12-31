@@ -17,7 +17,7 @@ struct Flock {
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> flock: Flock;
 
 /// Larger than life, to be seen from a fast car.
-const SIZE: f32 = 1.2;
+const SIZE: f32 = 1.35;
 
 struct Skin {
     @builtin(position) position: vec4<f32>,

@@ -9,7 +9,7 @@ pub const BIRDS: usize = 14;
 /// Metres of road for each flock.
 const APART: f32 = 450.0;
 /// Seconds before a car is there that they leave, and the nearest they let anything come, metres.
-const FRIGHT: f32 = 1.75;
+const FRIGHT: f32 = 1.4;
 const CLOSE: f32 = 13.0;
 /// The slowest of them hesitates this long, seconds.
 const HESITATES: f32 = 0.3;
