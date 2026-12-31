@@ -118,7 +118,7 @@ impl Tape {
         };
     }
 
-    fn rewind(&mut self, drive: &mut Drive, others: &mut Traffic) {
+    pub fn rewind(&mut self, drive: &mut Drive, others: &mut Traffic) {
         let Some(crash) = self.crash else { return };
         let mark = self.marks.iter().rev().find(|m| m.step + BEFORE <= crash);
         let Some(mark) = mark.or(self.marks.front()) else {

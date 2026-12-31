@@ -216,10 +216,17 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     if let Some(crash) = crash.and_then(|kind| Drive::before_crash(kind, at, &road)) {
         (drive, traffic) = crash;
     }
-    let passed = shot.as_ref().map_or(0.0, |shot| shot.after);
     let mut tape = Tape::default();
-    for _ in 0..(passed / STEP) as u32 {
-        tape.step(&mut drive, &mut traffic, &road);
+    if let Some(shot) = &shot {
+        for _ in 0..(shot.after / STEP) as u32 {
+            tape.step(&mut drive, &mut traffic, &road);
+        }
+        if let Some(seconds) = shot.again {
+            tape.rewind(&mut drive, &mut traffic);
+            for _ in 0..(seconds / STEP) as u32 {
+                tape.step(&mut drive, &mut traffic, &road);
+            }
+        }
     }
     commands.insert_resource(tape);
     commands.insert_resource(Others(traffic));
