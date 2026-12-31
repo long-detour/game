@@ -48,7 +48,16 @@ const brightness = async (data, [left, right, top, bottom]) => {
 // Counts drawn frames: on a slow computer, seconds say little.
 const frames = async count => {
   const from = await evaluate('window.frames_');
-  while (await evaluate('window.frames_') < from + count) await wait(0.2);
+  let [seen, since] = [from, Date.now()];
+  while (seen < from + count) {
+    await wait(0.2);
+    const now = await evaluate('window.frames_');
+    if (now !== seen) [seen, since] = [now, Date.now()];
+    if (Date.now() - since > 120_000) {
+      console.error(`No frame for two minutes, after ${seen - from} of ${count}`);
+      await finish(1);
+    }
+  }
 };
 
 const began = Date.now();
