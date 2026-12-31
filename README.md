@@ -31,6 +31,7 @@ Work in a fork or a branch and open a pull request. GitHub then checks it, and e
 tools/check.sh             # spelling, sizes, unused crates, layout, clippy, the robot's drive
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
+tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
 
 So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
