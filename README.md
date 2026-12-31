@@ -125,9 +125,7 @@ Stop, press `F`, and you stand beside your car. The keys you drive with walk, th
 
 ### The boat
 
-![A wooden jetty with a lantern leads to a red and white rowing boat; behind it, across the water, an island with a lighthouse in the low sun](docs/jetty.jpg)
-
-A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A wooden jetty with a lantern leads to it (`walk/jetty.rs`), as long as the shore needs. A new mile with `.water(…)` gets both by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
+A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
 ### The lake's sound
 
