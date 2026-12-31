@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # dist/ as it goes online, into site/. The page stays at the top, and all it loads lies in a folder
-# with the commit's name, so that nobody's browser ever mixes the files of two builds.
+# named after what's in them: nobody's browser mixes the files of two builds, and a merge that leaves
+# the game as it was makes nobody load it again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-build=${GITHUB_SHA:-$(git rev-parse HEAD)}
-build=${build:0:12}
+build=$(cat dist/* | shasum | cut -c1-12)
 rm -rf site
 mkdir site
 cp -R dist "site/$build"
