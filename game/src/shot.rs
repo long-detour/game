@@ -29,6 +29,8 @@ pub struct Shot {
     pub at: f32,
     /// Its speed there, m/s.
     pub speed: f32,
+    /// On foot: metres to the right of the car and ahead of it; turned right and up, degrees.
+    pub walk: Option<[f32; 4]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -54,7 +56,7 @@ pub struct Shot {
     photo: bool,
     /// A ghost drives so many metres ahead, see `ghost.rs`.
     pub ghost: Option<f32>,
-    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived. `orbit` goes round them.
+    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello. `orbit` goes round them.
     pub hitch: Option<[f32; 2]>,
     /// With the speed and the key hints.
     hud: bool,
@@ -77,6 +79,7 @@ impl Shot {
             path: String::new(),
             at: 100.0,
             speed: 22.0,
+            walk: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -146,6 +149,7 @@ impl Shot {
                 });
             }
             "--speed" => self.speed = number(value),
+            "--walk" => self.walk = Some(numbers(value)),
             "--cam" => {
                 let [x, y, z, yaw, pitch] = numbers(value);
                 self.camera = Some(Transform::from_xyz(x, y, z).with_rotation(Quat::from_euler(
@@ -186,10 +190,11 @@ fn usage() -> ! {
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --view chase|bonnet|seat     where it's seen from\n\
+         \x20   --walk right,ahead,turn,up  on foot, so far from the car; with --speed 0\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
-         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides along, 2 has arrived\n\
+         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car|cones|bush  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\

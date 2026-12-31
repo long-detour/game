@@ -31,6 +31,7 @@ mod storm;
 mod touch;
 mod traffic;
 mod tumble;
+mod walk;
 mod world;
 
 use bevy::{
@@ -100,6 +101,7 @@ fn main() {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
         hitch::HitchPlugin,
+        walk::WalkPlugin,
     ))
     .run();
 }

@@ -80,6 +80,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | This mile again from its start, against yourself | T | D-pad down |
 | Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
+| Get out and walk, get back in | F | left button |
 | After a crash: see it again, slowly | V | D-pad up |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
@@ -109,6 +110,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 `look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
+## On foot
+
+Stop, press `F`, and you stand beside your car. The keys you drive with walk, the mouse looks around, Shift runs and Space jumps; `F` beside the car gets you back in. The engine is off and the radio stays in the car. Others stop for you and hoot. How you walk is in `game/src/walk/legs.rs`, the rest in `game/src/walk.rs`. For a picture on foot: `--speed 0 --walk -9,3,-60,-4` (metres right of the car and ahead, degrees turned and up). By mighty-raven-66.
 
 ## Birds
 

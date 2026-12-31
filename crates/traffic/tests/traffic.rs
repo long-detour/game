@@ -319,3 +319,38 @@ fn nobody_hits_and_runs() {
         assert!(stays.contains(&stayed));
     }
 }
+
+/// You got out and stand in the lane: they stop for you, hoot, and none of them touches you.
+#[test]
+fn nobody_runs_you_over() {
+    let track = Track::default();
+    let mut car = you(&track, 1900.0);
+    // Parked on the grass, well out of the way.
+    let f = track.0.at(1900.0);
+    car.pos += f.right * 8.0;
+    let mut wreck = Wreck::new();
+    let mut traffic = Traffic::new(&track.0, 1900.0, -150.0, 11);
+    let here = track.0.beside(1910.0, 1.8);
+    traffic.afoot = Some(here);
+    let (mut nearest, mut hooted, mut held) = (f32::MAX, false, 0.0f32);
+    for _ in 0..(90.0 / STEP) as usize {
+        let still = Input {
+            handbrake: true,
+            ..Input::default()
+        };
+        car.step(&still, &track);
+        traffic.step((&mut car, &mut wreck), &track.0, &track);
+        for other in &traffic.others {
+            let to = other.car.rot.inverse() * (here - other.car.pos);
+            let beside = (to.x.abs() - 0.95).max(to.z.abs() - 2.2);
+            nearest = nearest.min(beside);
+            if other.way > 0.0 && (0.0..30.0).contains(&(1910.0 - other.s)) {
+                hooted |= other.horn;
+                held = held.max(f32::from(u8::from(other.car.vel.length() < 1.0)));
+            }
+        }
+    }
+    println!("nearest {nearest} m, hooted {hooted}, stopped {held}");
+    assert!(nearest > 0.35);
+    assert!(hooted && held > 0.0);
+}

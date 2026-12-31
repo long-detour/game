@@ -130,6 +130,8 @@ fn live(
     let Some(hiker) = hiker else { return };
     *clock += dt;
     let you = yours(&drive);
+    let on_foot = others.0.afoot;
+    hiker.meet(&road.0, on_foot, dt);
     hiker.live(&road.0, &you, (drive.s, drive.wreck.taken), dt);
     hiker.mind(&road.0, &you, dt);
     for other in &others.0.others {
@@ -143,10 +145,10 @@ fn live(
 }
 
 /// How they hold themselves, for what they do.
-fn pose(hiker: &Hiker, you: &Seen, clock: f32) -> Pose {
+fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
     let eyes = Vec3::Y * 1.6;
     let on_foot = Quat::from_rotation_y(hiker.yaw);
-    let (left, up) = hiker.looks(on_foot, hiker.at + eyes, you.at + Vec3::Y);
+    let (left, up) = hiker.looks(on_foot, hiker.at + eyes, eyes_at);
     let far = hiker.at.distance(you.at);
     let coming = you.going.dot(hiker.at - you.at) > 0.0;
     let mut stands = Pose::default();
@@ -183,6 +185,7 @@ fn pose(hiker: &Hiker, you: &Seen, clock: f32) -> Pose {
 
 fn hold(
     (drive, near, figure): (Res<Drive>, Res<Near>, Res<Figure>),
+    others: Res<Others>,
     time: Res<Time>,
     mut people: Query<(&mut Transform, &mut Visibility, &mut Held)>,
     mut frames: Local<u32>,
@@ -209,7 +212,11 @@ fn hold(
     *at = Transform::from_translation(spot)
         .with_rotation(turned)
         .with_scale(Vec3::splat(size));
-    let wanted = pose(hiker, &you, near.clock);
+    let eyes = match others.0.afoot {
+        Some(feet) => feet + Vec3::Y * 1.6,
+        None => you.at + Vec3::Y,
+    };
+    let wanted = pose(hiker, &you, eyes, near.clock);
     let share = if *frames < 3 {
         1.0
     } else {
@@ -229,6 +236,10 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
             let hello = person.hello.replace("{}", place);
             format!("{hello}\n({} made {} up)", person.by, person.name)
         }
+        Says::Meet => format!(
+            "Hello! I'm {}. I'd love a ride, if there's a seat free.",
+            person.name
+        ),
         Says::Hey => "Hey! Wait for me!".into(),
         Says::Chat(n) => person.chat[n % person.chat.len()].into(),
         Says::Fast => person.fast.into(),
@@ -243,7 +254,7 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
 fn speak(
     (near, road, time): (Res<Near>, Res<TheRoad>, Res<Time<Virtual>>),
     speech: Single<(&mut Visibility, &Children), With<Speech>>,
-    mut keys: Query<&mut Visibility, (With<hud::Help>, Without<Speech>)>,
+    mut keys: Single<&mut hud::Help>,
     mut texts: Query<&mut Text>,
     mut left: Local<f32>,
 ) {
@@ -257,9 +268,7 @@ fn speak(
         && let Some(says) = hiker.says
     {
         *left = READS;
-        for mut keys in &mut keys {
-            *keys = Visibility::Hidden;
-        }
+        keys.off = true;
         if let Ok(mut text) = texts.get_mut(children[0]) {
             text.0 = words(hiker, says, &road);
         }
