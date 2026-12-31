@@ -48,7 +48,16 @@ const brightness = async (data, [left, right, top, bottom]) => {
 // Counts drawn frames: on a slow computer, seconds say little.
 const frames = async count => {
   const from = await evaluate('window.frames_');
-  while (await evaluate('window.frames_') < from + count) await wait(0.2);
+  let [seen, since] = [from, Date.now()];
+  while (seen < from + count) {
+    await wait(0.2);
+    const now = await evaluate('window.frames_');
+    if (now !== seen) [seen, since] = [now, Date.now()];
+    if (Date.now() - since > 120_000) {
+      console.error('No frame for two minutes');
+      await finish(1);
+    }
+  }
 };
 
 const began = Date.now();
@@ -81,6 +90,8 @@ const first = await picture('start');
 const gravel = await brightness(first, [0.83, 0.92, 0.77, 0.84]);
 console.log(`the gravel's brightness: ${gravel?.toFixed(0)} of 255`);
 if (!(gravel > 50)) problems.push('The ground is black: its photographs are missing');
+// From here on only the pictures are drawn; everything else goes on as it does for a player.
+await browser.draw(false);
 
 await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
@@ -88,7 +99,7 @@ const before = await used();
 await frames(Number(count));
 const after = await used();
 console.log(`the game's own work: ${((after.game - before.game) * 1000 / Number(count)).toFixed(1)} ms a frame`);
-console.log(`${(Number(count) * 1000 / (Date.now() - start)).toFixed(1)} frames a second, drawn by the processor`);
+console.log(`${(Number(count) * 1000 / (Date.now() - start)).toFixed(1)} frames a second, without drawing them`);
 await picture('driving');
 const speed = await evaluate('window.speed_');
 console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
@@ -98,7 +109,7 @@ if (sound !== 'running') problems.push(`The sound is ${sound}`);
 // Several keys at once: gas, right and handbrake must turn the car, and must not scroll the page.
 await key('keyDown', 'ArrowRight', 39);
 await key('keyDown', 'Space', 32);
-await frames(12);
+await frames(20);
 await picture('sliding');
 for (const [name, code] of [['ArrowUp', 38], ['ArrowRight', 39], ['Space', 32]]) await key('keyUp', name, code);
 const slip = await evaluate('Math.max(window.drive_[4], window.drive_[5])');
@@ -116,8 +127,11 @@ await frames(12);
 await key('keyUp', 'Digit2', 50);
 await picture('photo-mode');
 await evaluate('window.saved_ = null, 0');
+// The game takes this one itself, so it has to be drawn.
+await browser.draw(true);
 await press('Enter', 13);
-await frames(10);
+await frames(6);
+await browser.draw(false);
 const saved = await evaluate('window.saved_ ? window.saved_.size : 0');
 console.log(`photo mode saved ${(saved / 1000).toFixed(0)} kB`);
 if (!(saved > 10_000)) problems.push('Photo mode does not save a picture');
