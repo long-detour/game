@@ -19,6 +19,8 @@ const GRASS_AHEAD: i32 = 7;
 /// Metres to the side where grass can begin, and how far it goes from there.
 const GRAVEL: f32 = 4.7;
 const REACH: f32 = 24.0;
+/// Metres from the middle of the road to where the grass ends.
+pub const GRASS: f32 = GRAVEL + REACH;
 /// The net under a stretch.
 const ROWS: usize = 8;
 const COLUMNS: usize = 9;
