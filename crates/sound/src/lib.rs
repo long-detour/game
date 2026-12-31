@@ -1,16 +1,23 @@
-//! The car's sound, made from numbers: engine, tyres, wind. No samples and no game engine, so a
+//! The car's sound, made from numbers: engine, tyres, wind, a radio, and
+//! what goes on around it. No samples and no game engine, so a
 //! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
 
+mod around;
 mod dsp;
 mod engine;
 mod evening;
+mod radio;
 mod road_noise;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
+pub use around::Around;
+use around::Surroundings;
 use dsp::{Glide, Noise};
 use engine::Engine;
 use evening::Evening;
+use radio::Radio;
+pub use radio::STATIONS;
 use road_noise::{Tyres, Wind};
 
 /// What the wheels are on.
@@ -49,6 +56,8 @@ pub struct Mix {
     pub tyres: f32,
     pub wind: f32,
     pub evening: f32,
+    pub radio: f32,
+    pub around: f32,
 }
 
 impl Default for Mix {
@@ -58,6 +67,8 @@ impl Default for Mix {
             tyres: 1.0,
             wind: 1.0,
             evening: 1.0,
+            radio: 1.0,
+            around: 1.0,
         }
     }
 }
@@ -65,10 +76,13 @@ impl Default for Mix {
 pub struct Synth {
     pub mix: Mix,
     now: Drive,
+    near: Around,
+    surroundings: Surroundings,
     engine: Engine,
     tyres: Tyres,
     wind: Wind,
     evening: Evening,
+    radio: Radio,
     thump: Thump,
     fade: Glide,
 }
@@ -78,10 +92,13 @@ impl Synth {
         Self {
             mix: Mix::default(),
             now: Drive::default(),
+            near: Around::default(),
+            surroundings: Surroundings::new(sample_rate),
             engine: Engine::new(sample_rate),
             tyres: Tyres::new(sample_rate),
             wind: Wind::new(sample_rate),
             evening: Evening::new(sample_rate),
+            radio: Radio::new(sample_rate),
             thump: Thump::new(sample_rate),
             fade: Glide::new(sample_rate, 0.4),
         }
@@ -97,6 +114,20 @@ impl Synth {
         self.now = drive;
     }
 
+    pub fn around(&mut self, around: Around) {
+        self.near = around;
+    }
+
+    /// Lightning struck this many metres away: call it with the flash, the thunder comes later.
+    pub fn thunder(&mut self, metres: f32) {
+        self.surroundings.thunder(metres);
+    }
+
+    /// Chooses one of `STATIONS`, counted from 1. 0 turns the radio off.
+    pub fn tune(&mut self, station: usize) {
+        self.radio.tune(station);
+    }
+
     /// Fills `left` and `right`, which are equally long.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
         for (l, r) in left.iter_mut().zip(right) {
@@ -104,6 +135,8 @@ impl Synth {
             let tyres = self.tyres.next(&self.now);
             let wind = self.wind.next(&self.now);
             let evening = self.evening.next(&self.now);
+            let radio = self.radio.next();
+            let around = self.surroundings.next(&self.near);
             let thump = self.thump.next() * self.mix.tyres;
             let fade = self.fade.next(1.0);
             let side = |i: usize| {
@@ -111,6 +144,8 @@ impl Synth {
                     + tyres[i] * self.mix.tyres
                     + wind[i] * self.mix.wind
                     + evening[i] * self.mix.evening
+                    + radio[i] * self.mix.radio
+                    + around[i] * self.mix.around
                     + thump;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()

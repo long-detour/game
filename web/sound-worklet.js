@@ -5,7 +5,8 @@ registerProcessor('car', class extends AudioWorkletProcessor {
     this.car = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
     this.car._initialize?.();
     this.car.start(sampleRate);
-    this.port.onmessage = ({ data }) => this.car.set(...data);
+    // [which of crates/sound's functions, its numbers...]
+    this.port.onmessage = ({ data: [name, ...numbers] }) => this.car[name](...numbers);
   }
 
   process(_, [[left, right]]) {
