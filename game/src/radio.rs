@@ -56,6 +56,7 @@ fn spawn(mut commands: Commands) {
                 bottom: px(34),
                 padding: UiRect::axes(px(18), px(10)),
                 border_radius: BorderRadius::all(px(6)),
+                flex_direction: FlexDirection::Column,
                 ..default()
             },
             BackgroundColor(Color::srgba(0.05, 0.03, 0.02, 0.72)),
@@ -68,6 +69,14 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
             TextColor(AMBER),
+        ))
+        .with_child((
+            Text::new("radio by brisk-sage-99"),
+            TextFont {
+                font_size: FontSize::Px(13.0),
+                ..default()
+            },
+            TextColor(AMBER.with_alpha(0.6)),
         ));
 }
 
