@@ -182,6 +182,8 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             door: f32,
             away: f32,
             fire: f32,
+            shore: f32,
+            night: f32,
             cafe: f32,
             ting: f32,
         );
@@ -204,6 +206,8 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.door,
         now.away,
         now.fire,
+        now.shore,
+        now.night,
         now.cafe,
         now.ting,
     );

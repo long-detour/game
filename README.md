@@ -127,6 +127,10 @@ Stop, press `F`, and you stand beside your car. The keys you drive with walk, th
 
 A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
+### The lake's sound
+
+Small waves lap at the shore and against the boat, and at night a loon calls from far out, about once a minute; sometimes another one answers. `crates/sound/src/lake.rs` makes them, and `game/src/shore.rs` says how near the water is.
+
 ### The café
 
 ![At night: a low red house with lit windows and a sign that says HALFWAY, under green and purple northern lights](docs/cafe.jpg)

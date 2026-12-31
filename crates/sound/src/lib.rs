@@ -11,6 +11,7 @@ mod engine;
 mod evening;
 mod feet;
 mod fire;
+mod lake;
 mod limp;
 mod radio;
 mod road_noise;
