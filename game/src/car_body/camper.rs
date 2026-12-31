@@ -102,7 +102,9 @@ fn windows(s: &mut Shapes) {
         patch(&mut s.cream, [from, p[0]], [BELT, TOP], 0.0);
         patch(&mut s.cream, p, [BELT, SILL], 0.0);
         patch(&mut s.cream, p, [HEAD, TOP], 0.0);
+        let first = s.glass.positions.len();
         patch(&mut s.glass, p, [SILL, HEAD], 0.008);
+        s.glass.pane(first);
         from = p[1];
         frame(&mut s.matte, p);
         if curtain {

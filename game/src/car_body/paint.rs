@@ -1,7 +1,7 @@
 //! What cars are made of.
 
 use super::parts::Material;
-use crate::look::{Bends, CarMaterial};
+use crate::look::{Bends, CarMaterial, Cracks, GlassMaterial};
 use bevy::prelude::*;
 
 /// Yours is the first.
@@ -28,7 +28,7 @@ pub struct Paints {
     pub cream: Material,
     pub chrome: Material,
     pub matte: Material,
-    pub glass: Material,
+    pub glass: Handle<GlassMaterial>,
     pub lens: Material,
     pub your_lens: Material,
     /// Glass and bulbs, each dark and braking.
@@ -36,7 +36,11 @@ pub struct Paints {
 }
 
 impl Paints {
-    pub fn new(materials: &mut Assets<CarMaterial>, bends: &Bends) -> Self {
+    pub fn new(
+        materials: &mut Assets<CarMaterial>,
+        glasses: &mut Assets<GlassMaterial>,
+        bends: &Bends,
+    ) -> Self {
         let mut add = |base| materials.add(bends.on(base));
         let lens = StandardMaterial {
             base_color: Color::srgb(0.75, 0.75, 0.72),
@@ -64,13 +68,16 @@ impl Paints {
                 cull_mode: None,
                 ..default()
             }),
-            glass: add(StandardMaterial {
-                base_color: Color::srgba(0.03, 0.04, 0.045, 0.55),
-                perceptual_roughness: 0.06,
-                reflectance: 0.6,
-                alpha_mode: AlphaMode::Blend,
-                ..default()
-            }),
+            glass: glasses.add(Cracks::on(
+                bends,
+                StandardMaterial {
+                    base_color: Color::srgba(0.03, 0.04, 0.045, 0.55),
+                    perceptual_roughness: 0.06,
+                    reflectance: 0.6,
+                    alpha_mode: AlphaMode::Blend,
+                    ..default()
+                },
+            )),
             your_lens: add(lens.clone()),
             lens: add(lens),
             tail: [

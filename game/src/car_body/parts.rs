@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     dents::{Bumper, Lamp, Metal},
-    look::{Bends, CarMaterial},
+    look::{Bends, CarMaterial, GlassMaterial},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
 use std::f32::consts::PI;
@@ -28,7 +28,7 @@ pub struct Set {
     /// Chrome, seats and seams.
     fixed: Vec<(Handle<Mesh>, Material)>,
     lens: (Handle<Mesh>, Material),
-    glass: (Handle<Mesh>, Material),
+    glass: (Handle<Mesh>, Handle<GlassMaterial>),
     /// Glass and bulbs.
     pub tail: [Handle<Mesh>; 2],
     wheel: [(Handle<Mesh>, Material); 2],
