@@ -30,6 +30,8 @@ const CARS: usize = 1 + ::traffic::COUNT;
 const SLOTS: usize = CARS + MOST_FALLEN;
 
 const VEC4: usize = 16;
+/// What comes before the points: the two corners of the grid, and what the windows need to know.
+const HEAD: usize = 3;
 const BINDING: u32 = 100;
 
 /// What cars are painted and made of.
@@ -54,7 +56,7 @@ impl Plugin for BendPlugin {
 fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQueue>) {
     let buffer = device.create_buffer(&BufferDescriptor {
         label: Some("bent cars"),
-        size: ((2 + SLOTS * POINTS) * VEC4) as u64,
+        size: ((HEAD + SLOTS * POINTS) * VEC4) as u64,
         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -63,7 +65,11 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
     queue.write_buffer(
         &buffer,
         0,
-        &bytes(&[Wreck::LOW.extend(front), Wreck::HIGH.extend(rear)]),
+        &bytes(&[
+            Wreck::LOW.extend(front),
+            Wreck::HIGH.extend(rear),
+            Vec4::ZERO,
+        ]),
     );
     commands.insert_resource(Bends(buffer));
 }
@@ -86,9 +92,14 @@ impl Bends {
         CARS + which
     }
 
+    /// Tells the windows of the rain and the wipers: see glass.rs.
+    pub fn wet(&self, queue: &RenderQueue, glass: Vec4) {
+        queue.write_buffer(&self.0, (2 * VEC4) as u64, &bytes(&[glass]));
+    }
+
     /// Sends how far each point of car `slot` (0 is you) has moved. Only when that has changed.
     pub fn send(&self, queue: &RenderQueue, slot: usize, moved: &[Vec3; POINTS]) {
-        let from = (2 + slot * POINTS) * VEC4;
+        let from = (HEAD + slot * POINTS) * VEC4;
         queue.write_buffer(&self.0, from as u64, &bytes(&with_strain(moved)));
     }
 }
