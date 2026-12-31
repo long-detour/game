@@ -58,6 +58,8 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 
+Grass and bushes give way to the car: `gives_way` in `game/src/look/plants.wesl` bends them, and `game/src/bushes.rs` lets leaves fly.
+
 A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`).
 
 On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
@@ -120,7 +122,7 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
-**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` for a row of traffic cones.
+**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` or `bush` drives through those.
 
 **Fewer things made, fewer hitches.** What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 

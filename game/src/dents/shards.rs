@@ -1,4 +1,4 @@
-//! Broken glass that flies off, falls and stays on the road. Where each bit is follows from its
+//! Broken glass that flies off, falls and stays on the road, and leaves that a car tears off a bush. Where each bit is follows from its
 //! number and the time since it broke, in `shards.wesl`: after the throw it costs the processor
 //! nothing.
 
@@ -31,8 +31,9 @@ impl Plugin for ShardsPlugin {
     }
 }
 
-/// So many lie on the road at once; the oldest goes when another breaks.
+/// So many lie on the road at once; the oldest goes when another breaks. Then the same for leaves.
 const THROWS: usize = 8;
+const LEAVES: usize = 8;
 const BITS: u32 = 45;
 
 /// What the shader hears; it's described there.
@@ -79,6 +80,7 @@ impl Material for Glass {
 struct Lying {
     all: Vec<(Handle<Lit<Glass>>, Entity)>,
     next: usize,
+    leaf: usize,
 }
 
 fn spawn(
@@ -88,7 +90,7 @@ fn spawn(
     mut glasses: ResMut<Assets<Lit<Glass>>>,
 ) {
     let mesh = meshes.add(bits());
-    let all = (0..THROWS)
+    let all = (0..THROWS + LEAVES)
         .map(|i| {
             let glass = glasses.add(live.lit(Glass {
                 thrown: Thrown::default(),
@@ -109,7 +111,11 @@ fn spawn(
             (glass, entity)
         })
         .collect();
-    commands.insert_resource(Lying { all, next: 0 });
+    commands.insert_resource(Lying {
+        all,
+        next: 0,
+        leaf: 0,
+    });
 }
 
 /// Triangles that all lie in one spot. Each bit has six random numbers and knows its corners.
@@ -150,18 +156,30 @@ pub struct Shards<'w, 's> {
 impl Shards<'_, '_> {
     /// A lamp's glass breaks at `from`, moving at `going`.
     pub fn throw(&mut self, from: Vec3, going: Vec3, red: bool) {
+        let place = self.lying.next;
+        self.lying.next = (place + 1) % THROWS;
         // It comes down about here: the road is flat enough around it.
         let lands = from + going.with_y(0.0) * 0.4;
+        self.send(place, from, going.extend(f32::from(u8::from(red))), lands);
+    }
+
+    /// Leaves come off a bush around `from`. The air stops them soon.
+    pub fn leaves(&mut self, from: Vec3, going: Vec3) {
+        let place = self.lying.leaf;
+        self.lying.leaf = (place + 1) % LEAVES;
+        let lands = from + going.with_y(0.0) * 0.35;
+        self.send(THROWS + place, from, going.extend(2.0), lands);
+    }
+
+    fn send(&mut self, place: usize, from: Vec3, going: Vec4, lands: Vec3) {
         let ground = self.road.at(lands.x, lands.z);
-        let next = self.lying.next;
-        self.lying.next = (next + 1) % THROWS;
-        let (glass, entity) = &self.lying.all[next];
+        let (glass, entity) = &self.lying.all[place];
         if let Some(mut glass) = self.glasses.get_mut(glass) {
             glass.base.thrown = Thrown {
                 from: from.extend(self.time.elapsed_secs_wrapped()),
-                going: going.extend(f32::from(u8::from(red))),
+                going,
                 up: ground.normal.extend(1.0),
-                floor: Vec3::new(lands.x, ground.height, lands.z).extend(next as f32),
+                floor: Vec3::new(lands.x, ground.height, lands.z).extend(place as f32),
             };
         }
         if let Ok(mut seen) = self.seen.get_mut(*entity) {

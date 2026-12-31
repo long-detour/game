@@ -88,7 +88,7 @@ extern "C" fn around(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn smash(metal: f32, scrape: f32, glass: f32, plastic: f32, right: f32) {
+extern "C" fn smash(metal: f32, scrape: f32, glass: f32, plastic: f32, leaves: f32, right: f32) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
             player.synth.smash(Smash {
@@ -96,6 +96,7 @@ extern "C" fn smash(metal: f32, scrape: f32, glass: f32, plastic: f32, right: f3
                 scrape,
                 glass,
                 plastic,
+                leaves,
                 right,
             });
         }

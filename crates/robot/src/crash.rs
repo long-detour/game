@@ -15,6 +15,8 @@ pub enum Kind {
     Car,
     /// Down a row of traffic cones on the gravel, at 60 km/h. It costs the car nothing.
     Cones,
+    /// Through a bush, at 50 km/h, and then the brakes.
+    Bush,
 }
 
 impl Kind {
@@ -24,6 +26,7 @@ impl Kind {
             "rail" => Some(Self::Rail),
             "car" => Some(Self::Car),
             "cones" => Some(Self::Cones),
+            "bush" => Some(Self::Bush),
             _ => None,
         }
     }
@@ -31,7 +34,7 @@ impl Kind {
     /// M/s, and how many metres before it one starts: three to four seconds.
     fn run_up(self) -> (f32, f32) {
         match self {
-            Self::Tree => (50.0 / 3.6, 45.0),
+            Self::Tree | Self::Bush => (50.0 / 3.6, 45.0),
             Self::Rail => (80.0 / 3.6, 70.0),
             Self::Car | Self::Cones => (60.0 / 3.6, 55.0),
         }
@@ -73,12 +76,13 @@ impl Crash {
             let start = match kind {
                 Kind::Rail => -lane * side,
                 Kind::Cones => ROW * side,
-                Kind::Tree | Kind::Car => lane,
+                Kind::Tree | Kind::Car | Kind::Bush => lane,
             };
             let start = road.beside(from, start);
             let target = match kind {
                 Kind::Car => road.beside(to, lane),
-                Kind::Cones => cone(road, to, side)?,
+                Kind::Cones => stands(road::Kind::Cone, road, to, ROW * side, 0.5)?,
+                Kind::Bush => stands(road::Kind::Bush, road, to, (HALF_WIDTH + 5.0) * side, 1.5)?,
                 Kind::Tree | Kind::Rail => middle(&beside(kind, road, to, side)?),
             };
             let way = target - start;
@@ -90,7 +94,13 @@ impl Crash {
                 }),
                 _ => between(way, road.at(from).fwd) < 14.0,
             };
-            (fits && clear(road, start, target, room)).then_some(Self {
+            // Behind a bush there has to be room to stop.
+            let (end, room) = if kind == Kind::Bush {
+                (target + way.normalize() * 20.0, 0.0)
+            } else {
+                (target, room)
+            };
+            (fits && clear(road, start, end, room)).then_some(Self {
                 kind,
                 from,
                 to,
@@ -120,13 +130,24 @@ impl Crash {
         self.over |= car.thump > 1.0;
         let way = (self.target - self.start).normalize();
         let done = (car.pos - self.start).dot(way);
-        // Nothing else stops it there.
-        self.over |= self.kind == Kind::Cones && done > self.start.distance(self.target) + 50.0;
+        // Neither cones nor a bush stop it.
+        let after = match self.kind {
+            Kind::Cones => 50.0,
+            Kind::Bush => 1.0,
+            Kind::Tree | Kind::Rail | Kind::Car => f32::MAX,
+        };
+        self.over |= done > self.start.distance(self.target) + after;
         if self.over {
-            return Input::default();
+            let stops = self.kind == Kind::Bush;
+            return Input {
+                // Held on after it has stopped, the brake would reverse.
+                brake: if stops && car.speed() > 1.0 { 1.0 } else { 0.0 },
+                handbrake: stops,
+                ..Input::default()
+            };
         }
-        if self.kind == Kind::Cones {
-            // The gravel slopes away: keeps to the row.
+        if matches!(self.kind, Kind::Cones | Kind::Bush) {
+            // The ground slopes away: keeps to the line.
             return car::follow(car, self.start + way * (done + 10.0), self.speed);
         }
         // Aims past it, so that the wheel stays still when it's near.
@@ -145,14 +166,13 @@ fn beside(kind: Kind, road: &Road, s: f32, side: f32) -> Option<Solid> {
         .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
 }
 
-/// A traffic cone on the gravel there.
-fn cone(road: &Road, s: f32, side: f32) -> Option<Vec3> {
-    let place = road.beside(s, ROW * side);
+/// The first thing of this kind that stands so far to the right of the middle there, or nearly.
+fn stands(kind: road::Kind, road: &Road, s: f32, lateral: f32, nearly: f32) -> Option<Vec3> {
+    let place = road.beside(s, lateral);
     let mile = road.placed(road.index_at(s));
-    let mut cones = mile.props().iter().filter(|p| p.kind == road::Kind::Cone);
-    cones
-        .find(|cone| (mile.origin + cone.pos).distance(place) < 0.5)
-        .map(|cone| mile.origin + cone.pos)
+    let mut all = mile.props().iter().filter(|p| p.kind == kind);
+    all.find(|it| (mile.origin + it.pos).distance(place) < nearly)
+        .map(|it| mile.origin + it.pos)
 }
 
 fn middle(solid: &Solid) -> Vec3 {
