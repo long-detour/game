@@ -47,11 +47,8 @@ fn falling(d: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.9, 0.95, 1.0) * tail * smoothstep(0.0016, 0.0004, across) * sin(t * 3.14159) * 1.6;
 }
 
-@fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let d = normalize(in.world_position.xyz - view.world_position);
-    let elev = asin(clamp(d.y, -1.0, 1.0));
-    let az = atan2(d.x, -d.z);
+/// The sky without a storm: the photograph's evening, then stars, moon and northern lights.
+fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
     let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
     let v = textureSampleLevel(photo, photo_sampler, vec2<f32>(az / 6.2831853 + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb;
     let u = min(v, vec3<f32>(0.985));
@@ -89,7 +86,19 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let sunk = acos(clamp(dot(d, normalize(vec3<f32>(SUN.x, SUN.y - n * 0.42, SUN.z))), -1.0, 1.0));
     c += (vec3<f32>(60.0, 34.0, 13.0) * mix(vec3<f32>(1.0), vec3<f32>(0.5, 0.2, 0.07), smoothstep(0.0, 0.35, n)) * smoothstep(0.0105, 0.0085, sunk)
         + vec3<f32>(3.2, 1.7, 0.6) * exp(-sunk * 24.0) * (1.0 - smoothstep(0.15, 0.45, n)));
+    return c;
+}
+
+@fragment
+fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    let d = normalize(in.world_position.xyz - view.world_position);
+    let elev = asin(clamp(d.y, -1.0, 1.0));
+    let az = atan2(d.x, -d.z);
+    let n = night();
     let storm = cloud();
+    var c = vec3<f32>(0.0);
+    // Closed clouds hide all of it.
+    if (storm < 0.999) { c = fair_sky(d, elev, az); }
     if (storm > 0.0) {
         // Clouds on a ceiling, seen from below: they crowd together towards the horizon.
         let at = d.xz / (max(d.y, 0.0) + 0.16);

@@ -131,7 +131,10 @@ fn send(
     live: Res<Live>,
     queue: Res<RenderQueue>,
     spots: Query<(&SpotLight, &GlobalTransform)>,
+    mut without: Local<Option<[bool; 2]>>,
 ) {
+    let [no_cloud, dry] =
+        *without.get_or_insert_with(|| ["nocloud", "nowet"].map(super::leaves_out));
     let mut numbers = [0.0f32; NUMBERS];
     let Weather {
         night,
@@ -139,6 +142,8 @@ fn send(
         wet,
         flash,
     } = *weather;
+    let cloud = if no_cloud { 0.0 } else { cloud };
+    let wet = if dry { 0.0 } else { wet };
     numbers[..4].copy_from_slice(&[night, cloud, wet, flash]);
     let on = spots.iter().filter(|(spot, _)| spot.intensity > 0.0);
     for ((spot, at), out) in on.zip(numbers[4..].chunks_mut(12)) {
