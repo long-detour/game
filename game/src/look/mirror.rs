@@ -12,8 +12,8 @@ use bevy::{
     render::render_resource::TextureFormat,
 };
 
-/// For what only your own eyes see, and the lake doesn't mirror: the water itself, the sky (the
-/// water has its own way to that), rain.
+/// For what only your own eyes see, and the lake doesn't mirror: the water itself, rain,
+/// and what brings its own mirror image.
 pub const NOT_MIRRORED: usize = 1;
 
 pub struct MirrorPlugin;

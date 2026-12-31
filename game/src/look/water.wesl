@@ -50,8 +50,8 @@ fn foam(p: vec2<f32>, t: f32) -> f32 {
     return smoothstep(wide, wide * 0.35, thread) * fine * min(weather.ahead.w * 1.6, 1.0) * smoothstep(0.0, 0.75, near) * 0.85;
 }
 
-/// What stands on the shore and shows in the water at `p`, already lit, hazed and exposed, and how much
-/// of the sky it hides. A ripple turns the look aside, more so for what stands further off.
+/// What the water at `p` mirrors, already lit, hazed and exposed, and 1 if there's an image of it at all:
+/// else it mirrors the sky's photograph. A ripple turns the look aside, more so for what stands further off.
 fn shore(p: vec3<f32>, w: vec2<f32>, dist: f32) -> vec4<f32> {
     if (weather.mirror.y == 0.0 || abs(p.y - weather.mirror.x) > 0.05) { return vec4<f32>(0.0); }
     let along = normalize(p.xz - view.world_position.xz + vec2<f32>(0.0, 0.0001));
@@ -64,10 +64,13 @@ fn shore(p: vec3<f32>, w: vec2<f32>, dist: f32) -> vec4<f32> {
         let tilt = w + along * (f32(i) - 1.5) * fine;
         let n = normalize(vec3<f32>(-tilt.x, 1.0, -tilt.y));
         // Where that look ends, below the water as we see it.
-        let seen = reflect(flat, n) * vec3<f32>(1.0, -1.0, 1.0);
+        let up = reflect(flat, n);
+        let seen = vec3<f32>(up.x, -abs(up.y) - 0.004, up.z);
         let clip = view.clip_from_world * vec4<f32>(p + seen * far, 1.0);
         let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
-        sum += textureSampleLevel(mirror, photo_sampler, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0);
+        // The sun itself comes as glitter, further down.
+        let one = textureSampleLevel(mirror, photo_sampler, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0);
+        sum += vec4<f32>(one.rgb * min(1.0, 2.0 / max(max(one.r, max(one.g, one.b)), 0.001)), one.a);
     }
     return sum * 0.25;
 }
@@ -96,14 +99,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // The far shore's windows, drawn out towards us by the ripples.
     if (night() > 0.35) {
         let window = windows(atan2(-V.x, V.z) + w.x * 0.05);
-        c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * F * (1.0 - hidden) * 0.35 * smoothstep(0.10, 0.0, V.y) * (0.5 + 0.5 * step(0.45, hash(floor(p * 0.9))));
+        c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * F * 0.35 * smoothstep(0.10, 0.0, V.y) * (0.5 + 0.5 * step(0.45, hash(floor(p * 0.9))));
     }
     // Glitter: ripples too small to draw tilt the sun into view.
     let H = normalize(V + SUN);
     let spread = 0.0022 + 0.004 * gust;
     let tilt = length(H.xz / H.y - vec2<f32>(-w.x, -w.y) * -0.5 * gust);
     let sparkle = 0.35 + 1.5 * step(0.72, hash(floor(p * 2.2) + floor(t * 7.0)));
-    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * (1.0 - hidden) * mix(sparkle, 1.0, smoothstep(60.0, 260.0, dist));
+    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(sparkle, 1.0, smoothstep(60.0, 260.0, dist));
     if (weather.ahead.w > 0.0) {
         c = mix(c, (sky_light(vec3<f32>(0.0, 1.0, 0.0)) + sun_light() / PI * SUN.y) * 0.8, foam(p, t));
     }

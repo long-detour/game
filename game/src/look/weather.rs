@@ -7,13 +7,18 @@ use super::{
 use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
 use bevy::{
     ecs::system::SystemParamItem,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{
+        ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+        MeshPipelineKey,
+    },
     post_process::light_shafts::LightShafts,
     prelude::*,
     render::{
         render_resource::{
             AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
-            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, ShaderStages,
+            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, Face,
+            RenderPipelineDescriptor, ShaderStages, SpecializedMeshPipelineError,
             UnpreparedBindingResource,
         },
         renderer::{RenderDevice, RenderQueue},
@@ -81,7 +86,25 @@ impl Live {
     }
 }
 
-impl MaterialExtension for Live {}
+impl MaterialExtension for Live {
+    /// In a mirror every triangle is the wrong way round. Bevy's own material sees to that itself,
+    /// ours have it from here.
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.mesh_key.contains(MeshPipelineKey::INVERT_CULLING) {
+            let side = &mut descriptor.primitive.cull_mode;
+            *side = side.map(|side| match side {
+                Face::Front => Face::Back,
+                Face::Back => Face::Front,
+            });
+        }
+        Ok(())
+    }
+}
 
 impl AsBindGroup for Live {
     type Data = ();
