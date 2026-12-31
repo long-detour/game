@@ -168,3 +168,27 @@ fn nothing_clips_when_everything_happens() {
     });
     assert!(all.iter().flatten().all(|s| s.is_finite() && s.abs() < 1.0));
 }
+
+#[test]
+fn wings_clap_softly_and_are_gone() {
+    let heard = hear(4.0, |t, synth| {
+        synth.around(Around {
+            wings: if t < 0.5 {
+                0.0
+            } else {
+                (-(t - 0.5) * 1.1).exp()
+            },
+            ..Around::default()
+        });
+    });
+    let (before, first, last) = (
+        part(&heard, 0.0, 0.5),
+        part(&heard, 0.55, 1.2),
+        part(&heard, 3.6, 4.0),
+    );
+    assert!(db(before, 0) < -100.0);
+    // To be heard over a car that rolls along, without drowning it.
+    let over = db(first, 0) - cruise();
+    assert!((-14.0..2.0).contains(&over), "{over} dB over the car");
+    assert!(db(last, 0) < db(first, 0) - 20.0);
+}

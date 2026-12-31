@@ -1,6 +1,7 @@
 //! Long Detour: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
 //! what they share. `--screenshot out.png` takes a picture instead of opening a window.
 
+mod birds;
 mod camera;
 mod car_body;
 mod dents;
@@ -93,6 +94,7 @@ fn main() {
         sparks::SparksPlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,
+        birds::BirdsPlugin,
     ))
     .run();
 }
