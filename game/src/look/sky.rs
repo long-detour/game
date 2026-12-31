@@ -1,6 +1,9 @@
 //! The sun, the sky, the haze, and how the camera turns light into a picture.
 
-use super::photo;
+use super::{
+    photo,
+    weather::{Lit, Live},
+};
 use crate::camera::MainCamera;
 use bevy::{
     asset::embedded_asset,
@@ -28,7 +31,7 @@ pub fn sun_direction() -> Vec3 {
 }
 
 /// Times this, 1.0 in `light.wesl` is the candela and lux that Bevy's own materials use.
-const UNIT: f32 = 800.0;
+pub const UNIT: f32 = 800.0;
 
 pub struct SkyPlugin;
 
@@ -36,7 +39,7 @@ impl Plugin for SkyPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "sky.wesl");
         app.init_resource::<SkyPhoto>()
-            .add_plugins(MaterialPlugin::<SkyMaterial>::default())
+            .add_plugins(MaterialPlugin::<Lit<SkyMaterial>>::default())
             .insert_resource(ClearColor(Color::srgb(0.80, 0.66, 0.54)))
             // Everything that isn't the sun's comes from the sky's cube maps.
             .insert_resource(GlobalAmbientLight::NONE)
@@ -186,15 +189,16 @@ struct Dome;
 fn spawn_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<SkyMaterial>>,
+    mut materials: ResMut<Assets<Lit<SkyMaterial>>>,
     photo: Res<SkyPhoto>,
+    live: Res<Live>,
 ) {
     commands.spawn((
         Dome,
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
-        MeshMaterial3d(materials.add(SkyMaterial {
+        MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),
-        })),
+        }))),
         NoFrustumCulling,
         NotShadowCaster,
         NotShadowReceiver,
