@@ -15,6 +15,7 @@ sound = { path = "crates/sound" }
 robot = { path = "crates/robot" }
 traffic = { path = "crates/traffic" }
 wreck = { path = "crates/wreck" }
+flashes = { path = "crates/flashes" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
 [patch.crates-io]

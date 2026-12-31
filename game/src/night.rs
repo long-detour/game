@@ -23,11 +23,13 @@ impl Plugin for NightPlugin {
             .add_systems(PostStartup, spawn)
             // By now everybody has had a say in last frame's weather, photo mode too.
             .add_systems(First, (switch, fill))
-            .add_systems(
-                Update,
-                (fall.run_if(not(resource_exists::<Shot>)), place).after(DriveSet),
-            );
+            .add_systems(Update, (fall.run_if(in_play), place).after(DriveSet));
     }
+}
+
+/// Pictures have the light they're asked for, unless they show the game as it's played.
+fn in_play(shot: Option<Res<Shot>>) -> bool {
+    shot.is_none_or(|shot| shot.watch)
 }
 
 /// How far the night has come after `s` metres on a road of so many miles: 0 is the low sun, 0.4 it

@@ -32,6 +32,7 @@ tools/check.sh             # spelling, sizes, unused crates, layout, clippy, the
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
 tools/check.sh speed       # after that: what a frame asks of the graphics card, against main and web/speed.json
+tools/check.sh flashes     # does anything flash so that it could hurt somebody? every frame of a lap
 tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
 
