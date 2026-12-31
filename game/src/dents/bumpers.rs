@@ -86,6 +86,8 @@ pub fn hang(
             };
             let end = bumper.0;
             let taken = hurt.ends[end];
+            // Where its part of the car is now; the graphics card bends it round that (`look/bend.rs`).
+            let place = bumper.1 + wreck.moved_at(bumper.1);
             visible.set_if_neq(if taken < FALLS {
                 Visibility::Inherited
             } else {
@@ -98,8 +100,7 @@ pub fn hang(
                 let shake = (time.elapsed_secs() * 31.0).sin() * (car.speed() / 40.0).min(1.0);
                 let turn = Quat::from_rotation_z(hurt.side * (-0.17 + 0.03 * shake));
                 let holds = Vec3::X * -hurt.side * 0.8;
-                *at = Transform::from_translation(bumper.1 + holds - turn * holds)
-                    .with_rotation(turn);
+                *at = Transform::from_translation(place + holds - turn * holds).with_rotation(turn);
                 // Its low end drags every now and then.
                 if car.speed() > 5.0 && shake > 0.1 {
                     let end = *pose * at.transform_point(Vec3::X * hurt.side * 0.8);
@@ -109,8 +110,6 @@ pub fn hang(
                 }
             } else if !hurt.dropped[end] {
                 hurt.dropped[end] = true;
-                // While it's on the car, the graphics card folds it with the rest (`look/bend.rs`).
-                let place = bumper.1 + wreck.moved_at(bumper.1);
                 let from = *pose * at.with_translation(place);
                 let loose = Loose::off(car, pose, from, (end, hurt.side));
                 let entity = commands
