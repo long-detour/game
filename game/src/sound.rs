@@ -60,6 +60,11 @@ fn tell_around(
 fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
     let car = &drive.car;
     let mut heard = heard(car, *before);
+    // Whoever gets out turns the engine off.
+    if drive.empty {
+        heard.rpm = 0.0;
+        heard.throttle = 0.0;
+    }
     // Time stands still in photo mode: no engine, no wind.
     if time.is_paused() {
         heard.speed = 0.0;
@@ -166,6 +171,9 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             inside: f32,
             wiper: f32,
             wings: f32,
+            step: f32,
+            soft: f32,
+            away: f32,
         );
         #[wasm_bindgen(js_name = longDetourThunder)]
         fn long_detour_thunder(metres: f32);
@@ -181,6 +189,9 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.inside,
         now.wiper,
         now.wings,
+        now.step,
+        now.soft,
+        now.away,
     );
     for &metres in strikes {
         long_detour_thunder(metres);

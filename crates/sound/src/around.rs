@@ -24,6 +24,11 @@ pub struct Around {
     pub wiper: f32,
     /// 0..1: how loud the wings of birds are that fly up.
     pub wings: f32,
+    /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water.
+    pub step: f32,
+    pub soft: f32,
+    /// Metres from your car, on foot. Its radio fades.
+    pub away: f32,
 }
 
 impl Default for Around {
@@ -40,6 +45,9 @@ impl Default for Around {
             inside: 0.0,
             wiper: 99.0,
             wings: 0.0,
+            step: 0.0,
+            soft: 0.0,
+            away: 0.0,
         }
     }
 }
