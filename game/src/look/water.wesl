@@ -106,7 +106,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let spread = 0.0022 + 0.004 * gust;
     let tilt = length(H.xz / H.y - vec2<f32>(-w.x, -w.y) * -0.5 * gust);
     let sparkle = 0.35 + 1.5 * step(0.72, hash(floor(p * 2.2) + floor(t * 7.0)));
-    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(sparkle, 1.0, smoothstep(60.0, 260.0, dist));
+    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(1.0, sparkle, smoothstep(14.0, 50.0, dist) * (1.0 - smoothstep(60.0, 260.0, dist)));
     if (weather.ahead.w > 0.0) {
         c = mix(c, (sky_light(vec3<f32>(0.0, 1.0, 0.0)) + sun_light() / PI * SUN.y) * 0.8, foam(p, t));
     }
