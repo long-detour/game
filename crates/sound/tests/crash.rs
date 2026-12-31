@@ -98,6 +98,27 @@ fn glass_is_high_and_a_scrape_goes_on() {
     assert!(db(&scrape[4800..40_000]) > -35.0 && db(&scrape[60_000..]) < -80.0);
 }
 
+#[test]
+fn a_cone_is_a_dull_knock_that_ends() {
+    let cone = |hard| {
+        hear(true, move |i| Smash {
+            plastic: if i == 0 { hard } else { 0.0 },
+            ..Smash::default()
+        })
+    };
+    let (soft, hard) = (cone(0.3), cone(1.0));
+    let peak = hard.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    let cruise = db(&hear(false, |_| Smash::default()));
+    println!(
+        "a cone {:.0} Hz, {:.1} dB over a cruising car, peak {peak:.2}",
+        pitch(&hard[..4800]),
+        db(&hard[..4800]) - cruise
+    );
+    assert!((150.0..900.0).contains(&pitch(&hard[..4800])) && peak < 1.0);
+    assert!(db(&hard[..4800]) > db(&soft[..4800]) + 6.0);
+    assert!(db(&hard[..4800]) > cruise && db(&hard[24_000..]) < -80.0);
+}
+
 /// A tree at 50 km/h with both headlights, then a rail.
 #[test]
 #[ignore = "writes a file to listen to"]
@@ -106,7 +127,7 @@ fn write_it_down() {
         metal: if i < 4 { 25.0 } else { 0.0 },
         glass: if i == 2 { 2.0 } else { 0.0 },
         scrape: if i > 60 { 0.7 } else { 0.0 },
-        right: 0.0,
+        ..Smash::default()
     });
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/sound");
     std::fs::create_dir_all(folder).unwrap();

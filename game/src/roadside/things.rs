@@ -2,7 +2,7 @@
 
 use super::{
     parts::Parts,
-    sheet::{BEND_LEFT, BEND_RIGHT, CHEVRON_LEFT, CHEVRON_RIGHT, MILE_FACE},
+    sheet::{BEND_LEFT, BEND_RIGHT, CHEVRON_LEFT, CHEVRON_RIGHT, DETOUR, MILE_FACE},
 };
 use bevy::prelude::*;
 
@@ -11,6 +11,7 @@ pub const WOOD: [f32; 3] = [0.17, 0.105, 0.06];
 pub const WHITE: [f32; 3] = [0.72, 0.71, 0.67];
 pub const GREEN: [f32; 3] = [0.006, 0.105, 0.045];
 pub const YELLOW: [f32; 3] = [0.80, 0.45, 0.02];
+pub const ORANGE: [f32; 3] = [0.88, 0.19, 0.008];
 pub const BLACK: [f32; 3] = [0.012, 0.012, 0.012];
 
 /// A W-shaped steel beam along a line, on posts, its ends turned down into the ground.
@@ -131,6 +132,26 @@ pub fn chevron(solid: &mut Parts, faces: &mut Parts, place: Transform, left: boo
         STEEL,
     );
     faces.face(place, Vec2::new(0.3, 0.375), 0.014, on_sheet);
+}
+
+/// Three lines on a board, on two legs.
+pub fn detour(solid: &mut Parts, faces: &mut Parts, place: Transform) {
+    /// Half a line's width and height, in metres.
+    const LINE: Vec2 = Vec2::new(0.88, 0.16);
+    for x in [-0.6, 0.6] {
+        let (from, to) = (
+            Vec3::new(x - 0.03, -0.5, -0.06),
+            Vec3::new(x + 0.03, 1.9, 0.0),
+        );
+        solid.block(place, from, to, STEEL);
+    }
+    let place = place * Transform::from_xyz(0.0, 1.45, 0.0);
+    let half = (LINE * Vec2::new(1.0, 3.0) + 0.025).extend(0.0);
+    solid.block(place, -half, half + Vec3::Z * 0.01, BLACK);
+    for (i, on_sheet) in DETOUR.into_iter().enumerate() {
+        let row = place * Transform::from_xyz(0.0, LINE.y * 2.0 * (1.0 - i as f32), 0.0);
+        faces.face(row, LINE, 0.014, on_sheet);
+    }
 }
 
 pub fn post(solid: &mut Parts, place: Transform) {
