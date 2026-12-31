@@ -1,0 +1,9 @@
+[package]
+name = "flashes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Counts flashes in a run of pictures, as the guidelines for photosensitive epilepsy do"
+
+[lints]
+workspace = true
