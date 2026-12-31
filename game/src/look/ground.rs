@@ -11,7 +11,10 @@ use super::{
     slab::{Site, Work},
     weather::{Lit, Live},
 };
-use crate::{camera::MainCamera, world::TheRoad};
+use crate::{
+    camera::{CameraSet, MainCamera},
+    world::TheRoad,
+};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset, prelude::*, render::render_resource::AsBindGroup, shader::ShaderRef,
@@ -39,7 +42,7 @@ impl Plugin for GroundPlugin {
         .init_resource::<Lie>()
         .init_resource::<Slabs>()
         .add_systems(Startup, load)
-        .add_systems(Update, build.in_set(Built));
+        .add_systems(Update, build.in_set(Built).after(CameraSet));
     }
 }
 
@@ -139,6 +142,16 @@ fn build(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let z = camera.translation.z;
+    let here = (-z / SLAB).floor() as i32;
+    if !slabs.built.contains_key(&here) {
+        // The start, or a jump to where the road isn't any more: all of it anew.
+        let old = std::mem::take(&mut *slabs);
+        let begun = old.work.into_iter().flat_map(|work| work.entities);
+        for entity in old.built.into_values().flatten().chain(begun) {
+            commands.entity(entity).despawn();
+        }
+        *lie = Lie::default();
+    }
     let first = slabs.built.is_empty();
     loop {
         let mut work = match slabs.work.take() {

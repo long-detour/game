@@ -60,6 +60,11 @@ pub struct Tape {
 }
 
 impl Tape {
+    /// Seconds driven so far, whatever has been watched again.
+    pub fn clock(&self) -> f64 {
+        self.now as f64 * f64::from(STEP)
+    }
+
     pub fn plays(&self) -> bool {
         self.playing.is_some()
     }
