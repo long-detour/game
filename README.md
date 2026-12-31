@@ -127,6 +127,12 @@ A rowing boat lies at the nearest shore of every mile with water: on mile 1 belo
 
 Near each boat there's a tent and a fire, on the most even ground the shore has. The fire lights the ground and the tent, and crackles. It's in `game/src/camp.rs`.
 
+### The lighthouse
+
+![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](docs/lighthouse.jpg)
+
+Row out on mile 4 and there's an island with a lighthouse, and a bench. From dusk on its two beams turn over the water, one turn in 24 seconds, so that it never flashes. The island is in `crates/road/src/miles/mile_04.rs`, the tower in `game/src/roadside/lighthouse.rs`, its light in `game/src/lighthouse.rs`. Another mile with water gets one with `.place(Kind::Lighthouse, s, lateral)`, on land you make for it. For a picture: `--at 5925 --speed 0 --weather 1,0,0,0 --walk -12,0,-82,5`.
+
 ## Birds
 
 Crows, and gulls where there's water, sit on the road every few hundred metres. They fly up before you're there, or when you hoot, and nobody can hit one: a test drives through every flock at five speeds. None sit in the storm or at night. How they behave is in `game/src/birds/flock.rs`, what they look like in `shape.rs` beside it and in `birds.wesl`. By mighty-raven-66.

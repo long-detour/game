@@ -64,9 +64,11 @@ pub const PANE: Vec2 = Vec2::new(0.24, 0.40);
 
 /// The middle of the wall `y` metres up, towards `turn`, facing out along +Z.
 pub fn on_wall(turn: f32, y: f32) -> Transform {
-    let r = 1.98 - (y - 0.45) * 0.0733;
+    let r = 2.02 - (y - 0.45) * 0.0733;
     let turn = Quat::from_rotation_y(turn);
-    Transform::from_translation(turn * Vec3::new(0.0, y, r)).with_rotation(turn)
+    // The wall leans inwards.
+    let lean = Quat::from_rotation_x(-0.0732);
+    Transform::from_translation(turn * Vec3::new(0.0, y, r)).with_rotation(turn * lean)
 }
 
 pub fn tower(parts: &mut Parts, place: Transform) {
@@ -133,7 +135,7 @@ fn frame(parts: &mut Parts, at: Transform, half: Vec2) {
 }
 
 fn door(parts: &mut Parts, place: Transform) {
-    let at = place * on_wall(0.0, 1.45) * Transform::from_xyz(0.0, 0.0, 0.14);
+    let at = place * on_wall(0.0, 1.45) * Transform::from_xyz(0.0, 0.0, 0.05);
     parts.block(
         at,
         Vec3::new(-0.45, -1.0, -0.5),
