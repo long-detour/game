@@ -129,6 +129,7 @@ pub fn thing(kind: Kind) -> Option<&'static Thing> {
         | Kind::Rock
         | Kind::MileSign
         | Kind::Bench
+        | Kind::Cafe
         | Kind::Lighthouse => None,
     }
 }

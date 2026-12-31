@@ -28,7 +28,8 @@ pub struct Around {
     pub wiper: f32,
     /// 0..1: how loud the wings of birds are that fly up.
     pub wings: f32,
-    /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water.
+    /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water,
+    /// 4 tiles.
     pub step: f32,
     pub soft: f32,
     /// Your car's door is opened this frame, and falls shut behind somebody: how loud, 0..1.
@@ -40,6 +41,10 @@ pub struct Around {
     /// How near the water is: 1 at its edge, 0 out of earshot. And how far the night has come, 0..1.
     pub shore: f32,
     pub night: f32,
+    /// How near the café's music is: 0 out of earshot, up to 0.5 outside its walls, 1 inside.
+    pub cafe: f32,
+    /// Once: 1 is the bell over a door, 2 a cup put down.
+    pub ting: f32,
 }
 
 impl Default for Around {
@@ -63,6 +68,8 @@ impl Default for Around {
             fire: 0.0,
             shore: 0.0,
             night: 0.0,
+            cafe: 0.0,
+            ting: 0.0,
         }
     }
 }

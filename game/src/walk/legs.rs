@@ -169,7 +169,7 @@ impl Legs {
         for solid in near {
             let here = Vec2::new(self.at.x, self.at.z);
             let far = solid.distance(here);
-            if solid.a != solid.b {
+            if solid.a != solid.b && !solid.wall {
                 let t = (1.0 - far.max(0.0) / RAIL).clamp(0.0, 1.0);
                 self.over = self.over.max(t * t * (3.0 - 2.0 * t));
             } else if far < WIDE {
@@ -322,5 +322,30 @@ mod tests {
                 assert!(water.is_none_or(|w| legs.at.y > w - DEEP - 0.35), "at {s}");
             }
         }
+    }
+
+    #[test]
+    fn into_the_cafe_by_the_door_and_not_through_the_wall() {
+        let road = TheRoad::default();
+        let mile = (0..road.0.len() as i64).map(|i| road.0.placed(i));
+        let house = mile
+            .flat_map(|mile| mile.props().iter().map(move |prop| (mile.origin, prop)))
+            .find(|(_, prop)| prop.kind == road::Kind::Cafe);
+        let (origin, prop) = house.expect("a café");
+        let turn = Quat::from_rotation_y(prop.yaw);
+        let ends_at = |x: f32| {
+            let p = origin + prop.pos + turn * Vec3::new(x, 0.0, 3.0);
+            let mut legs = Legs {
+                at: p.with_y(road.0.height(p.x, p.z)),
+                yaw: prop.yaw,
+                stands: true,
+                ..Default::default()
+            };
+            walk(&road, &mut legs, 3.0, Wish { run: true, ..AHEAD }, &[]);
+            (turn.inverse() * (legs.at - origin - prop.pos)).z
+        };
+        let door = road::cafe::DOOR;
+        assert!(ends_at((door.0 + door.1) / 2.0) < -5.0, "not in");
+        assert!(ends_at(-1.0) > 0.3, "through the window");
     }
 }

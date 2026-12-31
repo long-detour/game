@@ -6,6 +6,7 @@
 //! Metres. Y is up. The road sets out towards -Z, so `lateral` (sideways) is positive to the right.
 
 pub mod built;
+pub mod cafe;
 mod mile;
 pub mod miles;
 pub mod noise;
@@ -14,6 +15,7 @@ pub use mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid, Step};
 
 use built::Built;
 use glam::{Vec2, Vec3};
+use std::sync::OnceLock;
 
 /// A mile, in metres.
 pub const MILE: f32 = 1609.344;
@@ -60,6 +62,17 @@ pub struct Road {
     miles: Vec<Built>,
     /// Where each mile starts within one lap; one longer than `miles`.
     starts: Vec<Vec3>,
+    finds: Vec<Finds>,
+}
+
+/// What the game has looked for in a mile. Each takes some milliseconds, too long while one drives,
+/// so it's kept. Counted from where the mile starts, as that's the same in every lap.
+#[derive(Default)]
+pub struct Finds {
+    /// Where the rowing boat lies, and which way it points, radians.
+    pub boat: OnceLock<Option<(Vec3, f32)>>,
+    /// The campfire, and which way the water is.
+    pub fire: OnceLock<Option<(Vec3, Vec3)>>,
 }
 
 /// One mile where it lies in the world: the `index`th, counting from 0 at the start.
@@ -68,6 +81,7 @@ pub struct Placed<'a> {
     pub index: i64,
     pub origin: Vec3,
     pub mile: &'a Mile,
+    pub finds: &'a Finds,
     built: &'a Built,
 }
 
@@ -85,7 +99,12 @@ impl Road {
         for mile in &miles {
             starts.push(*starts.last().unwrap() + mile.end());
         }
-        Self { miles, starts }
+        let finds = miles.iter().map(|_| Finds::default()).collect();
+        Self {
+            miles,
+            starts,
+            finds,
+        }
     }
 
     /// How many different miles there are.
@@ -104,6 +123,7 @@ impl Road {
             index,
             origin: self.starts[self.miles.len()] * lap as f32 + self.starts[i],
             mile: &self.miles[i].mile,
+            finds: &self.finds[i],
             built: &self.miles[i],
         }
     }

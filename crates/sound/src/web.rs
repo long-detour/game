@@ -77,6 +77,8 @@ extern "C" fn around(
     fire: f32,
     shore: f32,
     night: f32,
+    cafe: f32,
+    ting: f32,
 ) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
@@ -98,6 +100,8 @@ extern "C" fn around(
                 fire,
                 shore,
                 night,
+                cafe,
+                ting,
             });
         }
     });

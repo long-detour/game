@@ -5,11 +5,11 @@ mod trace;
 
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
-    Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface,
+    Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface, cafe,
     mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid},
     noise::{lerp, smoothstep},
 };
-use glam::{Vec2, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use std::collections::HashMap;
 
 /// The solid things, in squares of this size.
@@ -68,18 +68,48 @@ impl Built {
                     a: ends[0],
                     b: ends[1],
                     radius: 0.12,
+                    wall: false,
                 });
             }
         }
         for i in 0..self.props.len() {
             let Prop {
-                kind, pos, scale, ..
+                kind,
+                pos,
+                yaw,
+                scale,
+                ..
             } = self.props[i];
+            if kind == Kind::Cafe {
+                self.add_walls(pos, yaw);
+            }
             if let Some(radius) = kind.radius() {
                 self.add_solid(Solid {
                     a: pos,
                     b: pos,
                     radius: radius * scale,
+                    wall: false,
+                });
+            }
+        }
+    }
+
+    /// In pieces: a thing is found by where its middle is.
+    fn add_walls(&mut self, pos: Vec3, yaw: f32) {
+        const LONG: f32 = 2.0;
+        let turn = Quat::from_rotation_y(yaw);
+        for [from, to] in cafe::walls() {
+            let pieces = (from.distance(to) / LONG).ceil();
+            let at = |i: f32| {
+                let p = from.lerp(to, i / pieces);
+                pos + turn * Vec3::new(p.x, 0.0, p.y)
+            };
+            for i in 0..pieces as i32 {
+                self.add_solid(Solid {
+                    a: at(i as f32),
+                    b: at(i as f32 + 1.0),
+                    radius: 0.12,
+                    wall: true,
                 });
             }
         }

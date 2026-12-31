@@ -204,7 +204,7 @@ fn beside(kind: Kind, road: &Road, s: f32, side: f32) -> Option<Solid> {
     let place = road.beside(s, (HALF_WIDTH + 3.0) * side);
     road.solids_near(place.x, place.z, 4.0, &mut near);
     let here = Vec2::new(place.x, place.z);
-    near.retain(|solid| (solid.a == solid.b) == (kind == Kind::Tree));
+    near.retain(|solid| !solid.wall && (solid.a == solid.b) == (kind == Kind::Tree));
     near.into_iter()
         .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
 }
