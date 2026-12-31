@@ -63,15 +63,12 @@ window.cancelAnimationFrame = number => {
 };
 
 /** When nothing new has been asked for in some frames, or after so long that something is wrong. */
-export function settled(progress) {
+export function settled() {
   const end = performance.now() + 60_000;
-  let most = 1;
   let calm = 0;
   return new Promise(done => {
     next(function look() {
-      most = Math.max(most, waiting);
       calm = waiting ? 0 : calm + 1;
-      progress(1 - waiting / most);
       if (calm < 12 && performance.now() < end) return void next(look);
       loading = false;
       done();

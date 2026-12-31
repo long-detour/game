@@ -90,7 +90,9 @@ if (!window.isSecureContext) {
     }
     if (pipelines) {
       message.textContent = 'Getting the picture ready';
-      await pipelines.settled(share => { bar.value = share; });
+      // Nobody knows how long the driver takes: without a value the bar just moves.
+      bar.removeAttribute('value');
+      await pipelines.settled();
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
