@@ -7,7 +7,7 @@ mod head;
 pub mod seen;
 pub mod talk;
 
-pub use body::{Clothes, Hat, mesh};
+pub use body::{Clothes, Hat, mesh, posed};
 
 use crate::drive::DriveSet;
 use bevy::{
@@ -141,20 +141,20 @@ impl Pose {
         self
     }
 
-    /// In a car's seat, the hands in the lap.
+    /// In a car's seat, the legs stretched out and the hands in the lap.
     pub fn sit() -> Self {
         let mut pose = Self::default();
         pose.turns[HIPS] = Quat::from_rotation_x(0.30);
         for i in 0..2 {
             let out = [-1.0, 1.0][i];
-            pose.turns[THIGH[i]] = Quat::from_rotation_x(1.12) * Quat::from_rotation_z(0.10 * out);
-            pose.turns[SHIN[i]] = Quat::from_rotation_x(-0.95);
+            pose.turns[THIGH[i]] = Quat::from_rotation_x(1.30) * Quat::from_rotation_z(0.10 * out);
+            pose.turns[SHIN[i]] = Quat::from_rotation_x(-0.35);
             pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out) * Quat::from_rotation_x(0.25);
             pose.turns[FOREARM[i]] = Quat::from_rotation_y(0.55 * out) * Quat::from_rotation_x(1.0);
         }
         pose.turns[HEAD] = Quat::from_rotation_x(-0.26);
-        // At their feet.
-        pose.pack = Vec3::new(0.0, -0.75, -0.85);
+        // On the back seat.
+        pose.pack = Vec3::new(0.0, 0.20, 0.42);
         pose
     }
 
@@ -178,6 +178,12 @@ impl Pose {
                 Quat::from_rotation_y(0.35 * out) * Quat::from_rotation_x(0.95);
         }
         pose
+    }
+
+    /// Has no rucksack.
+    pub fn unladen(mut self) -> Self {
+        self.pack = Vec3::Y * -90.0;
+        self
     }
 
     /// Looks so far to the left, and up, radians.
@@ -215,6 +221,21 @@ impl Pose {
         } else {
             self.whole(REST[i].0) * here
         }
+    }
+
+    /// How each joint moves what hangs on it, from how a body is made.
+    fn bones(&self) -> [Mat4; JOINTS] {
+        std::array::from_fn(|i| self.whole(i).to_matrix() * Mat4::from_translation(-REST[i].1))
+    }
+
+    /// The lower of the two heels.
+    #[cfg(test)]
+    pub fn heel(&self) -> f32 {
+        let heel = |i: usize| {
+            let sole = Vec3::new(0.0, -REST[FOOT[i]].1.y, 0.07);
+            self.whole(FOOT[i]).transform_point(sole).y
+        };
+        heel(0).min(heel(1))
     }
 
     /// The knuckles of the left or right hand.
