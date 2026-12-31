@@ -113,8 +113,9 @@ fn soft_noise(size: u32) -> Vec<u8> {
     data
 }
 
-/// Several pictures of one size, behind each other in one texture.
-pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
+/// Several pictures of one size, behind each other in one texture. With `noise`, the last layer is
+/// soft noise for the shaders to look up.
+pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     let mut data = Vec::new();
     let (mut w, mut h, mut levels) = (0, 0, 0);
     for webp in webps {
@@ -123,11 +124,10 @@ pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
         levels = w.max(h).ilog2() + 1;
         data.extend(with_mips(w, h, pixels, srgb, levels));
     }
-    // The last layer is soft noise for the shaders to look up. There has to be one more anyway: in
-    // WebGL, wgpu takes a square texture with six layers for a cube map, and then it's all black.
-    data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
-    let count = webps.len() as u32 + 1;
-    debug_assert!(!count.is_multiple_of(6));
+    if noise {
+        data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
+    }
+    let count = webps.len() as u32 + u32::from(noise);
     let mut image = image(w, h, count, data, srgb, levels);
     // Pictures are drawn without a graphics card, which this would take minutes.
     let without_card = std::env::args().any(|arg| arg == "--screenshot");
