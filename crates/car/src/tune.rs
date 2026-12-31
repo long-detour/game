@@ -130,3 +130,21 @@ pub(crate) const BODY_BALLS: [(f32, f32, f32); 9] = [
     (-0.35, 0.95, 0.2),
     (0.35, 0.95, 0.2),
 ];
+
+/// Half the body, for cars that meet, and points round its edge as parts of that.
+pub(crate) const HALF_WIDTH: f32 = 0.86;
+pub(crate) const HALF_LENGTH: f32 = 2.08;
+pub(crate) const EDGE: [(f32, f32); 12] = [
+    (-0.93, -0.97),
+    (0.0, -1.0),
+    (0.93, -0.97),
+    (-0.93, 0.97),
+    (0.0, 1.0),
+    (0.93, 0.97),
+    (-1.0, -0.55),
+    (1.0, -0.55),
+    (-1.0, 0.0),
+    (1.0, 0.0),
+    (-1.0, 0.55),
+    (1.0, 0.55),
+];

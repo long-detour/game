@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --locked -p road -p car -p robot -p sound -- --nocapture
+      - run: cargo test --locked -p road -p car -p robot -p sound -p traffic -- --nocapture
       - run: node web/pacer.test.mjs
 
   check:

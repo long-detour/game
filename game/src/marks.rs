@@ -28,7 +28,7 @@ impl Plugin for MarksPlugin {
 
 /// Pieces of tyre mark kept; the oldest go first.
 const PIECES: usize = 600;
-const PUFFS: usize = 90;
+const PUFFS: usize = 150;
 
 #[derive(Component)]
 struct MarkMesh;
@@ -279,9 +279,9 @@ fn puff(
         let deep = wet * (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
         let (rate, colour, strength, life) = match surface {
             Surface::Asphalt if wet > 0.1 => (
-                (car.vel.length() - 6.0) * (1.6 * wet + 3.0 * deep),
+                (car.vel.length() - 6.0) * (1.5 * wet + 3.0 * deep),
                 Vec3::new(0.62, 0.66, 0.72),
-                0.16 + 0.34 * deep,
+                0.34 + 0.4 * deep,
                 0.8,
             ),
             Surface::Asphalt => (

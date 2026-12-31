@@ -3,6 +3,7 @@
 
 mod camera;
 mod car_body;
+mod dents;
 mod drive;
 mod hud;
 mod lettering;
@@ -14,6 +15,7 @@ mod roadside;
 mod shot;
 mod sound;
 mod storm;
+mod traffic;
 mod world;
 
 use bevy::{
@@ -71,6 +73,8 @@ fn main() {
         storm::StormPlugin,
         car_body::CarBodyPlugin,
         photo_mode::PhotoModePlugin,
+        traffic::TrafficPlugin,
+        dents::DentsPlugin,
     ))
     .run();
 }
