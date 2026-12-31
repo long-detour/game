@@ -18,6 +18,8 @@ struct Flock {
 
 /// Larger than life, to be seen from a fast car.
 const SIZE: f32 = 1.35;
+/// Gulls are larger than crows.
+const GULL: f32 = 1.25;
 
 struct Skin {
     @builtin(position) position: vec4<f32>,
@@ -58,14 +60,14 @@ fn vertex(packed: Vertex) -> Skin {
     // It tips over its feet.
     let hip = vec3<f32>(0.0, 0.13, 0.0);
     let q = p - hip;
-    out.world = bird.at.xyz + (hip + right * q.x + up * q.y + ahead * q.z) * SIZE;
+    out.world = bird.at.xyz + (hip + right * q.x + up * q.y + ahead * q.z) * SIZE * mix(1.0, GULL, flock.kind.x);
     out.normal = right * n.x + up * n.y + ahead * n.z;
     out.position = position_world_to_clip(out.world);
     let wing = f32(v.uv.y > 0.5);
     let bare = f32(v.uv.y > 1.5 || v.position.z > 0.21);
     let crow = mix(vec3<f32>(0.022, 0.023, 0.028), vec3<f32>(0.03, 0.028, 0.026), bare);
-    var gull = mix(vec3<f32>(0.78, 0.78, 0.76), vec3<f32>(0.36, 0.39, 0.43), wing);
-    gull = mix(gull, vec3<f32>(0.03), smoothstep(0.40, 0.50, far));
+    var gull = mix(vec3<f32>(0.95, 0.95, 0.93), vec3<f32>(0.80, 0.82, 0.85), wing);
+    gull = mix(gull, vec3<f32>(0.03), smoothstep(0.45, 0.52, far));
     gull = mix(gull, vec3<f32>(0.62, 0.36, 0.05), bare);
     out.colour = mix(crow, gull, flock.kind.x);
     return out;
@@ -76,8 +78,8 @@ fn fragment(in: Skin) -> @location(0) vec4<f32> {
     // The body is closed and its normals point out; a wing is seen from both sides.
     let n = normalize(in.normal);
     let sun = sunshine(vec4<f32>(in.world, 1.0), n, in.position.xy, 0.6);
-    // Feathers let some light through.
-    let direct = max(dot(n, SUN), 0.0) + 0.3 * max(-dot(n, SUN), 0.0);
-    let c = in.colour * (sun_light() / PI * sun * direct + sky_light(n) + lamps(in.world, n));
+    // Feathers let some light through, white ones more of it.
+    let direct = max(dot(n, SUN), 0.0) + mix(0.3, 0.7, flock.kind.x) * max(-dot(n, SUN), 0.0);
+    let c = in.colour * (sun_light() / PI * sun * direct + sky_light(n) * mix(1.0, 1.5, flock.kind.x) + lamps(in.world, n));
     return vec4<f32>(exposed(hazed(c, in.world)), 1.0);
 }
