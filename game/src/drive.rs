@@ -110,10 +110,12 @@ impl Drive {
         };
     }
 
-    /// The same somewhere else.
+    /// The same somewhere else; a robot drives on.
     pub fn back_to(&mut self, s: f32, road: &TheRoad) {
+        let autopilot = self.driver.autopilot;
         self.s = s;
         self.again(road);
+        self.driver.autopilot = autopilot;
     }
 
     /// What's done with the pedals and the wheel in the next step, by whoever drives.

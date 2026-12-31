@@ -72,7 +72,7 @@ fn from_disk(app: &mut App) {
 /// measuring what a part of the picture costs: `noshafts`, `nobloom`, `nomsaa`, `noshadow`,
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `nograss`, and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
-/// a wet road).
+/// a wet road). `ghost` adds one: a ghost right ahead all the time.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;
