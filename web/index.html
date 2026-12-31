@@ -84,22 +84,13 @@ if (!window.isSecureContext) {
     await import('./reuse.js');
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
-    const [{ default: init }, response] = await Promise.all([
-      import('./game.js'), fetch('./game_bg.wasm'),
+    const { fetchGame } = await import('./beside.js');
+    const [{ default: init }, { wasm, tidy }] = await Promise.all([
+      import('./game.js'), fetchGame(share => {
+        bar.value = share;
+        if (share >= 1) message.textContent = 'Starting';
+      }),
     ]);
-    if (!response.ok) throw new Error(`game_bg.wasm: ${response.status}`);
-    // Content-Length is the compressed size, so the build writes the real one here.
-    const total = __WASM_BYTES__;
-    let got = 0;
-    const counted = response.body.pipeThrough(new TransformStream({
-      transform(chunk, controller) {
-        got += chunk.length;
-        bar.value = got / total;
-        if (got >= total) message.textContent = 'Starting';
-        controller.enqueue(chunk);
-      },
-    }));
-    const wasm = new Response(counted, { headers: { 'Content-Type': 'application/wasm' } });
     try {
       await init({ module_or_path: wasm });
     } catch (error) {
@@ -115,6 +106,7 @@ if (!window.isSecureContext) {
       loading.classList.add('done');
       canvas.focus();
       watch();
+      tidy();
       if (watcher) watcher.watch();
     }));
   } catch (error) {

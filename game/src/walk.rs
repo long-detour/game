@@ -27,10 +27,15 @@ use bevy::{
 };
 pub use boat::Boat;
 pub use boat::shore;
+pub use jetty::Jetty;
 use legs::{Body, Legs, Place, Wish};
 use road::Surface;
 
 pub struct WalkPlugin;
+
+/// When it's known where you are, on foot or in the boat.
+#[derive(SystemSet, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct WalkSet;
 
 impl Plugin for WalkPlugin {
     fn build(&self, app: &mut App) {
@@ -57,6 +62,7 @@ impl Plugin for WalkPlugin {
                     words::tell,
                 )
                     .chain()
+                    .in_set(WalkSet)
                     .after(CameraSet),
             );
     }
