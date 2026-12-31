@@ -81,6 +81,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
 
+## Birds
+
+Crows, and gulls where there's water, sit on the road every few hundred metres. They fly up before you're there, or when you hoot, and nobody can hit one: a test drives through every flock at five speeds. None sit in the storm or at night. How they behave is in `game/src/birds/flock.rs`, what they look like in `shape.rs` beside it and in `birds.wesl`. By mighty-raven-66.
+
 ## Race yourself
 
 A mile driven from its start to its end has a time, and your best drive comes back as a see-through car. `T` begins the mile again, with the same traffic every time. Put back on the road, or more than 12 m beside it, a mile doesn't count. `game/src/ghost.rs` draws it, `game/src/ghost/run.rs` says what counts, and the browser keeps the best ones for each player (`web/keep.js`); nothing is sent anywhere. By brisk-sage-99.
