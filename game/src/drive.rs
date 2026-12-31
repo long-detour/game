@@ -169,7 +169,6 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
             wheel.spin = shot.speed / car::WHEEL_RADIUS;
         }
         drive.before = drive.car;
-        drive.car.knock = shot.knock;
     }
     let mut traffic = Traffic::new(&road.0, at, first, 11);
     if let Some(looks) = shot.as_ref().and_then(|shot| shot.looks) {

@@ -35,8 +35,6 @@ pub struct Shot {
     pub looks: Option<u32>,
     /// `orbit` goes round this one of the others: 1 is the first.
     whom: usize,
-    /// Something hits the car: where across and along it, and how fast.
-    pub knock: Option<car::Knock>,
     /// It runs into something, and starts right before that.
     pub crash: Option<Kind>,
     /// Seconds that have passed before the first frame.
@@ -70,7 +68,6 @@ impl Shot {
             others: 150.0,
             looks: None,
             whom: 0,
-            knock: None,
             crash: None,
             after: 0.0,
             weather: None,
@@ -101,7 +98,6 @@ impl Shot {
             "--hud" => self.hud = value == "yes",
             "--photo" => self.photo = value == "yes",
             "--others" => self.others = number(value),
-            "--knock" => self.knock = Some(knock(numbers(value))),
             "--crash" => self.crash = Some(Kind::named(value).unwrap_or_else(|| usage())),
             "--after" => self.after = number(value),
             "--looks" => self.looks = value.parse().ok(),
@@ -150,16 +146,6 @@ fn numbers<const N: usize>(text: &str) -> [f32; N] {
     all.try_into().unwrap_or_else(|_| usage())
 }
 
-fn knock([x, z, speed]: [f32; 3]) -> car::Knock {
-    let push = if z.abs() > 1.7 {
-        Vec3::Z * -z.signum()
-    } else {
-        Vec3::X * -x.signum()
-    };
-    let at = Vec3::new(x, 0.5, z);
-    car::Knock { at, push, speed }
-}
-
 fn usage() -> ! {
     eprintln!(
         "long-road                         drive, in a window\n\
@@ -170,7 +156,6 @@ fn usage() -> ! {
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --others M                  metres to the first car in front\n\
-         \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
          \x20   --crash tree|rail|car       starts a few seconds before that crash\n\
          \x20   --after T                   T seconds later than that\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
