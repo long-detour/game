@@ -199,16 +199,20 @@ fn arm(b: &mut Body, c: &Clothes, i: usize) {
         Vec3::new(0.211 * out, 0.850, -0.022),
         Vec3::new(0.209 * out, 0.825, -0.048),
         Vec3::new(0.207 * out, 0.802, -0.070),
-        Vec3::new(0.206 * out, 0.790, -0.079),
+        Vec3::new(0.206 * out, 0.794, -0.077),
+        Vec3::new(0.206 * out, 0.791, -0.080),
     ];
-    b.shape
-        .bar(&thumb, 8, |k| Vec2::splat([0.014, 0.012, 0.010, 0.004][k]));
+    b.shape.bar(&thumb, 8, |k| {
+        Vec2::splat([0.014, 0.012, 0.010, 0.006, 0.0005][k])
+    });
     b.hang(|_| (FOREARM[i], FOREARM[i], 0.0));
     for (k, long) in [0.070, 0.082, 0.078, 0.060].into_iter().enumerate() {
         let z = -0.031 + 0.0205 * k as f32;
-        let path = [0.0, 0.4, 0.85, 1.0].map(|t| Vec3::new(0.212 * out, 0.800 - long * t, z));
+        // It begins inside the palm, closed, so a bent finger has a knuckle.
+        let path = [-0.13, -0.06, 0.4, 0.85, 0.97, 1.0]
+            .map(|t| Vec3::new(0.212 * out, 0.800 - long * t, z));
         b.shape.bar(&path, 7, |k| {
-            Vec2::splat([0.0105, 0.0100, 0.0085, 0.003][k])
+            Vec2::splat([0.001, 0.0105, 0.0100, 0.0085, 0.005, 0.0005][k])
         });
     }
     b.hang(|_| (FINGERS[i], FINGERS[i], 0.0));
