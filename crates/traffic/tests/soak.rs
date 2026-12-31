@@ -3,6 +3,7 @@
 use car::{Car, STEP};
 use robot::{Style, Track, keys};
 use traffic::Traffic;
+use wreck::Wreck;
 
 #[test]
 fn a_long_drive_with_anybody() {
@@ -18,6 +19,7 @@ fn a_long_drive_with_anybody() {
                 let track = Track::default();
                 let f = track.0.at(6.0);
                 let mut car = Car::new(f.pos + f.right * 1.8, f.fwd, f.up);
+                let mut wreck = Wreck::new();
                 let mut traffic = Traffic::new(&track.0, 6.0, 150.0, seed);
                 let (mut knocks, mut hardest, mut slow) = (0, 0.0f32, 0.0);
                 let mut people = std::collections::HashSet::new();
@@ -30,7 +32,7 @@ fn a_long_drive_with_anybody() {
                     let pace = traffic.pace(s, car.speed()).min(style.top);
                     let input = keys(&car, &track.0, &Style { top: pace, ..*style });
                     car.step(&input, &track);
-                    traffic.step(&mut car, &track.0, &track);
+                    traffic.step((&mut car, &mut wreck), &track.0, &track);
                     if let Some(knock) = car.knock.take() {
                         knocks += 1;
                         hardest = hardest.max(knock.speed);

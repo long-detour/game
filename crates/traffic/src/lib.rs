@@ -9,6 +9,7 @@ mod driver;
 use car::{Car, Ground, Input, STEP};
 use glam::Vec3;
 use road::Road;
+use wreck::Wreck;
 
 /// How many share the road with you.
 pub const COUNT: usize = 7;
@@ -58,6 +59,8 @@ pub struct Other {
 
 pub struct Traffic {
     pub others: Vec<Other>,
+    /// The cage of each, in the same order.
+    pub wrecks: Vec<Wreck>,
     seed: u32,
     tick: usize,
 }
@@ -76,6 +79,7 @@ impl Traffic {
     pub fn new(road: &Road, s: f32, first: f32, seed: u32) -> Self {
         let mut traffic = Self {
             others: vec![],
+            wrecks: vec![Wreck::new(); COUNT],
             seed,
             tick: 0,
         };
@@ -176,7 +180,8 @@ impl Traffic {
     }
 
     /// One step of [`STEP`] seconds, for everybody but you; and you too, if you touch one.
-    pub fn step(&mut self, you: &mut Car, road: &Road, ground: &impl Ground) {
+    pub fn step(&mut self, you: (&mut Car, &mut Wreck), road: &Road, ground: &impl Ground) {
+        let (you, your_wreck) = you;
         self.tick += 1;
         let (your_s, your_lateral) = road.nearest(you.pos.x, you.pos.z);
         let mut seen = [Seen {
@@ -199,14 +204,15 @@ impl Traffic {
 
         for i in 0..self.others.len() {
             let off = self.others[i].s - your_s;
-            let wreck = self.others[i].stuck > 20.0;
-            if off > 950.0 || off < -HIDDEN - 170.0 || wreck && off.abs() > HIDDEN {
+            let stuck = self.others[i].stuck > 20.0;
+            if off > 950.0 || off < -HIDDEN - 170.0 || stuck && off.abs() > HIDDEN {
                 let (s, way) = self.place(your_s, you.speed());
                 self.others[i] = self.somebody(road, s, way);
+                self.wrecks[i] = Wreck::new();
                 continue;
             }
             let think = (self.tick + i).is_multiple_of(6);
-            let other = &mut self.others[i];
+            let (other, wreck) = (&mut self.others[i], &mut self.wrecks[i]);
             other.before = other.car;
             if think {
                 other.decide(road, &seen, i);
@@ -215,27 +221,35 @@ impl Traffic {
             if near || other.real && !other.settled(road) {
                 other.real = true;
                 other.shaken = (other.shaken - STEP).max(0.0);
-                other.car.step(&other.input, ground);
+                other.car.step_bending(&other.input, ground, wreck);
                 let (s, lateral) = road.nearest(other.car.pos.x, other.car.pos.z);
                 (other.s, other.lateral) = (s, lateral);
                 other.speed = other.car.speed();
-                car::bump(you, &mut other.car);
+                car::crash((you, your_wreck), (&mut other.car, wreck));
             } else {
                 other.real = false;
                 other.glide(road, STEP);
             }
         }
-        // They bump into each other as well.
-        for i in 1..self.others.len() {
-            let (before, rest) = self.others.split_at_mut(i);
-            let me = &mut rest[0];
-            for other in before.iter_mut().filter(|o| o.real && me.real) {
-                car::bump(&mut other.car, &mut me.car);
-            }
-        }
+        self.meet();
         for other in &mut self.others {
             if other.car.thump > 2.0 {
                 other.shaken = other.shaken.max(other.car.thump.min(8.0) * 0.4 + 0.8);
+            }
+        }
+    }
+
+    /// They run into each other as well.
+    fn meet(&mut self) {
+        for i in 1..self.others.len() {
+            let (before, rest) = self.others.split_at_mut(i);
+            let (wrecks, rest_wrecks) = self.wrecks.split_at_mut(i);
+            let me = &mut rest[0];
+            for (other, wreck) in before.iter_mut().zip(wrecks) {
+                if other.real && me.real {
+                    let mine = (&mut me.car, &mut rest_wrecks[0]);
+                    car::crash((&mut other.car, wreck), mine);
+                }
             }
         }
     }

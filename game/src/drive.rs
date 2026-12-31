@@ -7,6 +7,7 @@ use crate::{shot::Shot, traffic::Others, world::TheRoad};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
+use wreck::Wreck;
 
 pub struct DrivePlugin;
 
@@ -24,6 +25,8 @@ pub struct DriveSet;
 #[derive(Resource)]
 pub struct Drive {
     pub car: Car,
+    /// How it's bent.
+    pub wreck: Wreck,
     before: Car,
     /// Time not yet simulated.
     left: f32,
@@ -46,6 +49,7 @@ impl Drive {
         let car = Car::new(f.pos + f.right * f.half_width * 0.5, f.fwd, f.up);
         Self {
             car,
+            wreck: Wreck::new(),
             before: car,
             left: 0.0,
             s,
@@ -169,8 +173,9 @@ fn drive(
                 };
             }
         }
-        drive.car.step(&drive.input, &*road);
-        others.0.step(&mut drive.car, &road.0, &*road);
+        let (car, wreck) = (&mut drive.car, &mut drive.wreck);
+        car.step_bending(&drive.input, &*road, wreck);
+        others.0.step((car, wreck), &road.0, &*road);
     }
 
     // On its roof, in the lake or far out in the woods: back on the road after a moment.
