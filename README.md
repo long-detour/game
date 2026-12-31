@@ -31,6 +31,7 @@ Work in a fork or a branch and open a pull request. GitHub then checks it, and e
 tools/check.sh             # spelling, layout, the robot's drive, clippy
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
+tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
 
 They need no keys or accounts, so they work the same from a fork. If it's your first pull request here, GitHub waits with them until one of us has let them run.
