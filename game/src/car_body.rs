@@ -17,7 +17,7 @@ pub use skin::headlight;
 
 use self::paint::Paints;
 use crate::{
-    dents::{Battered, Metal},
+    dents::{Battered, Lamp, Metal},
     drive::{Drive, DriveSet},
     look::{Bends, CarMaterial},
 };
@@ -127,6 +127,7 @@ fn spawn(
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),
+                    Lamp,
                     Metal,
                     Mesh3d(parts.yours.tail[i].clone()),
                     MeshMaterial3d(parts.lamp(i, false)),

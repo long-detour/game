@@ -11,9 +11,9 @@ mod sky;
 mod slab;
 mod weather;
 
-pub use bend::{Bends, CarMaterial, tag as bent_tag};
+pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
 pub use sky::sun_direction;
-pub use weather::{Weather, WeatherSet};
+pub use weather::{Lit, Live, Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};
 
