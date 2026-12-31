@@ -14,6 +14,7 @@ use crate::{
     look::leaves_out,
     replay::Tape,
     shot::Shot,
+    touch,
     traffic::Others,
     world::TheRoad,
 };
@@ -136,10 +137,12 @@ fn time(
     };
     let name = &road.0.placed(mile).mile.name;
     let best = bests.best(mile).map(|best| best.seconds);
+    // What the key is called, or the button on a touch screen.
+    let again = if touch::here() { "Again" } else { "T  again" };
     let words = match best.map(|best| run.seconds - best) {
-        None => "T  again, against yourself".into(),
+        None => format!("{again}, against yourself"),
         Some(more) if more < 0.0 => format!("{:.2} s faster than ever before", -more),
-        Some(more) => format!("{more:.2} s behind your best    T  again"),
+        Some(more) => format!("{more:.2} s behind your best    {again}"),
     };
     bests.result = Some((
         mile,

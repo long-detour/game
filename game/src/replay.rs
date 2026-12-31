@@ -280,7 +280,11 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
         ))
-        .with_child(hud::note("V  watch that again, slowly"));
+        .with_child(hud::note(if touch::here() {
+            "Watch  that again, slowly"
+        } else {
+            "V  watch that again, slowly"
+        }));
 }
 
 fn words(tape: Res<Tape>, mut words: Single<&mut Visibility, With<Words>>) {
