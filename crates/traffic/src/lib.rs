@@ -273,11 +273,13 @@ impl Other {
         const EVERY: f32 = STEP * 6.0;
         let v = self.speed.max(0.0);
         // Bends set the pace.
-        let mut pace = self.likes;
+        // Slower in the rain.
+        let storm = road.storm(self.s + 40.0 * self.way);
+        let mut pace = self.likes * (1.0 - 0.2 * storm);
         for k in 0..12 {
             let d = k as f32 * 8.0;
             let bend = road.at(self.s + d * self.way).curvature.abs().max(1e-5);
-            pace = pace.min((3.2 / bend + 2.0 * 2.2 * d).sqrt());
+            pace = pace.min((3.2 * (1.0 - 0.3 * storm) / bend + 2.0 * 2.2 * d).sqrt());
         }
         let mut lane = LANE * self.way;
         self.horn = false;

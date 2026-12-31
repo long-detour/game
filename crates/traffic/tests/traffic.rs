@@ -148,3 +148,28 @@ fn a_shunt_shares_the_speed() {
     );
     assert!(b.speed() > a.speed() - 1.0 && b.speed() < 20.0 && a.speed() > 5.0 && high < 1.0);
 }
+
+/// They know that a wet road is slippery.
+#[test]
+fn keep_to_the_road_in_a_storm() {
+    let style = Style {
+        lane: 1.8,
+        top: 15.0,
+        bends: 2.5,
+    };
+    let start = 2.0 * road::MILE + 50.0;
+    let (seen, car) = watch(110.0, start, |_, car, track| keys(car, &track.0, &style));
+    let track = Track::default();
+    let wettest = (0..160).map(|i| track.0.storm(start + 10.0 * i as f32));
+    println!(
+        "through the storm ({:.1} at its worst), to {:.0} m: met {}, {} knocks, hardest {:.1} m/s, others off the road {:.1} s",
+        wettest.fold(0.0, f32::max),
+        track.0.nearest(car.pos.x, car.pos.z).0,
+        seen.met,
+        seen.knocks,
+        seen.hardest,
+        seen.off_road
+    );
+    assert_eq!(seen.knocks, 0);
+    assert!(seen.off_road < 0.5 && seen.fell == 0);
+}

@@ -145,17 +145,19 @@ fn bend_mesh(mesh: &mut Mesh, whole: &Mesh, dents: &[Dent], offset: Vec3) {
             if share == 0.0 {
                 continue;
             }
-            let moved = dent.moves(here);
+            // Where it ends up, from where it once was: what's pressed flat gives no more.
+            let first = Vec3::from(*first) + offset;
+            let before = here - first;
+            let ends = |p: Vec3| (before + dent.moves(p)).clamp_length_max(DEEPEST);
+            let moved = ends(here);
             // How the sheet turns there, from how its neighbours move.
             const STEP: f32 = 0.008;
-            let slope = |axis: Vec3| axis + (dent.moves(here + axis * STEP) - moved) / STEP;
+            let slope = |axis: Vec3| axis + (ends(here + axis * STEP) - moved) / STEP;
             let (x, y, z) = (slope(Vec3::X), slope(Vec3::Y), slope(Vec3::Z));
             let turn = Mat3::from_cols(y.cross(z), z.cross(x), x.cross(y));
             let normal = (turn * Vec3::from(*n)).normalize_or(Vec3::from(*n));
             *n = normal.to_array();
-            let first = Vec3::from(*first) + offset;
-            let now = first + (here + moved - first).clamp_length_max(DEEPEST);
-            *p = (now - offset).to_array();
+            *p = (first + moved - offset).to_array();
             // Scraped and dirty.
             let dull = 1.0 - 0.45 * share * (dent.depth / 0.10).min(1.0);
             for c in &mut c[..3] {
@@ -454,7 +456,7 @@ mod tests {
                 speed,
             })
         };
-        let mut deepest = vec![];
+        let (mut deepest, mut shading) = (vec![], vec![]);
         for speed in [3.0, 12.0, 25.0, 25.0, 25.0] {
             bend_mesh(&mut mesh, &whole, &[hit(speed)], Vec3::ZERO);
             let now = values(&mesh, Mesh::ATTRIBUTE_POSITION);
@@ -463,11 +465,25 @@ mod tests {
             deepest.push(now.iter().zip(&was).map(far).fold(0.0, f32::max));
             // The other end of it doesn't notice.
             assert_eq!(now[0], was[0]);
-            for n in values(&mesh, Mesh::ATTRIBUTE_NORMAL) {
-                assert!((n.length() - 1.0).abs() < 1e-3 && n.z < 0.3, "{n}");
+            // The light falls on it as its new shape says.
+            let normals = values(&mesh, Mesh::ATTRIBUTE_NORMAL);
+            let (mut alike, mut count) = (0.0, 0.0);
+            for i in 1..39 {
+                for k in 1..19 {
+                    let at = |i: usize, k: usize| now[i * 20 + k];
+                    let up = at(i, k + 1) - at(i, k - 1);
+                    let along = at(i + 1, k) - at(i - 1, k);
+                    let n = normals[i * 20 + k];
+                    assert!((n.length() - 1.0).abs() < 1e-3);
+                    alike += n.dot(up.cross(along).normalize());
+                    count += 1.0;
+                }
             }
+            shading.push(alike / count);
         }
-        println!("deepest after each knock: {deepest:.3?} m");
+        println!("deepest after each knock: {deepest:.3?} m, shading right: {shading:.3?}");
+        // Each dent starts from the last one's light, so it drifts a little where all is crumpled.
+        assert!(shading[1] > 0.95 && shading[4] > 0.75);
         assert!(deepest[0] > 0.02 && deepest[0] < 0.08);
         assert!(deepest[1] > 0.15 && deepest[4] <= DEEPEST + 1e-4);
     }

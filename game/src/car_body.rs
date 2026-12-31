@@ -151,6 +151,7 @@ pub struct Parts {
     far_lens: Handle<Mesh>,
     lens: Material,
     /// The headlamps of your own car, so that they can be switched on.
+    #[expect(dead_code, reason = "for the headlights, which come next")]
     pub your_lens: Material,
     paints: Vec<Material>,
 }
