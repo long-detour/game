@@ -265,6 +265,8 @@ fn film(
 
 #[derive(Component)]
 struct Words;
+#[derive(Component)]
+struct Said;
 
 fn spawn(mut commands: Commands) {
     commands
@@ -280,10 +282,14 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
         ))
-        .with_child(hud::note("V  watch that again, slowly"));
+        .with_child((Said, hud::note("")));
 }
 
-fn words(tape: Res<Tape>, mut words: Single<&mut Visibility, With<Words>>) {
+fn words(
+    tape: Res<Tape>,
+    mut words: Single<&mut Visibility, With<Words>>,
+    mut said: Single<&mut Text, With<Said>>,
+) {
     // Once it's over, not in the middle of it.
     let asks = tape.crash.is_some_and(|crash| tape.now > crash + SECOND) && !tape.plays();
     let changed = words.set_if_neq(if asks {
@@ -293,6 +299,13 @@ fn words(tape: Res<Tape>, mut words: Single<&mut Visibility, With<Words>>) {
     });
     if changed {
         touch::offer(asks);
+        // Chosen now: a laptop may have keys and a touch screen.
+        said.0 = if touch::here() {
+            "Watch  that again, slowly"
+        } else {
+            "V  watch that again, slowly"
+        }
+        .into();
     }
 }
 

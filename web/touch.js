@@ -22,10 +22,15 @@ const STYLE = `
   #thumbs .wheel { left: 24px; bottom: 60px; width: 190px; height: 64px; border-radius: 32px; pointer-events: none; }
   #thumbs .knob { left: 67px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff6e688; }
   #thumbs .small { top: 10px; left: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: none; }
-  #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; pointer-events: none; }
+  #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; }
   #thumbs .wheel, #thumbs button { background: #0d0a0a70; border: 1px solid #fff6e640; }
   #thumbs button { pointer-events: auto; color: inherit; font: inherit; padding: 0; border-radius: 10px; min-width: 50px; height: 44px; }
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
+  #thumbs .turn { display: none; inset: auto 0 30% 0; text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000; }
+  @media (orientation: portrait) and (max-width: 600px) {
+    #thumbs > div:not(.turn) { display: none; }
+    #thumbs > .turn { display: block; }
+  }
   #thumbs button.down { background: #fff6e666; }`;
 
 const canvas = document.getElementById('game');
@@ -81,6 +86,7 @@ const turn = to => {
 // Wherever the thumb comes down is the middle.
 finger(zone, event => { from = event.clientX; }, event => turn((event.clientX - from) / FULL), () => turn(0));
 
+/** A button, and what presses its key (`keydown`) or lets it go (`keyup`). */
 const button = (parent, [text, code]) => {
   const element = add(parent, 'button', '', text);
   element.tabIndex = -1;
@@ -88,16 +94,48 @@ const button = (parent, [text, code]) => {
     element.classList.toggle('down', type === 'keydown');
     canvas.dispatchEvent(new KeyboardEvent(type, { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true }));
   };
+  return { element, press };
+};
+const single = each => {
+  const { element, press } = button(small, each);
   finger(element, () => press('keydown'), () => {}, () => press('keyup'));
   return element;
 };
 const small = add(thumbs, 'div', 'small');
-BUTTONS.forEach(each => button(small, each));
-const watch = button(small, WATCH);
+BUTTONS.forEach(single);
+const watch = single(WATCH);
 watch.hidden = true;
 window.longDetourOffer = replay => { watch.hidden = !replay; };
 const pedals = add(thumbs, 'div', 'pedals');
-PEDALS.forEach(each => button(pedals, each));
+const pair = PEDALS.map(each => button(pedals, each));
+// A thumb may roll from one pedal to the other, and two may be on both.
+const feet = new Map();
+const step = () => {
+  for (const [i, { element, press }] of pair.entries()) {
+    const down = [...feet.values()].includes(i);
+    if (down !== element.classList.contains('down')) press(down ? 'keydown' : 'keyup');
+  }
+};
+const under = event => {
+  const { left, width } = pedals.getBoundingClientRect();
+  return event.clientX < left + width / 2 ? 0 : 1;
+};
+pedals.addEventListener('pointerdown', event => {
+  event.preventDefault();
+  pedals.setPointerCapture(event.pointerId);
+  feet.set(event.pointerId, under(event));
+  step();
+});
+pedals.addEventListener('pointermove', event => {
+  if (!feet.has(event.pointerId)) return;
+  feet.set(event.pointerId, under(event));
+  step();
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  pedals.addEventListener(type, event => { if (feet.delete(event.pointerId)) step(); });
+}
+pedals.addEventListener('contextmenu', event => event.preventDefault());
+add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
 
 const show = on => {
