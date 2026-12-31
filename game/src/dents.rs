@@ -8,7 +8,10 @@ mod lamps;
 mod shards;
 
 use self::bumpers::{Fallen, hang, tumble};
-pub use self::{bumpers::Bumper, lamps::broken};
+pub use self::{
+    bumpers::{Bumper, MOST_FALLEN},
+    lamps::broken,
+};
 use crate::{
     drive::{Drive, DriveSet},
     look::{Bends, Part, bent_tag},
