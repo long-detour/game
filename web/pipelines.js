@@ -4,21 +4,58 @@
 // compiling in the background, and what isn't ready yet is left out of the picture until it is.
 // `?plain` in the address goes without, for comparing and for counting (`speed.mjs`).
 
+//
+// Those a picture is waiting for go first, and the road shows as soon as it has them: fewer than half
+// of all. The others, for the night, the rain or a crash, follow a few at a time while you drive.
+
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
   ready = null;
+  /** Starts compiling it; null once it has. */
+  start = null;
+  needed = false;
 }
-let waiting = 0;
+/** So many compile behind the game's back at once. More would be sooner done, but get in its way. */
+const BESIDE = 2;
+const queue = new Set();
+let beside = 0;
+/** How many a picture is waiting for. */
+let missing = 0;
 let loading = true;
+
+const go = later => {
+  const { start } = later;
+  later.start = null;
+  queue.delete(later);
+  return start();
+};
+/** The next ones nobody waits for, while nothing more urgent is compiling. */
+const fill = () => {
+  for (const later of queue) {
+    if (loading || missing || beside >= BESIDE) return;
+    beside += 1;
+    go(later).finally(() => { beside -= 1; fill(); });
+  }
+};
+const need = later => {
+  if (later.needed) return;
+  later.needed = true;
+  missing += 1;
+  later.done.finally(() => { missing -= 1; fill(); });
+  if (later.start) go(later);
+};
 
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
     const later = new Later();
-    waiting += 1;
-    make.call(this, what)
-      .then(pipeline => { later.ready = pipeline; }, error => console.error(what.label, error.message))
-      .finally(() => { waiting -= 1; });
+    later.done = new Promise(done => {
+      later.start = () => make.call(this, what)
+        .then(pipeline => { later.ready = pipeline; }, error => console.error(what.label, error.message))
+        .finally(done);
+    });
+    queue.add(later);
+    fill();
     return later;
   };
 }
@@ -32,7 +69,10 @@ for (const [pass, draws] of [
   const { setPipeline } = pass.prototype;
   pass.prototype.setPipeline = function (later) {
     const pipeline = later instanceof Later ? later.ready : later;
-    if (!pipeline) return void idle.add(this);
+    if (!pipeline) {
+      need(later);
+      return void idle.add(this);
+    }
     idle.delete(this);
     setPipeline.call(this, pipeline);
   };
@@ -54,7 +94,7 @@ const cancel = window.cancelAnimationFrame.bind(window);
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (loading && waiting && early-- <= 0) return void numbers.set(first, next(turn));
+    if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
@@ -65,15 +105,16 @@ window.cancelAnimationFrame = number => {
   numbers.delete(number);
 };
 
-/** When nothing new has been asked for in some frames, or after so long that something is wrong. */
+/** When some pictures in a row lacked nothing, or after so long that something is wrong. */
 export function settled() {
   const end = performance.now() + 60_000;
   let calm = 0;
   return new Promise(done => {
     next(function look() {
-      calm = waiting ? 0 : calm + 1;
+      calm = missing ? 0 : calm + 1;
       if (calm < 12 && performance.now() < end) return void next(look);
       loading = false;
+      fill();
       done();
     });
   });
