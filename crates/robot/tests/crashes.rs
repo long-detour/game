@@ -54,6 +54,10 @@ fn room_for_a_car_in_the_way() {
 #[test]
 fn cones_cost_the_car_nothing() {
     let track = Track::default();
+    // Wherever it's asked for: one row on the lap is enough.
+    for from in [0.0, 1800.0, 5000.0] {
+        assert!(Crash::find(Kind::Cones, &track.0, from).is_some());
+    }
     let mut crash = Crash::find(Kind::Cones, &track.0, 300.0).expect("no cones anywhere");
     let mut car = crash.car(&track.0);
     let way = car.forward();

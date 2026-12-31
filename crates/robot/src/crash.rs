@@ -3,7 +3,7 @@
 use crate::ground;
 use car::{Car, Input, WHEEL_RADIUS};
 use glam::{Vec2, Vec3};
-use road::{HALF_WIDTH, Road, Solid};
+use road::{HALF_WIDTH, MILE, Road, Solid};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -56,9 +56,10 @@ pub struct Crash {
 }
 
 impl Crash {
-    /// The first place after `s` where it can happen; `None` if there's none within a mile.
+    /// The first place after `s` where it can happen; `None` if there's none on the whole lap.
     pub fn find(kind: Kind, road: &Road, s: f32) -> Option<Self> {
-        (0..800).find_map(|i| Self::at(kind, road, s + i as f32 * 2.0))
+        let lap = road.len() as f32 * MILE;
+        (0..(lap / 2.0) as i32).find_map(|i| Self::at(kind, road, s + i as f32 * 2.0))
     }
 
     fn at(kind: Kind, road: &Road, from: f32) -> Option<Self> {
