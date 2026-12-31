@@ -7,12 +7,16 @@ mod ride;
 
 use crate::{
     drive::{Drive, DriveSet},
-    hud,
-    person::{self, CHEST, Held, Person, Pose, Skin, seen::Seen},
+    person::{
+        self, CHEST, Held, Person, Pose, Skin,
+        seen::{Seen, looks},
+        talk::{self, Talk},
+    },
     replay::Tape,
     shot::Shot,
     sound::Around,
     traffic::Others,
+    visit,
     world::TheRoad,
 };
 use bevy::prelude::*;
@@ -24,10 +28,16 @@ pub struct HitchPlugin;
 
 impl Plugin for HitchPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(person::PersonPlugin)
+        app.add_plugins((person::PersonPlugin, visit::VisitPlugin))
             .init_resource::<Near>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, (settle, live, hold, speak).chain().after(DriveSet));
+            .add_systems(
+                Update,
+                (settle, live, hold, speak)
+                    .chain()
+                    .after(DriveSet)
+                    .before(talk::speak),
+            );
     }
 }
 
@@ -43,11 +53,6 @@ pub struct Near {
 #[derive(Resource)]
 struct Figure(Person);
 
-#[derive(Component)]
-struct Speech;
-
-/// Seconds that what they say stays to be read.
-const READS: f32 = 6.0;
 /// Metres: they're gone when you're this far past, and there when you're this far off.
 const GONE: f32 = 220.0;
 const COMING: f32 = 900.0;
@@ -71,20 +76,6 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skin: Res<Ski
     let body = meshes.add(person::mesh(&PEOPLE[0].clothes));
     let person = skin.person(&mut commands, body);
     commands.insert_resource(Figure(person));
-    commands
-        .spawn((
-            Speech,
-            Node {
-                position_type: PositionType::Absolute,
-                left: percent(18),
-                right: percent(18),
-                top: percent(9),
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-            Visibility::Hidden,
-        ))
-        .with_child(hud::note(""));
 }
 
 /// Chooses who's next, once the last is far behind.
@@ -156,7 +147,7 @@ fn live(
 fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
     let eyes = Vec3::Y * 1.6;
     let on_foot = Quat::from_rotation_y(hiker.feet.yaw);
-    let (left, up) = hiker.looks(on_foot, hiker.feet.at + eyes, eyes_at);
+    let (left, up) = looks(on_foot, hiker.feet.at + eyes, eyes_at);
     let far = hiker.feet.at.distance(you.at);
     let coming = you.going.dot(hiker.feet.at - you.at) > 0.0;
     let mut stands = Pose::default();
@@ -274,33 +265,12 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
     format!("{}: {words}", person.name)
 }
 
-fn speak(
-    (near, road, time): (Res<Near>, Res<TheRoad>, Res<Time<Virtual>>),
-    speech: Single<(&mut Visibility, &Children), With<Speech>>,
-    mut keys: Single<&mut hud::Help>,
-    mut texts: Query<&mut Text>,
-    mut left: Local<f32>,
-) {
-    // Photo mode has put all words away.
-    if time.is_paused() {
-        return;
-    }
-    let (mut seen, children) = speech.into_inner();
-    *left -= time.delta_secs();
+fn speak(near: Res<Near>, road: Res<TheRoad>, mut talk: ResMut<Talk>) {
     if let Some(hiker) = &near.hiker
         && let Some(says) = hiker.says
     {
-        *left = READS;
-        keys.off = true;
-        if let Ok(mut text) = texts.get_mut(children[0]) {
-            text.0 = words(hiker, says, &road);
-        }
+        talk.say(words(hiker, says, &road));
     }
-    seen.set_if_neq(if *left > 0.0 {
-        Visibility::Visible
-    } else {
-        Visibility::Hidden
-    });
 }
 
 #[cfg(test)]

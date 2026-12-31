@@ -9,7 +9,7 @@ use crate::{
     },
     storm::chance,
 };
-use bevy::math::{EulerRot, Quat, Vec3};
+use bevy::math::{Quat, Vec3};
 use road::{HALF_WIDTH, MILE, Road};
 
 /// Metres of road for each of them.
@@ -385,14 +385,6 @@ impl Hiker {
         let t = seated * seated * (3.0 - 2.0 * seated);
         let seat = (you.at + you.turned * SEAT, you.turned);
         (foot.0.lerp(seat.0, t), foot.1.slerp(seat.1, t))
-    }
-
-    /// Radians to the left, and up, to look at a place.
-    pub fn looks(&self, turned: Quat, eyes: Vec3, at: Vec3) -> (f32, f32) {
-        let way = turned.inverse() * (at - eyes);
-        let (yaw, pitch, _) = Quat::from_rotation_arc(Vec3::NEG_Z, way.normalize_or(Vec3::NEG_Z))
-            .to_euler(EulerRot::YXZ);
-        (yaw, pitch)
     }
 }
 

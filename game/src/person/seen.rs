@@ -1,6 +1,6 @@
 //! A car, as somebody on foot sees it, and the way round it.
 
-use bevy::math::{Quat, Vec3};
+use bevy::math::{EulerRot, Quat, Vec3};
 
 /// A car, with a hand's breadth round it: half as wide, its front and its back.
 pub const WIDE: f32 = 1.12;
@@ -60,4 +60,12 @@ fn crosses(a: Vec3, b: Vec3) -> bool {
         (from, to) = (from.max(s.min(t)), to.min(s.max(t)));
     }
     from < to
+}
+
+/// Radians to the left, and up, to look at a place.
+pub fn looks(turned: Quat, eyes: Vec3, at: Vec3) -> (f32, f32) {
+    let way = turned.inverse() * (at - eyes);
+    let (yaw, pitch, _) =
+        Quat::from_rotation_arc(Vec3::NEG_Z, way.normalize_or(Vec3::NEG_Z)).to_euler(EulerRot::YXZ);
+    (yaw, pitch)
 }
