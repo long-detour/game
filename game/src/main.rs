@@ -7,6 +7,7 @@ mod camera;
 mod camp;
 mod car_body;
 mod dents;
+mod dirt;
 mod drive;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
@@ -97,6 +98,7 @@ fn main() {
     ))
     .add_plugins((
         bushes::BushesPlugin,
+        dirt::DirtPlugin,
         lake::LakePlugin,
         rumble::RumblePlugin,
         sparks::SparksPlugin,

@@ -33,6 +33,8 @@ pub struct Shot {
     pub walk: Option<[f32; 4]>,
     /// In the rowing boat: metres out, turned right and up, degrees.
     pub row: Option<[f32; 3]>,
+    /// How much dust and mud is on the car.
+    pub dirt: Option<[f32; 2]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -83,6 +85,7 @@ impl Shot {
             speed: 22.0,
             walk: None,
             row: None,
+            dirt: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -153,6 +156,7 @@ impl Shot {
             }
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
+            "--dirt" => self.dirt = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
             "--cam" => {
                 let [x, y, z, yaw, pitch] = numbers(value);
@@ -207,6 +211,7 @@ fn usage() -> ! {
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
+         \x20   --dirt dust,mud              on the car, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
