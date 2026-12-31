@@ -223,17 +223,7 @@ impl Hiker {
                 self.at = you.at + you.turned * DOOR;
                 self.yaw = yaw_of(you.turned * Vec3::NEG_Z);
             }
-            Does::GetsOut(_) => {
-                self.does = Does::Stays;
-                self.s = s;
-                // At the edge, on whichever side the door is; out in the fields, a few steps off.
-                let (_, side) = road.nearest(self.at.x, self.at.z);
-                self.home = if side.abs() < 9.0 {
-                    road.beside(s, side.signum() * side.abs().max(ASIDE + 0.5))
-                } else {
-                    self.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
-                };
-            }
+            Does::GetsOut(_) => self.arrive(road, you, s),
             Does::Stays => {
                 self.walk(road, you, self.home, dt);
                 if self.fast == 0.0 {
@@ -241,6 +231,19 @@ impl Hiker {
                 }
             }
         }
+    }
+
+    /// Out of the car, and off to a place to stand.
+    fn arrive(&mut self, road: &Road, you: &Seen, s: f32) {
+        self.does = Does::Stays;
+        self.s = s;
+        // At the edge, on whichever side the door is; out in the fields, a few steps off.
+        let (_, side) = road.nearest(self.at.x, self.at.z);
+        self.home = if side.abs() < 9.0 {
+            road.beside(s, side.signum() * side.abs().max(ASIDE + 0.5))
+        } else {
+            self.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
+        };
     }
 
     fn ride(&mut self, s: f32, speed: f32, taken: f32, stands: bool, dt: f32) {
