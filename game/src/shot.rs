@@ -229,7 +229,7 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
-         \x20   --dog D                     the dog: 0 sits 4 m ahead, 1 rides, 2 runs beside the car\n\
+         \x20   --dog D                     the dog: 0 sits 4 m ahead, 1 rides, 2 runs beside the car, 3 in the boat\n\
          \x20   --train T                   the train on the far shore set out T seconds ago\n\
          \x20   --visit T                   who stops after the crash got out T seconds ago\n\
          \x20   --greet yes                 you and the nearest driver have a hand up\n\
