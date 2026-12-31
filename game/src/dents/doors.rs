@@ -105,7 +105,7 @@ impl Door {
 fn place(hinge: &Hinge, angle: f32, wreck: &Wreck) -> Transform {
     let at = hinge.at + wreck.moved_at(hinge.at);
     let turn = hinge.rotation(angle);
-    Transform::from_translation(at - turn * at).with_rotation(turn)
+    Transform::from_translation(at + hinge.carried(angle) - turn * at).with_rotation(turn)
 }
 
 impl Doors {
@@ -311,6 +311,6 @@ mod tests {
         let hinge = hinge(1.0);
         let bent = hinge.at + drive.wreck.moved_at(hinge.at);
         let at = place(&hinge, 0.8, &drive.wreck).transform_point(bent);
-        assert!(at.distance(bent) < 1e-4);
+        assert!(at.distance(bent + hinge.carried(0.8)) < 1e-4);
     }
 }

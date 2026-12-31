@@ -239,6 +239,7 @@ pub fn hinge(side: f32) -> Hinge {
         at: out(FRONT_EDGE + 0.015, 0.55),
         axis: Vec3::Y * side,
         opens: 1.15,
+        carries: Vec3::Z * 0.034,
         latch: out(REAR_EDGE, 0.60),
         springs: 0.05,
         tears: 0.22,

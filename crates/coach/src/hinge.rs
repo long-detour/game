@@ -1,6 +1,7 @@
 //! Parts that swing: doors, a bonnet, a boot lid.
 
 use glam::{Quat, Vec3};
+use std::f32::consts::FRAC_PI_2;
 
 /// What a part swings on, and what holds it shut.
 #[derive(Clone, Copy, Debug)]
@@ -10,6 +11,8 @@ pub struct Hinge {
     pub axis: Vec3,
     /// How far it opens, radians.
     pub opens: f32,
+    /// How far the hinge's arm carries the part away from the panel beside it as it opens, metres.
+    pub carries: Vec3,
     /// Where it latches.
     pub latch: Vec3,
     /// How far latch and hinge have to be pulled out of place before it springs open, and before it
@@ -36,7 +39,11 @@ impl Hinge {
 
     /// Where a point of the part is when that's open by `angle`.
     pub fn turned(&self, angle: f32, p: Vec3) -> Vec3 {
-        self.at + self.rotation(angle) * (p - self.at)
+        self.at + self.carried(angle) + self.rotation(angle) * (p - self.at)
+    }
+
+    pub fn carried(&self, angle: f32) -> Vec3 {
+        self.carries * angle.clamp(0.0, FRAC_PI_2).sin()
     }
 
     pub fn rotation(&self, angle: f32) -> Quat {
@@ -74,6 +81,7 @@ mod tests {
             at: Vec3::new(0.8, 0.5, -0.5),
             axis: Vec3::Y,
             opens: 1.1,
+            carries: Vec3::Z * 0.03,
             latch: Vec3::new(0.8, 0.6, 0.65),
             springs: 0.04,
             tears: 0.2,
