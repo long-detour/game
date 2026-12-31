@@ -6,6 +6,7 @@ mod fireflies;
 mod glass;
 mod ground;
 mod lie;
+mod mirror;
 mod photo;
 mod plants;
 mod sky;
@@ -14,6 +15,7 @@ mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
 pub use glass::{Cracks, GlassMaterial};
+pub use mirror::NOT_MIRRORED;
 pub use sky::sun_direction;
 pub use weather::{Lit, Live, Weather, WeatherSet};
 
@@ -32,6 +34,7 @@ impl Plugin for LookPlugin {
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
             glass::GlassPlugin,
+            mirror::MirrorPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);

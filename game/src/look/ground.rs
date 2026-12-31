@@ -72,6 +72,9 @@ pub struct WaterMaterial {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
+    /// What stands round it, from mirror.rs. Where there's nothing it's clear, and the sky shows.
+    #[texture(2)]
+    pub mirror: Handle<Image>,
 }
 
 impl Material for WaterMaterial {
@@ -114,6 +117,7 @@ pub fn load(
         })),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
+            mirror: images.add(super::mirror::nothing(UVec2::ONE)),
         })),
     });
 }

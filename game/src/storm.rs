@@ -5,13 +5,13 @@ mod water;
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
-    look::{Weather, leaves_out},
+    look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
-    camera::visibility::NoFrustumCulling,
+    camera::visibility::{NoFrustumCulling, RenderLayers},
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -214,7 +214,12 @@ fn spawn(
 ) {
     let seeds = (0..DROPS as u32).flat_map(|i| [[1, 2, 3].map(|k| chance(i, k)); 4]);
     let corners = [[-1.0, 0.0], [1.0, 0.0], [-1.0, 1.0], [1.0, 1.0]].repeat(DROPS);
-    let bare = (NoFrustumCulling, NotShadowCaster, NotShadowReceiver);
+    let bare = (
+        RenderLayers::layer(NOT_MIRRORED),
+        NoFrustumCulling,
+        NotShadowCaster,
+        NotShadowReceiver,
+    );
     let now = device.create_buffer(&BufferDescriptor {
         label: Some("rain"),
         size: 2 * size_of::<Vec4>() as u64,

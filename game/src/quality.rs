@@ -22,6 +22,9 @@ pub enum Quality {
 pub struct Has {
     /// Pixels along each side of the sun's shadow map.
     pub shadows: usize,
+    /// How large the image is that the lake mirrors its shore from, as a part of the window's width
+    /// and height. 0: it mirrors only the sky.
+    pub mirror: f32,
 }
 
 impl Quality {
@@ -29,10 +32,22 @@ impl Quality {
 
     pub fn has(self) -> Has {
         match self {
-            Self::Low => Has { shadows: 2048 },
-            Self::Normal => Has { shadows: 4096 },
-            Self::High => Has { shadows: 4096 },
-            Self::Ultra => Has { shadows: 8192 },
+            Self::Low => Has {
+                shadows: 2048,
+                mirror: 0.0,
+            },
+            Self::Normal => Has {
+                shadows: 4096,
+                mirror: 0.0,
+            },
+            Self::High => Has {
+                shadows: 4096,
+                mirror: 0.5,
+            },
+            Self::Ultra => Has {
+                shadows: 8192,
+                mirror: 1.0,
+            },
         }
     }
 
@@ -97,6 +112,7 @@ mod tests {
     fn a_higher_one_never_has_less() {
         for pair in Quality::ALL.windows(2) {
             assert!(pair[0].has().shadows <= pair[1].has().shadows);
+            assert!(pair[0].has().mirror <= pair[1].has().mirror);
         }
     }
 }

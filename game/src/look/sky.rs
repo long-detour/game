@@ -7,7 +7,10 @@ use super::{
 use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::{
     asset::embedded_asset,
-    camera::{Hdr, visibility::NoFrustumCulling},
+    camera::{
+        Hdr,
+        visibility::{NoFrustumCulling, RenderLayers},
+    },
     core_pipeline::tonemapping::Tonemapping,
     light::{
         CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster, NotShadowReceiver,
@@ -211,6 +214,7 @@ fn spawn_dome(
 ) {
     commands.spawn((
         Dome,
+        RenderLayers::layer(super::NOT_MIRRORED),
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
         MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),

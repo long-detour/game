@@ -13,9 +13,10 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// ground, and how many metres of plants behind it are still bent; `ahead`: which way it points, and
 /// how white the lake is round it. `ring`: where
 /// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
-/// stands that was run into, and how far it leans now.
+/// stands that was run into, and how far it leans now. `mirror`: how high the water stands that mirrors
+/// its shore, and 1 if any does.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, mirror: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.
@@ -108,7 +109,8 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
 /// How much sun gets here, 0 to 1. `far` is the answer worked out beforehand, for beyond the shadow map.
 fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
     // Under closed clouds there's no sun to be shaded from.
-    if (cloud() >= 0.999) { return far; }
+    // Nor has the mirror in the lake a shadow map.
+    if (cloud() >= 0.999 || lights.directional_lights[0].cascades[0].far_bound == 0.0) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
     let t = smoothstep(SHADOWS_END * 0.72, SHADOWS_END * 0.97, -z);
@@ -120,7 +122,8 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
 /// `end` is where the baked shade takes over.
 fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32) -> f32 {
     // Under closed clouds there's no sun to be shaded from.
-    if (cloud() >= 0.999) { return far; }
+    // Nor has the mirror in the lake a shadow map.
+    if (cloud() >= 0.999 || lights.directional_lights[0].cascades[0].far_bound == 0.0) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
     let t = smoothstep(end * 0.72, end * 0.97, -z);

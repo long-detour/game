@@ -1,12 +1,14 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
 use super::{
+    NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches},
     lie::{COARSE, Corners, Lie},
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::RenderAssetUsages,
+    camera::visibility::RenderLayers,
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
@@ -92,6 +94,7 @@ impl Site<'_, '_, '_> {
             .spawn((
                 Mesh3d(self.meshes.add(mesh)),
                 MeshMaterial3d(self.skins.water.clone()),
+                RenderLayers::layer(NOT_MIRRORED),
                 Transform::from_translation(at),
                 NotShadowCaster,
             ))

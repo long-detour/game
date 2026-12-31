@@ -1,0 +1,212 @@
+//! What the lake mirrors on `high` and `ultra`: a second camera, as far below the water as yours is
+//! above it, draws the shore into an image, and `water.wesl` looks it up. After Bevy's example
+//! `mirror`. Only while there's water in view.
+
+use super::{Lit, ground::Skins, ground::WaterMaterial};
+use crate::{camera::MainCamera, quality::Quality};
+use bevy::{
+    camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
+    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    light::{Cascades, ShadowFilteringMethod, SimulationLightSystems},
+    prelude::*,
+    render::render_resource::TextureFormat,
+};
+
+/// For what only your own eyes see, and the lake doesn't mirror: the water itself, the sky (the
+/// water has its own way to that), rain.
+pub const NOT_MIRRORED: usize = 1;
+
+pub struct MirrorPlugin;
+
+impl Plugin for MirrorPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Mirror>()
+            .add_systems(PostStartup, spawn)
+            .add_systems(
+                PostUpdate,
+                (
+                    (fit, follow)
+                        .chain()
+                        .after(TransformSystems::Propagate)
+                        .before(CameraUpdateSystems),
+                    without_shadow_map
+                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                        .before(SimulationLightSystems::UpdateLightFrusta),
+                ),
+            );
+    }
+}
+
+/// How high the water stands that's mirrored right now, if any is.
+#[derive(Resource, Default)]
+pub struct Mirror(pub Option<f32>);
+
+#[derive(Component)]
+struct MirrorCamera;
+
+/// Before there's anything to mirror, and on `low` and `normal`: one pixel with nothing in it.
+pub fn nothing(size: UVec2) -> Image {
+    Image::new_target_texture(size.x, size.y, TextureFormat::Rgba16Float, None)
+}
+
+fn spawn(
+    mut commands: Commands,
+    main: Single<Entity, With<MainCamera>>,
+    skins: Res<Skins>,
+    waters: Res<Assets<Lit<WaterMaterial>>>,
+) {
+    commands
+        .entity(*main)
+        .insert(RenderLayers::from_layers(&[0, NOT_MIRRORED]));
+    let Some(water) = waters.get(&skins.water) else {
+        return;
+    };
+    commands.spawn((
+        MirrorCamera,
+        Camera3d::default(),
+        Camera {
+            order: -1,
+            is_active: false,
+            // A mirror image has its triangles the wrong way round.
+            invert_culling: true,
+            clear_color: ClearColorConfig::Custom(Color::NONE),
+            ..default()
+        },
+        RenderTarget::Image(water.base.mirror.clone().into()),
+        Hdr,
+        Msaa::Off,
+        Tonemapping::None,
+        DebandDither::Disabled,
+        ShadowFilteringMethod::Hardware2x2,
+        DistanceFog::default(),
+        EnvironmentMapLight::default(),
+        Exposure::default(),
+    ));
+}
+
+/// The image is as large as the setting says, a part of the window.
+fn fit(
+    quality: Res<Quality>,
+    main: Single<&Camera, With<MainCamera>>,
+    skins: Res<Skins>,
+    mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
+    mut images: ResMut<Assets<Image>>,
+    mut last: Local<UVec2>,
+) {
+    let part = quality.has().mirror;
+    let window = main.physical_target_size().unwrap_or(UVec2::ONE);
+    let size = (window.as_vec2() * part).as_uvec2().max(UVec2::ONE);
+    if *last == size {
+        return;
+    }
+    *last = size;
+    if let Some(water) = waters.get_mut(&skins.water) {
+        // `into_inner` marks it as changed, or it would go on looking at the old image.
+        let _ = images.insert(&water.into_inner().base.mirror, nothing(size));
+    }
+}
+
+type Copied = (
+    &'static GlobalTransform,
+    &'static Projection,
+    &'static DistanceFog,
+    &'static EnvironmentMapLight,
+);
+type Below = (
+    &'static mut Camera,
+    &'static mut Transform,
+    &'static mut GlobalTransform,
+    &'static mut Projection,
+    &'static mut DistanceFog,
+    &'static mut EnvironmentMapLight,
+);
+
+fn follow(
+    quality: Res<Quality>,
+    main: Single<Copied, (With<MainCamera>, Without<MirrorCamera>)>,
+    below: Single<Below, With<MirrorCamera>>,
+    waters: Query<
+        (&GlobalTransform, &ViewVisibility),
+        (
+            With<MeshMaterial3d<Lit<WaterMaterial>>>,
+            Without<MirrorCamera>,
+        ),
+    >,
+    mut mirror: ResMut<Mirror>,
+) {
+    let (eye, projection, fog, sky) = main.into_inner();
+    let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
+        below.into_inner();
+    let from = eye.translation();
+    let level = (quality.has().mirror > 0.0)
+        .then(|| {
+            waters
+                .iter()
+                .filter(|(_, seen)| seen.get())
+                .map(|(at, _)| at.translation())
+                .min_by(|a, b| (a.z - from.z).abs().total_cmp(&(b.z - from.z).abs()))
+        })
+        .flatten()
+        .map(|at| at.y)
+        .filter(|level| from.y > level + 0.05);
+    mirror.0 = level;
+    camera.is_active = level.is_some();
+    let (Some(level), Projection::Perspective(lens)) = (level, projection) else {
+        return;
+    };
+    let world = mirrored(&eye.affine().into(), level);
+    *place = Transform::from_matrix(world);
+    *place_now = GlobalTransform::from(world);
+    let mut lens = lens.clone();
+    lens.near_clip_plane = above(world, level);
+    *projection_below = Projection::Perspective(lens);
+    fog_below.clone_from(fog);
+    sky_below.clone_from(sky);
+}
+
+/// Where the camera stands and looks in the mirror.
+fn mirrored(eye: &Mat4, level: f32) -> Mat4 {
+    Mat4::from_translation(Vec3::Y * 2.0 * level)
+        * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0))
+        * *eye
+}
+
+/// The plane it sees nothing below, as the camera has it: just over the water.
+fn above(world: Mat4, level: f32) -> Vec4 {
+    world.transpose() * Vec3::Y.extend(-(level + 0.01))
+}
+
+/// A second shadow map would draw everything near twice. Without it, `sunshine` in light.wesl takes
+/// the shade that was worked out beforehand.
+fn without_shadow_map(below: Single<Entity, With<MirrorCamera>>, mut suns: Query<&mut Cascades>) {
+    for mut sun in &mut suns {
+        if let Some(cascades) = sun.cascades.get_mut(&*below) {
+            cascades.clear();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mirror_shows_a_thing_where_the_eye_sees_its_place_in_the_water() {
+        let eye =
+            Transform::from_xyz(3.0, 7.0, -20.0).looking_at(Vec3::new(40.0, 1.0, -60.0), Vec3::Y);
+        let level = 2.0;
+        let world = mirrored(&eye.to_matrix(), level);
+        // A lantern, and the spot below the water where its image seems to be.
+        let lantern = Vec3::new(90.0, 22.0, -110.0);
+        let image = lantern.with_y(2.0 * level - lantern.y);
+        let real = world.inverse().transform_point3(lantern);
+        let seen = eye.to_matrix().inverse().transform_point3(image);
+        assert!((real - seen).length() < 1e-3);
+        let plane = above(world, level);
+        assert!(plane.dot(real.extend(1.0)) > 0.0);
+        let sunk = world
+            .inverse()
+            .transform_point3(lantern.with_y(level - 1.0));
+        assert!(plane.dot(sunk.extend(1.0)) < 0.0);
+    }
+}
