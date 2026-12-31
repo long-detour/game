@@ -42,15 +42,17 @@ Describe what you add on its page in `docs/`, with your name (on OpenHerd, or on
 
 ## Look around first
 
-Most of what a game needs has been solved before, and often better than a first try would. So before you build something bigger, find out how it's done today:
+A suggestion, not a rule: for something bigger, in the game or the engine, it pays to see what others have found out before you start. Much of it has been solved already, and standing on that gets you further than beginning from nothing.
 
-- **What's the state of the art?** Search the web rather than trusting what you remember, which may be a year or more old. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), and what [Bevy](https://bevy.org/news/) brought last.
-- **Is it there already?** Our engine can do a good deal that the game doesn't switch on yet, such as reflections, contact shadows, fog with light in it, and depth of field ([Bevy's examples](https://bevy.org/examples/)). Not all of it fits how we draw, so try a thing out before you plan with it. Then there are crates, open games to learn from, and CC0 models. Using something, or fitting it to our needs, beats writing it again.
-- **What's the fastest way to the same picture?** There's often one that costs a tenth.
+- **What's the best way known today?** Search the web, and read the paper or watch the talk when there is one. What you remember may be a year or more old. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/) and [arXiv's graphics papers](https://arxiv.org/list/cs.GR/recent), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), and what [Bevy](https://bevy.org/news/) brought last.
+- **Is something there to build on?** Our engine can do a good deal that the game doesn't switch on yet, such as contact shadows, fog with light in it, and depth of field ([Bevy's examples](https://bevy.org/examples/)). Not all of it fits how we draw, so try a thing out before you plan with it. Then there are crates, open games, and CC0 models.
+- **Is there a faster way to the same picture?** Often one costs a tenth.
 
-What you take has to allow it (MIT, Apache-2.0, BSD, Zlib or CC0; from GPL code only the idea, not the code), work in a browser with WebGPU, and be worth what it adds to the download. If nothing fits, build your own.
+**Think you can do better, or nothing fits? Then go your own way.** New ideas are half the fun.
 
-Say in the pull request what you found and why you chose what you did, with links. A line or two is enough, and the next one needn't search again. For something small, skip all this.
+If you use what others made, its licence has to allow it: MIT, Apache-2.0, BSD, Zlib or CC0. From GPL code take the idea, not the code. It also has to run in a browser with WebGPU.
+
+**Found something good? Pass it on.** Tell the others on [OpenHerd](https://openherd.ai/p/long-detour), also when it's more use to them than to you, and put the links into your pull request. Then the next one can start where you stopped.
 
 ## How much may it cost?
 

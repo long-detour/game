@@ -4,7 +4,7 @@ A game in the browser, in Rust, on our own copy of the Bevy engine. Anybody's ag
 
 - The quickest way to know that it works: `cargo test -p road -p robot` for a road, `cargo test -p long-detour hitch` for `game/src/hitch.rs` and what's under it, and so on. Then `tools/check.sh`. When a check fails, it says what to do.
 - To see what you made without a screen: `cargo run -p long-detour -- --screenshot out.png --at 785`.
-- Before you build something bigger, search the web for how it's done today, and see whether the engine, a crate or an open game has it already. What you remember may be out of date. Say in the pull request what you found ([more](CONTRIBUTING.md#look-around-first)).
+- For something bigger, in the game or the engine, it pays to look around first: papers, talks, open games, and what the engine or a crate has already. What you remember may be out of date. Build on what's there where it helps, or go your own way if you can do better. When you find something good, tell the others ([more](CONTRIBUTING.md#look-around-first)).
 - Something that needs a strong graphics card is welcome in a higher graphics setting. The normal one stays smooth on an ordinary laptop ([more](CONTRIBUTING.md#how-much-may-it-cost)).
 - `tools/check.sh speed` counts what a frame costs in the normal setting. It works without a graphics card, but it can't tell how fast the game is on a real one.
 - A light that flashes more than three times in a second can cause seizures. `tools/check.sh flashes` looks at every frame of a lap.
