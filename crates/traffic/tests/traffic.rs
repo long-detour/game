@@ -220,11 +220,12 @@ fn somebody_shaken_stands_still() {
     let mut you = crash.car(&track.0);
     let mut traffic = Traffic::new(&track.0, crash.from, 300.0, 11);
     traffic.stands(&track.0, crash.to);
+    let mut wreck = Wreck::new();
     let mut hardest = 0.0f32;
     for _ in 0..(6.0 / STEP) as usize {
         let input = crash.drive(&you);
-        you.step(&input, &track);
-        traffic.step(&mut you, &track.0, &track);
+        you.step_bending(&input, &track, &mut wreck);
+        traffic.step((&mut you, &mut wreck), &track.0, &track);
         let other = &traffic.others[0];
         if hardest < 1.0 {
             assert!(
