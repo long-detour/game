@@ -170,15 +170,19 @@ pub fn hang(
 }
 
 /// Where a loose bumper touches the road, around its middle: it wraps round the car's corners.
-fn shape(back: f32) -> Shape<5> {
+fn corners(back: f32) -> [Vec3; 5] {
+    [
+        Vec3::new(-0.87, 0.0, back),
+        Vec3::new(0.87, 0.0, back),
+        Vec3::new(-0.6, 0.0, 0.0),
+        Vec3::new(0.6, 0.0, 0.0),
+        Vec3::ZERO,
+    ]
+}
+
+fn shape(corners: &[Vec3]) -> Shape<'_> {
     Shape {
-        corners: [
-            Vec3::new(-0.87, 0.0, back),
-            Vec3::new(0.87, 0.0, back),
-            Vec3::new(-0.6, 0.0, 0.0),
-            Vec3::new(0.6, 0.0, 0.0),
-            Vec3::ZERO,
-        ],
+        corners,
         thick: 0.045,
         inertia: 0.22,
         air: 0.0,
@@ -205,7 +209,8 @@ pub fn tumble(
         }
         // Drive into one and it flies.
         let local = drive.car.rot.inverse() * from;
-        let shape = shape(loose.back);
+        let corners = corners(loose.back);
+        let shape = shape(&corners);
         let body = &mut loose.body;
         let v = drive.car.vel - body.vel;
         if local.x.abs() < 1.3 && local.z.abs() < 2.3 && v.dot(from) > 6.0 {
@@ -240,7 +245,7 @@ mod tests {
         let mut at = Transform::from_xyz(0.0, 0.43, 0.0);
         let (mut time, mut highest) = (0.0, 0.0f32);
         while !body.rests() {
-            body.pass(&mut at, &shape(0.35), &Flat, 1.0 / 120.0);
+            body.pass(&mut at, &shape(&corners(0.35)), &Flat, 1.0 / 120.0);
             time += 1.0 / 120.0;
             highest = highest.max(at.translation.y);
             assert!(time < 15.0, "still moving: {} {}", body.vel, body.ang);

@@ -1,12 +1,15 @@
 //! What stands at the roadside: the mile's sign, bend signs, posts, cones, guard rails and the bench.
-//! `crates/road` says where; here is how they look. Each mile's things are two meshes.
+//! `crates/road` says where; here is how they look. What stands fast is two meshes for
+//! each mile; what a car knocks over is in `knocked.rs`.
 
-mod cones;
+mod kinds;
+mod knocked;
 mod parts;
 mod sheet;
 mod things;
 
 use self::{
+    knocked::{KnockedPlugin, Looks},
     parts::Parts,
     sheet::{SHEET, draw_sheet},
 };
@@ -37,20 +40,20 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
         let (solid, faces) = (&mut solid, &mut faces);
         match prop.kind {
             Kind::MileSign => things::mile_sign(solid, faces, place),
-            Kind::BendLeft => things::bend_sign(solid, faces, place, true),
-            Kind::BendRight => things::bend_sign(solid, faces, place, false),
-            Kind::ChevronLeft => things::chevron(solid, faces, place, true),
-            Kind::ChevronRight => things::chevron(solid, faces, place, false),
-            Kind::Post => things::post(solid, place),
             Kind::Bench => {
                 // It looks out over the edge, away from the road.
                 let at = prop.pos + mile.origin;
                 let left = mile.lateral(at.x, at.z) < 0.0;
                 things::bench(solid, place, if left { 1.0 } else { -1.0 });
             }
-            Kind::Detour => things::detour(solid, faces, place),
-            // They can be knocked over: cones.rs.
-            Kind::Cone => {}
+            // They can be knocked over: knocked.rs.
+            Kind::BendLeft
+            | Kind::BendRight
+            | Kind::ChevronLeft
+            | Kind::ChevronRight
+            | Kind::Post
+            | Kind::Detour
+            | Kind::Cone => {}
             // Plants and rocks are drawn in plants.rs.
             Kind::Pine | Kind::Broadleaf | Kind::Bush | Kind::Rock => {}
         }
@@ -86,6 +89,7 @@ fn spawn(
     meshes: &mut Assets<Mesh>,
     images: &mut Assets<Image>,
     materials: &mut Assets<StandardMaterial>,
+    looks: &mut Option<Looks>,
 ) -> Entity {
     let (solid, faces) = build(mile);
     let mut sheet = Image::new_uninit(
@@ -110,36 +114,36 @@ fn spawn(
         ..default()
     });
     let sheet = images.add(sheet);
+    let sheet = materials.add(StandardMaterial {
+        base_color_texture: Some(sheet.clone()),
+        // Reflective sheeting: the low sun is ahead, so faces are in shade, and it sends the bright
+        // sky behind the driver back.
+        emissive: LinearRgba::gray(0.12),
+        emissive_texture: Some(sheet),
+        perceptual_roughness: 0.5,
+        ..default()
+    });
+    let looks = looks.get_or_insert_with(|| Looks::new(meshes, materials));
     commands
         .spawn((
             Name::new(format!("Roadside of {}", mile.mile.name)),
             Transform::from_translation(mile.origin),
             Visibility::default(),
-            children![
-                (
-                    Mesh3d(meshes.add(solid)),
-                    MeshMaterial3d(materials.add(StandardMaterial {
-                        perceptual_roughness: 0.62,
-                        reflectance: 0.4,
-                        cull_mode: None,
-                        double_sided: true,
-                        ..default()
-                    })),
-                ),
-                (
-                    Mesh3d(meshes.add(faces)),
-                    MeshMaterial3d(materials.add(StandardMaterial {
-                        base_color_texture: Some(sheet.clone()),
-                        // Reflective sheeting: the low sun is ahead, so faces are in shade, and
-                        // it sends the bright sky behind the driver back.
-                        emissive: LinearRgba::gray(0.12),
-                        emissive_texture: Some(sheet),
-                        perceptual_roughness: 0.5,
-                        ..default()
-                    })),
-                ),
-            ],
         ))
+        .with_children(|here| {
+            here.spawn((
+                Mesh3d(meshes.add(solid)),
+                MeshMaterial3d(materials.add(StandardMaterial {
+                    perceptual_roughness: 0.62,
+                    reflectance: 0.4,
+                    cull_mode: None,
+                    double_sided: true,
+                    ..default()
+                })),
+            ));
+            here.spawn((Mesh3d(meshes.add(faces)), MeshMaterial3d(sheet.clone())));
+            looks.put_up(here, mile, &sheet);
+        })
         .id()
 }
 
@@ -147,7 +151,7 @@ pub struct RoadsidePlugin;
 
 impl Plugin for RoadsidePlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins(cones::ConesPlugin)
+        app.add_plugins(KnockedPlugin)
             .add_systems(Update, keep_near.after(DriveSet));
     }
 }
@@ -164,7 +168,7 @@ fn keep_near(
     mut commands: Commands,
     drive: Res<Drive>,
     road: Res<TheRoad>,
-    mut near: Local<Near>,
+    (mut near, mut looks): (Local<Near>, Local<Option<Looks>>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -202,7 +206,15 @@ fn keep_near(
             }
         };
         let (meshes, images, materials) = (&mut meshes, &mut images, &mut materials);
-        let entity = spawn(&mut commands, &mile, pictured, meshes, images, materials);
+        let entity = spawn(
+            &mut commands,
+            &mile,
+            pictured,
+            meshes,
+            images,
+            materials,
+            &mut looks,
+        );
         there.push((index, entity));
     }
 }

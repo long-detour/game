@@ -4,8 +4,8 @@ use bevy::prelude::*;
 use car::Ground;
 
 /// Where a thing touches the ground, around its middle.
-pub struct Shape<const N: usize> {
-    pub corners: [Vec3; N],
+pub struct Shape<'a> {
+    pub corners: &'a [Vec3],
     /// How far it reaches past its corners, in metres.
     pub thick: f32,
     /// How hard it is to turn, for a mass of 1.
@@ -30,13 +30,7 @@ impl Body {
     }
 
     /// Moves it on by a frame of `dt` seconds.
-    pub fn pass<const N: usize>(
-        &mut self,
-        at: &mut Transform,
-        shape: &Shape<N>,
-        ground: &impl Ground,
-        dt: f32,
-    ) {
+    pub fn pass(&mut self, at: &mut Transform, shape: &Shape, ground: &impl Ground, dt: f32) {
         let dt = dt.min(0.1);
         let steps = (dt * 120.0).ceil().max(1.0);
         for _ in 0..steps as usize {
@@ -44,17 +38,11 @@ impl Body {
         }
     }
 
-    fn step<const N: usize>(
-        &mut self,
-        at: &mut Transform,
-        shape: &Shape<N>,
-        ground: &impl Ground,
-        dt: f32,
-    ) {
+    fn step(&mut self, at: &mut Transform, shape: &Shape, ground: &impl Ground, dt: f32) {
         self.vel.y -= 9.81 * dt;
         self.vel *= 1.0 - (shape.air * self.vel.length() * dt).min(0.5);
         let mut touches = false;
-        for local in shape.corners {
+        for &local in shape.corners {
             let arm = at.rotation * local;
             let point = at.translation + arm;
             let under = ground.at(point.x, point.z);
