@@ -1,7 +1,7 @@
 // Counts what a frame of the game asks of the graphics card, in a few places along the road, and
 // compares it with main and with the limits in speed.json. The same build gives the same numbers
-// every time, on any computer: see count.js. How dear each pixel is it can't see; that takes a real
-// graphics card.
+// every time, to about one percent, on any computer: see count.js. How dear each pixel is it can't
+// see; that takes a real graphics card.
 // node web/speed.mjs [dist] [main's dist]     needs Node 22+ and chromium (or CHROMIUM=path)
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
