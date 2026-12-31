@@ -150,7 +150,9 @@ window.longDetourOffer = replay => { watch.hidden = !replay; };
 const door = single(DOOR);
 door.classList.add('door');
 door.hidden = true;
-window.longDetourAfoot = (out, which) => {
+window.longDetourAfoot = (place, which) => {
+  const out = place > 0;
+  jump.hidden = place === 2;
   door.hidden = !which;
   door.textContent = which === 1 ? 'Get in' : 'Get out';
   // The door also comes and goes while you walk: the thumb stays where it is then.
@@ -188,7 +190,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 }
 pedals.addEventListener('contextmenu', event => event.preventDefault());
 single(HAND, add(thumbs, 'div', 'hand car-only'));
-single(JUMP, add(thumbs, 'div', 'jump foot-only'));
+const jump = single(JUMP, add(thumbs, 'div', 'jump foot-only'));
 add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
 
