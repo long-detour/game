@@ -34,7 +34,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "jpeg",
     "png",
     "multi_threaded",
-    "webgl2",
+    "webgpu",
     "x11",
     "wayland",
 ] }

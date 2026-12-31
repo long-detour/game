@@ -17,6 +17,7 @@ use bevy::{
     },
     time::TimeUpdateStrategy,
 };
+use robot::crash::Kind;
 use std::{str::FromStr, time::Duration};
 
 #[derive(Resource, Clone)]
@@ -36,6 +37,8 @@ pub struct Shot {
     whom: usize,
     /// Something hits the car: where across and along it, and how fast.
     pub knock: Option<car::Knock>,
+    /// It runs into something, and starts right before that.
+    pub crash: Option<Kind>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
     /// P is pressed on the third frame.
@@ -66,6 +69,7 @@ impl Shot {
             looks: None,
             whom: 0,
             knock: None,
+            crash: None,
             weather: None,
             photo: false,
             hud: false,
@@ -95,6 +99,7 @@ impl Shot {
             "--photo" => self.photo = value == "yes",
             "--others" => self.others = number(value),
             "--knock" => self.knock = Some(knock(numbers(value))),
+            "--crash" => self.crash = Some(Kind::named(value).unwrap_or_else(|| usage())),
             "--looks" => self.looks = value.parse().ok(),
             "--whom" => self.whom = number(value),
             "--slide" => self.slide = value == "yes",
@@ -162,6 +167,7 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
+         \x20   --crash tree|rail|car       starts a few seconds before that crash\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\

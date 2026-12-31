@@ -68,7 +68,7 @@ fn spawn_sun(mut commands: Commands) {
             shadow_normal_bias: 1.2,
             ..default()
         },
-        // WebGL 2 has one map, so everywhere has one, and pictures show what the browser does.
+        // One map: a second would draw everything near it twice.
         // `SHADOWS_END` in light.wesl is where the baked shadows take over.
         CascadeShadowConfigBuilder {
             num_cascades: 1,

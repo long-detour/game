@@ -90,6 +90,24 @@ jobs:
         run: tools/check.sh web
         env:
           CHROMIUM: google-chrome
+      # Main's newest build, to compare with. Without one, only the limits hold.
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'pull_request'
+        with:
+          path: target/main-dist
+          key: main-dist-${{ github.event.pull_request.base.sha }}
+          restore-keys: main-dist-
+      - name: What a frame asks of the graphics card
+        run: tools/check.sh speed
+        env:
+          CHROMIUM: google-chrome
+      - if: github.ref == 'refs/heads/main'
+        run: rm -rf target/main-dist && cp -r dist target/main-dist && cp web/speed.json target/main-dist/
+      - uses: actions/cache/save@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: target/main-dist
+          key: main-dist-${{ github.sha }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

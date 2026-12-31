@@ -7,6 +7,7 @@ use crate::{shot::Shot, traffic::Others, world::TheRoad};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
+use robot::crash::{Crash, Kind};
 use wreck::Wreck;
 
 pub struct DrivePlugin;
@@ -38,6 +39,8 @@ pub struct Drive {
     pub input: CarInput,
     /// Seconds it has been in a place it can't drive out of.
     lost: f32,
+    /// On its way into a crash, for measuring; until you press something.
+    crash: Option<Crash>,
     /// For pictures: slide the car from this many seconds on.
     slide_in: Option<f32>,
 }
@@ -57,8 +60,18 @@ impl Drive {
             autopilot: false,
             input: CarInput::default(),
             lost: 0.0,
+            crash: None,
             slide_in: None,
         }
+    }
+
+    fn runs_into(&mut self, crash: Crash, road: &TheRoad) {
+        self.car = crash.car(&road.0);
+        self.before = self.car;
+        self.s = crash.from;
+        self.crash = Some(crash);
+        self.slide_in = None;
+        self.autopilot = false;
     }
 
     /// Back on the road, in a whole car.
@@ -83,10 +96,10 @@ impl Drive {
     }
 }
 
-/// What the page's address asks for: where to begin (`?at=790`, metres along the road) and whether
-/// the car drives itself (`?auto`), for measuring.
+/// What the page's address asks for, for measuring: where to begin (`?at=790`, metres along the
+/// road), whether the car drives itself (`?auto`), and what it runs into (`?crash=tree`).
 #[cfg(target_arch = "wasm32")]
-fn asked() -> (Option<f32>, bool) {
+fn asked() -> (Option<f32>, bool, Option<Kind>) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
@@ -94,19 +107,22 @@ fn asked() -> (Option<f32>, bool) {
         fn long_road_start() -> f32;
         #[wasm_bindgen(js_name = longRoadAuto)]
         fn long_road_auto() -> bool;
+        #[wasm_bindgen(js_name = longRoadCrash)]
+        fn long_road_crash() -> String;
     }
     let at = long_road_start();
     let at = (at.is_finite() && at.abs() < 20_000.0).then_some(at);
-    (at, long_road_auto())
+    (at, long_road_auto(), Kind::named(&long_road_crash()))
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn asked() -> (Option<f32>, bool) {
-    (None, false)
+fn asked() -> (Option<f32>, bool, Option<Kind>) {
+    (None, false, None)
 }
 
 fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
-    let (at, auto) = asked();
+    let (at, auto, crash) = asked();
+    let crash = shot.as_ref().map_or(crash, |shot| shot.crash);
     // Just before the sign, if nobody says.
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(6.0);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
@@ -130,6 +146,14 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
             other.looks = looks;
         }
     }
+    if let Some(crash) = crash.and_then(|kind| Crash::find(kind, &road.0, at)) {
+        drive.runs_into(crash, &road);
+        // The others are too far away to have a part in it.
+        traffic = Traffic::new(&road.0, crash.from, 300.0, 11);
+        if crash.kind == Kind::Car {
+            traffic.stands(&road.0, crash.to);
+        }
+    }
     commands.insert_resource(Others(traffic));
     commands.insert_resource(drive);
 }
@@ -147,6 +171,9 @@ fn drive(
         drive.again(&road);
     }
     drive.input = read(&keys, &pads);
+    if keys.get_just_pressed().len() > 0 {
+        drive.crash = None;
+    }
 
     // After a long pause (another tab), don't catch up.
     drive.left += time.delta_secs().min(0.1);
@@ -161,6 +188,9 @@ fn drive(
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
             let pace = others.0.pace(drive.s, v).min(24.0);
             drive.input = car::follow(&drive.car, target, pace);
+        }
+        if let Some(crash) = &mut drive.crash {
+            drive.input = crash.drive(&drive.car);
         }
         if let Some(left) = &mut drive.slide_in {
             *left -= STEP;

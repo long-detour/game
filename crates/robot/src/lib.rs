@@ -1,6 +1,8 @@
 //! A driver with no screen. It has a keyboard, like most people who'll play: each key is down or
 //! up, and it looks at the road some way ahead.
 
+pub mod crash;
+
 use car::{Car, Hit, Input, STEP};
 use glam::{Vec2, Vec3};
 use road::{HALF_WIDTH, Road, Solid, Surface};

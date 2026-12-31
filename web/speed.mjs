@@ -1,0 +1,107 @@
+// Counts what a frame of the game asks of the graphics card, in a few places along the road, and
+// compares it with main and with the limits in speed.json. The same build gives the same numbers
+// every time, on any computer: see count.js. How dear each pixel is it can't see; that takes a real
+// graphics card.
+// node web/speed.mjs [dist] [main's dist]     needs Node 22+ and chromium (or CHROMIUM=path)
+import { existsSync } from 'node:fs';
+import { appendFile, readFile, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { open, serve, wait } from './browser.mjs';
+import { MEASURES, show, tooMuch } from './limits.mjs';
+
+const [dist = 'dist', mainDist = 'target/main-dist'] = process.argv.slice(2);
+const MILE = 1609.344;
+// Metres along the road, and which frames to count: the car drives itself from the first.
+const PLACES = [
+  { name: 'lake', at: 790 },
+  { name: 'other cars', at: 790, from: 540 },
+  { name: 'dusk, headlights', at: 2950 },
+  { name: 'storm', at: 3860 },
+  { name: 'northern lights', at: 4600 },
+  // From before the blow until all has come to rest.
+  { name: 'crash into a tree', at: 300, crash: 'tree' },
+  { name: 'crash into a car, in the storm', at: 3700, crash: 'car' },
+];
+const FROM = 180;
+const FRAMES = 120;
+const EVERY = 30;
+
+/** The middle of every mile that has been added since: nobody has to list those. */
+async function newMiles() {
+  const files = await readdir(new URL('../crates/road/src/miles/', import.meta.url));
+  const miles = files.filter(name => /^mile_\d+\.rs$/.test(name)).length;
+  return Array.from({ length: Math.max(0, miles - 3) }, (_, i) => ({
+    name: `mile ${i + 4}`, at: Math.round((i + 3.5) * MILE),
+  }));
+}
+
+const mean = (log, key) => {
+  const values = log.map(frame => frame[key]).filter(value => value !== undefined);
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+};
+
+const counter = await readFile(new URL('count.js', import.meta.url), 'utf8');
+
+async function count(address, { name, at, crash, from = FROM }) {
+  const browser = await open(960, 540);
+  try {
+    const source = `${counter}(${JSON.stringify({ from, every: EVERY })})`;
+    await browser.call('Page.addScriptToEvaluateOnNewDocument', { source });
+    await browser.call('Page.navigate', { url: `${address}?scale=1&at=${at}&${crash ? `crash=${crash}` : 'auto'}` });
+    await wait(0.5);
+    if (!await browser.started()) throw new Error('The game did not start');
+    const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${from + FRAMES})`));
+    if (wrong) throw new Error(`The counting itself went wrong: ${wrong}`);
+    const keys = Object.keys(MEASURES).filter(key => key !== 'download');
+    // Too different from one computer to the next to hold anybody to it, but good to know.
+    const slow = log.map(frame => frame.ms).sort((a, b) => a - b);
+    const [usual, slowest] = [slow[slow.length >> 1], slow.at(-1)].map(ms => ms.toFixed(1));
+    console.log(`${name}: the processor took ${usual} ms a frame, ${slowest} ms for the slowest`);
+    return Object.fromEntries(keys.map(key => [key, mean(log, key)]));
+  } finally {
+    await browser.close();
+  }
+}
+
+/** Everything about one build: a place's name and its counts, and the size of the download. */
+async function measure(folder, places) {
+  const { address, stop } = await serve(folder);
+  const counts = new Map();
+  for (const place of places) counts.set(place.name, await count(address, place));
+  stop();
+  const wasm = await readFile(join(folder, 'game_bg.wasm'));
+  counts.set('download', { download: gzipSync(wasm).length / 2 ** 20 });
+  return counts;
+}
+
+const readLimits = async file => JSON.parse(await readFile(file, 'utf8'));
+
+function table(mine, main, limits) {
+  const lines = ['| place | what | main | here | limit |', '|---|---|---:|---:|---:|'];
+  for (const [place, counts] of mine) {
+    for (const [key, value] of Object.entries(counts)) {
+      const before = main?.get(place)?.[key];
+      const cells = [place, MEASURES[key].name, before === undefined ? '' : show(before), show(value), show(limits[key])];
+      lines.push(`| ${cells.join(' | ')} |`);
+    }
+  }
+  return lines.join('\n');
+}
+
+const places = [...PLACES, ...await newMiles()];
+const limits = await readLimits(new URL('speed.json', import.meta.url));
+const hasMain = existsSync(join(mainDist, 'game_bg.wasm'));
+if (!hasMain) console.log(`No build of main in ${mainDist}, so only the limits in web/speed.json hold.`);
+const [mine, main] = await Promise.all([measure(dist, places), hasMain && measure(mainDist, places)]);
+const mainLimits = existsSync(join(mainDist, 'speed.json')) && await readLimits(join(mainDist, 'speed.json'));
+
+const report = table(mine, main || undefined, limits);
+console.log(report);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  await appendFile(process.env.GITHUB_STEP_SUMMARY, `### What a frame asks for\n\n${report}\n`);
+}
+const problems = [...mine].flatMap(([place, counted]) =>
+  tooMuch({ place, counted, main: main ? main.get(place) : undefined, limits, mainLimits }));
+for (const problem of problems) console.error(problem);
+process.exit(problems.length ? 1 : 0);

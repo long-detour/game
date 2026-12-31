@@ -14,12 +14,20 @@
     background: linear-gradient(#3b3350, #b56a55 70%, #e9a46a); transition: opacity .8s; padding: 24px;
   }
   #loading.done { opacity: 0; pointer-events: none; }
+  #loading h1 { font-size: 26px; font-weight: 600; margin: 0; }
+  #loading p { max-width: 34em; margin: 0 auto; }
   progress { width: 240px; height: 6px; justify-self: center; accent-color: #ffd9a0; }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game" tabindex="0"></canvas></div>
 <div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
+<template id="no-webgpu">
+  <h1>The road is ready, but this browser can't draw it yet</h1>
+  <p>The Long Road is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
+  <p>These have it, in their latest versions: <b>Chrome</b> and <b>Edge</b> on Windows, Mac and most Android phones, <b>Safari 26</b> on Mac, iPhone and iPad, and <b>Firefox</b> on Windows and on Macs with an Apple chip. On Linux, Chrome has it for newer graphics cards.</p>
+  <p>If yours is one of them, update it, and see that graphics acceleration is on in its settings. Then come back: we'll leave the headlights on.</p>
+</template>
 <script src="./sound.js"></script>
 <script type="module">
 import { watch } from './pace.js';
@@ -37,8 +45,22 @@ canvas.addEventListener('contextmenu', event => event.preventDefault());
 // winit leaves its event loop by throwing this; it isn't an error.
 const isControlFlow = error => String(error).includes('Using exceptions for control flow');
 
-if (!document.createElement('canvas').getContext('webgl2')) {
-  fail('This needs WebGL2, which this browser does not offer.');
+// A browser may know WebGPU and still have none for this computer's graphics card. It's asked more
+// than once, because it also says no while its graphics are only just starting.
+const canDraw = async () => {
+  for (let tries = 0; navigator.gpu && tries < 3; tries++) {
+    if (await navigator.gpu.requestAdapter().catch(() => null)) return true;
+    await new Promise(done => setTimeout(done, 300));
+  }
+  return false;
+};
+
+if (!window.isSecureContext) {
+  // Whoever serves it themselves: browsers hide WebGPU from plain http, except on this computer.
+  fail('Browsers only draw this over https, or from http://localhost.');
+} else if (!await canDraw()) {
+  fail('');
+  message.replaceWith(document.getElementById('no-webgpu').content);
 } else {
   try {
     const [{ default: init }, response] = await Promise.all([
