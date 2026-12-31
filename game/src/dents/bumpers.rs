@@ -4,6 +4,7 @@ use super::Battered;
 use crate::{drive::Drive, sparks::Sparks, traffic::Others, world::TheRoad};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use car::{Car, Ground};
+use wreck::Wreck;
 
 /// 0 the front one, 1 the rear one. Its mesh is around its own middle.
 #[derive(Component)]
@@ -51,8 +52,11 @@ pub struct AllCars<'w> {
 
 impl AllCars<'_> {
     /// See [`Battered::who`].
-    fn car(&self, who: Option<usize>) -> &Car {
-        who.map_or(&self.drive.car, |who| &self.others.0.others[who].car)
+    fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
+        let others = &self.others.0;
+        who.map_or((&self.drive.car, &self.drive.wreck), |who| {
+            (&others.others[who].car, &others.wrecks[who])
+        })
     }
 }
 
@@ -75,13 +79,15 @@ pub fn hang(
     mut sparks: ResMut<Sparks>,
 ) {
     for (mut hurt, pose, children) in &mut cars {
-        let car = all.car(hurt.who);
+        let (car, wreck) = all.car(hurt.who);
         for &child in children {
             let Ok((bumper, mut at, mut visible, mesh, material)) = bumpers.get_mut(child) else {
                 continue;
             };
             let end = bumper.0;
             let taken = hurt.ends[end];
+            // Where its part of the car is now.
+            let place = bumper.1 + wreck.moved_at(bumper.1);
             visible.set_if_neq(if taken < FALLS {
                 Visibility::Inherited
             } else {
@@ -94,8 +100,7 @@ pub fn hang(
                 let shake = (time.elapsed_secs() * 31.0).sin() * (car.speed() / 40.0).min(1.0);
                 let turn = Quat::from_rotation_z(hurt.side * (-0.17 + 0.03 * shake));
                 let holds = Vec3::X * -hurt.side * 0.8;
-                *at = Transform::from_translation(bumper.1 + holds - turn * holds)
-                    .with_rotation(turn);
+                *at = Transform::from_translation(place + holds - turn * holds).with_rotation(turn);
                 // Its low end drags every now and then.
                 if car.speed() > 5.0 && shake > 0.1 {
                     let end = *pose * at.transform_point(Vec3::X * hurt.side * 0.8);
@@ -105,7 +110,7 @@ pub fn hang(
                 }
             } else if !hurt.dropped[end] {
                 hurt.dropped[end] = true;
-                let from = *pose * *at;
+                let from = *pose * at.with_translation(place);
                 let loose = Loose::off(car, pose, from, (end, hurt.side));
                 let entity = commands
                     .spawn((loose, from, mesh.clone(), material.clone()))
