@@ -30,9 +30,7 @@ impl Plugin for StormPlugin {
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
-                (storm, tell, darken, rain, splash, bolt)
-                    .chain()
-                    .after(DriveSet),
+                (storm, tell, darken, rain, bolt).chain().after(DriveSet),
             );
     }
 }
@@ -185,12 +183,6 @@ impl Material for Rain {
 struct RainMesh;
 #[derive(Component)]
 struct Bolt;
-#[derive(Component)]
-struct Splashes;
-
-/// Drops that burst on the asphalt, each for a moment, where the camera sees them.
-const SPLASHES: usize = 220;
-
 fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
     let quads = positions.len() as u32 / 4;
     let indices = (0..quads).flat_map(|i| [0, 1, 2, 2, 1, 3].map(|k| i * 4 + k));
@@ -237,108 +229,8 @@ fn spawn(
             ..default()
         })),
         Transform::default(),
-        bare.clone(),
-    ));
-    commands.spawn((
-        Splashes,
-        Mesh3d(
-            meshes.add(
-                mesh(vec![[0.0; 3]; SPLASHES * 4], vec![[0.0; 2]; SPLASHES * 4])
-                    .with_inserted_attribute(
-                        Mesh::ATTRIBUTE_COLOR,
-                        vec![[0.0f32; 4]; SPLASHES * 4],
-                    ),
-            ),
-        ),
-        MeshMaterial3d(plain.add(StandardMaterial {
-            perceptual_roughness: 1.0,
-            reflectance: 0.0,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            ..default()
-        })),
-        Transform::default(),
         bare,
     ));
-}
-
-/// A drop that has burst: where, and how long ago as a part of its life.
-#[derive(Clone, Copy)]
-struct Splash {
-    at: Vec3,
-    age: f32,
-}
-
-fn splash(
-    storm: Res<Storm>,
-    drive: Res<Drive>,
-    road: Res<TheRoad>,
-    camera: Single<&Transform, With<MainCamera>>,
-    time: Res<Time>,
-    drawn: Single<(&Mesh3d, &mut Visibility), With<Splashes>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut all: Local<Vec<Splash>>,
-    mut n: Local<u32>,
-    mut without: Local<Option<bool>>,
-) {
-    let (shape, mut visible) = drawn.into_inner();
-    let raining = storm.rain > 0.02 && !*without.get_or_insert_with(|| leaves_out("nosplash"));
-    // As with the rain, the shader is made ready at the start.
-    visible.set_if_neq(if raining || *n < 120 {
-        Visibility::Visible
-    } else {
-        Visibility::Hidden
-    });
-    if !raining {
-        *n = n.saturating_add(1);
-        return;
-    }
-    const LIFE: f32 = 0.16;
-    if all.is_empty() {
-        *all = (0..SPLASHES)
-            .map(|i| Splash {
-                at: Vec3::ZERO,
-                age: i as f32 / SPLASHES as f32,
-            })
-            .collect();
-    }
-    let count = (storm.rain * SPLASHES as f32) as usize;
-    let eye = road.0.nearest(camera.translation.x, camera.translation.z).0;
-    let step = time.delta_secs().min(0.1) / LIFE;
-    let mut positions = vec![[0.0; 3]; SPLASHES * 4];
-    let mut colours = vec![[0.0; 4]; SPLASHES * 4];
-    let right = camera.right().as_vec3();
-    for (i, splash) in all.iter_mut().take(count).enumerate() {
-        splash.age += step;
-        if splash.age >= 1.0 || splash.at == Vec3::ZERO {
-            splash.age = splash.age.fract();
-            *n = n.wrapping_add(1);
-            // More of them near, where they can be seen.
-            let ahead = 2.0 + 24.0 * chance(*n, 11).powf(1.5);
-            // Further along by what the car does meanwhile, or they'd all be behind it.
-            let s = eye + ahead + drive.car.vel.length() * LIFE * 0.5;
-            let at = road.0.at(s);
-            splash.at = at.pos + at.right * (chance(*n, 12) - 0.5) * 2.0 * at.half_width;
-        }
-        let size = 0.012 + 0.04 * splash.age.sqrt();
-        let alpha = 0.32 * (1.0 - splash.age);
-        // A little crown, wider at the top.
-        let corners = [
-            (-right * size * 0.4, 0.0),
-            (right * size * 0.4, 0.0),
-            (-right * size, 1.0),
-            (right * size, 1.0),
-        ];
-        for (j, (aside, high)) in corners.into_iter().enumerate() {
-            let p = splash.at + aside + Vec3::Y * (0.006 + high * size * 0.6);
-            positions[i * 4 + j] = p.to_array();
-            colours[i * 4 + j] = [0.8, 0.85, 0.95, alpha * (1.0 - high)];
-        }
-    }
-    if let Some(mut shape) = meshes.get_mut(&shape.0) {
-        shape.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        shape.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-    }
 }
 
 fn rain(
