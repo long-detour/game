@@ -1,6 +1,7 @@
 //! Getting out of the car and walking around: F when it stands, and F beside it to get back in.
 //! How you walk is in `walk/legs.rs`; here are the keys, the mouse and what you see.
 
+mod boat;
 mod legs;
 
 use crate::{
@@ -22,6 +23,8 @@ use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
+use boat::Boat;
+pub use boat::shore;
 use legs::{Body, Legs, Place, Wish};
 use road::Surface;
 
@@ -30,11 +33,26 @@ pub struct WalkPlugin;
 impl Plugin for WalkPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Walk>()
-            .add_systems(Startup, spawn)
-            .add_systems(PostStartup, begin.run_if(resource_exists::<Shot>))
+            .init_resource::<Boat>()
+            .add_systems(Startup, (spawn, boat::build))
+            .add_systems(
+                PostStartup,
+                (begin, boat::begin).chain().run_if(resource_exists::<Shot>),
+            )
             .add_systems(
                 Update,
-                (door, walk, see, hold, words).chain().after(CameraSet),
+                (
+                    boat::lie,
+                    door,
+                    walk,
+                    boat::row,
+                    boat::show,
+                    see,
+                    hold,
+                    words,
+                )
+                    .chain()
+                    .after(CameraSet),
             );
     }
 }
@@ -45,7 +63,9 @@ pub struct Walk {
     /// Whether F would do something now: get out of a car that stands, or into one that's near.
     pub door: bool,
     legs: Legs,
-    /// Seconds since you got out.
+    /// Where your eyes are in the boat.
+    sits: Vec3,
+    /// Seconds since you got out, or into the boat.
     since: f32,
     /// What the camera saw before.
     from: Transform,
@@ -103,13 +123,14 @@ fn begin(shot: Res<Shot>, road: Res<TheRoad>, mut drive: ResMut<Drive>, mut walk
     legs.at = at.with_y(road.0.height(at.x, at.z));
     legs.yaw -= turn.to_radians();
     legs.pitch = pitch.to_radians();
+    out(&mut drive, &mut walk);
+    walk.legs = legs;
+}
+
+/// On foot from the start, for pictures.
+fn out(drive: &mut Drive, walk: &mut Walk) {
     (drive.driver, drive.empty) = (Driver::default(), true);
-    *walk = Walk {
-        legs,
-        since: RISES,
-        out: true,
-        ..default()
-    };
+    (walk.out, walk.since) = (true, RISES);
 }
 
 /// F, or the left button on a gamepad: out, or back in.
@@ -118,7 +139,7 @@ fn door(
     controls: Controls,
     (road, tape, time): (Res<TheRoad>, Res<Tape>, Res<Time<Virtual>>),
     mut drive: ResMut<Drive>,
-    mut walk: ResMut<Walk>,
+    (mut walk, mut boat): (ResMut<Walk>, ResMut<Boat>),
     mut around: ResMut<Around>,
     camera: Single<(Entity, &Transform), With<MainCamera>>,
 ) {
@@ -135,18 +156,23 @@ fn door(
             .pads
             .iter()
             .any(|pad| pad.just_pressed(GamepadButton::West));
-    walk.door = if drive.empty {
-        mine(&drive).out(walk.legs.at).1 > -REACH
+    let car = mine(&drive).out(walk.legs.at).1 > -REACH;
+    walk.door = if boat.aboard {
+        boat.landing(&road.0).is_some()
+    } else if drive.empty {
+        car || boat.near(&walk.legs)
     } else {
         drive.car.vel.length() < 1.0
     };
     let pressed = pressed && walk.door;
-    if pressed {
-        around.now.door = 1.0;
-    }
-    if pressed && drive.empty {
+    if pressed && drive.empty && (boat.aboard || !car) {
+        walk.from = *camera.1;
+        boat.board(&mut walk, &road.0);
+    } else if pressed && drive.empty {
         drive.empty = false;
+        around.now.door = 1.0;
     } else if pressed {
+        around.now.door = 1.0;
         drive.driver = Driver::default();
         drive.empty = true;
         *walk = Walk {
@@ -206,12 +232,13 @@ fn walk(
     mut others: ResMut<Others>,
     mut around: ResMut<Around>,
     mut walk: ResMut<Walk>,
+    boat: Res<Boat>,
 ) {
     around.now.step = 0.0;
     around.now.away = 0.0;
     others.0.afoot = drive.empty.then_some(walk.legs.at);
     // Photo mode has the camera while time stands still.
-    if !walk.out || time.is_paused() {
+    if !walk.out || boat.aboard || time.is_paused() {
         return;
     }
     let dt = time.delta_secs().min(0.05);
@@ -231,7 +258,7 @@ fn walk(
     legs.pitch = (legs.pitch + turn.y).clamp(-1.4, 1.4);
     let before = legs.at;
     let place = Place {
-        ground: &*road,
+        ground: &road,
         water: road.0.placed(road.0.index_of(legs.at.z)).water(),
         cars: &cars,
     };
@@ -254,7 +281,7 @@ fn walk(
 /// The camera goes to your eyes.
 fn see(
     mut commands: Commands,
-    walk: Res<Walk>,
+    (walk, boat): (Res<Walk>, Res<Boat>),
     time: Res<Time<Virtual>>,
     camera: Single<(Entity, &mut Transform, &mut Projection, Has<Fixed>), With<MainCamera>>,
 ) {
@@ -266,7 +293,8 @@ fn see(
         commands.entity(camera).insert(Fixed);
     }
     let legs = &walk.legs;
-    let yours = Transform::from_translation(legs.eyes()).with_rotation(Quat::from_euler(
+    let eyes = if boat.aboard { walk.sits } else { legs.eyes() };
+    let yours = Transform::from_translation(eyes).with_rotation(Quat::from_euler(
         EulerRot::YXZ,
         legs.yaw,
         legs.pitch,
@@ -329,13 +357,16 @@ fn spawn(mut commands: Commands) {
 }
 
 const HOW: &str = "W A S D to walk    mouse to look    Shift to run    Space to jump";
+const ROW: &str = "W A S D to row    F at the shore to get out";
 const IN: &str = "F  get in";
+const LAND: &str = "F  get out";
 const OUT: &str = "F  get out and walk";
 
 fn words(
     drive: Res<Drive>,
     time: Res<Time<Virtual>>,
     mut walk: ResMut<Walk>,
+    boat: Res<Boat>,
     mut shown: Single<&mut Visibility, With<Words>>,
     mut said: Single<&mut Text, With<Said>>,
 ) {
@@ -347,7 +378,9 @@ fn words(
     };
     let words = if walk.out {
         if walk.since < 7.0 {
-            Some(HOW)
+            Some(if boat.aboard { ROW } else { HOW })
+        } else if boat.aboard {
+            walk.door.then_some(LAND)
         } else {
             walk.door.then_some(IN)
         }

@@ -31,6 +31,8 @@ pub struct Shot {
     pub speed: f32,
     /// On foot: metres to the right of the car and ahead of it; turned right and up, degrees.
     pub walk: Option<[f32; 4]>,
+    /// In the rowing boat: metres out, turned right and up, degrees.
+    pub row: Option<[f32; 3]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -80,6 +82,7 @@ impl Shot {
             at: 100.0,
             speed: 22.0,
             walk: None,
+            row: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -149,6 +152,7 @@ impl Shot {
                 });
             }
             "--speed" => self.speed = number(value),
+            "--row" => self.row = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
             "--cam" => {
                 let [x, y, z, yaw, pitch] = numbers(value);
@@ -191,6 +195,7 @@ fn usage() -> ! {
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --view chase|bonnet|seat     where it's seen from\n\
          \x20   --walk right,ahead,turn,up  on foot, so far from the car; with --speed 0\n\
+         \x20   --row out,turn,up           in the rowing boat of that mile, so far out; with --speed 0\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\

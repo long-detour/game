@@ -1,6 +1,7 @@
 //! What a hitchhiker does: waits, comes to the car, rides along, gets out, and keeps out of the way
 //! of every car. Nothing here draws.
 
+mod feet;
 mod seen;
 
 pub use seen::Seen;
@@ -8,7 +9,6 @@ pub use seen::Seen;
 use crate::storm::chance;
 use bevy::math::{EulerRot, Quat, Vec3};
 use road::{HALF_WIDTH, MILE, Road};
-use seen::{LONG, WIDE};
 use std::f32::consts::{PI, TAU};
 
 /// Metres of road for each of them.
@@ -288,80 +288,6 @@ impl Hiker {
         } else if self.quiet > 22.0 && left > 300.0 && !self.done && speed > 5.0 {
             self.chats += 1;
             self.say(Says::Chat(self.chats - 1));
-        }
-    }
-
-    /// There, on the ground, and round your car. True on arrival.
-    fn walk(&mut self, road: &Road, you: &Seen, to: Vec3, dt: f32) -> bool {
-        let far = (to - self.at).with_y(0.0).length();
-        if far < 0.06 {
-            self.fast = 0.0;
-            return true;
-        }
-        let way = (you.round(self.at, to) - self.at).with_y(0.0);
-        let next = way.length().max(0.01);
-        let wanted = if far > 4.0 { 2.6 } else { 1.5 };
-        self.fast += (wanted - self.fast) * (dt * 5.0).min(1.0);
-        self.go(road, way / next * (self.fast * dt).min(next), dt);
-        false
-    }
-
-    fn go(&mut self, road: &Road, by: Vec3, dt: f32) {
-        self.at += by;
-        self.at.y = road.height(self.at.x, self.at.z);
-        self.step += by.length() / (1.1 + 0.25 * self.fast);
-        self.yaw = turn_to(self.yaw, yaw_of(by), 9.0 * dt);
-    }
-
-    /// You, on foot, or `None` in your car. Before `live`, each time.
-    pub fn meet(&mut self, road: &Road, walker: Option<Vec3>, dt: f32) {
-        self.says = None;
-        self.walker = walker;
-        let Some(you) = walker.filter(|_| !self.aboard()) else {
-            return;
-        };
-        let way = (self.at - you).with_y(0.0);
-        let far = way.length();
-        if far < 3.5 && self.does == Does::Waits && !std::mem::replace(&mut self.met, true) {
-            self.say(Says::Meet);
-        }
-        // A step back from whoever comes too near.
-        if far < 0.75 {
-            self.at += way.normalize_or(Vec3::X) * (0.75 - far).min(2.0 * dt);
-            self.at.y = road.height(self.at.x, self.at.z);
-        }
-    }
-
-    /// Out of the way of a car, in good time. Nobody is ever run over.
-    pub fn mind(&mut self, road: &Road, car: &Seen, dt: f32) {
-        if self.aboard() {
-            return;
-        }
-        let p = car.within(self.at);
-        let going = car.turned.inverse() * car.going;
-        let speed = going.with_y(0.0).length();
-        if speed > 1.0 && p.length() < 6.0 + speed * 1.6 {
-            let ahead = going.with_y(0.0) / speed;
-            let on = p.with_y(0.0).dot(ahead);
-            let aside = p.with_y(0.0) - ahead * on;
-            let room = WIDE + 0.5;
-            if on > -3.0 && on < 4.0 + speed * 1.4 && aside.length() < room {
-                let out = if aside.length() > 0.05 {
-                    aside.normalize()
-                } else {
-                    Vec3::new(-ahead.z, 0.0, ahead.x)
-                };
-                (self.fast, self.wary) = (4.6, WARY);
-                let out = (car.turned * out).with_y(0.0).normalize_or_zero();
-                self.go(road, out * self.fast * dt, dt);
-            }
-        }
-        // And if all else fails, beside it rather than under it.
-        let p = car.within(self.at);
-        if p.x.abs() < WIDE && p.z > LONG.0 && p.z < LONG.1 {
-            let side = if p.x < 0.0 { -WIDE } else { WIDE };
-            let out = car.at + car.turned * Vec3::new(side, p.y, p.z);
-            self.at = Vec3::new(out.x, road.height(out.x, out.z), out.z);
         }
     }
 

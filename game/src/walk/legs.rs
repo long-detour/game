@@ -1,6 +1,7 @@
 //! How you walk: over the ground, not through trees, rails and cars, and into water only so far.
 //! Nothing here draws.
 
+use crate::world::TheRoad;
 use bevy::math::{Quat, Vec2, Vec3};
 use car::Ground;
 
@@ -17,6 +18,8 @@ const WIDE: f32 = 0.32;
 const STEEP: f32 = 1.0;
 /// Deeper than this you don't go in.
 const DEEP: f32 = 1.1;
+/// From where on you climb over a guard rail, metres.
+const RAIL: f32 = 0.7;
 /// Half a car, across and along.
 const CAR: Vec2 = Vec2::new(0.95, 2.25);
 const CAR_HIGH: f32 = 1.4;
@@ -59,8 +62,8 @@ pub struct Wish {
 }
 
 /// What's around you.
-pub struct Place<'a, G> {
-    pub ground: &'a G,
+pub struct Place<'a> {
+    pub ground: &'a TheRoad,
     /// How high the water stands, if there's any.
     pub water: Option<f32>,
     pub cars: &'a [Body],
@@ -77,14 +80,17 @@ pub struct Legs {
     pub stands: bool,
     /// Counted in steps.
     pub stride: f32,
+    /// Climbing over a guard rail: 0 beside it, 1 on top.
+    pub over: f32,
 }
 
 impl Legs {
     /// Moves for `dt` seconds. A foot that comes down says how hard, 0 to 1.
-    pub fn step(&mut self, dt: f32, wish: Wish, place: &Place<impl Ground>) -> Option<f32> {
+    pub fn step(&mut self, dt: f32, wish: Wish, place: &Place) -> Option<f32> {
         let turn = Quat::from_rotation_y(self.yaw);
         let to = wish.to.clamp_length_max(1.0);
-        let fast = if wish.run { RUN } else { WALK } * self.wade(place.water);
+        let fast = if wish.run { RUN } else { WALK };
+        let fast = fast * self.wade(place.water) * (1.0 - 0.75 * self.over);
         let wanted = turn * Vec3::new(to.x, 0.0, -to.y) * fast;
         // In the air there's little to push against.
         let grip = 1.0 - (-dt / if self.stands { 0.09 } else { 0.9 }).exp();
@@ -127,7 +133,7 @@ impl Legs {
     }
 
     /// Along the ground, and out of whatever is in the way.
-    fn walk(&mut self, dt: f32, place: &Place<impl Ground>) {
+    fn walk(&mut self, dt: f32, place: &Place) {
         let from = self.at;
         for way in [Vec3::X, Vec3::Z] {
             let next = self.at + way * self.going.dot(way) * dt;
@@ -142,11 +148,7 @@ impl Legs {
                 self.at = next;
             }
         }
-        if let Some((out, deep)) = place.ground.solid(self.at + Vec3::Y * 0.5, WIDE)
-            && deep > 0.0
-        {
-            self.push(out, deep, Vec3::ZERO);
-        }
+        self.pass(&place.ground.0);
         for car in place.cars {
             let (out, deep) = car.out(self.at);
             if deep > -WIDE && (self.at.y - car.at.y).abs() < CAR_HIGH {
@@ -156,6 +158,24 @@ impl Legs {
         // Between two things that both push, you stay where you were.
         if !self.at.is_finite() {
             self.at = from;
+        }
+    }
+
+    /// Round trees and rocks, and over a guard rail.
+    fn pass(&mut self, road: &road::Road) {
+        let mut near = vec![];
+        road.solids_near(self.at.x, self.at.z, WIDE + RAIL, &mut near);
+        self.over = 0.0;
+        for solid in near {
+            let here = Vec2::new(self.at.x, self.at.z);
+            let far = solid.distance(here);
+            if solid.a != solid.b {
+                let t = (1.0 - far.max(0.0) / RAIL).clamp(0.0, 1.0);
+                self.over = self.over.max(t * t * (3.0 - 2.0 * t));
+            } else if far < WIDE {
+                let out = (here - solid.nearest(here)).normalize_or(Vec2::Y);
+                self.push(Vec3::new(out.x, 0.0, out.y), WIDE - far, Vec3::ZERO);
+            }
         }
     }
 
@@ -172,14 +192,13 @@ impl Legs {
     pub fn eyes(&self) -> Vec3 {
         let fast = (self.going.with_y(0.0).length() / RUN).min(1.0);
         let nod = (self.stride * std::f32::consts::TAU).cos() * 0.022 * fast;
-        self.at + Vec3::Y * (EYES + nod)
+        self.at + Vec3::Y * (EYES + nod + 0.45 * self.over)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::TheRoad;
 
     const DT: f32 = 1.0 / 60.0;
 
@@ -225,6 +244,23 @@ mod tests {
         let went = (legs.at - from).dot(road.0.at(1900.0).fwd);
         assert!((23.0..26.5).contains(&went), "{went} m");
         assert!((20..40).contains(&feet), "{feet} steps");
+    }
+
+    #[test]
+    fn climbs_over_the_rail_and_down_to_the_lake() {
+        let road = TheRoad::default();
+        // Beside the bench, with your back to the road.
+        let mut legs = on(&road, 890.0, -7.0);
+        legs.yaw += 1.57;
+        let run = Wish { run: true, ..AHEAD };
+        walk(&road, &mut legs, 40.0, run, &[]);
+        let water = road.0.placed(0).water().unwrap();
+        assert!(
+            legs.at.y < water,
+            "{} is {} m up",
+            legs.at,
+            legs.at.y - water
+        );
     }
 
     #[test]

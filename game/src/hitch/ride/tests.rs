@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    seen::{LONG, WIDE},
+    *,
+};
 
 const DT: f32 = 1.0 / 60.0;
 

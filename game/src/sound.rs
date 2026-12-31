@@ -176,6 +176,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             soft: f32,
             door: f32,
             away: f32,
+            fire: f32,
         );
         #[wasm_bindgen(js_name = longDetourThunder)]
         fn long_detour_thunder(metres: f32);
@@ -195,6 +196,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.soft,
         now.door,
         now.away,
+        now.fire,
     );
     for &metres in strikes {
         long_detour_thunder(metres);
