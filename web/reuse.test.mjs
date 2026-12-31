@@ -1,6 +1,6 @@
-// What keeper.js gives back, with a stand-in for the graphics card. node web/keeper.test.mjs
+// What reuse.js gives back, with a stand-in for the graphics card. node web/reuse.test.mjs
 import assert from 'node:assert/strict';
-import { keep } from './keeper.js';
+import { keep } from './reuse.js';
 
 class Texture { createView(what) { return { of: this, what }; } }
 class Device { made = 0; createBindGroup(what) { this.made += 1; return { what }; } }
@@ -32,4 +32,4 @@ for (let i = 0; i < 1000; i += 1) {
 assert.equal(device.made, 8);
 group({ buffer, size: 32 });
 assert.equal(device.made, 9);
-console.log('keeper: all good');
+console.log('reuse: all good');

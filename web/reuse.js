@@ -1,7 +1,7 @@
 // Hands out again what the game has already made. Every frame it asks for some 20 views of its
 // pictures and 30 bind groups (which buffers and pictures a shader gets), and most of them are the
 // same as in the frame before. Left to the browser, the old ones pile up until it clears its memory,
-// every 20 seconds or so, and that frame came late. `?try=nokeeper` goes without, for comparing.
+// every 20 seconds or so, and that frame came late. `?try=noreuse` goes without, for comparing.
 
 /** A bind group nobody has asked for in so many frames is let go, and with it what it holds. */
 const FRAMES = 120;
@@ -49,7 +49,7 @@ export function keep(Texture, Device) {
   };
 }
 
-if (globalThis.GPUDevice && !new URLSearchParams(location.search).getAll('try').join().includes('nokeeper')) {
+if (globalThis.GPUDevice && !new URLSearchParams(location.search).getAll('try').join().includes('noreuse')) {
   const next = keep(GPUTexture, GPUDevice);
   requestAnimationFrame(function turn() {
     next();
