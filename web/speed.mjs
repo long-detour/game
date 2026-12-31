@@ -44,7 +44,7 @@ async function look(address, place) {
   try {
     const source = `${counter}(${JSON.stringify({ from, every: EVERY })})`;
     await browser.call('Page.addScriptToEvaluateOnNewDocument', { source });
-    await browser.call('Page.navigate', { url: `${address}?${asks(place)}` });
+    await browser.call('Page.navigate', { url: `${address}?plain&${asks(place)}` });
     await wait(0.5);
     if (!await browser.started()) throw new Error('The game did not start');
     const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${from + FRAMES})`));

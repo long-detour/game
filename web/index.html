@@ -65,6 +65,7 @@ if (!window.isSecureContext) {
   try {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
+    const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const [{ default: init }, response] = await Promise.all([
       import('./game.js'), fetch('./game_bg.wasm'),
@@ -86,6 +87,10 @@ if (!window.isSecureContext) {
       await init({ module_or_path: wasm });
     } catch (error) {
       if (!isControlFlow(error)) throw error;
+    }
+    if (pipelines) {
+      message.textContent = 'Getting the picture ready';
+      await pipelines.settled(share => { bar.value = share; });
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
