@@ -21,7 +21,7 @@ impl Plugin for NightPlugin {
         app.init_resource::<Lamps>()
             .add_systems(PostStartup, spawn)
             // By now everybody has had a say in last frame's weather, photo mode too.
-            .add_systems(First, switch)
+            .add_systems(First, (switch, fill))
             .add_systems(
                 Update,
                 (fall.run_if(not(resource_exists::<Shot>)), place).after(DriveSet),
@@ -86,6 +86,12 @@ fn fall(
 
 #[derive(Component)]
 struct Beam;
+/// What's left of the sky's light on the car, so that you still see what you drive. Only Bevy's own
+/// materials take it: the cars.
+#[derive(Component)]
+struct Fill;
+/// Lumens at night, or under a black cloud.
+const FILL: f32 = 2.4e5;
 
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 3.6e7;
@@ -103,6 +109,17 @@ const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
 const GLASS: [f32; 2] = [0.7, 30.0];
 
 fn spawn(mut commands: Commands) {
+    commands.spawn((
+        Fill,
+        OnCar(Transform::from_xyz(-2.0, 3.5, 5.0)),
+        PointLight {
+            color: Color::linear_rgb(0.62, 0.78, 1.0),
+            intensity: 0.0,
+            range: 16.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+    ));
     for side in [-1.0, 1.0] {
         let at = headlight() * Vec3::new(side, 1.0, 1.0) + Vec3::NEG_Z * 0.1;
         // Down a little, and each a little outwards.
@@ -120,6 +137,13 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
         ));
+    }
+}
+
+fn fill(weather: Res<Weather>, mut fill: Single<&mut PointLight, With<Fill>>) {
+    let dark = smooth((weather.night.max(weather.cloud) - 0.35) / 0.4);
+    if (fill.intensity - dark * FILL).abs() > 0.002 * FILL {
+        fill.intensity = dark * FILL;
     }
 }
 
