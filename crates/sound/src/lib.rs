@@ -8,6 +8,7 @@ mod crash;
 mod dsp;
 mod engine;
 mod evening;
+mod feet;
 mod limp;
 mod radio;
 mod road_noise;
@@ -23,6 +24,7 @@ pub use crash::Smash;
 use dsp::{Glide, Noise};
 use engine::Engine;
 use evening::Evening;
+use feet::Feet;
 use limp::Limp;
 use radio::Radio;
 pub use radio::STATIONS;
@@ -101,6 +103,9 @@ pub struct Synth {
     crash: Crash,
     limp: Limp,
     cabin: Cabin,
+    feet: Feet,
+    /// How much of the radio is left where you are.
+    radio_left: Glide,
     fade: Glide,
 }
 
@@ -120,6 +125,8 @@ impl Synth {
             crash: Crash::new(sample_rate),
             limp: Limp::new(sample_rate),
             cabin: Cabin::new(sample_rate),
+            feet: Feet::new(sample_rate),
+            radio_left: Glide::new(sample_rate, 0.1),
             fade: Glide::new(sample_rate, 0.4),
         }
     }
@@ -136,6 +143,7 @@ impl Synth {
 
     pub fn around(&mut self, around: Around) {
         self.cabin.set(&around);
+        self.feet.set(&around);
         self.near = around;
     }
 
@@ -161,10 +169,13 @@ impl Synth {
             let tyres = self.tyres.next(&self.now);
             let wind = self.wind.next(&self.now);
             let evening = self.evening.next(&self.now);
-            let radio = self.radio.next();
+            let far = self.near.away / 5.0;
+            let left = self.radio_left.next(1.0 / (1.0 + far * far));
+            let radio = self.radio.next().map(|s| s * left);
             let around = self.surroundings.next(&self.near);
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
+            let foot = self.feet.next() * self.mix.around;
             let fade = self.fade.next(1.0);
             let outside = [0, 1].map(|i| {
                 engine[i]
@@ -175,7 +186,8 @@ impl Synth {
             });
             let heard = self.cabin.next(outside, &self.near);
             let side = |i: usize| {
-                let sum = heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump;
+                let sum =
+                    heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump + foot;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()
             };

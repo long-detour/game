@@ -8,9 +8,9 @@ mod parts;
 mod sheet;
 mod things;
 
+pub use self::parts::Parts;
 use self::{
     knocked::{KnockedPlugin, Looks},
-    parts::Parts,
     sheet::{SHEET, draw_sheet},
 };
 use crate::{

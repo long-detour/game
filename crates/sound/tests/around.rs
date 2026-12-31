@@ -192,3 +192,22 @@ fn wings_clap_softly_and_are_gone() {
     assert!((-14.0..2.0).contains(&over), "{over} dB over the car");
     assert!(db(last, 0) < db(first, 0) - 20.0);
 }
+
+/// On every ground a step is heard, and over before the next one.
+#[test]
+fn steps_are_heard_one_by_one() {
+    for soft in [0.0, 1.0, 2.0, 3.0] {
+        let heard = hear(1.5, |t, synth| {
+            let lands = (0.5..0.51).contains(&t);
+            synth.around(Around {
+                step: if lands { 0.5 } else { 0.0 },
+                soft,
+                ..Around::default()
+            });
+        });
+        let (step, after) = (part(&heard, 0.5, 0.6), part(&heard, 1.3, 1.5));
+        println!("ground {soft}: {} dB, car {} dB", db(step, 0), cruise());
+        assert!((-20.0..0.0).contains(&(db(step, 0) - cruise())));
+        assert!(db(after, 0) < db(step, 0) - 30.0);
+    }
+}

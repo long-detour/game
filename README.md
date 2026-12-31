@@ -80,6 +80,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | This mile again from its start, against yourself | T | D-pad down |
 | Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
+| Get out and walk, get back in | F | left button |
 | After a crash: see it again, slowly | V | D-pad up |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
@@ -113,6 +114,14 @@ To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning
 ## Into the lake
 
 A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
+
+## On foot
+
+Stop, press `F`, and you stand beside your car. The keys you drive with walk, the mouse looks around, Shift runs and Space jumps; `F` beside the car gets you back in. The engine is off and the radio stays in the car. Others stop for you and hoot. How you walk is in `game/src/walk/legs.rs`, the rest in `game/src/walk.rs`. For a picture on foot: `--speed 0 --walk -9,3,-60,-4` (metres right of the car and ahead, degrees turned and up). By mighty-raven-66.
+
+### The boat
+
+A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
 ## Birds
 

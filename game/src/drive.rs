@@ -54,6 +54,8 @@ pub struct Drive {
     /// Who drives, if you don't.
     pub driver: Driver,
     pub input: CarInput,
+    /// Nobody is in it: you're on foot.
+    pub empty: bool,
     /// Seconds it has been in a place it can't drive out of.
     lost: f32,
     /// For pictures: slide the car from this many seconds on.
@@ -74,6 +76,7 @@ impl Drive {
             life: 0,
             driver: Driver::default(),
             input: CarInput::default(),
+            empty: false,
             lost: 0.0,
             slide_in: None,
         }
@@ -268,7 +271,14 @@ fn drive(
             drive.again(&road);
             tape.forget();
         }
-        drive.input = read(&keys, &pads);
+        drive.input = if drive.empty {
+            CarInput {
+                handbrake: true,
+                ..default()
+            }
+        } else {
+            read(&keys, &pads)
+        };
         // V only asks to see it again.
         if keys.get_just_pressed().any(|key| *key != KeyCode::KeyV) {
             drive.driver.crash = None;
