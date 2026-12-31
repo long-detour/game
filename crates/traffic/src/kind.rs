@@ -13,6 +13,8 @@ const WORRY: f32 = 1.5;
 const SHORT: f32 = 11.0;
 /// Seconds they stay.
 const STAY: f32 = 12.0;
+/// Seconds somebody stays where they were hit hard.
+const SHOCK: f32 = 15.0;
 /// They have to be this far off, to have seen it and to be able to stop.
 const SEES: std::ops::Range<f32> = 35.0..165.0;
 
@@ -28,14 +30,20 @@ pub(crate) struct Trouble {
     helped: bool,
 }
 
+/// Whether this has just been a hard crash. `before` is what the metal had taken a moment ago.
+fn hard(before: &mut f32, wreck: &Wreck) -> bool {
+    let hard = wreck.taken - *before > HARD;
+    *before += (wreck.taken - *before) * STEP / 1.5;
+    hard
+}
+
 impl Trouble {
     fn look(&mut self, you: &Car, wreck: &Wreck) {
         if wreck.taken < self.before {
             // A whole car again.
             *self = Self::default();
         }
-        self.crashed |= wreck.taken - self.before > HARD;
-        self.before += (wreck.taken - self.before) * STEP / 1.5;
+        self.crashed |= hard(&mut self.before, wreck);
         if you.speed().abs() < 1.0 {
             self.stands += STEP;
         } else if you.speed().abs() > 3.0 && self.stands > 0.0 {
@@ -62,6 +70,13 @@ pub(crate) struct Help {
 }
 
 impl Other {
+    /// Nobody drives off from a hard crash as if nothing had happened.
+    pub(crate) fn stay(&mut self, wreck: &Wreck) {
+        if hard(&mut self.taken, wreck) {
+            self.shaken = self.shaken.max(SHOCK);
+        }
+    }
+
     /// Its hazard lights are on: it has stopped for you, or somebody ran into it.
     pub fn hazard(&self) -> bool {
         self.shaken > 0.0 || self.help.is_some()
