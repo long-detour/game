@@ -3,6 +3,7 @@
 //! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
 
 mod around;
+mod cabin;
 mod crash;
 mod dsp;
 mod engine;
@@ -15,6 +16,7 @@ mod web;
 
 pub use around::Around;
 use around::Surroundings;
+use cabin::Cabin;
 use crash::Crash;
 pub use crash::Smash;
 use dsp::{Glide, Noise};
@@ -97,6 +99,7 @@ pub struct Synth {
     thump: Thump,
     crash: Crash,
     limp: Limp,
+    cabin: Cabin,
     fade: Glide,
 }
 
@@ -115,6 +118,7 @@ impl Synth {
             thump: Thump::new(sample_rate),
             crash: Crash::new(sample_rate),
             limp: Limp::new(sample_rate),
+            cabin: Cabin::new(sample_rate),
             fade: Glide::new(sample_rate, 0.4),
         }
     }
@@ -130,6 +134,7 @@ impl Synth {
     }
 
     pub fn around(&mut self, around: Around) {
+        self.cabin.set(&around);
         self.near = around;
     }
 
@@ -160,15 +165,16 @@ impl Synth {
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
             let fade = self.fade.next(1.0);
-            let side = |i: usize| {
-                let sum = engine[i]
+            let outside = [0, 1].map(|i| {
+                engine[i]
                     + tyres[i] * self.mix.tyres
                     + wind[i] * self.mix.wind
                     + evening[i] * self.mix.evening
-                    + radio[i] * self.mix.radio
                     + around[i] * self.mix.around
-                    + crash[i] * self.mix.crash
-                    + thump;
+            });
+            let heard = self.cabin.next(outside, &self.near);
+            let side = |i: usize| {
+                let sum = heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()
             };

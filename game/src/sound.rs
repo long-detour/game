@@ -1,7 +1,10 @@
 //! Tells `crates/sound` what the car does, once a frame. In the browser `web/sound.js` plays it;
 //! outside a browser the game is silent.
 
-use crate::drive::{Drive, DriveSet};
+use crate::{
+    camera::{Fixed, MainCamera, View},
+    drive::{Drive, DriveSet},
+};
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use sound::{Drive as Heard, Ground, Smash};
 
@@ -35,11 +38,15 @@ fn tell_around(
     mut around: ResMut<Around>,
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
+    (view, elsewhere): (Res<View>, Query<(), (With<MainCamera>, With<Fixed>)>),
     mut last: Local<Smash>,
 ) {
     let horn =
         keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
     around.now.horn = f32::from(u8::from(horn));
+    // Photo mode and the replay take the camera out of the car.
+    let inside = *view == View::Seat && elsewhere.is_empty();
+    around.now.inside = f32::from(u8::from(inside));
     play_around(&around.now, &around.strikes);
     around.strikes.clear();
     let smash = std::mem::take(&mut around.smash);
@@ -156,6 +163,8 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             speed: f32,
             rpm: f32,
             other_horn: f32,
+            inside: f32,
+            wiper: f32,
         );
         #[wasm_bindgen(js_name = longDetourThunder)]
         fn long_detour_thunder(metres: f32);
@@ -168,6 +177,8 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.speed,
         now.rpm,
         now.other_horn,
+        now.inside,
+        now.wiper,
     );
     for &metres in strikes {
         long_detour_thunder(metres);

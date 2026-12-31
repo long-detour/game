@@ -67,6 +67,8 @@ extern "C" fn around(
     speed: f32,
     rpm: f32,
     other_horn: f32,
+    inside: f32,
+    wiper: f32,
 ) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
@@ -78,6 +80,8 @@ extern "C" fn around(
                 speed,
                 rpm,
                 other_horn,
+                inside,
+                wiper,
             });
         }
     });

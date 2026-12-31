@@ -163,6 +163,7 @@ fn nothing_clips_when_everything_happens() {
             speed: 40.0,
             rpm: 6000.0,
             other_horn: 1.0,
+            ..Around::default()
         });
     });
     assert!(all.iter().flatten().all(|s| s.is_finite() && s.abs() < 1.0));

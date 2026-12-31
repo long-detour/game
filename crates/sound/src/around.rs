@@ -18,6 +18,10 @@ pub struct Around {
     pub rpm: f32,
     /// Its horn: 0 or 1.
     pub other_horn: f32,
+    /// 1 in the driver's seat, 0 outside.
+    pub inside: f32,
+    /// Where the wipers are: 0 to 1 is once up and back, from 1 on they rest.
+    pub wiper: f32,
 }
 
 impl Default for Around {
@@ -31,6 +35,8 @@ impl Default for Around {
             speed: 0.0,
             rpm: 0.0,
             other_horn: 0.0,
+            inside: 0.0,
+            wiper: 99.0,
         }
     }
 }
