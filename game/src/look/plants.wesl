@@ -61,6 +61,12 @@ fn vertex(packed: Vertex) -> Lit {
         + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8));
     p.x += sway;
     p.z += sway * 0.5;
+    // Somebody ran into this one: see shaken.rs. The trunk bends more the higher up.
+    let root = world[3].xyz;
+    let high = clamp((p.y - root.y) / 6.0, 0.0, 1.6);
+    let lean = weather.struck.zw * (high * high * step(distance(root.xz, weather.struck.xy), 0.3));
+    p.x += lean.x;
+    p.z += lean.y;
     if (leaf.w > 0.1) { p = vec4<f32>(gives_way(p.xyz, world[3].xyz, grass), 1.0); }
 
     // The tag: sun past the hills, and a shade of its own.

@@ -12,9 +12,10 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// The weather, as weather.rs sends it to every material of ours. `car`: where yours stands on the
 /// ground, and how many metres of plants behind it are still bent; `ahead`: which way it points, and
 /// how white the lake is round it. `ring`: where
-/// something fell into it, how far the waves have run from there, and how high they are.
+/// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
+/// stands that was run into, and how far it leans now.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.

@@ -19,8 +19,8 @@ impl Plugin for DirtPlugin {
 }
 
 /// Metres on gravel until it's covered in dust, and on grass until it's covered in mud.
-const DUSTY: f32 = 260.0;
-const MUDDY: f32 = 200.0;
+const DUSTY: f32 = 170.0;
+const MUDDY: f32 = 100.0;
 /// Even the road has some: metres until there's as much of it as there will be, and how much.
 const ROAD: (f32, f32) = (9000.0, 0.22);
 /// Seconds until heavy rain has washed the dust off, and the mud.

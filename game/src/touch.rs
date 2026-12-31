@@ -20,6 +20,8 @@ mod page {
         pub fn look_up() -> f32;
         #[wasm_bindgen(js_name = longDetourAfoot)]
         pub fn afoot(place: u32, door: u32);
+        #[wasm_bindgen(js_name = longDetourPhoto)]
+        pub fn photo(on: bool);
     }
 }
 
@@ -42,6 +44,7 @@ mod page {
         0.0
     }
     pub fn afoot(_: u32, _: u32) {}
+    pub fn photo(_: bool) {}
 }
 
 /// Where you are: 0 in the car, 1 on foot, 2 in the boat. And what the button for F says: 0 there's
@@ -53,6 +56,8 @@ pub use page::ahead;
 pub use page::here;
 /// Shows the button that watches a crash again, or takes it away.
 pub use page::offer;
+/// Photo mode has other buttons, and the whole screen to look round with.
+pub use page::photo;
 /// -1 is all the way left, 1 all the way right, 0 also if there's no thumb.
 pub use page::steer;
 /// How far the thumb has turned your head since this was last asked, radians.
