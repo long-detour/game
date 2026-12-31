@@ -5,6 +5,7 @@ mod water;
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
+    early::getting_ready,
     look::{Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -12,6 +13,7 @@ use crate::{
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
+    diagnostic::FrameCount,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -246,17 +248,15 @@ fn spawn(
 fn rain(
     storm: Res<Storm>,
     drive: Res<Drive>,
-    mut frames: Local<u32>,
+    frames: Res<FrameCount>,
     drawn: Single<(&MeshMaterial3d<Rain>, &mut Visibility), With<RainMesh>>,
     (rains, queue): (Res<Assets<Rain>>, Res<RenderQueue>),
     weather: Res<Weather>,
     mut without: Local<Option<bool>>,
 ) {
-    // Drawn, empty, for the first moments, so that its shader is ready before the first drop.
-    *frames = frames.saturating_add(1);
     let (material, mut visible) = drawn.into_inner();
     let wanted = if (storm.rain > 0.0 && !*without.get_or_insert_with(|| leaves_out("norain")))
-        || *frames < 120
+        || getting_ready(&frames)
     {
         Visibility::Visible
     } else {
@@ -313,11 +313,10 @@ fn bolt(
     storm: Res<Storm>,
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&Mesh3d, &MeshMaterial3d<StandardMaterial>, &mut Visibility), With<Bolt>>,
-    mut frames: Local<u32>,
+    frames: Res<FrameCount>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    *frames = frames.saturating_add(1);
     let (shape, material, mut visible) = drawn.into_inner();
     if storm.thunder.is_some()
         && let Some(mut shape) = meshes.get_mut(&shape.0)
@@ -327,7 +326,7 @@ fn bolt(
         *shape = mesh(points, uvs);
     }
     let lit = storm.bolt > 0.0;
-    visible.set_if_neq(if lit || *frames < 120 {
+    visible.set_if_neq(if lit || getting_ready(&frames) {
         Visibility::Visible
     } else {
         Visibility::Hidden

@@ -13,6 +13,7 @@ mod dirt;
 mod dog;
 mod drive;
 mod drivers;
+mod early;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;

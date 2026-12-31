@@ -4,12 +4,14 @@
 //! nothing.
 
 use crate::{
+    early::begins,
     look::{Lit, Live},
     world::TheRoad,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
+    diagnostic::FrameCount,
     ecs::system::SystemParam,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
@@ -28,7 +30,11 @@ impl Plugin for ShardsPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "shards.wesl");
         app.add_plugins(MaterialPlugin::<Lit<Glass>>::default())
-            .add_systems(Startup, spawn);
+            .add_systems(Startup, spawn)
+            .add_systems(
+                Update,
+                first.run_if(|frames: Res<FrameCount>| begins(&frames)),
+            );
     }
 }
 
@@ -94,7 +100,7 @@ fn spawn(
 ) {
     let mesh = meshes.add(bits());
     let all = (0..THROWS + LEAVES + DROPS)
-        .map(|i| {
+        .map(|_| {
             let glass = glasses.add(live.lit(Glass {
                 thrown: Thrown::default(),
             }));
@@ -102,12 +108,7 @@ fn spawn(
                 .spawn((
                     Mesh3d(mesh.clone()),
                     MeshMaterial3d(glass.clone()),
-                    // The first is drawn, empty, from the start: its shader is ready when glass breaks.
-                    if i == 0 {
-                        Visibility::Visible
-                    } else {
-                        Visibility::Hidden
-                    },
+                    Visibility::Hidden,
                     (NoFrustumCulling, NotShadowCaster, NotShadowReceiver),
                 ))
                 .id();
@@ -146,6 +147,13 @@ fn bits() -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, numbers(3))
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, corners)
     .with_inserted_indices(Indices::U32((0..BITS * 3).collect()))
+}
+
+/// The first is drawn early, empty: its shader is ready when glass breaks.
+fn first(lying: Res<Lying>, mut seen: Query<&mut Visibility>) {
+    if let Ok(mut seen) = seen.get_mut(lying.all[0].1) {
+        *seen = Visibility::Visible;
+    }
 }
 
 #[derive(SystemParam)]
