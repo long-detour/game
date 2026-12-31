@@ -40,6 +40,8 @@ pub struct Shot {
     pub crash: Option<Kind>,
     /// Seconds that have passed before the first frame.
     pub after: f32,
+    /// It watches the crash once more, and is so many seconds into that.
+    pub again: Option<f32>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
     /// Instead of taking a picture at the end, looks at every one of them for flashes, with the
@@ -76,6 +78,7 @@ impl Shot {
             whom: 0,
             crash: None,
             after: 0.0,
+            again: None,
             weather: None,
             watch: false,
             laps: 0,
@@ -113,6 +116,7 @@ impl Shot {
             "--others" => self.others = number(value),
             "--crash" => self.crash = Some(Kind::named(value).unwrap_or_else(|| usage())),
             "--after" => self.after = number(value),
+            "--again" => self.again = Some(number(value)),
             "--looks" => self.looks = value.parse().ok(),
             "--whom" => self.whom = number(value),
             "--slide" => self.slide = value == "yes",
@@ -171,6 +175,7 @@ fn usage() -> ! {
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car       starts a few seconds before that crash\n\
          \x20   --after T                   T seconds later than that\n\
+         \x20   --again T                   then watches the crash once more, from T seconds on\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\

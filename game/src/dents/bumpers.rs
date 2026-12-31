@@ -4,6 +4,7 @@ use super::Battered;
 use crate::{
     drive::Drive,
     look::{Bends, CarMaterial, Part, bent_tag},
+    replay::Tape,
     sparks::Sparks,
     traffic::Others,
     world::TheRoad,
@@ -104,6 +105,15 @@ type BumperParts<'a> = (
     &'a Mesh3d,
     &'a MeshMaterial3d<CarMaterial>,
 );
+
+/// When a crash is watched again, what fell off in it is back on the car.
+pub fn rewind(mut commands: Commands, tape: Res<Tape>, mut fallen: ResMut<Fallen>) {
+    if tape.rewound {
+        for bumper in fallen.all.iter_mut().filter_map(Option::take) {
+            commands.entity(bumper).despawn();
+        }
+    }
+}
 
 /// Lets the bumpers of battered cars hang and fall.
 pub fn hang(
