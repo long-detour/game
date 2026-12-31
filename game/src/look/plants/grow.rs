@@ -3,6 +3,7 @@
 use super::{
     BUSH, Garden, Nursery, OAK, PINE, Plant, ROCK,
     leaves::{CARD, Sheet, unit},
+    mow::GRASS,
 };
 use crate::{
     look::{
@@ -110,12 +111,16 @@ impl<'a> Plot<'a> {
                 let sun = lie.sun(road, p.x, p.z);
                 let more = (prop.variety > 0.5) as usize;
                 match prop.kind {
-                    Kind::Pine => self.tree(PINE + more, i, prop, p, (sun, lie)),
+                    Kind::Pine => self.tree(PINE + more, i, prop, p, (sun, lie), 0.0),
                     Kind::Broadleaf => {
                         let leafy = (prop.variety > 0.6) as usize;
-                        self.tree(OAK + leafy, i, prop, p, (sun, lie));
+                        self.tree(OAK + leafy, i, prop, p, (sun, lie), 0.0);
                     }
-                    Kind::Bush => self.tree(BUSH + more, i, prop, p, (sun, lie)),
+                    Kind::Bush => {
+                        let side = road.nearest(p.x, p.z).1.abs();
+                        let bare = ((side - GRASS + 8.0) / 8.0).clamp(0.0, 1.0);
+                        self.tree(BUSH + more, i, prop, p, (sun, lie), bare);
+                    }
                     Kind::Rock => self.rock(i, prop, p),
                     _ => {}
                 }
@@ -134,31 +139,45 @@ impl<'a> Plot<'a> {
         });
     }
 
-    /// A tree or a bush at `p`, where the hills let this much `sun` through.
-    fn tree(&mut self, species: usize, i: usize, prop: &Prop, p: Vec3, (sun, lie): (f32, &Lie)) {
+    /// A tree or a bush at `p`, where the hills let this much `sun` through. On `bare` ground, 1, no
+    /// grass grows.
+    fn tree(
+        &mut self,
+        species: usize,
+        i: usize,
+        prop: &Prop,
+        p: Vec3,
+        (sun, lie): (f32, &Lie),
+        bare: f32,
+    ) {
         let kind = &self.nursery.species[species];
         let scale = prop.scale * kind.size;
+        let half = kind.half * scale;
         let tint = 0.8 + 0.4 * unit(i as u32, 77);
+        // Bushes have thin stems: they'd seem to float. The tall one only where no grass hides it.
+        let stem = match species.checked_sub(BUSH) {
+            Some(0) => 0.55 * half * bare,
+            Some(_) => 0.3 * half,
+            None => 0.0,
+        };
         self.plants.push(Plant {
             species,
-            at: Transform::from_translation(p - Vec3::Y * 0.05)
+            at: Transform::from_translation(p - Vec3::Y * (0.05 + stem))
                 .with_rotation(Quat::from_rotation_y(prop.yaw))
                 .with_scale(Vec3::splat(scale)),
             reach: kind.reach,
             tag: (sun * 255.0) as u32 | (((tint * 100.0) as u32) << 8),
         });
         // What reaches its foot and its top past the other trees.
-        let half = kind.half * scale;
         let foot = sun * lie.woods(p.x, p.y + half * 0.3, p.z, half + 2.0);
         let top = sun * lie.woods(p.x, p.y + half * 1.7, p.z, half + 2.0);
         let sheet = &mut self.sheets[species];
         let mut local = p - self.middle;
         if let Some((height, steep)) = lie.drawn(p.x, p.z) {
             // Its picture is upright and as wide as the plant: on a slope, into the ground with it.
-            // And no grass grows out there to hide the thin stem of a shrub.
-            let stem = if species == BUSH { 0.55 } else { 0.0 };
-            local.y = height - half * (steep.min(1.0) * 0.4 + stem);
+            local.y = height - half * steep.min(1.0) * 0.4;
         }
+        local.y -= stem;
         let warm = 0.94 + 0.12 * unit(i as u32, 5);
         for uv in CARD {
             sheet.positions.push(local.to_array());
