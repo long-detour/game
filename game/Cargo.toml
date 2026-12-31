@@ -13,26 +13,41 @@ sound.workspace = true
 robot.workspace = true
 traffic.workspace = true
 wreck.workspace = true
-# No bevy_audio: sound is our own. No gltf or picking: it keeps the wasm small.
+# One by one, as everything in here is downloaded by every player: Bevy's own groups (`3d_api`,
+# `ui_api`, `default_app`) bring animation, app states, JPEG and more. Sound is our own.
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
-    "default_app",
-    "3d_api",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_camera",
+    "bevy_light",
+    "bevy_material",
+    "bevy_shader",
+    "bevy_window",
+    "bevy_winit",
     "bevy_render",
     "bevy_core_pipeline",
     "bevy_pbr",
     "bevy_post_process",
     "bevy_anti_alias",
-    "bevy_winit",
-    "ui_api",
+    "bevy_text",
+    "bevy_input_focus",
+    "bevy_ui",
     "bevy_ui_render",
     "default_font",
     "keyboard",
     "mouse",
     "touch",
     "gamepad",
-    "jpeg",
+    # Photo mode saves them.
     "png",
+    # The table for the tone mapping in look/sky.rs.
+    "tonemapping_luts",
+    "zstd_rust",
     "multi_threaded",
     "webgpu",
     "x11",
