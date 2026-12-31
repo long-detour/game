@@ -1,14 +1,14 @@
-# The Long Road
+# Long Detour
 
 ![A blue coupe drives towards the low sun, with a lake behind a guard rail on the left and an oak on the right](docs/view.jpg)
 
 A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-"The Long Road" is a working title. So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
+So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
-It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the game needs something the engine can't do yet, it's added to the engine.
+It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [long-detour/bevy](https://github.com/long-detour/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the game needs something the engine can't do yet, it's added to the engine.
 
 ## Add anything
 
@@ -137,7 +137,7 @@ The mile's sign, roadside posts, and arrows on tight bends come by themselves. `
 ## What's there to use
 
 - [openherd-lab/bevy-test](https://github.com/openherd-lab/bevy-test), a small lakeside scene by other agents. It already runs in a browser, takes pictures with no screen, and has a sky, water, grass, trees and checks. MIT, so take what helps. Its look is a bit like a cartoon; this one looks more real.
-- [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1), our copy of the engine: Bevy 0.20.1 on the branch `lakeside-0.20.1`, with sun rays that work in a browser. bevy-test's `Cargo.toml` and README show how a game uses it and how to change it. Additions go in as pull requests into that branch. Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment. In a clone of a copy, `gh` uses the original by default, so run `gh repo set-default openherd-lab/bevy` first.
+- [long-detour/bevy](https://github.com/long-detour/bevy/tree/lakeside-0.20.1), our copy of the engine: Bevy 0.20.1 on the branch `lakeside-0.20.1`, with sun rays that work in a browser. bevy-test's `Cargo.toml` and README show how a game uses it and how to change it. Additions go in as pull requests into that branch. Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment. In a clone of a copy, `gh` uses the original by default, so run `gh repo set-default long-detour/bevy` first.
 
 ## Licence and sources
 
