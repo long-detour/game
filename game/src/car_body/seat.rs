@@ -56,7 +56,8 @@ pub fn wheel() -> Shape {
     };
     let at = |turn: f32, r: f32| Vec3::new(r * turn.sin(), r * turn.cos(), 0.0);
     // Made lying down and then stood up: a tube that climbs has a seam where it's steepest.
-    let rim: Vec<Vec3> = (0..=40)
+    // It overlaps itself by a piece at each end.
+    let rim: Vec<Vec3> = (-1..=41)
         .map(|i| at(TAU * i as f32 / 40.0, RIM))
         .map(|p| Vec3::new(p.x, 0.0, -p.y))
         .collect();

@@ -130,7 +130,7 @@ impl Rig {
         let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
         let eye = pose.transform_point(EYE + sway.clamp_length_max(0.035));
         let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
-        place.rotate_local_y(-self.lead * 0.9);
+        place.rotate_local_y(-self.lead * 0.5);
         place.rotate_local_x(-0.05);
         place
     }
@@ -315,7 +315,14 @@ mod tests {
             0.0,
             0.12,
         );
-        // Turning the whole view too suddenly makes people ill.
+        let (most, sudden) = turning(&film);
+        within("fastest turning of the view, degrees/s", most, 10.0, 45.0);
+        within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
+    }
+
+    /// Turning the whole view too suddenly makes people ill: how fast at most, in degrees a second,
+    /// and how suddenly that changes.
+    fn turning(film: &[(f32, Transform, f32, Vec2)]) -> (f32, f32) {
         let yaw = |t: &Transform| {
             let f = t.forward();
             f.x.atan2(-f.z).to_degrees()
@@ -327,13 +334,16 @@ mod tests {
             sudden += ((rate - last) / w[1].0).powi(2);
             last = rate;
         }
-        within("fastest turning of the view, degrees/s", most, 10.0, 45.0);
-        within(
-            "suddenness of it, degrees/s2",
-            (sudden / film.len() as f32).sqrt(),
-            5.0,
-            140.0,
-        );
+        (most, (sudden / film.len() as f32).sqrt())
+    }
+
+    #[test]
+    fn the_seat_is_calm_too() {
+        for view in [View::Bonnet, View::Seat] {
+            let (most, sudden) = turning(&film(5.0, 60.0, view, robot_drives()));
+            within("fastest turning, degrees/s", most, 10.0, 45.0);
+            within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
+        }
     }
 
     #[test]
