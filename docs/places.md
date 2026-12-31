@@ -73,4 +73,4 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 - **The picture knows its depth.** Between two of its sides it's turned by that, and one side blends into the next.
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.
 
-If you change a plant, or how one is lit, take two pictures of the same place: one with `LONG_DETOUR_TRY=branches2` (models only) and one with `LONG_DETOUR_TRY=branches0` (far pictures only). They should look alike.
+If you change a plant, or how one is lit, take two pictures of the same place: one with `LONG_DETOUR_TRY=branches2` (models only) and one with `LONG_DETOUR_TRY=branches0` (far pictures only). They should look alike; `tools/check.sh trees` measures whether they do.

@@ -8,6 +8,28 @@ pub struct Picture {
     pub rgb: Vec<u8>,
 }
 
+impl Picture {
+    /// As one sees it from further away: each square of `side` pixels becomes one. Two pictures of
+    /// the same tree are then alike, though no leaf is on the same pixel.
+    pub fn from_afar(&self, side: usize) -> Self {
+        let (wide, high) = (self.wide / side, self.high / side);
+        let mut rgb = Vec::with_capacity(wide * high * 3);
+        for y in 0..high {
+            for x in 0..wide {
+                for colour in 0..3 {
+                    let row = |dy: usize| ((y * side + dy) * self.wide + x * side) * 3 + colour;
+                    let sum: usize = (0..side)
+                        .flat_map(|dy| (0..side).map(move |dx| row(dy) + dx * 3))
+                        .map(|i| self.rgb[i] as usize)
+                        .sum();
+                    rgb.push((sum / (side * side)) as u8);
+                }
+            }
+        }
+        Self { wide, high, rgb }
+    }
+}
+
 /// What's different between two pictures of the same size.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Change {
@@ -108,6 +130,21 @@ mod tests {
         let change = Change::between(&grey(90), &grey(92)).unwrap();
         assert_eq!((change.mean, change.seen), (2.0, 0.0));
         assert_eq!(change.verdict(), "nothing one would see");
+    }
+
+    #[test]
+    fn from_afar_fine_stripes_are_grey() {
+        let stripes = |first: u8| Picture {
+            wide: 8,
+            high: 4,
+            rgb: (0..32).flat_map(|i| [((i + first) % 2) * 200; 3]).collect(),
+        };
+        let (a, b) = (stripes(0), stripes(1));
+        assert_eq!(Change::between(&a, &b).unwrap().mean, 200.0);
+        let small = a.from_afar(4);
+        assert_eq!((small.wide, small.high), (2, 1));
+        assert_eq!(small, b.from_afar(4));
+        assert_eq!(small.rgb, [100; 6]);
     }
 
     #[test]

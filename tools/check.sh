@@ -44,6 +44,21 @@ pictures() {
         } >>"$GITHUB_STEP_SUMMARY"
     fi
 }
+# Trees are models near by and pictures further off. Draws the same woods with only the one and with only
+# the other, by day and at night: they have to look alike, or one sees each tree change.
+trees() {
+    local game=${CARGO_TARGET_DIR:-target}/debug/long-detour out=target/trees time kind
+    cargo build --locked -p long-detour && mkdir -p "$out" && rm -f "$out"/*.png || return 1
+    for time in 0 1; do
+        for kind in 0 2; do
+            LONG_DETOUR_TRY=branches$kind,noshadow timeout 300 "$game" --screenshot "$PWD/$out/$time-$kind.png" --size 640x360 \
+                --frames 8 --at 1500 --weather $time,0,0,0 >"$out/$time-$kind.txt" 2>&1 &
+        done
+        wait
+        [ -s "$out/$time-0.png" ] && [ -s "$out/$time-2.png" ] || { tail -n 15 "$out/$time"-*.txt; return 1; }
+        cargo run --locked -q -p pictures -- --alike "$out/$time-0.png" "$out/$time-2.png" 4 || return 1
+    done
+}
 # The whole lap, frame by frame: about 20 minutes of processor time.
 flashes() {
     cargo build --locked -p long-detour && tools/flashes.sh
@@ -82,6 +97,7 @@ advice() {
     web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out', which also slides, turns the radio on and saves a picture." ;;
     speed) echo "A frame asks more of the graphics card than it did, or than there is room for; above is where, what of, and what usually helps. The goal is 60 frames a second at 1920x1080. If it's worth what it costs, raise that number in web/speed.json in the same pull request and say why. To compare here: 'git switch main && web/build.sh && cp -r dist target/main-dist', then switch back and run 'web/build.sh'." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-detour -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
+    trees) echo "A tree near by doesn't look like the same tree far away, so it changes as one drives past. target/trees has both: 0-0.png is by day with only the far pictures, 0-2.png with only the models; 1- is at night. If a plant's files in game/assets/plants changed, make all four again with tools/plant.py. If its light changed, both take it from game/src/look/crown.wesl." ;;
     flashes) echo "Something flashes three times or more within a second over a quarter of the picture, which can give some people a seizure. Above, the drives with 3 or more: the metre where it began and the second when it was worst. Let a big light come once and fade, wait longer before the next, or make it cover less of the picture: Storm::flash in game/src/storm.rs does the first. If a drive says 'nothing came out', the game stopped, and its last words are above." ;;
     laps) echo "The world gets bigger with every lap, so a long drive gets slower and at last runs out of memory; above is what there's more and more of. Whatever is made for a piece of road has to go when the car has passed it: keep_near in game/src/roadside.rs does that, with despawn(). A mesh or material goes by itself once nobody holds its handle. If it says the car is stuck, it can't drive the road there by itself." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
@@ -129,7 +145,7 @@ fetch() {
 failed=()
 for check in "${@:-${QUICK[@]}}"; do
     if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch* ]]; then
-        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: game pictures flashes laps web speed" >&2
+        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: game pictures trees flashes laps web speed" >&2
         exit 2
     fi
     echo "== $check"

@@ -22,7 +22,7 @@ def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
             q=np.stack([a[ok],b[ok],c[ok]],1)@V[t]
             if k==0:
                 s=atlas[np.clip((q[:,7]*ah).astype(int),0,ah-1),np.clip((q[:,6]*aw).astype(int),0,aw-1)];g=card(s[:,3])
-                iy,ix=np.nonzero(ok);ok=np.zeros_like(ok);ok[iy[g],ix[g]]=True;col=s[g,:3];mo=np.stack([q[g,8],np.zeros(g.sum())],1);zq=(q[g,:3]@to)
+                down,along=np.nonzero(ok);ok=np.zeros_like(ok);ok[down[g],along[g]]=True;col=s[g,:3];mo=np.stack([q[g,8],np.zeros(g.sum())],1);zq=(q[g,:3]@to)
             else: col=q[:,6:9]**(1/2.2);mo=np.stack([np.full(len(q),.75),np.ones(len(q))],1);zq=q[:,:3]@to
             zb[y0:y1,x0:x1][ok]=zq;rgb[y0:y1,x0:x1][ok]=col;more[y0:y1,x0:x1][ok]=mo
     a=(zb>-1e8).astype('f4');sm=lambda x:cv2.resize(x*(a if x.ndim==2 else a[...,None]),(w,h),interpolation=cv2.INTER_AREA)

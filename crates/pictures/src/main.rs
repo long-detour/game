@@ -1,5 +1,8 @@
 //! `pictures BEFORE AFTER OUT`: compares the pictures of the same name in two folders, prints a
 //! table (Markdown), and writes those that changed side by side into the third.
+//!
+//! `pictures --alike A B MOST`: fails if two pictures, seen from afar, differ by more than `MOST`
+//! on average, of 255.
 
 use pictures::{Change, Picture, side_by_side};
 use std::{
@@ -56,6 +59,18 @@ fn line(name: &str, before: &Path, after: &Path, out: &Path) -> Result<String, B
 
 fn main() -> Result<(), Box<dyn Error>> {
     let folders: Vec<String> = std::env::args().skip(1).collect();
+    if let [flag, a, b, most] = &folders[..]
+        && flag == "--alike"
+    {
+        let [a, b] = [read(Path::new(a))?, read(Path::new(b))?].map(|p| p.from_afar(8));
+        let mean = Change::between(&a, &b).ok_or("another size")?.mean;
+        println!("{mean:.2} apart, {most} at most");
+        return if mean <= most.parse()? {
+            Ok(())
+        } else {
+            Err("they aren't alike".into())
+        };
+    }
     let [before, after, out] = &folders[..] else {
         return Err("usage: pictures BEFORE AFTER OUT".into());
     };

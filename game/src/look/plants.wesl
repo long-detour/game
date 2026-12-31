@@ -81,7 +81,8 @@ fn vertex(packed: Vertex) -> Lit {
     let air = haze(p.xyz);
     out.sunlit = exposed(tint * light.sun * sun) * air.a;
     out.sky = exposed(tint * light.sky) * air.a;
-    out.shade = vec3<f32>(1.0, 0.0, 0.0);
+    // Grass has in its normal how much sun gets past the woods, for where trees cast no shadow.
+    out.shade = vec3<f32>(v.normal.z, smoothstep(16.0, 38.0, dist / weather.eye.w), 0.0);
     if (!grass) {
         // Well before its far picture takes over it's shaded as that is.
         let away = distance(weather.eye.xyz, root);
