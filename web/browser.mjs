@@ -1,4 +1,4 @@
-// A headless Chromium with software WebGL 2, and a server for a build of the game. For the checks:
+// A headless Chromium with software WebGPU, and a server for a build of the game. For the checks:
 // `shot.mjs` and `speed.mjs`. Needs Node 22+ and chromium (or CHROMIUM=path).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -58,7 +58,10 @@ export async function open(width, height) {
   const profile = await mkdtemp(join(tmpdir(), 'long-road-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+    '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader',
+    // Without these three the first draw into the page kills Chrome's graphics process.
+    '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--disable-vulkan-surface',
+    '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     `--window-size=${width},${height}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const port = await new Promise((found, failed) => {
