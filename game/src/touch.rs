@@ -10,6 +10,8 @@ mod page {
         pub fn steer() -> f32;
         #[wasm_bindgen(js_name = longDetourThumbs)]
         pub fn here() -> bool;
+        #[wasm_bindgen(js_name = longDetourOffer)]
+        pub fn offer(replay: bool);
     }
 }
 
@@ -21,9 +23,12 @@ mod page {
     pub fn here() -> bool {
         false
     }
+    pub fn offer(_: bool) {}
 }
 
 /// Whether somebody drives with their thumbs.
 pub use page::here;
+/// Shows the button that watches a crash again, or takes it away.
+pub use page::offer;
 /// -1 is all the way left, 1 all the way right, 0 also if there's no thumb.
 pub use page::steer;

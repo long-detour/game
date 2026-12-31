@@ -4,8 +4,10 @@
 
 /** What the small buttons say, and the key each one is. */
 const BUTTONS = [
-  ['View', 'KeyC'], ['Horn', 'KeyH'], ['Radio', 'KeyE'], ['Road', 'KeyR'], ['Again', 'KeyT'], ['Watch', 'KeyV'],
+  ['View', 'KeyC'], ['Horn', 'KeyH'], ['Radio', 'KeyE'], ['Road', 'KeyR'], ['Again', 'KeyT'],
 ];
+/** Only there while there's a crash to watch again. */
+const WATCH = ['Watch', 'KeyV'];
 const PEDALS = [['Brake', 'KeyS'], ['Go', 'KeyW']];
 /** So many pixels to the side are all the way. */
 const FULL = 75;
@@ -87,9 +89,13 @@ const button = (parent, [text, code]) => {
     canvas.dispatchEvent(new KeyboardEvent(type, { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true }));
   };
   finger(element, () => press('keydown'), () => {}, () => press('keyup'));
+  return element;
 };
 const small = add(thumbs, 'div', 'small');
 BUTTONS.forEach(each => button(small, each));
+const watch = button(small, WATCH);
+watch.hidden = true;
+window.longDetourOffer = replay => { watch.hidden = !replay; };
 const pedals = add(thumbs, 'div', 'pedals');
 PEDALS.forEach(each => button(pedals, each));
 canvas.parentElement.after(thumbs);
