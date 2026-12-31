@@ -196,7 +196,7 @@ fn wings_clap_softly_and_are_gone() {
 /// On every ground a step is heard, and over before the next one.
 #[test]
 fn steps_are_heard_one_by_one() {
-    for soft in [0.0, 1.0, 2.0, 3.0] {
+    for soft in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0] {
         let heard = hear(1.5, |t, synth| {
             let lands = (0.5..0.51).contains(&t);
             synth.around(Around {

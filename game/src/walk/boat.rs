@@ -3,8 +3,10 @@
 
 mod float;
 mod hull;
+#[cfg(test)]
+mod tests;
 
-use super::{Controls, Walk, legs::Legs};
+use super::{Controls, Walk, jetty::Jetty, legs::Legs};
 use crate::{
     camera::MainCamera, drive::Drive, lake::Stirred, shot::Shot, sound::Around, world::TheRoad,
 };
@@ -17,17 +19,19 @@ pub struct Boat {
     float: Float,
     /// The mile it belongs to, if one that you've come to has water.
     mile: Option<i64>,
+    /// What leads to it.
+    pub jetty: Option<Jetty>,
     pub aboard: bool,
     lies: bool,
 }
 
 /// How far from its middle you can get in, and where dry enough land may be to get out, metres.
-const REACH: f32 = 5.0;
+const REACH: f32 = 3.2;
 const STEP: f32 = 4.5;
 /// You get out where it's no deeper than this.
 const WADES: f32 = 0.6;
-/// It lies where the water is this deep, metres: afloat, and as near to dry land as that goes.
-const LIES: f32 = 0.24;
+/// It lies where the water is this deep, metres.
+const LIES: f32 = 0.45;
 /// Your eyes, when you sit.
 const EYES: Vec3 = Vec3::new(0.0, 1.0, 0.5);
 /// Farther away nobody sees it.
@@ -66,10 +70,8 @@ fn find(road: &Road, mile: i64) -> Option<Float> {
                 }
                 if high < water - LIES {
                     let away = road.at(s).right * side;
-                    let float = Float::new(
-                        (p + away * 0.5).with_y(water),
-                        (-away.x).atan2(-away.z) + 0.5,
-                    );
+                    let float =
+                        Float::new((p + away * 0.5).with_y(water), (-away.x).atan2(-away.z));
                     best = Some((out, float));
                     break;
                 }
@@ -79,6 +81,11 @@ fn find(road: &Road, mile: i64) -> Option<Float> {
         }
     }
     best.map(|best| best.1)
+}
+
+/// What leads from dry land to a boat that lies there.
+fn jetty(road: &Road, float: &Float) -> Option<Jetty> {
+    Jetty::to(road, float.at, float.ahead())
 }
 
 /// Where the boat of a mile lies, and which way the water is.
@@ -93,6 +100,12 @@ impl Boat {
 
     /// The nearest place to get out, if there's one.
     pub fn landing(&self, road: &Road) -> Option<Vec3> {
+        let step = self.jetty.map(|jetty| jetty.step(self.float.at));
+        if let Some(step) =
+            step.filter(|p| p.with_y(0.0).distance(self.float.at.with_y(0.0)) < STEP)
+        {
+            return Some(step);
+        }
         (3..=(STEP * 2.0) as u32)
             .flat_map(|r| (0..12).map(move |k| (r as f32 * 0.5, k as f32 * 0.524)))
             .map(|(r, turn)| self.float.at + Quat::from_rotation_y(turn) * Vec3::X * r)
@@ -169,7 +182,8 @@ pub fn begin(
     let Some(float) = home(&road.0, mile) else {
         return;
     };
-    (boat.mile, boat.float, boat.lies) = (Some(mile), float, true);
+    (boat.mile, boat.lies, boat.jetty) = (Some(mile), true, jetty(&road.0, &float));
+    boat.float = float;
     let away = float.ahead();
     boat.float.at += away * out;
     super::out(&mut drive, &mut walk);
@@ -188,6 +202,7 @@ pub fn lie(drive: Res<Drive>, road: Res<TheRoad>, mut boat: ResMut<Boat>) {
     boat.mile = Some(mile);
     let home = home(&road.0, mile);
     boat.lies = home.is_some();
+    boat.jetty = home.and_then(|float| jetty(&road.0, &float));
     boat.float = home.unwrap_or_default();
 }
 
@@ -219,7 +234,11 @@ pub fn row(
     let (wish, turn) = controls.wish(dt);
     let wish = if boat.aboard { wish } else { default() };
     let before = boat.float.yaw;
-    let dips = boat.float.step(dt, wish, |p| depth(&road.0, p));
+    let jetty = boat.jetty;
+    let dips = boat.float.step(dt, wish, |p| {
+        let blocked = jetty.is_some_and(|jetty| jetty.top(p, 0.05).is_some());
+        if blocked { -1.0 } else { depth(&road.0, p) }
+    });
     if !boat.aboard {
         return;
     }
@@ -267,91 +286,5 @@ pub fn show(
         *lies = Transform::from_translation(hull::LOCK * Vec3::new(side, 1.0, 1.0)).with_rotation(
             Quat::from_rotation_y(ahead * side) * Quat::from_rotation_z(-down * side) * round,
         );
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::walk::legs::Wish;
-
-    /// Every mile with water has one, afloat, near enough to walk to, and with land beside it.
-    #[test]
-    fn it_lies_where_you_can_get_in() {
-        let road = Road::default();
-        let mut boats = 0;
-        for mile in 0..road.len() as i64 {
-            let found = home(&road, mile);
-            assert_eq!(found.is_some(), road.placed(mile).water().is_some());
-            let Some(float) = found else { continue };
-            boats += 1;
-            let away = road.nearest(float.at.x, float.at.z).1.abs();
-            let s = road.nearest(float.at.x, float.at.z).0;
-            println!("mile {}: {away:.0} m from {s:.0}, {}", mile + 1, float.at);
-            assert!((10.0..200.0).contains(&away));
-            assert!(depth(&road, float.at) > 0.2);
-            let dry = (0..60).map(|r| r as f32 * 0.25).find(|r| {
-                (0..24).any(|k| {
-                    let out = Quat::from_rotation_y(k as f32 * 0.262) * Vec3::X * *r;
-                    depth(&road, float.at + out) < 0.0
-                })
-            });
-            println!("  dry land {dry:?} m from its middle");
-            assert!(
-                dry.is_some_and(|dry| dry < REACH + 3.5),
-                "one wades too far to it"
-            );
-            let boat = Boat {
-                float,
-                lies: true,
-                ..default()
-            };
-            let land = boat.landing(&road).expect("land to step on");
-            assert!(land.distance(float.at) < STEP + 0.6);
-        }
-        assert!(boats >= 2);
-    }
-
-    /// From where it lies to every lighthouse, at the oars, and out on the island.
-    #[test]
-    fn rows_to_the_lighthouse() {
-        let road = Road::default();
-        for mile in 0..road.len() as i64 {
-            let placed = road.placed(mile);
-            let mut props = placed.props().iter();
-            let Some(tower) = props.find(|p| p.kind == road::Kind::Lighthouse) else {
-                continue;
-            };
-            let tower = placed.origin + tower.pos;
-            let mut float = home(&road, mile).unwrap();
-            let mut seconds = 0.0;
-            while float.at.distance(tower) > 32.0 && seconds < 240.0 {
-                let to = (tower - float.at).with_y(0.0).normalize();
-                let right = -float.ahead().cross(to).y;
-                let wish = Wish {
-                    to: Vec2::new((right * 2.0).clamp(-1.0, 1.0), 1.0),
-                    ..default()
-                };
-                float.step(1.0 / 30.0, wish, |p| depth(&road, p));
-                seconds += 1.0 / 30.0;
-            }
-            // On until it touches the ground.
-            for _ in 0..300 {
-                let ahead = Wish {
-                    to: Vec2::Y,
-                    ..default()
-                };
-                float.step(1.0 / 30.0, ahead, |p| depth(&road, p));
-            }
-            println!("rowed to the lighthouse in {seconds:.0} s");
-            assert!(seconds < 150.0, "stuck at {}", float.at);
-            let boat = Boat {
-                float,
-                lies: true,
-                ..default()
-            };
-            let land = boat.landing(&road).expect("land to step on");
-            assert!(land.distance(tower) < 40.0);
-        }
     }
 }
