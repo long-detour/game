@@ -8,6 +8,7 @@ use crate::{
     world::TheRoad,
 };
 use bevy::{
+    ecs::system::SystemParam,
     input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll},
     prelude::*,
     render::view::screenshot::{Screenshot, save_to_disk},
@@ -22,7 +23,7 @@ impl Plugin for PhotoModePlugin {
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
-                (toggle, frame, words)
+                (toggle, steer, snap, frame, words)
                     .chain()
                     .after(crate::camera::CameraSet),
             )
@@ -57,22 +58,35 @@ struct Words;
 #[derive(Component)]
 struct Title;
 
-fn spawn(mut commands: Commands) {
+const KEYS: [(&str, &str); 8] = [
+    ("Drag, or W A S D", "move round the car"),
+    ("Wheel, or Z X", "nearer, further"),
+    ("1 2", "earlier, later"),
+    ("3 4", "fair, stormy"),
+    ("5 6", "long lens, wide lens"),
+    ("F", "hide these words"),
+    ("Enter", "save the picture"),
+    ("P", "drive on"),
+];
+
+/// Words this many pixels tall, and this bright.
+fn line(text: &str, size: f32, bright: f32) -> impl Bundle + use<> {
     let shadow = TextShadow {
         offset: Vec2::splat(1.5),
         color: Color::srgba(0.0, 0.0, 0.0, 0.6),
     };
-    let line = |text: &str, size: f32, bright: f32| {
-        (
-            Text::new(text),
-            TextFont {
-                font_size: FontSize::Px(size),
-                ..default()
-            },
-            TextColor(Color::srgba(1.0, 0.96, 0.90, bright)),
-            shadow,
-        )
-    };
+    (
+        Text::new(text),
+        TextFont {
+            font_size: FontSize::Px(size),
+            ..default()
+        },
+        TextColor(Color::srgba(1.0, 0.96, 0.90, bright)),
+        shadow,
+    )
+}
+
+fn spawn(mut commands: Commands) {
     commands
         .spawn((
             Words,
@@ -91,24 +105,14 @@ fn spawn(mut commands: Commands) {
         ))
         .with_children(|list| {
             list.spawn((line("Photo mode", 24.0, 0.95), Title));
-            for text in [
-                "Drag, or W A S D      move round the car",
-                "Wheel, or Z X         nearer, further",
-                "1 2                   earlier, later",
-                "3 4                   fair, stormy",
-                "5 6                   long lens, wide lens",
-                "F                     hide these words",
-                "Enter                 save the picture",
-                "P                     drive on",
-            ] {
-                let (keys, what) = text.split_at(22);
+            for (keys, what) in KEYS {
                 list.spawn(Node {
                     column_gap: px(14),
                     ..default()
                 })
                 .with_children(|row| {
                     row.spawn((
-                        line(keys.trim(), 16.0, 0.95),
+                        line(keys, 16.0, 0.95),
                         Node {
                             width: px(190),
                             ..default()
@@ -121,27 +125,44 @@ fn spawn(mut commands: Commands) {
         });
 }
 
+/// Keys, mouse and gamepads.
+#[derive(SystemParam)]
+struct Controls<'w, 's> {
+    keys: Res<'w, ButtonInput<KeyCode>>,
+    pads: Query<'w, 's, &'static Gamepad>,
+    buttons: Res<'w, ButtonInput<MouseButton>>,
+    mouse: Res<'w, AccumulatedMouseMotion>,
+    wheel: Res<'w, AccumulatedMouseScroll>,
+}
+
+impl Controls<'_, '_> {
+    /// Whether one of these was pressed just now.
+    fn pressed(&self, keys: &[KeyCode], button: GamepadButton) -> bool {
+        self.keys.any_just_pressed(keys.iter().copied())
+            || self.pads.iter().any(|pad| pad.just_pressed(button))
+    }
+
+    /// 1 while one of these is held down, or 0.
+    fn held(&self, keys: &[KeyCode]) -> f32 {
+        f32::from(u8::from(self.keys.any_pressed(keys.iter().copied())))
+    }
+}
+
 /// The middle of the car, which the picture turns round.
 fn middle(drive: &Drive) -> Vec3 {
     drive.pose().translation + Vec3::Y * 0.65
 }
 
-#[allow(clippy::too_many_arguments)]
 fn toggle(
     mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
-    pads: Query<&Gamepad>,
+    controls: Controls,
     drive: Res<Drive>,
     mut weather: ResMut<Weather>,
     mut time: ResMut<Time<Virtual>>,
     mut photo: ResMut<Photo>,
     camera: Single<(Entity, &Transform, &Projection), With<MainCamera>>,
 ) {
-    let pressed = keys.just_pressed(KeyCode::KeyP)
-        || pads
-            .iter()
-            .any(|pad| pad.just_pressed(GamepadButton::Select));
-    if !pressed {
+    if !controls.pressed(&[KeyCode::KeyP], GamepadButton::Select) {
         return;
     }
     let (camera, place, lens) = *camera;
@@ -176,48 +197,34 @@ fn toggle(
 const NEAREST: f32 = 2.4;
 const FURTHEST: f32 = 30.0;
 
-#[allow(clippy::too_many_arguments)]
-fn frame(
-    mut commands: Commands,
-    keys: Res<ButtonInput<KeyCode>>,
-    pads: Query<&Gamepad>,
-    buttons: Res<ButtonInput<MouseButton>>,
-    mouse: Res<AccumulatedMouseMotion>,
-    wheel: Res<AccumulatedMouseScroll>,
-    time: Res<Time<Real>>,
-    drive: Res<Drive>,
-    road: Res<TheRoad>,
-    mut photo: ResMut<Photo>,
-    camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
-) {
+/// Moves round the car, and changes the hour and the weather.
+fn steer(controls: Controls, time: Res<Time<Real>>, mut photo: ResMut<Photo>) {
     if !photo.on {
         return;
     }
-    let dt = time.delta_secs().min(0.1);
-    let held = |some: &[KeyCode]| f32::from(u8::from(keys.any_pressed(some.iter().copied())));
     use KeyCode::*;
+    let dt = time.delta_secs().min(0.1);
+    let held = |some: &[KeyCode]| controls.held(some);
     let mut turn = Vec2::new(
         held(&[KeyD, ArrowRight]) - held(&[KeyA, ArrowLeft]),
         held(&[KeyW, ArrowUp]) - held(&[KeyS, ArrowDown]),
     );
     let mut nearer = held(&[KeyZ]) - held(&[KeyX]);
-    let mut take = keys.just_pressed(Enter) || keys.just_pressed(NumpadEnter);
-    for pad in &pads {
+    for pad in &controls.pads {
         turn += pad.left_stick();
         nearer += pad.right_stick().y;
-        take |= pad.just_pressed(GamepadButton::South);
     }
     // It starts and stops softly.
     let ease = 1.0 - (-dt / 0.09).exp();
     photo.drift = photo.drift.lerp(turn.clamp_length_max(1.0), ease);
     photo.round += photo.drift.x * 1.3 * dt;
     photo.up += photo.drift.y * 0.8 * dt;
-    if buttons.pressed(MouseButton::Left) {
-        photo.round -= mouse.delta.x * 0.005;
-        photo.up += mouse.delta.y * 0.004;
+    if controls.buttons.pressed(MouseButton::Left) {
+        photo.round -= controls.mouse.delta.x * 0.005;
+        photo.up += controls.mouse.delta.y * 0.004;
     }
     photo.up = photo.up.clamp(-0.25, 1.45);
-    let scroll = wheel.delta.y.clamp(-3.0, 3.0) * 0.08;
+    let scroll = controls.wheel.delta.y.clamp(-3.0, 3.0) * 0.08;
     photo.far = (photo.far * (-(nearer * 1.2 * dt + scroll)).exp()).clamp(NEAREST, FURTHEST);
     photo.lens =
         (photo.lens * ((held(&[Digit6]) - held(&[Digit5])) * 0.7 * dt).exp()).clamp(12.0, 80.0);
@@ -231,11 +238,26 @@ fn frame(
     // The road gets wet as it clouds over, and dries as it clears.
     weather.wet = (weather.wet + (weather.cloud - before) * 1.2).clamp(0.0, 1.0);
     photo.weather = weather;
+}
 
-    if keys.just_pressed(KeyF) {
+/// Hides the words, and saves the picture.
+fn snap(
+    mut commands: Commands,
+    controls: Controls,
+    time: Res<Time<Real>>,
+    mut photo: ResMut<Photo>,
+) {
+    if !photo.on {
+        return;
+    }
+    if controls.keys.just_pressed(KeyCode::KeyF) {
         photo.plain = !photo.plain;
     }
-    photo.saved = (photo.saved - dt).max(0.0);
+    photo.saved = (photo.saved - time.delta_secs().min(0.1)).max(0.0);
+    let take = controls.pressed(
+        &[KeyCode::Enter, KeyCode::NumpadEnter],
+        GamepadButton::South,
+    );
     if take && photo.taking == 0 {
         // The words go first, so that they aren't in it.
         photo.taking = 4;
@@ -250,7 +272,18 @@ fn frame(
             photo.saved = 2.5;
         }
     }
+}
 
+/// Puts the camera where the picture is taken from.
+fn frame(
+    photo: Res<Photo>,
+    drive: Res<Drive>,
+    road: Res<TheRoad>,
+    camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
+) {
+    if !photo.on {
+        return;
+    }
     let (mut place, mut lens) = camera.into_inner();
     let about = middle(&drive);
     let (sin, cos) = photo.up.sin_cos();

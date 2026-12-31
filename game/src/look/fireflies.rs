@@ -90,6 +90,20 @@ fn swarm(
         return;
     };
     let middle = road.0.at((i as f32 + 0.5) * STRETCH).pos;
+    let mesh = flies(&road.0, i, middle);
+    let entity = commands
+        .spawn((
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(swarms.skin.clone()),
+            Transform::from_translation(middle),
+            NotShadowCaster,
+        ))
+        .id();
+    swarms.out.insert(i, entity);
+}
+
+/// The flies of stretch `i`, around its `middle`.
+fn flies(road: &road::Road, i: i32, middle: Vec3) -> Mesh {
     let (mut places, mut owns, mut corners, mut indices) = (vec![], vec![], vec![], vec![]);
     for fly in 0..FLIES {
         let mut seed = (i as u32).wrapping_mul(0x9e37_79b1) ^ fly.wrapping_mul(0x85eb_ca6b);
@@ -102,12 +116,10 @@ fn swarm(
         random();
         let along = (i as f32 + random()) * STRETCH;
         let out = 6.5 + 22.0 * random().powf(1.4);
-        let p = road
-            .0
-            .beside(along, if random() < 0.5 { -out } else { out });
-        let ground = road.0.ground(p.x, p.z);
+        let p = road.beside(along, if random() < 0.5 { -out } else { out });
+        let ground = road.ground(p.x, p.z);
         // Not over the lake.
-        let water = road.0.placed(road.0.index_at(along)).water();
+        let water = road.placed(road.index_at(along)).water();
         if ground.surface != road::Surface::Grass
             || water.is_some_and(|water| ground.height < water + 0.2)
         {
@@ -122,21 +134,12 @@ fn swarm(
         }
         indices.extend([0, 1, 2, 0, 2, 3].map(|k| first + k));
     }
-    let mesh = Mesh::new(
+    Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD,
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, places)
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, owns)
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, corners)
-    .with_inserted_indices(Indices::U32(indices));
-    let entity = commands
-        .spawn((
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(swarms.skin.clone()),
-            Transform::from_translation(middle),
-            NotShadowCaster,
-        ))
-        .id();
-    swarms.out.insert(i, entity);
+    .with_inserted_indices(Indices::U32(indices))
 }

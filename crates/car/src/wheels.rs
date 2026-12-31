@@ -1,0 +1,230 @@
+//! What the springs, the tyres and the air do to the car.
+
+use crate::{
+    AIR_DRAG, BAR_FRONT, BAR_REAR, BRAKE_FRONT, BRAKE_TORQUE, BUMP_TRAVEL, CATCH, CATCH_DAMP,
+    CATCH_FROM, CG_HEIGHT, Car, DAMP_BUMP, DAMP_REBOUND, DIFF_LOCK, DOWNFORCE, DRIVELINE,
+    GRIP_FRONT, GRIP_REAR, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, MASS, PEAK_ANGLE_FRONT,
+    PEAK_ANGLE_REAR, PEAK_SLIP, PITCH_INERTIA, ROLL_INERTIA, ROLLING, SLIDING_GRIP, SLOW, SPRING,
+    STATIC_SAG, STEER_G, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, YAW_INERTIA,
+    gearbox::ratio, hub,
+};
+use glam::{Quat, Vec3};
+
+/// What the two wheels at one end of the car have in common.
+struct End {
+    /// Newton metres on each.
+    drive: f32,
+    brake: f32,
+    handbrake: f32,
+    inertia: f32,
+    grip: f32,
+    /// The slip angle where it grips best.
+    peak: f32,
+}
+
+impl Car {
+    pub(crate) fn substep(&mut self, input: &Input, hits: &[Hit; 4], dt: f32) {
+        let up = self.rot * Vec3::Y;
+        let mut force = Vec3::NEG_Y * MASS * 9.81;
+        let mut torque = Vec3::ZERO;
+        self.springs(hits);
+        let ends = self.ends(input);
+        for (i, hit) in hits.iter().enumerate() {
+            let (f, contact) = self.roll(i, &ends[i / 2], hit, dt);
+            force += f;
+            torque += contact.cross(f);
+        }
+        // The differential's locking.
+        let diff = (self.wheels[2].spin - self.wheels[3].spin) * 0.5;
+        let share = diff * (DIFF_LOCK * dt).min(1.0);
+        self.wheels[2].spin -= share;
+        self.wheels[3].spin += share;
+
+        // Air.
+        let v = self.vel.length();
+        force -= self.vel * v * AIR_DRAG;
+        force -= up * v * v * DOWNFORCE;
+
+        if self.speed() > 5.0 && !input.handbrake {
+            let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;
+            torque -= up * self.catch() * YAW_INERTIA * grounded;
+            torque += self.calm(up) * grounded;
+        }
+
+        self.vel += force / MASS * dt;
+        let local = self.rot.inverse() * torque;
+        let spin = self.rot.inverse() * self.ang;
+        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
+        let gyro = spin.cross(inertia * spin);
+        self.ang += self.rot * ((local - gyro) / inertia) * dt;
+        self.ang *= 1.0 - 0.05 * dt;
+        self.pos += self.vel * dt;
+        self.rot = (Quat::from_scaled_axis(self.ang * dt) * self.rot).normalize();
+    }
+
+    /// Springs, dampers and anti-roll bars: how hard each wheel is pressed to the ground.
+    fn springs(&mut self, hits: &[Hit; 4]) {
+        let up = self.rot * Vec3::Y;
+        let mut compression = [0.0; 4];
+        let mut rate = [0.0; 4];
+        for i in 0..4 {
+            let arm = self.rot * hub(i);
+            let top = self.pos + arm;
+            let n = hits[i].normal;
+            let p = Vec3::new(top.x, hits[i].height, top.z);
+            let away = (top - p).dot(n) / up.dot(n).max(0.3);
+            compression[i] = (STATIC_SAG + CG_HEIGHT - away).max(0.0);
+            rate[i] = -(self.vel + self.ang.cross(arm)).dot(n);
+        }
+        for i in 0..4 {
+            let x = compression[i];
+            let wheel = &mut self.wheels[i];
+            wheel.compression = x;
+            let shown = (x - STATIC_SAG).clamp(-STATIC_SAG, BUMP_TRAVEL + 0.02);
+            wheel.centre = hub(i) + Vec3::Y * (WHEEL_RADIUS + shown);
+            wheel.load = 0.0;
+            if x > 0.0 {
+                let damp = if rate[i] > 0.0 {
+                    DAMP_BUMP
+                } else {
+                    DAMP_REBOUND
+                };
+                let stop = (x - STATIC_SAG - BUMP_TRAVEL).max(0.0);
+                // Anti-roll bars push down the side that's up.
+                let bar = if i < 2 { BAR_FRONT } else { BAR_REAR };
+                let load = SPRING * x
+                    + damp * rate[i]
+                    + stop * SPRING * 8.0
+                    + (x - compression[i ^ 1]) * bar;
+                wheel.load = load.clamp(0.0, MASS * 9.81 * 2.0);
+            }
+        }
+    }
+
+    /// Front and rear.
+    fn ends(&self, input: &Input) -> [End; 2] {
+        let engine = self.engine_torque() * ratio(self.gear) * DRIVELINE;
+        let front = End {
+            drive: 0.0,
+            brake: self.brake * BRAKE_TORQUE * BRAKE_FRONT,
+            handbrake: 0.0,
+            inertia: WHEEL_INERTIA,
+            grip: GRIP_FRONT,
+            peak: PEAK_ANGLE_FRONT,
+        };
+        let rear = End {
+            // A limited-slip differential: the faster wheel gives to the slower one.
+            drive: engine * 0.5,
+            brake: self.brake * BRAKE_TORQUE * (1.0 - BRAKE_FRONT),
+            handbrake: if input.handbrake {
+                HANDBRAKE_TORQUE
+            } else {
+                0.0
+            },
+            inertia: WHEEL_INERTIA + self.engine_inertia(),
+            grip: GRIP_REAR,
+            peak: PEAK_ANGLE_REAR,
+        };
+        [front, rear]
+    }
+
+    /// The force of the ground on wheel `i`, and where it works, from the centre of mass.
+    fn roll(&mut self, i: usize, end: &End, hit: &Hit, dt: f32) -> (Vec3, Vec3) {
+        let up = self.rot * Vec3::Y;
+        let forward = self.forward();
+        let wheel = &mut self.wheels[i];
+        // Along the ground, where the wheel points and where it doesn't.
+        let n = hit.normal;
+        let heading = Quat::from_axis_angle(up, -wheel.steer) * forward;
+        let along = (heading - n * heading.dot(n)).normalize();
+        let across = along.cross(n);
+        let top = self.rot * hub(i);
+        let contact = top - up * (STATIC_SAG + CG_HEIGHT - wheel.compression);
+        wheel.contact = self.pos + contact;
+        let v = self.vel + self.ang.cross(contact);
+        let (vx, vy) = (v.dot(along), v.dot(across));
+        let (fx, fy) = wheel.grip(end, (vx, vy), hit, dt);
+        let load = wheel.load;
+        let rolling = -(vx * 4.0).clamp(-1.0, 1.0) * load * (ROLLING + hit.drag);
+        (n * load + along * (fx + rolling) + across * fy, contact)
+    }
+
+    /// A light hand on a spin, so a slide is a slide and not a spin.
+    fn catch(&self) -> f32 {
+        let slide = self.sideslip();
+        let over = (slide.abs() - CATCH_FROM).max(0.0) * slide.signum();
+        // Turn towards where it's going, and calm the turning that made it worse.
+        let yaw = self.yaw_rate();
+        let worse = if yaw * slide < 0.0 { yaw } else { yaw * 0.3 };
+        over * CATCH - worse * CATCH_DAMP * (over.abs() * 8.0).min(1.0)
+    }
+
+    /// Stops it from turning faster than the front wheels ask, while the rear ones hold.
+    fn calm(&self, up: Vec3) -> Vec3 {
+        let v = self.speed();
+        let asked = (self.wheels[0].steer + self.wheels[1].steer) * 0.5;
+        let most = STEER_G * 9.81 / v;
+        let wanted = (v * asked.tan() / WHEELBASE).clamp(-most, most);
+        let yaw = self.yaw_rate();
+        let over = if yaw * (yaw - wanted) > 0.0 {
+            yaw - wanted
+        } else {
+            0.0
+        };
+        let rear = self.wheels[2].slip.max(self.wheels[3].slip);
+        let calm = (2.0 - rear).clamp(0.0, 1.0);
+        up * over * YAW_DAMP * calm
+    }
+}
+
+impl Wheel {
+    /// Drive, brakes and the tyre: its push along and across, for its speed `(vx, vy)` that way.
+    fn grip(&mut self, end: &End, (vx, vy): (f32, f32), hit: &Hit, dt: f32) -> (f32, f32) {
+        let load = self.load;
+        let reference = vx.abs().max(SLOW);
+        let slip_now = (self.spin * WHEEL_RADIUS - vx) / reference;
+        // Anti-lock: let go as the tyre nears its limit.
+        let mut brake = end.brake;
+        if vx.abs() > 3.0 {
+            let over = (slip_now.abs() / PEAK_SLIP - 0.75).clamp(0.0, 0.6);
+            brake *= 1.0 - over / 0.6;
+        }
+        brake += end.handbrake;
+
+        // The tyre: slip along and across share one grip.
+        let sx = slip_now / PEAK_SLIP;
+        let sy = -vy / reference / end.peak;
+        let slip = sx.hypot(sy);
+        // Twice the load gives a bit less than twice the grip.
+        let nominal = MASS * 9.81 / 4.0;
+        let sensitivity = 1.0 - LOAD_SENSITIVITY * (load / nominal - 1.0).clamp(-1.0, 2.0);
+        let mu = end.grip * hit.grip * sensitivity;
+        let per_slip = load * mu * tyre(slip) / slip.max(1e-4);
+
+        // The wheel's spin is stiff against the road, so it's solved implicitly.
+        let k = per_slip / PEAK_SLIP / reference;
+        let r = WHEEL_RADIUS;
+        let mut spin = (self.spin + dt / end.inertia * (end.drive + r * k * vx))
+            / (1.0 + dt * r * r * k / end.inertia);
+        // Brakes only ever slow a wheel down, and may stop it.
+        let holds = brake * dt / (end.inertia + dt * r * r * k);
+        spin -= spin.clamp(-holds, holds);
+        self.spin = spin;
+        self.angle = (self.angle + spin * dt) % std::f32::consts::TAU;
+        self.slip = self.slip.max(slip * (load / 500.0).min(1.0));
+        if load > 0.0 {
+            let slide = (spin * r - vx).hypot(vy) * ((slip - 0.7) * 2.0).clamp(0.0, 1.0);
+            self.skid = self.skid.max(slide);
+        }
+        (k * (spin * r - vx), per_slip * sy)
+    }
+}
+
+/// The share of its grip a tyre gives: rises to 1 at slip 1, then falls gently.
+fn tyre(slip: f32) -> f32 {
+    if slip < 1.0 {
+        slip * (1.5 - 0.5 * slip * slip)
+    } else {
+        SLIDING_GRIP + (1.0 - SLIDING_GRIP) * (-(slip - 1.0) / 2.5).exp()
+    }
+}

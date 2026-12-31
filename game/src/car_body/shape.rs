@@ -1,0 +1,250 @@
+//! Surfaces made in code, collected into meshes.
+
+use bevy::{
+    asset::RenderAssetUsages,
+    mesh::{Indices, PrimitiveTopology},
+    prelude::*,
+};
+use std::{
+    collections::HashMap,
+    f32::consts::{PI, TAU},
+};
+
+pub fn hex(c: u32) -> LinearRgba {
+    Color::srgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8).to_linear()
+}
+
+/// 1 inside, falling to 0 at the ends of -1..1: how a panel rounds off. A higher `n` is boxier.
+pub fn round(u: f32, n: f32) -> f32 {
+    (1.0 - u.abs().min(1.0).powf(n)).max(0.0).powf(1.0 / n)
+}
+
+/// Collects surfaces into one mesh, so that each material is one draw call.
+#[derive(Clone)]
+pub struct Shape {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub colours: Vec<[f32; 4]>,
+    pub indices: Vec<u32>,
+    pub colour: LinearRgba,
+}
+
+impl Default for Shape {
+    fn default() -> Self {
+        Self {
+            positions: vec![],
+            normals: vec![],
+            colours: vec![],
+            indices: vec![],
+            colour: LinearRgba::WHITE,
+        }
+    }
+}
+
+impl Shape {
+    /// The same with fewer triangles: corners within `size` metres that face much the same way
+    /// become one. Your own car keeps all of its own.
+    pub fn simpler(&self, size: f32) -> Shape {
+        let mut kept: HashMap<[i32; 4], (u32, f32)> = HashMap::new();
+        let mut simple = Shape {
+            colour: self.colour,
+            ..default()
+        };
+        let mut to = Vec::with_capacity(self.positions.len());
+        for ((p, n), c) in self.positions.iter().zip(&self.normals).zip(&self.colours) {
+            let cell = p.map(|v| (v / size).round() as i32);
+            // Which of six ways it faces, so that edges stay edges.
+            let axis = (0..3)
+                .max_by(|&a, &b| n[a].abs().total_cmp(&n[b].abs()))
+                .unwrap();
+            let face = axis as i32 * 2 + i32::from(n[axis] > 0.0);
+            let next = simple.positions.len() as u32;
+            let (at, count) = kept
+                .entry([cell[0], cell[1], cell[2], face])
+                .or_insert((next, 0.0));
+            let i = *at as usize;
+            if *at == next {
+                simple.positions.push(*p);
+                simple.normals.push(*n);
+                simple.colours.push(*c);
+            } else {
+                // The middle of all that fall together.
+                for k in 0..3 {
+                    simple.positions[i][k] += (p[k] - simple.positions[i][k]) / (*count + 1.0);
+                    simple.normals[i][k] += n[k];
+                }
+            }
+            *count += 1.0;
+            to.push(*at);
+        }
+        for n in &mut simple.normals {
+            *n = Vec3::from(*n).normalize_or(Vec3::Y).to_array();
+        }
+        for &[a, b, c] in self.indices.as_chunks::<3>().0 {
+            let [a, b, c] = [a, b, c].map(|i| to[i as usize]);
+            if a != b && b != c && a != c {
+                simple.indices.extend([a, b, c]);
+            }
+        }
+        simple
+    }
+
+    pub fn mesh(self) -> Mesh {
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            // Kept at hand too, for the dents.
+            RenderAssetUsages::default(),
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colours)
+        .with_inserted_indices(Indices::U32(self.indices))
+    }
+
+    /// A smooth sheet. It faces away from `inside`.
+    pub fn grid(
+        &mut self,
+        rows: usize,
+        cols: usize,
+        inside: Vec3,
+        at: impl Fn(usize, usize) -> Vec3,
+    ) {
+        let points: Vec<Vec3> = (0..rows * cols).map(|i| at(i / cols, i % cols)).collect();
+        let p = |r: usize, c: usize| points[r * cols + c];
+        // Each corner's normal is the sum of those of the triangles round it, the larger the more.
+        let mut normals = vec![Vec3::ZERO; points.len()];
+        let mut faces = Vec::new();
+        for r in 0..rows - 1 {
+            for c in 0..cols - 1 {
+                let i = r * cols + c;
+                for [a, b, d] in [[i, i + 1, i + cols], [i + 1, i + cols + 1, i + cols]] {
+                    let normal = (points[b] - points[a]).cross(points[d] - points[a]);
+                    if normal.length() < 1e-9 {
+                        continue;
+                    }
+                    for v in [a, b, d] {
+                        normals[v] += normal;
+                    }
+                    faces.push([a, b, d]);
+                }
+            }
+        }
+        // Where a sheet closes on itself or at a point, the corners that meet share a normal.
+        for r in 0..rows {
+            if p(r, 0).distance(p(r, cols - 1)) < 1e-4 {
+                let sum = normals[r * cols] + normals[r * cols + cols - 1];
+                (normals[r * cols], normals[r * cols + cols - 1]) = (sum, sum);
+            }
+        }
+        for c in [0, cols - 1] {
+            if p(0, c).distance(p(rows - 1, c)) < 1e-4 {
+                let sum: Vec3 = (0..rows).map(|r| normals[r * cols + c]).sum();
+                (0..rows).for_each(|r| normals[r * cols + c] = sum);
+            }
+        }
+        for r in [0, rows - 1] {
+            if (1..cols).all(|c| p(r, 0).distance(p(r, c)) < 1e-4) {
+                let sum: Vec3 = (0..cols).map(|c| normals[r * cols + c]).sum();
+                (0..cols).for_each(|c| normals[r * cols + c] = sum);
+            }
+        }
+        let outward: f32 = points
+            .iter()
+            .zip(&normals)
+            .map(|(p, n)| (p - inside).dot(*n))
+            .sum();
+        let sign = outward.signum();
+        let base = self.positions.len() as u32;
+        for (point, normal) in points.iter().zip(normals) {
+            self.vertex(*point, normal.normalize_or(Vec3::Y) * sign);
+        }
+        for [a, b, d] in faces {
+            let [a, b, d] = [a, b, d].map(|v| v as u32 + base);
+            self.indices
+                .extend(if sign > 0.0 { [a, b, d] } else { [a, d, b] });
+        }
+    }
+
+    pub fn vertex(&mut self, at: Vec3, normal: Vec3) {
+        self.positions.push(at.to_array());
+        self.normals.push(normal.to_array());
+        self.colours.push(self.colour.to_f32_array());
+    }
+
+    /// A round bar along a path.
+    pub fn tube(&mut self, path: &[Vec3], radius: f32, sides: usize) {
+        self.bar(path, sides, |_| Vec2::splat(radius));
+    }
+
+    /// A flat bar, standing up: half as tall as `tall`, half as thick as `thick`.
+    pub fn ribbon(&mut self, path: &[Vec3], tall: f32, thick: f32) {
+        let last = (path.len() - 1) as f32;
+        self.bar(path, 14, |i| {
+            // Rounded at both ends.
+            let k = round(i as f32 / last * 2.0 - 1.0, 12.0).max(0.05);
+            Vec2::new(thick * k, tall * k)
+        });
+    }
+
+    pub fn bar(&mut self, path: &[Vec3], sides: usize, size: impl Fn(usize) -> Vec2) {
+        let last = path.len() - 1;
+        let base = self.positions.len() as u32;
+        for (i, at) in path.iter().enumerate() {
+            let ahead = (path[(i + 1).min(last)] - path[i.saturating_sub(1)]).normalize_or(Vec3::Z);
+            let up = if ahead.y.abs() > 0.9 {
+                Vec3::Z
+            } else {
+                Vec3::Y
+            };
+            let side = ahead.cross(up).normalize();
+            let up = side.cross(ahead);
+            let size = size(i);
+            for k in 0..sides {
+                let (sin, cos) = (TAU * k as f32 / sides as f32).sin_cos();
+                let out = side * cos * size.x + up * sin * size.y;
+                let normal = side * cos * size.y + up * sin * size.x;
+                self.vertex(at + out, normal.normalize());
+            }
+        }
+        let n = sides as u32;
+        for i in 0..last as u32 {
+            for k in 0..n {
+                let (a, b) = (base + i * n + k, base + i * n + (k + 1) % n);
+                self.indices.extend([a, a + n, b, b, a + n, b + n]);
+            }
+        }
+    }
+
+    /// Turned about the X axis: `(x, radius)` along the profile.
+    pub fn lathe(&mut self, profile: &[(f32, f32)], sides: usize) {
+        // Faces away from the hub, which for a disc on the right side is to the right.
+        self.grid(profile.len(), sides + 1, Vec3::ZERO, |r, c| {
+            let (sin, cos) = (TAU * c as f32 / sides as f32).sin_cos();
+            Vec3::new(profile[r].0, profile[r].1 * cos, profile[r].1 * sin)
+        });
+    }
+
+    pub fn ellipsoid(&mut self, centre: Vec3, size: Vec3) {
+        self.grid(11, 21, centre, |r, c| {
+            let (y, flat) = (PI * r as f32 / 10.0).sin_cos();
+            let (sin, cos) = (TAU * (c % 20) as f32 / 20.0).sin_cos();
+            centre + Vec3::new(y * cos, flat, y * sin) * size
+        });
+    }
+
+    pub fn cuboid(&mut self, centre: Vec3, size: Vec3) {
+        for axis in 0..3 {
+            for side in [-0.5, 0.5] {
+                self.grid(2, 2, centre, |r, c| {
+                    let (a, b) = (r as f32 - 0.5, c as f32 - 0.5);
+                    let unit = match axis {
+                        0 => Vec3::new(side, a, b),
+                        1 => Vec3::new(a, side, b),
+                        _ => Vec3::new(a, b, side),
+                    };
+                    centre + unit * size
+                });
+            }
+        }
+    }
+}

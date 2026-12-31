@@ -5,14 +5,15 @@
 //!
 //! Metres. Y is up. The road sets out towards -Z, so `lateral` (sideways) is positive to the right.
 
-pub mod mile;
+pub mod built;
+mod mile;
 pub mod miles;
 pub mod noise;
 
 pub use mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid, Step};
 
+use built::Built;
 use glam::{Vec2, Vec3};
-use mile::Built;
 
 /// A mile, in metres.
 pub const MILE: f32 = 1609.344;

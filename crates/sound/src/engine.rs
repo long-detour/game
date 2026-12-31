@@ -80,18 +80,8 @@ impl Engine {
         }
     }
 
-    pub fn next(&mut self, drive: &Drive) -> [f32; 2] {
-        let rpm = self.rpm.next(drive.rpm.max(0.0));
-        let load = self.throttle.next(drive.throttle.clamp(0.0, 1.0));
-        let revs = (rpm / 6500.0).min(1.2);
-        let hiss = self.noise.next();
-
-        self.cycle += rpm / 120.0 / self.rate;
-        self.cycle -= self.cycle.floor();
-
-        // Lifting off at speed leaves a little unburnt fuel to pop in the pipe.
-        self.pop *= 1.0 - 90.0 / self.rate;
-
+    /// What the cylinders blow into the two pipes, and suck in, at this moment of the cycle.
+    fn fire(&mut self, load: f32, revs: f32) -> ([f32; 2], f32) {
         // How much of the cycle a puff takes. Pulling hard makes it shorter and sharper.
         let width = 0.21 - 0.05 * load;
         let mut puffs = [0.0; 2];
@@ -129,7 +119,22 @@ impl Engine {
                 suck += 16.0 * open * (0.25 - open) * 4.0 * STRENGTH[CYLINDERS - 1 - i];
             }
         }
+        (puffs, suck)
+    }
 
+    pub fn next(&mut self, drive: &Drive) -> [f32; 2] {
+        let rpm = self.rpm.next(drive.rpm.max(0.0));
+        let load = self.throttle.next(drive.throttle.clamp(0.0, 1.0));
+        let revs = (rpm / 6500.0).min(1.2);
+        let hiss = self.noise.next();
+
+        self.cycle += rpm / 120.0 / self.rate;
+        self.cycle -= self.cycle.floor();
+
+        // Lifting off at speed leaves a little unburnt fuel to pop in the pipe.
+        self.pop *= 1.0 - 90.0 / self.rate;
+
+        let (puffs, suck) = self.fire(load, revs);
         let push = 0.50 + 0.50 * load;
         let rough = 1.0 + hiss * (0.10 + 0.22 * load);
         let mut gas = 0.0;

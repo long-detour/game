@@ -111,6 +111,16 @@ fn follow(
 }
 
 impl Rig {
+    /// It trembles with the road under it: nothing on smooth asphalt at a walk, a lot on grass.
+    /// `fast` is its own speed, 0 to 1.
+    fn shake(&self, car: &Car, fast: f32) -> Vec3 {
+        let rough = car.wheels.iter().map(|w| w.rough).sum::<f32>() / 4.0;
+        let shake =
+            (rough * 1.2 + 0.0012 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
+        let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
+        Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake
+    }
+
     /// Where the camera is this frame, and its field of view in degrees.
     fn step(
         &mut self,
@@ -162,13 +172,7 @@ impl Rig {
         self.time += dt;
 
         let fast = (self.speed / 50.0).min(1.0);
-        // Trembles with the road under it: nothing on smooth asphalt at a walk, a lot on grass.
-        let rough = car.wheels.iter().map(|w| w.rough).sum::<f32>() / 4.0;
-        let shake =
-            (rough * 1.2 + 0.0012 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
-        let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
-        let shake = Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake;
-
+        let shake = self.shake(car, fast);
         let now = Vec3::new(heading.sin(), 0.0, -heading.cos());
         let fov = NARROW + (WIDE - NARROW) * fast.powf(0.8);
         match view {

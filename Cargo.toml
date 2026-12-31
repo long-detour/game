@@ -52,6 +52,11 @@ sound.opt-level = 3
 image-webp.opt-level = 3
 long-road.opt-level = 2
 
+# `forbid`, so that nobody can switch these off for one place: what's too big is cut up. The numbers
+# are in clippy.toml.
 [workspace.lints.clippy]
-too_many_arguments = "allow"
-type_complexity = "allow"
+too_many_lines = "forbid"
+cognitive_complexity = "forbid"
+too_many_arguments = "forbid"
+type_complexity = "forbid"
+allow_attributes_without_reason = "deny"
