@@ -48,7 +48,8 @@ pub fn mile() -> Mile {
             (1330.0, -2.0),
             (1450.0, 0.0),
         ])
-        .storm(120.0, 1540.0)
+        // Over well before the end: on the way down the stars come out.
+        .storm(120.0, 1260.0)
         .land(|l| {
             let side = l.across.abs();
             // A saddle: the hills on both sides are highest where the road is.
@@ -69,8 +70,8 @@ pub fn mile() -> Mile {
         .puddle(842.0, 1.6, 1.5)
         .puddle(858.0, -2.2, 1.1)
         .puddle(1012.0, 2.3, 1.0)
-        .puddle(1178.0, -1.0, 1.2)
-        .puddle(1196.0, 2.4, 1.2)
+        .puddle(1118.0, -1.0, 1.2)
+        .puddle(1136.0, 2.4, 1.2)
         .rail(585.0, 775.0, Side::Left)
         .rail(835.0, 995.0, Side::Right)
         .place(Kind::BendRight, 515.0, 7.0)
