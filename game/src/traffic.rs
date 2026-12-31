@@ -4,6 +4,7 @@ use crate::{
     car_body::{OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
+    sound::Around,
 };
 use ::traffic::{COUNT, Other, Traffic};
 use bevy::prelude::*;
@@ -15,7 +16,7 @@ pub struct TrafficPlugin;
 
 impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (dress, place).chain().after(DriveSet));
+        app.add_systems(Update, (dress, place, hear).chain().after(DriveSet));
     }
 }
 
@@ -114,4 +115,28 @@ fn place(
             }
         }
     }
+}
+
+/// You hear the nearest of them, and they hear you.
+fn hear(
+    drive: Res<Drive>,
+    mut others: ResMut<Others>,
+    mut around: ResMut<Around>,
+    mut hooting: Local<bool>,
+) {
+    let hoots = around.now.horn > 0.5;
+    if hoots && !*hooting {
+        others.0.hoot(&drive.car);
+    }
+    *hooting = hoots;
+    let Some(other) = others.0.nearest(drive.car.pos) else {
+        around.now.ahead = 1000.0;
+        around.now.other_horn = 0.0;
+        return;
+    };
+    let to = drive.car.rot.inverse() * (other.car.pos - drive.car.pos);
+    (around.now.right, around.now.ahead) = (to.x, -to.z);
+    around.now.speed = other.car.speed().abs();
+    around.now.rpm = other.car.rpm;
+    around.now.other_horn = f32::from(u8::from(other.horn));
 }
