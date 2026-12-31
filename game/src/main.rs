@@ -20,6 +20,7 @@ mod lake;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
 mod lettering;
+mod lighthouse;
 mod look;
 mod marks;
 mod night;
@@ -89,6 +90,11 @@ fn main() {
     } else {
         app.add_plugins(plugins);
     }
+    app.add_plugins(game).run();
+}
+
+/// Everything there is in the world, each a plugin of its own.
+fn game(app: &mut App) {
     app.add_plugins((
         world::WorldPlugin,
         drive::DrivePlugin,
@@ -118,6 +124,6 @@ fn main() {
         hitch::HitchPlugin,
         walk::WalkPlugin,
         camp::CampPlugin,
-    ))
-    .run();
+        lighthouse::LighthousePlugin,
+    ));
 }

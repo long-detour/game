@@ -279,7 +279,7 @@ impl Built {
 
     pub fn solids_near(&self, at: Vec2, reach: f32, mut each: impl FnMut(Solid)) {
         // The thickest thing, with room to spare.
-        let far = reach + 2.0;
+        let far = reach + 2.5;
         let cell = |v: f32| (v / CELL).floor() as i32;
         for cx in cell(at.x - far)..=cell(at.x + far) {
             for cz in cell(at.y - far)..=cell(at.y + far) {
