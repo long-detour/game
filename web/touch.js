@@ -6,6 +6,14 @@
 const BUTTONS = [
   ['View', 'KeyC'], ['Horn', 'KeyH'], ['Radio', 'KeyE'], ['Road', 'KeyR'], ['Again', 'KeyT'],
 ];
+/** Only there after a tap on MORE, as they'd be in the way. */
+const RARE = [['Night', 'KeyN'], ['Ghost', 'KeyG'], ['Photo', 'KeyP']];
+const MORE = 'More';
+/** In photo mode, where a thumb anywhere else moves round the car. */
+const SHOOT = [
+  ['Nearer', 'KeyZ'], ['Earlier', 'Digit1'], ['Fair', 'Digit3'], ['Save', 'Enter'],
+  ['Farther', 'KeyX'], ['Later', 'Digit2'], ['Stormy', 'Digit4'], ['Drive on', 'KeyP'],
+];
 /** Only there while there's a crash to watch again. */
 const WATCH = ['Watch', 'KeyV'];
 /** Over the pedals, for the same thumb. */
@@ -36,6 +44,10 @@ const STYLE = `
   #thumbs .foot-only, #thumbs.foot .car-only, #thumbs.foot .small button:not(.door) { display: none; }
   #thumbs.foot .foot-only { display: block; }
   #thumbs .look { right: 0; top: 0; width: 52%; height: 100%; }
+  #thumbs .shoot { display: none; right: 20px; bottom: 20px; grid-template-columns: repeat(4, 76px); gap: 8px; pointer-events: none; }
+  #thumbs.photo > div:not(.look, .shoot, .turn) { display: none; }
+  #thumbs.photo .look { display: block; width: 100%; }
+  #thumbs.photo .shoot { display: grid; }
   #thumbs .jump { right: 20px; bottom: 74px; }
   #thumbs .jump button { width: 84px; height: 84px; border-radius: 42px; }
   #thumbs.foot .wheel { left: 40px; bottom: 40px; width: 130px; height: 130px; border-radius: 65px; }
@@ -45,10 +57,10 @@ const STYLE = `
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
   #thumbs .turn { display: none; inset: auto 0 30% 0; text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000; }
   @media (orientation: portrait) and (max-width: 600px) {
-    #thumbs > div:not(.turn) { display: none; }
+    #thumbs > div:not(.turn) { display: none !important; }
     #thumbs > .turn { display: block; }
   }
-  #thumbs button.down { background: #fff6e666; }`;
+  #thumbs button.down { background: #fff6e6b0; color: #1a1210; }`;
 
 const canvas = document.getElementById('game');
 const thumbs = document.createElement('div');
@@ -144,6 +156,15 @@ const single = (each, parent = small) => {
 };
 const small = add(thumbs, 'div', 'small');
 BUTTONS.forEach(each => single(each));
+const more = add(small, 'button', '', MORE);
+more.tabIndex = -1;
+const rare = RARE.map(each => single(each));
+const open = on => {
+  more.classList.toggle('down', on);
+  for (const each of rare) each.hidden = !on;
+};
+open(false);
+finger(more, () => open(rare[0].hidden), () => {}, () => {});
 const watch = single(WATCH);
 watch.hidden = true;
 window.longDetourOffer = replay => { watch.hidden = !replay; };
@@ -191,6 +212,12 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
 pedals.addEventListener('contextmenu', event => event.preventDefault());
 single(HAND, add(thumbs, 'div', 'hand car-only'));
 const jump = single(JUMP, add(thumbs, 'div', 'jump foot-only'));
+const shoot = add(thumbs, 'div', 'shoot');
+SHOOT.forEach(each => single(each, shoot));
+window.longDetourPhoto = on => {
+  thumbs.classList.toggle('photo', on);
+  open(false);
+};
 add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
 
