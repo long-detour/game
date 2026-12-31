@@ -1,11 +1,12 @@
 // Opens dist/ in headless Chromium with WebGPU in software, drives off with the keyboard, takes
 // pictures, and fails if the car doesn't move, the sound doesn't start or an error shows up. Then it
-// opens it in a browser without WebGPU, which must be told so kindly.
-// node web/shot.mjs [out-prefix] [WxH] [frames]   needs Node 22+ and chromium (or CHROMIUM=path)
+// opens it in a browser without WebGPU, which must be told so kindly. `quick` leaves out the slide,
+// the radio and photo mode: on GitHub's machines a frame takes seconds.
+// node web/shot.mjs [out-prefix] [WxH] [frames] [quick]   needs Node 22+ and chromium (or CHROMIUM=path)
 import { writeFile } from 'node:fs/promises';
 import { open, serve, wait } from './browser.mjs';
 
-const [prefix = 'web', size = '640x360', count = '60'] = process.argv.slice(2);
+const [prefix = 'web', size = '640x360', count = '60', quick] = process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
 const site = await serve(new URL('../dist/', import.meta.url).pathname);
 const problems = [];
@@ -24,6 +25,13 @@ const finish = async code => {
   await browser.close();
   site.stop();
   process.exit(code);
+};
+const report = async () => {
+  const errors = JSON.parse(await evaluate('JSON.stringify(window.errors_)'));
+  // winit leaves its loop by throwing; that isn't an error.
+  problems.push(...errors.filter(text => !text.includes('control flow')).slice(0, 3));
+  for (const problem of problems) console.error(problem);
+  return problems.length ? 1 : 0;
 };
 const deadline = setTimeout(() => { console.error('Gave up after 8 minutes'); finish(1); }, 480_000);
 const picture = async name => {
@@ -76,7 +84,15 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `
     window.saved_ = blob;
     return link.call(URL, blob);
   };
-  window.addEventListener('error', event => (window.errors_ ??= []).push(event.message));` });
+  window.errors_ = [];
+  window.addEventListener('error', event => window.errors_.push(event.message));
+  // A shader that doesn't compile, for one, is only heard of here.
+  const ask = GPUAdapter.prototype.requestDevice;
+  GPUAdapter.prototype.requestDevice = async function (...a) {
+    const device = await ask.apply(this, a);
+    device.addEventListener('uncapturederror', ({ error }) => window.errors_.push(error.message.slice(0, 600)));
+    return device;
+  };` });
 await call('Page.navigate', { url: `${site.address}?scale=1` });
 await wait(1);
 if (!await browser.started()) await finish(1);
@@ -106,6 +122,7 @@ console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
 if (!(speed > 1)) problems.push('The car does not move');
 const sound = await evaluate('window.longRoadSoundState()');
 if (sound !== 'running') problems.push(`The sound is ${sound}`);
+if (quick) await finish(await report());
 // Several keys at once: gas, right and handbrake must turn the car, and must not scroll the page.
 await key('keyDown', 'ArrowRight', 39);
 await key('keyDown', 'Space', 32);
@@ -137,6 +154,5 @@ console.log(`photo mode saved ${(saved / 1000).toFixed(0)} kB`);
 if (!(saved > 10_000)) problems.push('Photo mode does not save a picture');
 await press('KeyP', 80);
 if (await evaluate('scrollX + scrollY')) problems.push('The keys scroll the page');
-for (const problem of problems) console.error(problem);
 clearTimeout(deadline);
-await finish(problems.length ? 1 : 0);
+await finish(await report());
