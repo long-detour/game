@@ -26,14 +26,31 @@ impl car::Ground for Track {
     }
 }
 
+/// How much of its grip the asphalt loses in a storm, and how much more in a puddle.
+pub const WET: f32 = 0.26;
+const PUDDLE: f32 = 0.18;
+
 /// What a tyre finds at a place.
 pub fn ground(road: &Road, x: f32, z: f32) -> Hit {
     let g = road.ground(x, z);
-    match g.surface {
+    let mut hit = match g.surface {
         Surface::Asphalt => Hit::asphalt(g.height, g.normal),
         Surface::Gravel => Hit::gravel(g.height, g.normal),
         Surface::Grass => Hit::grass(g.height, g.normal),
+    };
+    let wet = road.storm(g.s);
+    if wet > 0.0 {
+        // Loose ground loses less than asphalt does.
+        let lost = if g.surface == Surface::Asphalt {
+            WET
+        } else {
+            WET * 0.5
+        };
+        let puddle = road.puddle(g.s, g.lateral).min(0.5) * 2.0 * wet;
+        hit.grip *= 1.0 - lost * wet - PUDDLE * puddle;
+        hit.drag += 0.10 * puddle;
     }
+    hit
 }
 
 /// The deepest that a ball is in something solid: the way out, and how far.

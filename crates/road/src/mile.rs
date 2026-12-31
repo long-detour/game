@@ -138,6 +138,28 @@ pub struct Mile {
     lay_bys: Vec<LayBy>,
     rails: Vec<(f32, f32, Side)>,
     placed: Vec<(Kind, f32, f32)>,
+    storm: Option<(f32, f32)>,
+    puddles: Vec<Puddle>,
+}
+
+/// Standing water on the road, in a hollow of the asphalt: an oval, longer along the road.
+#[derive(Clone, Copy, Debug)]
+pub struct Puddle {
+    pub s: f32,
+    pub lateral: f32,
+    /// Half its width; it's `Puddle::LONG` times that along the road.
+    pub half: f32,
+}
+
+impl Puddle {
+    pub const LONG: f32 = 2.6;
+
+    /// How deep in it a place is: 0 outside and at the edge, 1 in the middle.
+    pub fn depth(&self, s: f32, lateral: f32) -> f32 {
+        let (along, across) = (s - self.s, lateral - self.lateral);
+        let d = (along / (self.half * Self::LONG)).powi(2) + (across / self.half).powi(2);
+        (1.0 - d).max(0.0)
+    }
 }
 
 impl Mile {
@@ -153,6 +175,8 @@ impl Mile {
             lay_bys: vec![],
             rails: vec![],
             placed: vec![],
+            storm: None,
+            puddles: vec![],
         }
     }
 
@@ -199,6 +223,20 @@ impl Mile {
 
     pub fn rail(mut self, from: f32, to: f32, side: Side) -> Self {
         self.rails.push((from, to, side));
+        self
+    }
+
+    /// A storm between these distances: rain, a dark sky, a wet and slippery road. It comes and
+    /// goes over the first and last quarter, and has to be over at both ends of the mile.
+    pub fn storm(mut self, from: f32, to: f32) -> Self {
+        assert!(from >= 20.0 && to <= MILE - 20.0 && to - from >= 300.0);
+        self.storm = Some((from, to));
+        self
+    }
+
+    /// Standing water, where there's a storm: a distance along, metres to the right, half its width.
+    pub fn puddle(mut self, s: f32, lateral: f32, half: f32) -> Self {
+        self.puddles.push(Puddle { s, lateral, half });
         self
     }
 
@@ -308,6 +346,18 @@ impl Built {
 
     pub fn end(&self) -> Vec3 {
         self.end
+    }
+
+    pub fn storm(&self, s: f32) -> f32 {
+        let Some((from, to)) = self.mile.storm else {
+            return 0.0;
+        };
+        let ease = (to - from) * 0.25;
+        smoothstep(from, from + ease, s) * (1.0 - smoothstep(to - ease, to, s))
+    }
+
+    pub fn puddles(&self) -> &[Puddle] {
+        &self.mile.puddles
     }
 
     /// The front of each guard rail, as a line on the ground, a point a metre.
