@@ -39,7 +39,7 @@ impl Ting {
     }
 
     pub fn set(&mut self, now: &Around) {
-        if now.ting <= 0.0 {
+        if now.ting <= 0.0 || now.ting >= 3.0 {
             return;
         }
         self.age = 0.0;

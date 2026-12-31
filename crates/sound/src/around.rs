@@ -39,7 +39,7 @@ pub struct Around {
     pub fire: f32,
     /// How near the café's music is: 0 out of earshot, up to 0.5 outside its walls, 1 inside.
     pub cafe: f32,
-    /// Once: 1 is the bell over a door, 2 a cup put down.
+    /// Once: 1 is the bell over a door, 2 a cup put down, and from 3 on a dog barks, at 4 loudest.
     pub ting: f32,
 }
 

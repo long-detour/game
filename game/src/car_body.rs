@@ -77,6 +77,10 @@ fn place(
     }
 }
 
+/// The rear window on the left of your car. Moving it down opens it: see dog.rs.
+#[derive(Component)]
+pub struct Quarter;
+
 /// The darkness under a car, where the sky's light doesn't reach. Without it the car floats.
 #[derive(Component)]
 struct Shade;
@@ -152,6 +156,7 @@ fn spawn(
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));
             }
+            car.spawn((Quarter, parts.quarter()));
             seat::furnish(car, &parts, glow, &mut meshes);
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))

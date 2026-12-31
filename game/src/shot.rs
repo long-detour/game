@@ -64,6 +64,8 @@ pub struct Shot {
     pub hitch: Option<[f32; 2]>,
     /// Whoever stops after the crash got out so many seconds ago.
     pub visit: f32,
+    /// The dog: 0 sits 4 m ahead, 1 rides, 2 runs beside the car.
+    pub dog: Option<u32>,
     /// You and whoever is near have a hand up.
     pub greets: bool,
     /// With the speed and the key hints.
@@ -104,6 +106,7 @@ impl Shot {
             ghost: None,
             hitch: None,
             visit: 0.0,
+            dog: None,
             greets: false,
             hud: false,
             view: View::Chase,
@@ -129,6 +132,7 @@ impl Shot {
             "--at" => self.at = number(value),
             "--ghost" => self.ghost = Some(number(value)),
             "--hitch" => self.hitch = Some(numbers(value)),
+            "--dog" => self.dog = Some(number(value)),
             "--visit" => self.visit = number(value),
             "--greet" => self.greets = value == "yes",
             "--flashes" => self.watch = value == "yes",
@@ -221,6 +225,7 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
+         \x20   --dog D                     the dog: 0 sits 4 m ahead, 1 rides, 2 runs beside the car\n\
          \x20   --visit T                   who stops after the crash got out T seconds ago\n\
          \x20   --greet yes                 you and the nearest driver have a hand up\n\
          \x20   --others M                  metres to the first car in front\n\
