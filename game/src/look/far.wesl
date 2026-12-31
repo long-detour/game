@@ -1,55 +1,126 @@
-// Trees too far for leaves: photographs that turn to face us. position: the foot. normal: half the
-// width, which way the tree is turned, where it gives way to the near one. uv: corner.
-// uv_b: sun on it, sun on its top. colour: tint; which picture to start from.
-import bevy_pbr::render::{forward_io::{Vertex, VertexOutput, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::light::{SUN, sun_light, PI, exposed, sky_light, hazed};
+// Plants too far for leaves: pictures of their own models from eight sides (tools/far.py), which turn
+// to face us. position: the foot. normal: size, which way the plant is turned. uv: corner.
+// uv_b: sun at its foot and at its top, past the woods. colour: tint, sun past the hills.
+//
+// A picture knows how far each of its points is towards us. So between two sides it can be turned
+// for real, and one side becomes the next without a jump.
+import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
+import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, sieve, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::light::weather;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
-@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> leaf: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> form: Form;
+/// How far towards us, how open to the sky, wood.
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var deep: texture_2d<f32>;
+
+const TURN: f32 = 6.2831853;
+const SIDES: f32 = 8.0;
+
+struct Seen {
+    @builtin(position) position: vec4<f32>,
+    /// Metres of the model right of its trunk, and up.
+    @location(0) at: vec2<f32>,
+    @location(1) world: vec3<f32>,
+    @location(2) @interpolate(flat) foot: vec3<f32>,
+    /// Size, the side we look from in eighths of a turn, how much of it is drawn from here.
+    @location(3) @interpolate(flat) how: vec3<f32>,
+    @location(4) @interpolate(flat) sun: vec3<f32>,
+    @location(5) @interpolate(flat) tint: vec3<f32>,
+}
 
 @vertex
-fn vertex(packed: Vertex) -> VertexOutput {
-    var out: VertexOutput;
+fn vertex(packed: Vertex) -> Seen {
+    var out: Seen;
     let v = decompress_vertex(packed, packed.instance_index);
     let world = mesh_functions::get_world_from_local(packed.instance_index);
     let foot = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(v.position, 1.0)).xyz;
     let to = view.world_position - foot;
-    let flat_ = normalize(vec3<f32>(to.x, 0.0, to.z));
-    let right = vec3<f32>(flat_.z, 0.0, -flat_.x);
-    let half_ = v.normal.x;
-    let near = length(to) < v.normal.z;
-    let corner = v.uv;
-    var p = foot + right * (corner.x * 2.0 - 1.0) * half_ + vec3<f32>(0.0, (1.0 - corner.y) * 2.0 * half_ - 0.02 * half_, 0.0);
-    if (near) { p = foot; }
-    out.world_position = vec4<f32>(p, 1.0);
+    let ahead = normalize(vec3<f32>(to.x, 0.0, to.z));
+    let right = vec3<f32>(ahead.z, 0.0, -ahead.x);
+    let size = v.normal.x;
+    let drawn = faraway(distance(weather.eye.xyz, foot), form.far.y);
+    out.at = vec2<f32>((v.uv.x * 2.0 - 1.0) * form.far.x, (1.0 - v.uv.y) * form.crown.w);
+    var p = foot + (right * out.at.x + vec3<f32>(0.0, out.at.y, 0.0)) * size;
+    // As its leaves do on average.
+    let sway = 0.45 * (1.0 - v.uv.y) * wind(foot);
+    let lean = leant(foot, out.at.y * size);
+    p += vec3<f32>(sway + lean.x, 0.0, sway * 0.5 + lean.y);
+    if (drawn <= 0.0) { p = foot; }
+    out.world = p;
     out.position = position_world_to_clip(p);
-    // Round, as light sees it.
-    out.world_normal = right * (corner.x * 2.0 - 1.0) * 1.1 + vec3<f32>(0.0, 0.9 - corner.y * 1.1, 0.0) + flat_ * 0.55;
-    let turn = atan2(to.x, to.z) / 6.2831853 - v.normal.y;
-    let shot = i32(floor(fract(turn + 0.125) * 4.0));
-    out.uv = (vec2<f32>(f32(2 + shot % 2), f32(shot / 2)) + corner * 0.984 + 0.008) * vec2<f32>(0.25, 0.5);
-    out.uv_b = v.uv_b;
-    out.color = vec4<f32>(v.color.rgb, 1.0 - corner.y);
+    out.foot = foot;
+    out.how = vec3<f32>(size, fract(atan2(to.x, to.z) / TURN - v.normal.y) * SIDES, drawn);
+    out.sun = vec3<f32>(v.uv_b, v.color.a);
+    out.tint = tinted(v.color.r);
+    return out;
+}
+
+struct Point { colour: vec4<f32>, deep: vec3<f32>, towards: f32 }
+
+/// What's at `at` on the picture from `side`, when we stand `off` further round.
+fn look(side: f32, off: f32, at: vec2<f32>, lod: f32) -> Point {
+    let c = cos(off);
+    let s = sin(off);
+    let half_ = form.far.x;
+    let place = vec2<f32>(side % 4.0, floor(side / 4.0));
+    let up = clamp(1.0 - at.y / form.crown.w, 0.004, 0.996);
+    var x = at.x / c;
+    var z = 0.0;
+    var uv = vec2<f32>(0.0);
+    for (var i = 0; i < 2; i++) {
+        uv = (place + vec2<f32>(clamp(x / half_ * 0.5 + 0.5, 0.01, 0.99), up)) * vec2<f32>(0.25, 0.5);
+        z = (textureSampleLevel(deep, photo_sampler, uv, lod).r * 2.0 - 1.0) * half_;
+        x = (at.x + z * s) / c;
+    }
+    let across = x / half_ * 0.5 + 0.5;
+    uv = (place + vec2<f32>(clamp(across, 0.01, 0.99), up)) * vec2<f32>(0.25, 0.5);
+    var out: Point;
+    out.colour = textureSampleLevel(photo, photo_sampler, uv, lod);
+    if (across < 0.0 || across > 1.0) { out.colour.a = 0.0; }
+    out.deep = textureSampleLevel(deep, photo_sampler, uv, max(lod - 1.0, 0.0)).rgb;
+    out.towards = z * c + x * s;
     return out;
 }
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let at = in.uv * leaf.yz;
-    let lod = 0.5 * log2(max(max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at))), 1e-6));
-    let tex = textureSample(photo, photo_sampler, in.uv);
-    let a = tex.a * (1.0 + max(lod, 0.0) * 0.03);
-    let alpha = clamp((a - 0.50) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
-    if (alpha < 0.02) { discard; }
-    let V = normalize(view.world_position - in.world_position.xyz);
-    let n = normalize(in.world_normal);
-    let sun = mix(in.uv_b.x, in.uv_b.y, smoothstep(0.1, 0.9, in.color.a));
-    let into = max(dot(-V, SUN), 0.0);
-    let front = max(dot(n, SUN) * 0.7 + 0.3, 0.0);
-    // Lit from behind, a crown glows round its edge.
-    let rim = 0.35 + 0.65 * smoothstep(0.35, 1.0, length(n.xy - V.xy * dot(n, V)));
-    let through = leaf.x * (0.25 + 1.5 * pow(into, 4.0)) * rim;
-    let c = in.color.rgb * tex.rgb * (sun_light() / PI * sun * (front * 0.8 + through * vec3<f32>(1.15, 1.08, 0.55)) + sky_light(n) * (0.35 + 0.5 * in.color.a));
-    return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), alpha);
+fn fragment(in: Seen) -> @location(0) vec4<f32> {
+    let step_ = max(length(dpdx(in.at)), length(dpdy(in.at)));
+    if (sieve(in.position.xy) >= in.how.z) { discard; }
+    let lod = max(log2(step_ / form.crown.w * form.far.w * 0.5), 0.0);
+    let side = floor(in.how.y) % SIDES;
+    let between = fract(in.how.y);
+    let next = smoothstep(0.3, 0.7, between);
+    var it: Point;
+    if (next < 1.0) { it = look(side, between * TURN / SIDES, in.at, lod); }
+    if (next > 0.0) {
+        let other = look((side + 1.0) % SIDES, (between - 1.0) * TURN / SIDES, in.at, lod);
+        if (next < 1.0) {
+            // By how much of each is there, or the colour next to a leaf would come through.
+            let share = next * other.colour.a / max(mix(it.colour.a, other.colour.a, next), 0.001);
+            it.colour = vec4<f32>(mix(it.colour.rgb, other.colour.rgb, share), mix(it.colour.a, other.colour.a, next));
+            it.deep = mix(it.deep, other.deep, share);
+            it.towards = mix(it.towards, other.towards, share);
+        } else {
+            it = other;
+        }
+    }
+    // An edge is as wide as a pixel; from far away the picture's own softness is all there is.
+    let alpha = clamp((it.colour.a - 0.5) * max(1.0, 1.6 - lod * 0.3) + 0.5, 0.0, 1.0);
+    if (alpha < 0.1) { discard; }
+
+    let size = in.how.x;
+    let to = view.world_position - in.foot;
+    let ahead = normalize(vec3<f32>(to.x, 0.0, to.z));
+    let right = vec3<f32>(ahead.z, 0.0, -ahead.x);
+    // From the crown's middle to this leaf, in half widths and half heights.
+    let q = (right * in.at.x + ahead * it.towards + vec3<f32>(0.0, in.at.y - form.crown.x, 0.0)) / form.crown.yzy;
+    let wood = it.deep.b;
+    let n = normalize(mix(q / max(length(q), 0.001) * 0.8 + vec3<f32>(0.0, 0.35, 0.0), ahead, wood) + vec3<f32>(0.0, 0.0001, 0.0));
+    let V = normalize(view.world_position - in.world);
+    let light = lit(in.world, n, V, it.deep.g, form.leaf.x, wood);
+    let high = in.at.y / form.crown.w;
+    let sun = in.sun.z * mix(in.sun.x, in.sun.y, smoothstep(0.1, 0.9, high)) * through_crown(q, form.crown.yz * size);
+    let c = in.tint * it.colour.rgb * (light.sun * sun + light.sky);
+    return vec4<f32>(exposed(hazed(c, in.world)), alpha);
 }

@@ -1,12 +1,11 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
-import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_detour::look::light::{SUN, sun_light, PI, exposed, sky_light, sunshine, haze, lamps, weather};
+import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
+import long_detour::look::{light::{exposed, sunshine, haze, weather}, crown::{Form, faraway, sieve, wind, leant, tinted, through_crown, lit}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
-/// How much light comes through a leaf; the photograph's size in pixels; 1 for grass, 0.25 for bushes.
-@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> leaf: vec4<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> form: Form;
 
 /// Light and haze are worked out at the corners: these cover each other many times over, so each
 /// pixel does only what it must.
@@ -18,6 +17,9 @@ struct Lit {
     @location(3) sky: vec3<f32>,
     /// The air's own light, and how much of what's behind it comes through.
     @location(4) air: vec4<f32>,
+    /// The sun it gets as worked out beforehand, how much that counts, and how much of the plant is
+    /// drawn from its far picture.
+    @location(5) shade: vec3<f32>,
 }
 
 /// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
@@ -46,6 +48,7 @@ fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
 @vertex
 fn vertex(packed: Vertex) -> Lit {
     var out: Lit;
+    let leaf = form.leaf;
     let v = decompress_vertex(packed, packed.instance_index);
     let world = mesh_functions::get_world_from_local(packed.instance_index);
     var p = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(v.position, 1.0));
@@ -53,44 +56,43 @@ fn vertex(packed: Vertex) -> Lit {
     let to_eye = view.world_position - p.xyz;
     let dist = length(to_eye);
     let V = to_eye / dist;
-    let t = globals.time;
-    let gust = 0.4 + 0.6 * sin(dot(p.xz, vec2<f32>(0.05, 0.03)) - t * 0.8);
-    // A storm bends everything over and shakes it.
-    let storm = weather.cloud;
-    let sway = v.uv_b.x * ((0.16 + 0.34 * storm) * gust + (0.07 + 0.08 * storm) * sin(t * 2.3 + p.x * 0.7 + p.z * 0.9)
-        + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8));
+    let sway = v.uv_b.x * wind(p.xyz);
     p.x += sway;
     p.z += sway * 0.5;
-    // Somebody ran into this one: see shaken.rs. The trunk bends more the higher up.
+    // Somebody ran into this one: the trunk bends more the higher up.
     let root = world[3].xyz;
-    let high = clamp((p.y - root.y) / 6.0, 0.0, 1.6);
-    let lean = weather.struck.zw * (high * high * step(distance(root.xz, weather.struck.xy), 0.3));
+    let lean = leant(root, p.y - root.y);
     p.x += lean.x;
     p.z += lean.y;
     if (leaf.w > 0.1) { p = vec4<f32>(gives_way(p.xyz, world[3].xyz, grass), 1.0); }
 
-    // The tag: sun past the hills, and a shade of its own.
+    // The tag: sun past the hills; a shade of its own; sun past the woods, at its foot and its top.
     let tag = mesh_functions::get_tag(packed.instance_index);
     let sun = v.uv_b.y * f32(tag & 255u) / 255.0;
-    let tint = v.color.rgb * f32(tag >> 8u) / 100.0;
+    let tint = v.color.rgb * tinted(f32((tag >> 8u) & 255u) / 100.0);
     let open = v.color.a;
-    let wood = v.uv.x < -0.5;
+    let wood = f32(v.uv.x < -0.5);
     // Grass has a number of its own in its normal: with distance, fewer and fewer stand.
     var up = v.normal;
     if (grass) { up = vec3<f32>(0.0, 1.0, 0.0); }
     let n = normalize(mesh_functions::mesh_normal_local_to_world(up, packed.instance_index) + vec3<f32>(0.0, 0.0001, 0.0));
 
-    // A crown lets light round and through: wrap it, and add what shines through towards us.
-    let nl = dot(n, SUN);
-    let front = select(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
-    let into = max(dot(-V, SUN), 0.0);
-    let through = select(leaf.x * (0.30 + 1.6 * pow(into, 4.0)), 0.0, wood);
-    let glow = vec3<f32>(1.12, 1.05, 0.62);
+    let light = lit(p.xyz, n, V, open, leaf.x, wood);
     let air = haze(p.xyz);
-    out.sunlit = exposed(tint * sun_light() / PI * sun * (front + through * glow) * (0.35 + 0.65 * open)) * air.a;
-    // Leaves catch a lamp whichever way they hang.
-    let lit = lamps(p.xyz, V) * 0.75;
-    out.sky = exposed(tint * (sky_light(n) * open + lit)) * air.a;
+    out.sunlit = exposed(tint * light.sun * sun) * air.a;
+    out.sky = exposed(tint * light.sky) * air.a;
+    out.shade = vec3<f32>(1.0, 0.0, 0.0);
+    if (!grass) {
+        // Well before its far picture takes over it's shaded as that is.
+        let away = distance(weather.eye.xyz, root);
+        let size = length(world[1].xyz);
+        let q = mesh_functions::mesh_normal_local_to_world(v.position - vec3<f32>(0.0, form.crown.x, 0.0), packed.instance_index);
+        let up = (p.y - root.y) / size;
+        let arm = normalize(q) * length(v.position - vec3<f32>(0.0, form.crown.x, 0.0));
+        let past = mix(f32((tag >> 16u) & 255u), f32(tag >> 24u), smoothstep(0.1, 0.9, up / form.crown.w)) / 255.0;
+        let reach = form.far.y * weather.eye.w;
+        out.shade = vec3<f32>(past * through_crown(arm / form.crown.yzy, form.crown.yz * size), smoothstep(0.35, 0.78, away / reach), faraway(away, form.far.y));
+    }
     out.air = vec4<f32>(exposed(air.rgb), air.a);
     out.world = p;
     out.uv = v.uv;
@@ -101,6 +103,7 @@ fn vertex(packed: Vertex) -> Lit {
 
 @fragment
 fn fragment(in: Lit) -> @location(0) vec4<f32> {
+    let leaf = form.leaf;
     let at = in.uv * leaf.yz;
     let wide = max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at)));
     let photo_ = textureSample(photo, photo_sampler, in.uv);
@@ -108,16 +111,19 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     var alpha = 1.0;
     // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
     // Outside the `if`: WebGPU only compares neighbouring pixels where all of them pass.
-    var a = photo_.a * (1.0 + max(0.5 * log2(max(wide, 1e-6)), 0.0) * select(0.12, 0.03, leaf.w > 0.5));
+    var a = photo_.a;
+    if (leaf.w > 0.5) { a *= 1.0 + max(0.5 * log2(max(wide, 1e-6)), 0.0) * 0.03; }
     // Grass comes out of the ground softly, not from a cut edge.
     if (leaf.w > 0.5) { a *= smoothstep(0.0, 0.22, (0.585 - in.uv.y) / 0.58) * 0.75 + 0.25; }
     let edge = max(fwidth(a), 0.0001);
+    if (sieve(in.position.xy) < in.shade.z) { discard; }
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
         alpha = clamp((a - 0.42) / edge + 0.5, 0.0, 1.0);
         if (alpha < 0.02) { discard; }
     }
-    let sun = sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0);
+    var sun = in.shade.x;
+    if (in.shade.y < 1.0) { sun = mix(sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0), sun, in.shade.y); }
     // At a triangle's edge a light can come out below zero, and that's a black dot.
     let light = max(in.sunlit, vec3<f32>(0.0)) * sun + max(in.sky, vec3<f32>(0.0));
     // A lamp lights the blades' ends; between their feet it's dark.

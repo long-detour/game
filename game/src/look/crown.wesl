@@ -1,0 +1,69 @@
+// What a plant's model (plants.wesl) and its far picture (far.wesl) share, so that nobody sees one
+// become the other: how it's lit and shaded, how it sways, and where one takes over.
+import bevy_pbr::render::mesh_view_bindings::{view, globals};
+import long_detour::look::light::{SUN, sun_light, PI, sky_light, lamps, weather};
+
+/// `leaf`: how much light comes through one; the photograph's size in pixels; 1 for grass, 0.25 for
+/// bushes. `crown`: the middle's height, half its width and half its height, and the plant's height.
+/// `far`: half the far picture's width; how far off it takes over; its size in pixels.
+struct Form { leaf: vec4<f32>, crown: vec4<f32>, far: vec4<f32> }
+
+/// How much of a plant `away` metres off is drawn from its far picture, 0 to 1.
+fn faraway(away: f32, reach: f32) -> f32 { return smoothstep(0.78, 0.98, away / (reach * weather.eye.w)); }
+
+/// Between 0 and 1, another for each pixel, evenly spread among neighbours (Jimenez's interleaved
+/// gradient noise). The model leaves out the pixels below `faraway`, the picture those above.
+fn sieve(at: vec2<f32>) -> f32 {
+    return fract(52.9829189 * fract(dot(floor(at), vec2<f32>(0.06711056, 0.00583715))));
+}
+
+/// How far the wind moves what sways fully, at `p`.
+fn wind(p: vec3<f32>) -> f32 {
+    let t = globals.time;
+    let gust = 0.4 + 0.6 * sin(dot(p.xz, vec2<f32>(0.05, 0.03)) - t * 0.8);
+    // A storm bends everything over and shakes it.
+    let storm = weather.cloud;
+    return (0.16 + 0.34 * storm) * gust + (0.07 + 0.08 * storm) * sin(t * 2.3 + p.x * 0.7 + p.z * 0.9)
+        + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8);
+}
+
+/// Where the tree that somebody ran into has gone, `high` metres up: see shaken.rs.
+fn leant(root: vec3<f32>, high: f32) -> vec2<f32> {
+    let h = clamp(high / 6.0, 0.0, 1.6);
+    return weather.struck.zw * (h * h * step(distance(root.xz, weather.struck.xy), 0.3));
+}
+
+/// Some are a little yellower than others.
+fn tinted(tint: f32) -> vec3<f32> {
+    let warm = 0.94 + 0.12 * fract(tint * 37.0);
+    return vec3<f32>(tint * warm, tint, tint / warm);
+}
+
+/// How much sun comes through the crown itself to `q`, from its middle in half widths and heights.
+/// `metres`: the crown's half width and half height.
+fn through_crown(q: vec3<f32>, metres: vec2<f32>) -> f32 {
+    let s = SUN / metres.xyx;
+    let a = dot(s, s);
+    let b = dot(q, s);
+    let square = b * b - a * (dot(q, q) - 1.2);
+    if (square <= 0.0) { return 1.0; }
+    let root = sqrt(square);
+    let inside = max(root - b, 0.0) / a - max(-root - b, 0.0) / a;
+    return exp(-0.45 * inside);
+}
+
+struct Lights { sun: vec3<f32>, sky: vec3<f32> }
+
+/// The light on a leaf, or on `wood`, before any shade. `V`: to the eye. `open`: to the sky.
+fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f32) -> Lights {
+    // A crown lets light round and through: wrap it, and add what shines through towards us.
+    let nl = dot(n, SUN);
+    let front = mix(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
+    let into = max(dot(-V, SUN), 0.0);
+    let through = passes * (0.30 + 1.6 * pow(into, 4.0)) * (1.0 - wood);
+    var out: Lights;
+    out.sun = sun_light() / PI * (front + through * vec3<f32>(1.12, 1.05, 0.62)) * (0.35 + 0.65 * open);
+    // Leaves catch a lamp whichever way they hang.
+    out.sky = sky_light(n) * open + lamps(p, V) * 0.75;
+    return out;
+}

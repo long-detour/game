@@ -153,38 +153,37 @@ impl<'a> Plot<'a> {
         let kind = &self.nursery.species[species];
         let scale = prop.scale * kind.size;
         let half = kind.half * scale;
-        let tint = 0.8 + 0.4 * unit(i as u32, 77);
+        // In hundredths, as the model has it.
+        let tint = ((0.8 + 0.4 * unit(i as u32, 77)) * 100.0).floor();
         // Bushes have thin stems: they'd seem to float. The tall one only where no grass hides it.
         let stem = match species.checked_sub(BUSH) {
             Some(0) => 0.55 * half * bare,
             Some(_) => 0.3 * half,
             None => 0.0,
         };
+        // What reaches its foot and its top past the other trees.
+        let foot = lie.woods(p.x, p.y + half * 0.3, p.z, half + 2.0);
+        let top = lie.woods(p.x, p.y + half * 1.7, p.z, half + 2.0);
+        // Where the ground is drawn, which may be coarser than the land.
+        let ground = lie.drawn(p.x, p.z).map_or(p.y, |(height, _)| height);
+        let p = p.with_y(ground - 0.05 - stem);
         self.plants.push(Plant {
             species,
-            at: Transform::from_translation(p - Vec3::Y * (0.05 + stem))
+            at: Transform::from_translation(p)
                 .with_rotation(Quat::from_rotation_y(prop.yaw))
                 .with_scale(Vec3::splat(scale)),
             reach: kind.reach,
-            tag: (sun * 255.0) as u32 | (((tint * 100.0) as u32) << 8),
+            tag: u32::from_le_bytes(
+                [sun * 255.0, tint, foot * 255.0, top * 255.0].map(|n| n as u8),
+            ),
         });
-        // What reaches its foot and its top past the other trees.
-        let foot = sun * lie.woods(p.x, p.y + half * 0.3, p.z, half + 2.0);
-        let top = sun * lie.woods(p.x, p.y + half * 1.7, p.z, half + 2.0);
         let sheet = &mut self.sheets[species];
-        let mut local = p - self.middle;
-        if let Some((height, steep)) = lie.drawn(p.x, p.z) {
-            // Its picture is upright and as wide as the plant: on a slope, into the ground with it.
-            local.y = height - half * steep.min(1.0) * 0.4;
-        }
-        local.y -= stem;
-        let warm = 0.94 + 0.12 * unit(i as u32, 5);
         for uv in CARD {
-            sheet.positions.push(local.to_array());
-            sheet.normals.push([half, prop.yaw / TAU, kind.reach]);
+            sheet.positions.push((p - self.middle).to_array());
+            sheet.normals.push([scale, prop.yaw / TAU, 0.0]);
             sheet.uvs.push(uv);
             sheet.more.push([foot, top]);
-            sheet.colours.push([tint * warm, tint, tint / warm, 1.0]);
+            sheet.colours.push([tint / 100.0, 0.0, 0.0, sun]);
         }
         sheet.close_card();
     }

@@ -55,11 +55,24 @@ impl Reader<'_> {
     }
 }
 
+/// How big a plant's model is.
+pub struct Shape {
+    /// Half its width.
+    pub wide: f32,
+    pub tall: f32,
+    /// How high the crown's middle is, half its width and half its height.
+    pub crown: Vec3,
+}
+
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
-/// `fuller`: see `turn_cards`.
-pub fn plant_mesh(bin: &[u8], fuller: f32) -> (Mesh, f32) {
+pub fn plant_mesh(bin: &[u8]) -> (Mesh, Shape) {
     let mut r = Reader(bin);
-    let [_, half, ..] = r.floats::<7>();
+    let [_, wide, tall, middle, crown_wide, crown_tall, _] = r.floats();
+    let shape = Shape {
+        wide,
+        tall,
+        crown: Vec3::new(middle, crown_wide, crown_tall),
+    };
     let mut sheet = Sheet::default();
     for wood in [false, true] {
         let first = sheet.positions.len() as u32;
@@ -77,36 +90,13 @@ pub fn plant_mesh(bin: &[u8], fuller: f32) -> (Mesh, f32) {
                 sheet.colours.push([1.0, 1.0, 1.0, c]);
             }
         }
-        if !wood && fuller > 0.0 {
-            turn_cards(&mut sheet.positions, fuller);
-        }
         for _ in 0..count {
             sheet
                 .indices
                 .push(first + u16::from_le_bytes(r.take()) as u32);
         }
     }
-    (sheet.mesh(), half)
-}
-
-/// Tilts and widens the cards with leaves, so that none is seen only by its edge.
-fn turn_cards(positions: &mut [[f32; 3]], fuller: f32) {
-    for (i, card) in positions.as_chunks_mut::<4>().0.iter_mut().enumerate() {
-        let corners: [Vec3; 4] = std::array::from_fn(|k| Vec3::from(card[k]));
-        let middle = (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25;
-        let flat = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
-        // One that lies flat rolls about its branch, one that stands turns about the trunk.
-        let axis = if flat.y.abs() > 0.7 * flat.length() {
-            middle.with_y(0.0).normalize_or(Vec3::X)
-        } else {
-            Vec3::Y
-        };
-        let turn = (unit(i as u32, 7) - 0.5) * 2.4 * fuller;
-        let turn = Quat::from_axis_angle(axis, turn + 0.3 * turn.signum());
-        for (to, from) in card.iter_mut().zip(corners) {
-            *to = (middle + turn * (from - middle) * (1.0 + 0.3 * fuller)).to_array();
-        }
-    }
+    (sheet.mesh(), shape)
 }
 
 /// A worn boulder, about a metre across: a ball cut by a few planes.
