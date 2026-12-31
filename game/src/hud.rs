@@ -1,6 +1,9 @@
 //! What's on the glass: speed and gear, and the keys until you've driven off.
 
-use crate::drive::{Drive, DriveSet};
+use crate::{
+    drive::{Drive, DriveSet},
+    touch,
+};
 use bevy::prelude::*;
 
 pub struct HudPlugin;
@@ -58,6 +61,9 @@ pub fn note(words: &str) -> impl Bundle {
     )
 }
 
+const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost";
+const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals";
+
 fn spawn(mut commands: Commands) {
     commands
         .spawn(Node {
@@ -97,9 +103,7 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
         ))
-        .with_child(note(
-            "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost",
-        ));
+        .with_child(note(if touch::here() { THUMBS } else { KEYS }));
 }
 
 fn update(

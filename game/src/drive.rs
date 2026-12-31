@@ -3,7 +3,7 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
-use crate::{replay::Tape, shot::Shot, traffic::Others, world::TheRoad};
+use crate::{replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
@@ -318,6 +318,10 @@ fn read(keys: &ButtonInput<KeyCode>, pads: &Query<&Gamepad>) -> CarInput {
         analog: false,
         bend: 0.0,
     };
+    let thumb = touch::steer();
+    if thumb != 0.0 {
+        (input.steer, input.analog) = (thumb, true);
+    }
     for pad in pads {
         let stick = pad.left_stick().x;
         let stick = stick.signum() * ((stick.abs() - 0.08) / 0.92).max(0.0);
