@@ -11,6 +11,9 @@
   const next = window.requestAnimationFrame.bind(window);
   const began = Date.now();
   let frame = 0;
+  // The page's frames before the game's first picture. How many there are depends on how fast it
+  // loaded, so everything is counted from there: `from` is the same moment of the drive every time.
+  let loading = Infinity;
   let painting = false;
 
   // ---- The clock
@@ -32,9 +35,10 @@
   window.cancelAnimationFrame = id => { queue = queue.filter(([i]) => i !== id); };
 
   async function tick() {
-    if (frame < limit && queue.length) {
+    const played = () => (loading < Infinity ? frame - loading : 0);
+    if (played() < limit && queue.length) {
       frame += 1;
-      painting = frame > from && frame % every === 0;
+      painting = played() > from && played() % every === 0;
       if (painting) {
         Object.assign(now, { solid: 0, blended: 0 });
         for (const depth of depths.values()) depth.used = false;
@@ -46,12 +50,13 @@
       now.ms = real() - before;
       const mine = now;
       now = fresh();
-      log.push(mine);
+      if (loading === Infinity && mine.draws > 0) loading = frame - 1;
+      if (loading < Infinity) log.push(mine);
       // What the card worked out itself comes back a little later.
       const waiting = answers;
       answers = [];
       await Promise.all(waiting.map(answer => answer(mine)));
-      if (frame === limit) reached();
+      if (played() === limit) reached();
     }
     next(tick);
   }
@@ -198,7 +203,7 @@
   });
   listen(PASS, 'end', (_, __, ended) => {
     const pass = passes.get(ended);
-    if (frame > from) for (const [pipeline, buffer, offset] of pass.indirect) askTriangles(pass.encoder, pipeline, buffer, offset);
+    if (frame - loading > from) for (const [pipeline, buffer, offset] of pass.indirect) askTriangles(pass.encoder, pipeline, buffer, offset);
     if (painting && pass.commands.length) paint(pass);
   });
 
