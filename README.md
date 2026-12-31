@@ -60,7 +60,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 
 Grass and bushes give way to the car: `gives_way` in `game/src/look/plants.wesl` bends them, and `game/src/bushes.rs` lets leaves fly.
 
-A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`).
+A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`). An Android phone buzzes when you leave the road or hit something.
 
 On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
 

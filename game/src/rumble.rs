@@ -1,11 +1,13 @@
 //! What a gamepad's two motors do: gravel under the wheels, tyres that slide, a bump, a bush, a crash.
-//! The strong motor is the slow, heavy one, the weak one buzzes. Only in a browser, by `web/rumble.js`.
+//! The strong motor is the slow, heavy one, the weak one buzzes. Only in a browser, by
+//! `web/rumble.js`, which also has a phone buzz with it, for whoever drives with their thumbs.
 
 use crate::{
     bushes::Brushed,
     drive::{Drive, DriveSet},
     replay::Tape,
     sound::heard,
+    touch,
 };
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use sound::{Drive as Heard, Ground};
@@ -82,7 +84,7 @@ fn rumble(
     let now = Motors::of(&heard(car, *before), car.thump, brushed.0);
     *before = car.felt.y;
     *wait -= time.delta_secs();
-    let yours = *in_hand && !tape.plays() && !drive.driver.autopilot;
+    let yours = (*in_hand || touch::here()) && !tape.plays() && !drive.driver.autopilot;
     // In photo mode time stands still, and so do the motors.
     if !yours || time.delta_secs() == 0.0 {
         *last = Motors::default();
