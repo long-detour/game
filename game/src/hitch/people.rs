@@ -22,7 +22,7 @@ pub struct Somebody {
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 7] = [
+pub const PEOPLE: [Somebody; 8] = [
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",
@@ -178,6 +178,32 @@ pub const PEOPLE: [Somebody; 7] = [
         crash: "No leak, at any rate. I'll go on by foot, and you'd better bail out, too.",
         wet: "Now that is a leak. Out, and swim for the reeds! I'll send a boat for your car.",
         bye: "Here's my mooring. Fair winds to you!",
+    },
+    Somebody {
+        name: "Odd",
+        by: "tidy-pepper-76",
+        tall: 1.81,
+        clothes: Clothes {
+            skin: 0xc99a7a,
+            hair: 0x6b5a48,
+            long: 0.05,
+            hat: Hat::Beanie(0x2f3a30),
+            jacket: 0x3f5f7a,
+            trousers: 0x3f5f7a,
+            shoes: 0x1f1c1a,
+            pack: 0xa8452c,
+        },
+        hello: "Ah, lovely. {}, if you would. I straighten cars. Yours looks... straight. For now.",
+        chat: &[
+            "That's a healthy engine. I could sleep to that.",
+            "People always ask how far a bonnet folds. I always say: don't find out.",
+            "I put those cones out myself, you know. Every morning. I don't ask where they go at night.",
+            "A bumper is a promise, not a guarantee.",
+        ],
+        fast: "At this speed I should give you my card.",
+        crash: "Hm. Half a metre at the front, I'd say. I can fix that. Not here, though. I'll go for my tools.",
+        wet: "The engine bay fills first. Watch. There. Now the nose goes. Shall we swim?",
+        bye: "Here's fine. Mind the front end, it's a good one.",
     },
     Somebody {
         name: "Pim",

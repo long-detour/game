@@ -1,6 +1,6 @@
 //! What a person is made of: rings of cloth and skin round the joints of `person.rs`.
 
-use super::{ARM, CHEST, FINGERS, FOOT, FOREARM, HIPS, PACK, SHIN, THIGH, head};
+use super::{ARM, CHEST, FINGERS, FOOT, FOREARM, HIPS, PACK, Pose, SHIN, THIGH, head};
 use crate::car_body::{Shape, hex};
 use bevy::{mesh::VertexAttributeValues, prelude::*};
 use std::f32::consts::TAU;
@@ -87,14 +87,43 @@ pub(super) fn blend(
     }
 }
 
-pub fn mesh(c: &Clothes) -> Mesh {
+fn above(c: &Clothes) -> Body {
     let mut b = Body::default();
     for i in 0..2 {
-        leg(&mut b, c, i);
         arm(&mut b, c, i);
     }
     trunk(&mut b, c);
     head::add(&mut b, c);
+    b
+}
+
+/// As a part of something, holding still: down to the hips, for whoever sits behind
+/// a door.
+pub fn posed(c: &Clothes, pose: &Pose) -> Shape {
+    let Body {
+        mut shape,
+        joints,
+        weights,
+    } = above(c);
+    let bones = pose.bones();
+    for (i, p) in shape.positions.iter_mut().enumerate() {
+        let ([a, b, ..], [first, second, ..]) = (joints[i], weights[i]);
+        let bone = bones[a as usize] * first + bones[b as usize] * second;
+        *p = bone.transform_point3(Vec3::from(*p)).to_array();
+        let n = &mut shape.normals[i];
+        *n = bone
+            .transform_vector3(Vec3::from(*n))
+            .normalize_or(Vec3::Y)
+            .to_array();
+    }
+    shape
+}
+
+pub fn mesh(c: &Clothes) -> Mesh {
+    let mut b = above(c);
+    for i in 0..2 {
+        leg(&mut b, c, i);
+    }
     pack(&mut b, c);
     let Body {
         shape,
@@ -199,16 +228,20 @@ fn arm(b: &mut Body, c: &Clothes, i: usize) {
         Vec3::new(0.211 * out, 0.850, -0.022),
         Vec3::new(0.209 * out, 0.825, -0.048),
         Vec3::new(0.207 * out, 0.802, -0.070),
-        Vec3::new(0.206 * out, 0.790, -0.079),
+        Vec3::new(0.206 * out, 0.794, -0.077),
+        Vec3::new(0.206 * out, 0.791, -0.080),
     ];
-    b.shape
-        .bar(&thumb, 8, |k| Vec2::splat([0.014, 0.012, 0.010, 0.004][k]));
+    b.shape.bar(&thumb, 8, |k| {
+        Vec2::splat([0.014, 0.012, 0.010, 0.006, 0.0005][k])
+    });
     b.hang(|_| (FOREARM[i], FOREARM[i], 0.0));
     for (k, long) in [0.070, 0.082, 0.078, 0.060].into_iter().enumerate() {
         let z = -0.031 + 0.0205 * k as f32;
-        let path = [0.0, 0.4, 0.85, 1.0].map(|t| Vec3::new(0.212 * out, 0.800 - long * t, z));
+        // It begins inside the palm, closed, so a bent finger has a knuckle.
+        let path = [-0.13, -0.06, 0.4, 0.85, 0.97, 1.0]
+            .map(|t| Vec3::new(0.212 * out, 0.800 - long * t, z));
         b.shape.bar(&path, 7, |k| {
-            Vec2::splat([0.0105, 0.0100, 0.0085, 0.003][k])
+            Vec2::splat([0.001, 0.0105, 0.0100, 0.0085, 0.005, 0.0005][k])
         });
     }
     b.hang(|_| (FINGERS[i], FINGERS[i], 0.0));

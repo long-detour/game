@@ -1,11 +1,13 @@
 //! The others on the road, drawn. How they drive is in `crates/traffic`.
 
 use crate::{
-    car_body::{OtherLamp, OtherWheel, Parts},
+    car_body::{OtherDriver, OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
+    greet::Greets,
     look::{CarMaterial, Weather},
     sound::Around,
+    visit::Visit,
 };
 use ::traffic::{COUNT, Other, Traffic};
 use bevy::prelude::*;
@@ -23,7 +25,7 @@ impl Plugin for TrafficPlugin {
 
 /// The car of one of the others: its number, and what it looks like now.
 #[derive(Component)]
-struct Seat {
+pub struct Seat {
     who: usize,
     life: u32,
     near: bool,
@@ -83,13 +85,14 @@ fn dress(
     }
 }
 
-fn place(
+pub fn place(
     drive: Res<Drive>,
     others: Res<Others>,
-    parts: Res<Parts>,
+    (parts, visit, greets): (Res<Parts>, Res<Visit>, Res<Greets>),
     mut seats: Query<(&Seat, &mut Transform, &mut Visibility, Option<&Children>)>,
     mut wheels: Query<(&OtherWheel, &mut Transform), Without<Seat>>,
     mut lamps: Query<(&OtherLamp, &mut MeshMaterial3d<CarMaterial>)>,
+    mut drivers: Query<&mut Visibility, (With<OtherDriver>, Without<Seat>)>,
 ) {
     for (seat, mut at, mut visible, children) in &mut seats {
         let other = &others.0.others[seat.who];
@@ -114,6 +117,15 @@ fn place(
                 if material.0 != wanted {
                     material.0 = wanted;
                 }
+            } else if let Ok(mut driver) = drivers.get_mut(child) {
+                // Out of the car, to ask how you are; or the one who moves, see greet.rs.
+                let helper = others.0.helper();
+                let out = visit.out() && helper.is_some_and(|helper| std::ptr::eq(helper, other));
+                driver.set_if_neq(if out || greets.draws(seat.who) {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                });
             }
         }
     }

@@ -7,6 +7,7 @@ mod ride;
 
 use crate::{
     drive::{Drive, DriveSet},
+    greet::GreetPlugin,
     person::{
         self, CHEST, Held, Person, Pose, Skin,
         seen::{Seen, looks},
@@ -18,6 +19,7 @@ use crate::{
     traffic::Others,
     visit,
     world::TheRoad,
+    you::YouPlugin,
 };
 use bevy::prelude::*;
 use people::{PEOPLE, Somebody};
@@ -28,16 +30,21 @@ pub struct HitchPlugin;
 
 impl Plugin for HitchPlugin {
     fn build(&self, app: &mut App) {
-        app.add_plugins((person::PersonPlugin, visit::VisitPlugin))
-            .init_resource::<Near>()
-            .add_systems(Startup, spawn)
-            .add_systems(
-                Update,
-                (settle, live, hold, speak)
-                    .chain()
-                    .after(DriveSet)
-                    .before(talk::speak),
-            );
+        app.add_plugins((
+            person::PersonPlugin,
+            visit::VisitPlugin,
+            GreetPlugin,
+            YouPlugin,
+        ))
+        .init_resource::<Near>()
+        .add_systems(Startup, spawn)
+        .add_systems(
+            Update,
+            (settle, live, hold, speak)
+                .chain()
+                .after(DriveSet)
+                .before(talk::speak),
+        );
     }
 }
 
