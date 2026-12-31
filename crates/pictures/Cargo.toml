@@ -1,0 +1,12 @@
+[package]
+name = "pictures"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "How much two sets of pictures differ, as numbers and side by side"
+
+[dependencies]
+png = "0.18"
+
+[lints]
+workspace = true
