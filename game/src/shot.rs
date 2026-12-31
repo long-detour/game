@@ -124,19 +124,9 @@ impl Shot {
         match flag {
             "--screenshot" => self.path = value.into(),
             "--at" => self.at = number(value),
-            "--view" => {
-                self.view = match value {
-                    "chase" => View::Chase,
-                    "bonnet" => View::Bonnet,
-                    "seat" => View::Seat,
-                    _ => usage(),
-                }
-            }
-            "--hud" => self.hud = value == "yes",
             "--ghost" => self.ghost = Some(number(value)),
             "--hitch" => self.hitch = Some(numbers(value)),
             "--visit" => self.visit = number(value),
-            "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
             "--laps" => {
                 self.laps = number(value);
@@ -162,6 +152,23 @@ impl Shot {
             "--row" => self.row = Some(numbers(value)),
             "--dirt" => self.dirt = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
+            _ => self.see(flag, value),
+        }
+    }
+
+    /// From where, and what lies over the picture.
+    fn see(&mut self, flag: &str, value: &str) {
+        match flag {
+            "--view" => {
+                self.view = match value {
+                    "chase" => View::Chase,
+                    "bonnet" => View::Bonnet,
+                    "seat" => View::Seat,
+                    _ => usage(),
+                }
+            }
+            "--hud" => self.hud = value == "yes",
+            "--photo" => self.photo = value == "yes",
             "--cam" => {
                 let [x, y, z, yaw, pitch] = numbers(value);
                 self.camera = Some(Transform::from_xyz(x, y, z).with_rotation(Quat::from_euler(

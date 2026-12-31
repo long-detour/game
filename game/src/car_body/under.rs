@@ -2,22 +2,29 @@
 //! lake, or over on its roof.
 
 use super::{
-    HALF_BASE,
+    ARCH, FRONT, HALF_BASE, REAR,
     shape::{Shape, hex},
+    skin::{flank_x, sill},
 };
 use bevy::prelude::*;
 
-const FLOOR: u32 = 0x37383a;
-const STEEL: u32 = 0x5a5b5e;
-const TANK: u32 = 0x454442;
-const RUST: u32 = 0x5b4a3e;
+const FLOOR: u32 = 0x5a5c60;
+const STEEL: u32 = 0x808287;
+const TANK: u32 = 0x6e6c68;
+const RUST: u32 = 0x7d6656;
 
 /// Floor, axles, shaft, tank and exhaust. `pipe`: where the exhaust ends.
 pub fn under(matte: &mut Shape, pipe: Vec3) {
     matte.colour = hex(FLOOR);
-    // Before the front wheels, and behind the rear ones: from the nose and the tail to the middle.
-    matte.cuboid(Vec3::new(0.0, 0.365, -1.70), Vec3::new(1.10, 0.03, 0.34));
-    matte.cuboid(Vec3::new(0.0, 0.375, 1.77), Vec3::new(1.10, 0.03, 0.36));
+    // Before the front wheels, and behind the rear ones, as wide as the body is there.
+    for end in [FRONT, REAR] {
+        let from = (HALF_BASE + ARCH) * end.signum();
+        matte.grid(9, 9, Vec3::Y, |r, c| {
+            let z = from + (end * 0.99 - from) * r as f32 / 8.0;
+            let x = flank_x(z, sill(z)) * 0.985 * (c as f32 / 4.0 - 1.0);
+            Vec3::new(x, sill(z) + 0.012, z)
+        });
+    }
     matte.cuboid(Vec3::new(0.0, 0.268, 0.0), Vec3::new(0.94, 0.012, 3.24));
     // Pressed ribs, so that a sheet looks like one.
     for z in [-0.6, -0.2, 0.2, 0.6] {
