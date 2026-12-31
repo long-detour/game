@@ -2,60 +2,62 @@
 //! The hill is on the right, the lake and the evening sun on the left.
 
 use crate::{
-    Kind, Mile, Side,
-    Step::*,
+    Kind, Land, Mile, Side,
+    Step::{self, *},
     noise::{hills, smoothstep},
 };
+
+const ROUTE: [Step; 14] = [
+    Straight(110.0),
+    // Up through the woods: long, easy bends that tighten.
+    Right {
+        radius: 190.0,
+        angle: 32.0,
+    },
+    Straight(20.0),
+    Left {
+        radius: 130.0,
+        angle: 58.0,
+    },
+    Straight(15.0),
+    Right {
+        radius: 85.0,
+        angle: 62.0,
+    },
+    // Over the top in one long left, until the lake and the sun are straight ahead...
+    Left {
+        radius: 165.0,
+        angle: 76.0,
+    },
+    Straight(50.0),
+    // ...and right again along the edge.
+    Right {
+        radius: 62.0,
+        angle: 72.0,
+    },
+    Straight(12.0),
+    Left {
+        radius: 100.0,
+        angle: 54.0,
+    },
+    Straight(30.0),
+    // Down, with room to go fast.
+    Right {
+        radius: 210.0,
+        angle: 44.0,
+    },
+    Left {
+        radius: 240.0,
+        angle: 22.0,
+    },
+];
 
 pub fn mile() -> Mile {
     Mile::new(
         "Mile 1",
         "mighty-raven-66, tidy-pepper-76, silver-cocoa-53, brisk-sage-99",
     )
-    .route(&[
-        Straight(110.0),
-        // Up through the woods: long, easy bends that tighten.
-        Right {
-            radius: 190.0,
-            angle: 32.0,
-        },
-        Straight(20.0),
-        Left {
-            radius: 130.0,
-            angle: 58.0,
-        },
-        Straight(15.0),
-        Right {
-            radius: 85.0,
-            angle: 62.0,
-        },
-        // Over the top in one long left, until the lake and the sun are straight ahead...
-        Left {
-            radius: 165.0,
-            angle: 76.0,
-        },
-        Straight(50.0),
-        // ...and right again along the edge.
-        Right {
-            radius: 62.0,
-            angle: 72.0,
-        },
-        Straight(12.0),
-        Left {
-            radius: 100.0,
-            angle: 54.0,
-        },
-        Straight(30.0),
-        // Down, with room to go fast.
-        Right {
-            radius: 210.0,
-            angle: 44.0,
-        },
-        Left {
-            radius: 240.0,
-            angle: 22.0,
-        },
-    ])
+    .route(&ROUTE)
     .grades(&[
         (60.0, 0.0),
         (200.0, 4.0),
@@ -74,38 +76,8 @@ pub fn mile() -> Mile {
         (1500.0, 0.0),
     ])
     .water(-9.0)
-    .land(|l| {
-        let right = l.across.max(0.0);
-        let left = (-l.across).max(0.0);
-        // The hillside, steeper higher up, with folds running down it.
-        let hill = 0.20 * right + 55.0 * smoothstep(60.0, 420.0, right);
-        let folds = hills(l.x, l.z, 170.0, 4, 11) * (2.5 + 0.10 * right.min(250.0));
-        // The slope to the lake, its bed, and the far shore.
-        // It comes closest below the view.
-        let bay = smoothstep(660.0, 860.0, -l.z) * (1.0 - smoothstep(900.0, 1100.0, -l.z));
-        let shore = 190.0 + 45.0 * hills(l.z, 3.0, 260.0, 2, 23) - 60.0 * bay;
-        // Steepest right beside the road, or the slope itself would hide the lake.
-        let along = (left / shore).min(1.0);
-        let down = (l.level + 9.0) * (1.0 - (1.0 - along) * (1.0 - along));
-        let bed = 7.0 * smoothstep(shore - 25.0, shore + 60.0, left);
-        let far = 75.0 * smoothstep(560.0, 1000.0, left);
-        l.level + hill + folds - down - bed + far
-    })
-    .trees(|l| {
-        let clumps = hills(l.x, l.z, 70.0, 2, 31);
-        let woods = if l.across > 0.0 { 0.62 } else { 0.30 };
-        // Open slopes on the lake side: a first glimpse, the view from the top, and the way down.
-        let gap = |from: f32, to: f32| {
-            smoothstep(from - 40.0, from, -l.z) * (1.0 - smoothstep(to, to + 40.0, -l.z))
-        };
-        let open = if l.across < 0.0 {
-            gap(430.0, 500.0) + gap(690.0, 960.0) + gap(1110.0, 1230.0)
-        } else {
-            // And a meadow on the hill's side.
-            gap(190.0, 280.0) * (1.0 - smoothstep(60.0, 110.0, l.across))
-        };
-        ((woods + 0.75 * clumps) * (1.0 - open)).clamp(0.0, 0.9)
-    })
+    .land(land)
+    .trees(trees)
     .lay_by(805.0, 905.0, Side::Left, 9.0)
     .rail(815.0, 1015.0, Side::Left)
     .place(Kind::Bench, 868.0, -11.3)
@@ -115,4 +87,38 @@ pub fn mile() -> Mile {
     .place(Kind::Broadleaf, 505.0, -19.0)
     .place(Kind::Broadleaf, 1172.0, 18.0)
     .place(Kind::Broadleaf, 1395.0, 18.0)
+}
+
+fn land(l: Land) -> f32 {
+    let right = l.across.max(0.0);
+    let left = (-l.across).max(0.0);
+    // The hillside, steeper higher up, with folds running down it.
+    let hill = 0.20 * right + 55.0 * smoothstep(60.0, 420.0, right);
+    let folds = hills(l.x, l.z, 170.0, 4, 11) * (2.5 + 0.10 * right.min(250.0));
+    // The slope to the lake, its bed, and the far shore.
+    // It comes closest below the view.
+    let bay = smoothstep(660.0, 860.0, -l.z) * (1.0 - smoothstep(900.0, 1100.0, -l.z));
+    let shore = 190.0 + 45.0 * hills(l.z, 3.0, 260.0, 2, 23) - 60.0 * bay;
+    // Steepest right beside the road, or the slope itself would hide the lake.
+    let along = (left / shore).min(1.0);
+    let down = (l.level + 9.0) * (1.0 - (1.0 - along) * (1.0 - along));
+    let bed = 7.0 * smoothstep(shore - 25.0, shore + 60.0, left);
+    let far = 75.0 * smoothstep(560.0, 1000.0, left);
+    l.level + hill + folds - down - bed + far
+}
+
+fn trees(l: Land) -> f32 {
+    let clumps = hills(l.x, l.z, 70.0, 2, 31);
+    let woods = if l.across > 0.0 { 0.62 } else { 0.30 };
+    // Open slopes on the lake side: a first glimpse, the view from the top, and the way down.
+    let gap = |from: f32, to: f32| {
+        smoothstep(from - 40.0, from, -l.z) * (1.0 - smoothstep(to, to + 40.0, -l.z))
+    };
+    let open = if l.across < 0.0 {
+        gap(430.0, 500.0) + gap(690.0, 960.0) + gap(1110.0, 1230.0)
+    } else {
+        // And a meadow on the hill's side.
+        gap(190.0, 280.0) * (1.0 - smoothstep(60.0, 110.0, l.across))
+    };
+    ((woods + 0.75 * clumps) * (1.0 - open)).clamp(0.0, 0.9)
 }

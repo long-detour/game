@@ -1,0 +1,136 @@
+//! What stands beside the road, and where.
+
+use super::Built;
+use crate::{
+    HALF_WIDTH, MILE,
+    mile::{Kind, Prop, Side},
+    noise::{hash, smoothstep},
+};
+use glam::{Vec2, Vec3};
+
+impl Built {
+    pub(super) fn stand(&self, kind: Kind, s: f32, lateral: f32, turn: f32) -> Prop {
+        let frame = self.at(s);
+        let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+        let p = frame.pos + flat * lateral;
+        let heading = frame.fwd.x.atan2(-frame.fwd.z);
+        Prop {
+            kind,
+            pos: Vec3::new(p.x, self.height(p.x, p.z), p.z),
+            yaw: turn - heading,
+            scale: 1.0,
+            variety: hash(s as i32, lateral as i32, 5),
+        }
+    }
+
+    pub(super) fn stand_things(&self) -> Vec<Prop> {
+        let mut props = vec![];
+        props.push(self.stand(Kind::MileSign, 24.0, HALF_WIDTH + 3.0, 0.0));
+        for &(kind, s, lateral) in &self.mile.placed {
+            let mut prop = self.stand(kind, s, lateral, 0.0);
+            // A tree somebody chose a place for is a fine one.
+            if matches!(kind, Kind::Pine | Kind::Broadleaf) {
+                prop.scale = 1.3;
+            }
+            props.push(prop);
+        }
+        let railed = |s: f32, side: Side| {
+            let rails = &self.mile.rails;
+            rails
+                .iter()
+                .any(|r| r.2 == side && s > r.0 - 3.0 && s < r.1 + 3.0)
+        };
+        for i in 1..(MILE / 40.0) as i32 {
+            let s = i as f32 * 40.0;
+            for side in [Side::Left, Side::Right] {
+                if !railed(s, side) {
+                    let lateral = side.sign() * (self.bench(s, side.sign()) + 0.5);
+                    props.push(self.stand(Kind::Post, s, lateral, 0.0));
+                }
+            }
+        }
+        self.point_out_bends(&mut props);
+        self.plant(&mut props);
+        props
+    }
+
+    /// Tight bends get arrows on the outside, turned towards who's coming.
+    fn point_out_bends(&self, props: &mut Vec<Prop>) {
+        let mut s = 30.0;
+        while s < MILE - 30.0 {
+            let k = self.at(s).curvature;
+            if k.abs() < 1.0 / 95.0 {
+                s += 1.0;
+                continue;
+            }
+            let (kind, side) = if k > 0.0 {
+                (Kind::ChevronRight, Side::Left)
+            } else {
+                (Kind::ChevronLeft, Side::Right)
+            };
+            let lateral = side.sign() * (self.bench(s, side.sign()) + 1.5);
+            props.push(self.stand(kind, s, lateral, side.sign() * 0.25));
+            s += 15.0;
+        }
+    }
+
+    /// Trees, bushes and rocks on a jittered grid, as thick as the mile's `trees` says.
+    fn plant(&self, props: &mut Vec<Prop>) {
+        const GRID: f32 = 6.5;
+        let kept: Vec<Vec2> = props.iter().map(|p| Vec2::new(p.pos.x, p.pos.z)).collect();
+        for row in 0..(-self.end.z / GRID) as i32 {
+            for column in -62..=62 {
+                let (h1, h2) = (hash(column, row, 1), hash(column, row, 2));
+                let z = -(row as f32 + h1) * GRID;
+                let middle = self.describe(0.0, z);
+                let x = -middle.across + (column as f32 + h2) * GRID;
+                let land = self.describe(x, z);
+                let density = (self.mile.trees)(land);
+                let dice = hash(column, row, 3);
+                if dice > density && dice > 0.06 {
+                    continue;
+                }
+                let (height, s, lateral) = self.section(x, z);
+                let clear = lateral.abs() - self.bench(s, lateral.signum());
+                let wet = self.mile.water.is_some_and(|w| height < w + 0.5);
+                // On the outside of a bend, more room for whoever comes off it.
+                let bend = -self.at(s).curvature * lateral.signum();
+                let verge = 3.2 + 6.0 * smoothstep(1.0 / 600.0, 1.0 / 200.0, bend);
+                if clear < verge || wet {
+                    continue;
+                }
+                let place = Vec2::new(x, z);
+                if clear < 12.0 && kept.iter().any(|k| k.distance(place) < 3.5) {
+                    continue;
+                }
+                let pick = hash(column, row, 4);
+                let size = hash(column, row, 5);
+                let open = dice > density;
+                let kind = what_grows(open, clear < verge + 2.2, pick);
+                props.push(Prop {
+                    kind,
+                    pos: Vec3::new(x, height, z),
+                    yaw: pick * 61.0,
+                    scale: 0.7 + 0.65 * size,
+                    variety: hash(column, row, 6),
+                });
+            }
+        }
+    }
+}
+
+/// On `open` ground, at the `edge` of the woods or in them; `pick` is a dice, 0 to 1.
+fn what_grows(open: bool, edge: bool, pick: f32) -> Kind {
+    if open {
+        // Open ground: something low, now and then.
+        if pick < 0.75 { Kind::Bush } else { Kind::Rock }
+    } else if edge {
+        Kind::Bush
+    } else if pick < 0.72 {
+        Kind::Pine
+    } else if pick < 0.90 {
+        Kind::Broadleaf
+    } else {
+        Kind::Bush
+    }
+}

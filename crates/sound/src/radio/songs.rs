@@ -293,17 +293,7 @@ fn blue_hour(band: &mut Band, m: Moment) {
         pluck(band, bass.max(36), 0.95, 0.95, 1.4);
     }
     if m.bar >= 4 {
-        if m.on(&[0, 7, 10]) {
-            band.drums
-                .hit(Drum::Kick, if m.step == 7 { 0.35 } else { 0.62 });
-        }
-        if m.on(&[4, 12]) {
-            band.drums.hit(Drum::Snare, 0.34);
-        }
-        if m.step % 2 == 0 || (m.step == 15 && m.bar % 4 == 3) {
-            band.drums
-                .hit(Drum::Hat, if m.step % 4 == 2 { 0.20 } else { 0.12 });
-        }
+        brushes(band, &m);
     }
     if m.bar >= 8
         && m.bar % 4 != 3
@@ -312,5 +302,19 @@ fn blue_hour(band: &mut Band, m: Moment) {
         band.keys
             .free()
             .play(note(root + 12, degree), 0.36, beat * 0.9);
+    }
+}
+
+fn brushes(band: &mut Band, m: &Moment) {
+    if m.on(&[0, 7, 10]) {
+        band.drums
+            .hit(Drum::Kick, if m.step == 7 { 0.35 } else { 0.62 });
+    }
+    if m.on(&[4, 12]) {
+        band.drums.hit(Drum::Snare, 0.34);
+    }
+    if m.step % 2 == 0 || (m.step == 15 && m.bar % 4 == 3) {
+        band.drums
+            .hit(Drum::Hat, if m.step % 4 == 2 { 0.20 } else { 0.12 });
     }
 }

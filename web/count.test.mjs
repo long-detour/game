@@ -9,7 +9,9 @@ import { open, serve, wait } from './browser.mjs';
 /** Every frame, on 64x64 pixels: solid all over, solid hidden behind it, and twice half blended. */
 async function scene() {
   const canvas = document.querySelector('canvas');
-  const adapter = await navigator.gpu.requestAdapter();
+  // On a busy computer the first answer can be that there is none.
+  let adapter = null;
+  for (let i = 0; i < 3 && !adapter; i += 1) adapter = await navigator.gpu.requestAdapter();
   const device = await adapter.requestDevice();
   const context = canvas.getContext('webgpu');
   const format = 'rgba8unorm';

@@ -3,9 +3,11 @@
 
 mod fireflies;
 mod ground;
+mod lie;
 mod photo;
 mod plants;
 mod sky;
+mod slab;
 mod weather;
 
 pub use sky::sun_direction;

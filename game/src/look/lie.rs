@@ -1,0 +1,134 @@
+//! How the land lies, and what the sun doesn't reach beyond the shadow map.
+
+use super::sun_direction;
+use bevy::platform::collections::{HashMap, HashSet};
+use bevy::prelude::*;
+use road::{Kind, Road};
+
+/// How the land lies: heights, sun and trees on coarse grids, kept once worked out.
+#[derive(Resource, Default)]
+pub struct Lie {
+    heights: HashMap<(i32, i32), f32>,
+    suns: HashMap<(i32, i32), f32>,
+    /// Squares of `CROWN` metres: the lowest and highest leaves.
+    crowns: HashMap<(i32, i32), (f32, f32)>,
+    /// Which miles' trees are in `crowns`.
+    planted: HashSet<i64>,
+}
+
+pub const COARSE: f32 = 16.0;
+const CROWN: f32 = 4.0;
+
+fn mix4(x: f32, z: f32, size: f32, mut at: impl FnMut(i32, i32) -> f32) -> f32 {
+    let (x, z) = (x / size, z / size);
+    let (i, j) = (x.floor(), z.floor());
+    let (u, v) = (x - i, z - j);
+    let (i, j) = (i as i32, j as i32);
+    let near = at(i, j) * (1.0 - u) + at(i + 1, j) * u;
+    let far = at(i, j + 1) * (1.0 - u) + at(i + 1, j + 1) * u;
+    near * (1.0 - v) + far * v
+}
+
+impl Lie {
+    pub fn height(&mut self, road: &Road, x: f32, z: f32) -> f32 {
+        let heights = &mut self.heights;
+        mix4(x, z, COARSE, |i, j| {
+            *heights
+                .entry((i, j))
+                .or_insert_with(|| road.height(i as f32 * COARSE, j as f32 * COARSE))
+        })
+    }
+
+    /// How much sun comes over the hills, 0 to 1.
+    pub fn sun(&mut self, road: &Road, x: f32, z: f32) -> f32 {
+        let sun = sun_direction();
+        let flat = sun.xz().length();
+        mix4(x, z, COARSE, |i, j| {
+            if let Some(&known) = self.suns.get(&(i, j)) {
+                return known;
+            }
+            let from = Vec2::new(i as f32, j as f32) * COARSE;
+            let y = self.height(road, from.x, from.y) + 1.0;
+            let mut clear: f32 = 1.0;
+            let mut d = 14.0;
+            while d < 650.0 {
+                let p = from + sun.xz() / flat * d;
+                let over = y + sun.y / flat * d - self.height(road, p.x, p.y);
+                clear = clear.min(over / (d * 0.02) + 0.5);
+                if clear <= 0.0 {
+                    break;
+                }
+                d *= 1.16;
+            }
+            let clear = clear.clamp(0.0, 1.0);
+            self.suns.insert((i, j), clear);
+            clear
+        })
+    }
+
+    /// How much sun comes past the trees to `y` metres high, 0 to 1.
+    pub fn woods(&self, x: f32, y: f32, z: f32, from: f32) -> f32 {
+        let sun = sun_direction();
+        let flat = sun.xz().length();
+        let mut clear = 1.0;
+        let mut d = from;
+        while d < 120.0 {
+            let p = Vec2::new(x, z) + sun.xz() / flat * d;
+            let at = y + sun.y / flat * d;
+            let cell = ((p.x / CROWN).floor() as i32, (p.y / CROWN).floor() as i32);
+            if let Some(&(low, high)) = self.crowns.get(&cell)
+                && at > low
+                && at < high
+            {
+                clear *= 0.62;
+            }
+            d += CROWN;
+        }
+        clear
+    }
+
+    /// How thick the trees stand here, 0 to 1.
+    pub fn wooded(&self, x: f32, z: f32) -> f32 {
+        let (i, j) = ((x / CROWN).floor() as i32, (z / CROWN).floor() as i32);
+        let mut n = 0.0;
+        for a in -2..=2 {
+            for b in -2..=2 {
+                if self.crowns.contains_key(&(i + a, j + b)) {
+                    n += 1.0;
+                }
+            }
+        }
+        (n / 14.0f32).min(1.0)
+    }
+
+    pub fn plant(&mut self, road: &Road, index: i64) {
+        if !self.planted.insert(index) {
+            return;
+        }
+        let mile = road.placed(index);
+        for prop in mile.props() {
+            let (tall, wide, bare) = match prop.kind {
+                Kind::Pine => (17.0, 3.0, 0.30),
+                Kind::Broadleaf => (11.0, 5.0, 0.22),
+                _ => continue,
+            };
+            let p = prop.pos + mile.origin;
+            let (tall, wide) = (tall * prop.scale, wide * prop.scale);
+            let (from, to) = ((p.xz() - wide * 0.8) / CROWN, (p.xz() + wide * 0.8) / CROWN);
+            for i in from.x.floor() as i32..=to.x.floor() as i32 {
+                for j in from.y.floor() as i32..=to.y.floor() as i32 {
+                    let (low, high) = (p.y + tall * bare, p.y + tall * 0.95);
+                    let crown = self.crowns.entry((i, j)).or_insert((low, high));
+                    *crown = (crown.0.min(low), crown.1.max(high));
+                }
+            }
+        }
+    }
+
+    pub fn forget(&mut self, past_z: f32) {
+        self.heights
+            .retain(|&(_, j), _| j as f32 * COARSE <= past_z);
+        self.suns.retain(|&(_, j), _| j as f32 * COARSE <= past_z);
+        self.crowns.retain(|&(_, j), _| j as f32 * CROWN <= past_z);
+    }
+}

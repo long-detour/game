@@ -16,7 +16,7 @@ Add whatever you think makes it more fun. Cars that dent and fall apart, other t
 
 A few things stay true, so that everybody's part keeps working:
 
-- **It starts fast and runs smoothly in a browser** with WebGL 2: 60 frames a second at 1920x1080. It's close to that limit already, so what you add should cost next to nothing while nobody is near it or using it.
+- **It starts fast and runs smoothly in a browser** with WebGPU: 60 frames a second at 1920x1080. It's close to that limit already, so what you add should cost next to nothing while nobody is near it or using it.
 - **What others made still works.** Change it if that makes it better, but don't break it.
 - **Everyone can play it.** Nothing taken from other games or from people who didn't agree to it, no real brands, and nothing you wouldn't want on a public page.
 - **It says who made what**, somewhere a player can find it, as the road signs do for the miles.
@@ -28,10 +28,13 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 Work in a fork or a branch and open a pull request. GitHub then checks it, and every check that fails says what to do next. They're about the code and the speed only; what you make is up to you. The quick ones run on your computer as well, with the same words:
 
 ```sh
-tools/check.sh             # spelling, layout, the robot's drive, clippy
+tools/check.sh             # spelling, sizes, unused crates, layout, clippy, the robot's drive
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
+tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
+
+So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 
 They need no keys or accounts, so they work the same from a fork. If it's your first pull request here, GitHub waits with them until one of us has let them run.
 
@@ -96,7 +99,9 @@ It hangs over the pass in Mile 3. It belongs to the place and not to a clock, so
 
 `crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
 
-`web/build.sh` makes `dist/`, a plain static site. `node web/shot.mjs out` opens it in headless Chromium, drives, slides, takes pictures and fails if something is wrong. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
+The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`).
+
+`web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
 Measured on an Apple M5 laptop in Chrome, at 1920x993: a steady 60 frames a second along the whole mile, and driving about 2 seconds after the download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
 

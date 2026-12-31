@@ -11,3 +11,6 @@ glam.workspace = true
 [dev-dependencies]
 road = { path = "../road" }
 robot = { path = "../robot" }
+
+[lints]
+workspace = true

@@ -1,0 +1,166 @@
+//! What stands in each new slab, and its far pictures.
+
+use super::{
+    BUSH, Garden, Nursery, OAK, PINE, Plant, ROCK,
+    leaves::{CARD, Sheet, unit},
+};
+use crate::{
+    look::{
+        ground::{SLAB, Slabs},
+        lie::Lie,
+    },
+    world::TheRoad,
+};
+use bevy::{camera::primitives::Aabb, light::NotShadowCaster, prelude::*};
+use road::{Kind, Prop, Road};
+use std::f32::consts::TAU;
+
+pub fn grow(
+    mut commands: Commands,
+    slabs: Res<Slabs>,
+    nursery: Res<Nursery>,
+    road: Res<TheRoad>,
+    mut lie: ResMut<Lie>,
+    mut garden: ResMut<Garden>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let garden = &mut *garden;
+    garden.slabs.retain(|index, (_, entities)| {
+        let stays = slabs.built.contains_key(index);
+        if !stays {
+            entities.iter().for_each(|&e| commands.entity(e).despawn());
+        }
+        stays
+    });
+    let new: Vec<i32> = slabs
+        .built
+        .keys()
+        .copied()
+        .filter(|index| !garden.slabs.contains_key(index))
+        .collect();
+    for index in new {
+        let mut plot = Plot::new(index, &nursery);
+        plot.plant(&road.0, &mut lie);
+        let middle = plot.middle;
+        let entities = plot
+            .sheets
+            .into_iter()
+            .zip(&nursery.species)
+            .filter(|(sheet, _)| !sheet.positions.is_empty())
+            .map(|(sheet, kind)| {
+                let around = around(&sheet);
+                commands
+                    .spawn((
+                        Mesh3d(meshes.add(sheet.mesh())),
+                        MeshMaterial3d(kind.far.clone()),
+                        Transform::from_translation(middle),
+                        around,
+                        NotShadowCaster,
+                    ))
+                    .id()
+            })
+            .collect();
+        garden.slabs.insert(index, (plot.plants, entities));
+    }
+}
+
+/// The quads grow in the shader, so their box here is bigger than their points.
+fn around(sheet: &Sheet) -> Aabb {
+    let (mut low, mut high) = (Vec3::MAX, Vec3::MIN);
+    for &p in &sheet.positions {
+        low = low.min(Vec3::from(p));
+        high = high.max(Vec3::from(p));
+    }
+    let more = Vec3::new(14.0, 1.0, 14.0);
+    Aabb::from_min_max(low - more, high + more + Vec3::Y * 30.0)
+}
+
+/// The plants of one slab on their way.
+struct Plot<'a> {
+    nursery: &'a Nursery,
+    /// From this `z` to that one, which is less.
+    reach: (f32, f32),
+    middle: Vec3,
+    plants: Vec<Plant>,
+    /// The far pictures, by species.
+    sheets: Vec<Sheet>,
+}
+
+impl<'a> Plot<'a> {
+    fn new(index: i32, nursery: &'a Nursery) -> Self {
+        let (z0, z1) = (-index as f32 * SLAB, -(index + 1) as f32 * SLAB);
+        Self {
+            nursery,
+            reach: (z0, z1),
+            middle: Vec3::new(0.0, 0.0, (z0 + z1) * 0.5),
+            plants: vec![],
+            sheets: nursery.species.iter().map(|_| default()).collect(),
+        }
+    }
+
+    fn plant(&mut self, road: &Road, lie: &mut Lie) {
+        let (z0, z1) = self.reach;
+        for mile in road.index_of(z0 - 0.01)..=road.index_of(z1 + 0.01) {
+            let placed = road.placed(mile);
+            for (i, prop) in placed.props().iter().enumerate() {
+                let p = prop.pos + placed.origin;
+                if p.z > z0 || p.z <= z1 {
+                    continue;
+                }
+                let sun = lie.sun(road, p.x, p.z);
+                let more = (prop.variety > 0.5) as usize;
+                match prop.kind {
+                    Kind::Pine => self.tree(PINE + more, i, prop, p, (sun, lie)),
+                    Kind::Broadleaf => {
+                        let leafy = (prop.variety > 0.6) as usize;
+                        self.tree(OAK + leafy, i, prop, p, (sun, lie));
+                    }
+                    Kind::Bush => self.tree(BUSH + more, i, prop, p, (sun, lie)),
+                    Kind::Rock => self.rock(i, prop, p),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn rock(&mut self, i: usize, prop: &Prop, p: Vec3) {
+        self.plants.push(Plant {
+            species: ROCK + (unit(i as u32, 77) * 3.0) as usize,
+            at: Transform::from_translation(p - Vec3::Y * 0.12 * prop.scale)
+                .with_rotation(Quat::from_rotation_y(prop.yaw))
+                .with_scale(Vec3::splat(prop.scale * 1.25)),
+            reach: 160.0,
+            tag: 255,
+        });
+    }
+
+    /// A tree or a bush at `p`, where the hills let this much `sun` through.
+    fn tree(&mut self, species: usize, i: usize, prop: &Prop, p: Vec3, (sun, lie): (f32, &Lie)) {
+        let kind = &self.nursery.species[species];
+        let scale = prop.scale * kind.size;
+        let tint = 0.8 + 0.4 * unit(i as u32, 77);
+        self.plants.push(Plant {
+            species,
+            at: Transform::from_translation(p - Vec3::Y * 0.05)
+                .with_rotation(Quat::from_rotation_y(prop.yaw))
+                .with_scale(Vec3::splat(scale)),
+            reach: kind.reach,
+            tag: (sun * 255.0) as u32 | (((tint * 100.0) as u32) << 8),
+        });
+        // What reaches its foot and its top past the other trees.
+        let half = kind.half * scale;
+        let foot = sun * lie.woods(p.x, p.y + half * 0.3, p.z, half + 2.0);
+        let top = sun * lie.woods(p.x, p.y + half * 1.7, p.z, half + 2.0);
+        let sheet = &mut self.sheets[species];
+        let local = p - self.middle;
+        let warm = 0.94 + 0.12 * unit(i as u32, 5);
+        for uv in CARD {
+            sheet.positions.push(local.to_array());
+            sheet.normals.push([half, prop.yaw / TAU, kind.reach]);
+            sheet.uvs.push(uv);
+            sheet.more.push([foot, top]);
+            sheet.colours.push([tint * warm, tint, tint / warm, 1.0]);
+        }
+        sheet.close_card();
+    }
+}
