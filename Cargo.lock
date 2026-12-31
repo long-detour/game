@@ -2018,6 +2018,7 @@ dependencies = [
  "glam",
  "road",
  "robot",
+ "wreck",
 ]
 
 [[package]]
@@ -6131,6 +6132,13 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "wayland-protocols-wlr",
+]
+
+[[package]]
+name = "wreck"
+version = "0.1.0"
+dependencies = [
+ "glam",
 ]
 
 [[package]]
