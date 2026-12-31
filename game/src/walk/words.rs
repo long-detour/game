@@ -83,15 +83,16 @@ pub fn words(
     }
 }
 
-/// Tells the page who has the thumbs, somebody in the car or on foot, and what F would do now.
-pub fn tell(walk: Res<Walk>, boat: Res<Boat>, mut told: Local<Option<(bool, u32)>>) {
+/// Tells the page where you are, for what the thumbs have, and what F would do now.
+pub fn tell(walk: Res<Walk>, boat: Res<Boat>, mut told: Local<Option<(u32, u32)>>) {
     let door = match (walk.door, walk.out && !boat.aboard) {
         (false, _) => 0,
         (true, true) => 1,
         (true, false) => 2,
     };
-    if *told != Some((walk.out, door)) {
-        *told = Some((walk.out, door));
-        touch::afoot(walk.out, door);
+    let place = u32::from(walk.out) + u32::from(walk.out && boat.aboard);
+    if *told != Some((place, door)) {
+        *told = Some((place, door));
+        touch::afoot(place, door);
     }
 }
