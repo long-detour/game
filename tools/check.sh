@@ -27,7 +27,7 @@ unused() {
 }
 robot() {
     cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
-        node web/pacer.test.mjs && node web/frames.test.mjs && node web/compare.test.mjs && node web/card.test.mjs
+        node web/pacer.test.mjs && node web/frames.test.mjs && node web/compare.test.mjs && node web/card.test.mjs && node web/reuse.test.mjs
 }
 # Says how much the picture changed. A change isn't a fault; it only fails if there's no picture.
 pictures() {
