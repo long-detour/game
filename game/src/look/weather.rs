@@ -1,0 +1,202 @@
+//! What the light is like, and how our shaders learn of it.
+
+use super::sky::UNIT;
+use crate::camera::MainCamera;
+use bevy::{
+    ecs::system::SystemParamItem,
+    pbr::{ExtendedMaterial, MaterialExtension},
+    post_process::light_shafts::LightShafts,
+    prelude::*,
+    render::{
+        render_resource::{
+            AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
+            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, ShaderStages,
+            UnpreparedBindingResource,
+        },
+        renderer::{RenderDevice, RenderQueue},
+    },
+};
+
+pub struct WeatherPlugin;
+
+impl Plugin for WeatherPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Weather>()
+            .add_systems(PreStartup, prepare)
+            .add_systems(PostUpdate, shine.before(TransformSystems::Propagate))
+            .add_systems(PostUpdate, send.after(TransformSystems::Propagate));
+    }
+}
+
+/// What the light is like. Whoever makes weather sets its own fields, each frame if it likes: the
+/// sky, the land, the haze and everything lit follow. Nothing here moves the sun sideways, as the
+/// shade of hills and woods is worked out for where it stands.
+#[derive(Resource, Clone, Copy, Default, PartialEq, Debug)]
+pub struct Weather {
+    /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon. From 1 back to 0
+    /// makes a dawn.
+    pub night: f32,
+    /// 0 a fair evening, 1 a storm overhead: no sun, a grey sky, haze close by.
+    pub cloud: f32,
+    /// 0 dry, 1 soaked, with water standing on the road.
+    pub wet: f32,
+    /// Lightning: 1 is a bright one. Whoever sets it lets it fade.
+    pub flash: f32,
+}
+
+/// A material of ours that knows the weather: `Weather` in light.wesl is its binding 20.
+pub type Lit<M> = ExtendedMaterial<M, Live>;
+
+/// How many lamps reach our shaders.
+const LAMPS: usize = 2;
+/// The weather, then for each lamp: place and reach, direction and cone, colour and cone.
+const NUMBERS: usize = 4 + LAMPS * 12;
+
+/// One small buffer that all our materials share. Writing to it touches no material, so changing
+/// the weather each frame costs nothing else.
+#[derive(Resource, Asset, TypePath, Clone)]
+pub struct Live(Buffer);
+
+impl Live {
+    pub fn lit<M: Material>(&self, base: M) -> Lit<M> {
+        ExtendedMaterial {
+            base,
+            extension: self.clone(),
+        }
+    }
+}
+
+impl MaterialExtension for Live {}
+
+impl AsBindGroup for Live {
+    type Data = ();
+    type Param = ();
+
+    fn label() -> &'static str {
+        "weather"
+    }
+
+    fn bind_group_data(&self) {}
+
+    fn build_bind_group(
+        &self,
+        _: &BindGroupLayout,
+        _: &RenderDevice,
+        _: &mut SystemParamItem<'_, '_, ()>,
+        _: bool,
+        output: &mut BindGroupBuilder,
+    ) -> Result<(), AsBindGroupError> {
+        output
+            .binding_resources
+            .push((20, UnpreparedBindingResource::Buffer(self.0.clone())));
+        Ok(())
+    }
+
+    fn bind_group_layout_entries(_: &RenderDevice, _: bool) -> Vec<BindGroupLayoutEntry> {
+        vec![BindGroupLayoutEntry {
+            binding: 20,
+            visibility: ShaderStages::VERTEX_FRAGMENT,
+            ty: BindingType::Buffer {
+                ty: BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }]
+    }
+}
+
+fn prepare(mut commands: Commands, device: Res<RenderDevice>) {
+    commands.insert_resource(Live(device.create_buffer(&BufferDescriptor {
+        label: Some("weather"),
+        size: (NUMBERS * 4) as u64,
+        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })));
+}
+
+/// The weather, and the first spot lights that are on, to every shader of ours.
+fn send(
+    weather: Res<Weather>,
+    live: Res<Live>,
+    queue: Res<RenderQueue>,
+    spots: Query<(&SpotLight, &GlobalTransform)>,
+) {
+    let mut numbers = [0.0f32; NUMBERS];
+    let Weather {
+        night,
+        cloud,
+        wet,
+        flash,
+    } = *weather;
+    numbers[..4].copy_from_slice(&[night, cloud, wet, flash]);
+    let on = spots.iter().filter(|(spot, _)| spot.intensity > 0.0);
+    for ((spot, at), out) in on.zip(numbers[4..].chunks_mut(12)) {
+        // As Bevy does it for its own materials.
+        let scale = 1.0 / (spot.inner_angle.cos() - spot.outer_angle.cos()).max(1e-4);
+        let colour =
+            spot.color.to_linear().to_vec3() * spot.intensity / (4.0 * std::f32::consts::PI * UNIT);
+        out[..4].copy_from_slice(&at.translation().extend(spot.range.powi(-2)).to_array());
+        out[4..8].copy_from_slice(&at.forward().extend(scale).to_array());
+        out[8..].copy_from_slice(&colour.extend(-spot.outer_angle.cos() * scale).to_array());
+    }
+    let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
+    queue.write_buffer(&live.0, 0, &bytes);
+}
+
+/// Does for Bevy's own materials what light.wesl does for ours.
+fn shine(
+    weather: Res<Weather>,
+    camera: Single<
+        (
+            &mut DistanceFog,
+            &mut EnvironmentMapLight,
+            Option<&mut LightShafts>,
+        ),
+        With<MainCamera>,
+    >,
+    mut sun: Single<&mut DirectionalLight>,
+    mut last: Local<Option<Weather>>,
+) {
+    if *last == Some(*weather) {
+        return;
+    }
+    *last = Some(*weather);
+    let (mut fog, mut sky, shafts) = camera.into_inner();
+    let Weather {
+        night,
+        cloud,
+        flash,
+        ..
+    } = *weather;
+    let ease = |from: f32, to: f32| {
+        let t = ((night - from) / (to - from)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let left = (Vec3::new(-4.1, -3.5, -2.75) * night).exp();
+
+    fog.directional_light_color = Color::linear_rgba(
+        1.0,
+        0.75,
+        0.5,
+        0.12 * (1.0 - ease(0.0, 0.4)) * (1.0 - cloud),
+    );
+    let air = Vec3::new(0.33, 0.31, 0.34) * 0.8 * left * (1.0 - 0.55 * cloud)
+        + Vec3::new(0.7, 0.8, 1.0) * flash;
+    fog.color = Color::linear_rgb(air.x, air.y, air.z);
+    fog.falloff = FogFalloff::Exponential {
+        density: 0.0010 * (1.0 + 3.2 * cloud * cloud),
+    };
+
+    sky.intensity = UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.65 * cloud) + 2.0 * flash);
+    let day = Vec3::new(8.6, 4.9, 2.05)
+        * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), ease(0.0, 0.4))
+        * (1.0 - ease(0.15, 0.42));
+    let light = (day + Vec3::new(0.26, 0.36, 0.56) * ease(0.62, 0.95)) * (1.0 - cloud).powi(2);
+    let most = light.max_element().max(1e-4);
+    sun.illuminance = most * UNIT;
+    sun.color = Color::linear_rgb(light.x / most, light.y / most, light.z / most);
+    if let Some(mut shafts) = shafts {
+        shafts.intensity = 1.6 * (1.0 - ease(0.1, 0.4)) * (1.0 - cloud);
+    }
+}

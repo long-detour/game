@@ -5,8 +5,10 @@ mod ground;
 mod photo;
 mod plants;
 mod sky;
+mod weather;
 
 pub use sky::sun_direction;
+pub use weather::Weather;
 
 use bevy::{prelude::*, shader::load_shader_library};
 
@@ -19,7 +21,44 @@ impl Plugin for LookPlugin {
             ..default()
         });
         load_shader_library!(app, "light.wesl");
-        app.add_plugins((sky::SkyPlugin, ground::GroundPlugin, plants::PlantsPlugin));
+        app.add_plugins((
+            weather::WeatherPlugin,
+            sky::SkyPlugin,
+            ground::GroundPlugin,
+            plants::PlantsPlugin,
+        ));
+        #[cfg(not(target_arch = "wasm32"))]
+        from_disk(app);
+    }
+}
+
+/// With `LONG_ROAD_SHADERS=game/src/look` the shaders come from there, so that trying a change to
+/// one needs no build.
+#[cfg(not(target_arch = "wasm32"))]
+fn from_disk(app: &mut App) {
+    use bevy::asset::io::embedded::EmbeddedAssetRegistry;
+    let Ok(folder) = std::env::var("LONG_ROAD_SHADERS") else {
+        return;
+    };
+    let files = std::fs::read_dir(&folder).expect("LONG_ROAD_SHADERS is a folder");
+    for path in files.flatten().map(|file| file.path()) {
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if name.ends_with(".wesl") {
+            let text = std::fs::read(&path).expect("a shader can be read");
+            let place = format!("long_road/look/{name}");
+            let world = app.world();
+            world.resource::<EmbeddedAssetRegistry>().insert_asset(
+                path.clone(),
+                place.as_ref(),
+                text,
+            );
+            // One of them may have been read already.
+            world
+                .resource::<AssetServer>()
+                .reload(format!("embedded://{place}"));
+        }
     }
 }
 

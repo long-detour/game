@@ -1,7 +1,7 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
 // colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
-import long_road::look::light::{SUN, SUN_LIGHT, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash};
+import long_road::look::light::{SUN, sun_light, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
@@ -175,6 +175,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         grassy *= 1.0 - paved;
     }
 
+    // Wet: darker, and shining where water stands, in the wheel tracks and in hollows.
+    let soaked = wet();
+    var pool = 0.0;
+    if (soaked > 0.0) {
+        let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
+        let deep = noise(vec2<f32>(lat * 0.8, s * 0.11) + 60.0) * 0.75 + noise(vec2<f32>(lat * 2.3, s * 0.5) + 80.0) * 0.25 + track * 0.16 - k.h * 0.10;
+        pool = smoothstep(0.57, 0.66, deep) * smoothstep(0.35, 0.9, soaked) * paved;
+        k.c *= mix(1.0, mix(0.72, 0.42, paved), soaked) * (1.0 - 0.45 * pool);
+        k.r = mix(mix(k.r, k.r * mix(0.85, 0.45, paved), soaked), 0.06, pool);
+        k.n *= 1.0 - 0.95 * pool;
+    }
+
     // Bumps fade before they'd shimmer.
     let bumpy = 1.0 / (1.0 + dist * 0.035);
     let n = normalize(N + (vec3<f32>(k.n.x, 0.0, -k.n.y)) * mix(0.85, 0.6, paved) * bumpy);
@@ -191,7 +203,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let through = pow(max(dot(-V, SUN), 0.0), 3.0);
     let blades = mix(nl, 0.40 + 0.85 * through, 0.62);
     let lit = mix(nl, blades, grassy);
-    var c = k.c * (SUN_LIGHT * sun * lit / PI + sky_light(n) * hollow * shade);
+    var c = k.c * (sun_light() * sun * lit / PI + sky_light(n) * hollow * shade + lamps(in.world_position.xyz, n));
 
     // Shine: strongest looking along the road into the sun.
     let H = normalize(V + SUN);
@@ -203,10 +215,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2) + a2) + nv * sqrt(nl * nl * (1.0 - a2) + a2) + 0.02);
     let F = F0 + (1.0 - F0) * pow(1.0 - max(dot(V, H), 0.0), 5.0);
     let hard = 1.0 - grassy * 0.85;
-    c += SUN_LIGHT * sun * nl * min(D * vis * F, 6.0) * hard;
+    c += sun_light() * sun * nl * min(D * vis * F, 6.0) * hard;
     let R = reflect(-V, n);
     let gloss = (1.0 - k.r) * (1.0 - k.r);
     let Fe = F0 + (max(1.0 - k.r, F0) - F0) * pow(1.0 - nv, 5.0);
+    // Water mirrors more than stone, most of all far ahead.
+    c += horizon(reflect(-V, normalize(mix(n, N, 0.7)))) * soaked * paved * (0.25 + 0.75 * pool) * (0.02 + 0.98 * pow(1.0 - max(dot(N, V), 0.0), 5.0)) * 0.8;
     c += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.02), R.z))) * Fe * hard * (0.35 + 0.65 * sun) * (0.6 + gloss);
 
     return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), 1.0);
