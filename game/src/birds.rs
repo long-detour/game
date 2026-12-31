@@ -86,9 +86,12 @@ fn live(
     let Some(flock) = &mut near.0 else { return };
     let you = drive.car.pos;
     let far = you.distance(flock.middle);
+    // On foot you get closer than any car.
+    let creeps = others.as_ref().and_then(|others| others.0.afoot);
     let others = others.iter().flat_map(|others| &others.0.others);
     if flock.fears(you, drive.car.vel)
         || (around.now.horn > 0.0 && far < HOOT)
+        || creeps.is_some_and(|you| you.distance(flock.middle) < 7.5)
         || (far < WITNESS
             && others
                 .into_iter()
