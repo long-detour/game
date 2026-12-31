@@ -31,6 +31,7 @@ Work in a fork or a branch and open a pull request. GitHub then checks it, and e
 tools/check.sh             # spelling, sizes, unused crates, layout, clippy, the robot's drive
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
+tools/check.sh flashes     # does anything flash so that it could hurt somebody? every frame of a lap
 tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
 
