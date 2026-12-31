@@ -180,7 +180,7 @@ fn switch(
     for mut beam in &mut beams {
         beam.intensity = now * BRIGHT;
     }
-    if let Some(mut lens) = materials.get_mut(&parts.your_lens) {
+    if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
         lens.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
     }
 }

@@ -1,0 +1,188 @@
+//! Grass along the road, laid out a stretch at a time as the car comes near.
+
+use super::{
+    Garden, Nursery,
+    leaves::{CARD, Sheet, unit},
+};
+use crate::{
+    camera::MainCamera,
+    look::{ground::reaches, leaves_out, lie::Lie},
+    world::TheRoad,
+};
+use bevy::{light::NotShadowCaster, mesh::MeshTag, prelude::*};
+use road::{Road, Surface};
+use std::f32::consts::PI;
+
+/// Metres of road in a stretch.
+const STRETCH: f32 = 16.0;
+const GRASS_AHEAD: i32 = 7;
+/// Metres to the side where grass can begin, and how far it goes from there.
+const GRAVEL: f32 = 4.7;
+const REACH: f32 = 24.0;
+/// The net under a stretch.
+const ROWS: usize = 8;
+const COLUMNS: usize = 9;
+const TUFTS: u32 = 1500;
+
+pub fn mow(
+    mut commands: Commands,
+    camera: Single<&Transform, With<MainCamera>>,
+    nursery: Res<Nursery>,
+    road: Res<TheRoad>,
+    mut lie: ResMut<Lie>,
+    mut garden: ResMut<Garden>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let here = (reaches(&road.0, camera.translation.z) / STRETCH).floor() as i32;
+    let first = garden.mown.is_empty();
+    garden.mown.retain(|&i, entities| {
+        let stays = i >= here - 3 && i <= here + GRASS_AHEAD + 1;
+        if !stays {
+            entities.iter().for_each(|&e| commands.entity(e).despawn());
+        }
+        stays
+    });
+    for stretch in here - 2..=here + GRASS_AHEAD {
+        if garden.mown.contains_key(&stretch) {
+            continue;
+        }
+        let entities = [-1.0f32, 1.0]
+            .into_iter()
+            .map(|side| {
+                let verge = Verge::new(&road.0, &mut lie, stretch, side);
+                commands
+                    .spawn((
+                        Mesh3d(meshes.add(verge.grass().mesh())),
+                        MeshMaterial3d(nursery.grass.clone()),
+                        MeshTag::new(255 | (100 << 8)),
+                        Transform::from_translation(verge.middle),
+                        NotShadowCaster,
+                    ))
+                    .id()
+            })
+            .collect();
+        garden.mown.insert(stretch, entities);
+        // All at once before the first picture; after that one a frame.
+        if !first {
+            break;
+        }
+    }
+}
+
+/// For measuring what grass costs: `?try=nograss`.
+pub fn wanted(mut bare: Local<Option<bool>>) -> bool {
+    !*bare.get_or_insert_with(|| leaves_out("nograss"))
+}
+
+/// One side of a stretch of road.
+struct Verge {
+    stretch: i32,
+    side: f32,
+    middle: Vec3,
+    sun: f32,
+    /// The ground on a coarse net, and whether grass grows there.
+    net: Vec<[(Vec3, bool); COLUMNS]>,
+}
+
+impl Verge {
+    fn new(road: &Road, lie: &mut Lie, stretch: i32, side: f32) -> Self {
+        let middle = road.at((stretch as f32 + 0.5) * STRETCH).pos;
+        let net = (0..=ROWS)
+            .map(|row| {
+                let s = (stretch as f32 + row as f32 / ROWS as f32) * STRETCH;
+                let frame = road.at(s);
+                let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+                std::array::from_fn(|column| {
+                    let out = (column as f32 / (COLUMNS - 1) as f32).powf(1.5) * REACH;
+                    let p = frame.pos + flat * side * (GRAVEL + out);
+                    let g = road.ground(p.x, p.z);
+                    let grows = g.surface == Surface::Grass
+                        || (column == 0 && g.lateral.abs() < GRAVEL + 0.2);
+                    (p.with_y(g.height), grows && g.normal.y > 0.75)
+                })
+            })
+            .collect();
+        Self {
+            stretch,
+            side,
+            middle,
+            sun: lie.sun(road, middle.x + side * 9.0, middle.z),
+            net,
+        }
+    }
+
+    /// 0 to 1 for tuft `i`: `k` up to 7 tells its numbers apart.
+    fn dice(&self, i: u32, k: u32) -> f32 {
+        let place = (self.stretch * 2 + (self.side > 0.0) as i32) as u32 ^ 0x5bd1;
+        unit(place, i * 8 + k)
+    }
+
+    fn grass(&self) -> Sheet {
+        let mut sheet = Sheet::default();
+        for i in 0..TUFTS {
+            // Thickest just past the gravel.
+            let out = self.dice(i, 0).powf(1.9);
+            let lateral = GRAVEL + out * REACH;
+            let Some(p) = self.ground(out, self.dice(i, 1)) else {
+                continue;
+            };
+            // Patches where it's thin, and a ragged start.
+            let patch =
+                0.5 + 0.5 * (p.x * 0.19 + (p.z * 0.13).sin() * 2.0).sin() * (p.z * 0.17).cos();
+            let ragged = self.dice(i, 2);
+            let sparse = 4.9 + 2.6 * ragged * ragged + 0.9 * patch;
+            if self.dice(i, 3) >= 0.35 * patch && lateral >= sparse {
+                self.tuft(&mut sheet, i, p, lateral, patch);
+            }
+        }
+        sheet
+    }
+
+    /// The point between the knots of the net, `out` across and `along`, both 0 to 1. `None` where
+    /// nothing grows.
+    fn ground(&self, out: f32, along: f32) -> Option<Vec3> {
+        let across = out.powf(1.0 / 1.5) * (COLUMNS - 1) as f32;
+        let along = along * ROWS as f32;
+        let (row, column) = (
+            (along as usize).min(ROWS - 1),
+            (across as usize).min(COLUMNS - 2),
+        );
+        let (u, v) = (across - column as f32, along - row as f32);
+        let knots = [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(r, c)| self.net[row + r][column + c]);
+        let [a, b, c, d] = knots.map(|knot| knot.0);
+        let grows = knots.iter().all(|knot| knot.1);
+        grows.then(|| a.lerp(b, u).lerp(c.lerp(d, u), v))
+    }
+
+    fn tuft(&self, sheet: &mut Sheet, i: u32, p: Vec3, lateral: f32, patch: f32) {
+        let r = |k| self.dice(i, k);
+        let p = p - Vec3::Y * 0.04;
+        // Low at the gravel, taller away from it.
+        let rise = ((lateral - 4.6) / 4.5).clamp(0.0, 1.0);
+        let size = (0.45 + 0.75 * r(5)) * (0.42 + 0.68 * rise) * (1.1 - 0.35 * patch);
+        let (sin, cos) = (r(4) * PI).sin_cos();
+        let wide = Vec3::new(cos, 0.0, sin) * 0.60 * size;
+        let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;
+        let up = Vec3::Y * 0.72 * size + lean;
+        // Which of the four tufts in the photograph.
+        let cell = (r(7) * 4.0).floor().min(3.0);
+        let green = (unit(i, self.stretch as u32 ^ 99) * 0.5 + 0.75 * (1.0 - rise)).min(1.0);
+        let tint = 0.72 + 0.24 * r(6);
+        for [u, v] in CARD {
+            let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - self.middle;
+            sheet.positions.push(q.to_array());
+            sheet.normals.push([unit(i, 41), 1.0, 0.0]);
+            sheet
+                .uvs
+                .push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);
+            sheet.more.push([(1.0 - v) * 0.5, self.sun]);
+            sheet.colours.push([
+                tint * (1.0 - green * 0.42),
+                tint,
+                tint * (1.08 - green * 0.35),
+                1.0 - 0.62 * v,
+            ]);
+        }
+        sheet.close_card();
+    }
+}

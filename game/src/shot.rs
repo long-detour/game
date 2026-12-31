@@ -17,7 +17,7 @@ use bevy::{
     },
     time::TimeUpdateStrategy,
 };
-use std::time::Duration;
+use std::{str::FromStr, time::Duration};
 
 #[derive(Resource, Clone)]
 pub struct Shot {
@@ -83,69 +83,78 @@ impl Shot {
         let mut args = args.into_iter();
         while let Some(flag) = args.next() {
             let value = args.next().unwrap_or_else(|| usage());
-            match flag.as_str() {
-                "--screenshot" => shot.path = value,
-                "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
-                "--bonnet" => shot.bonnet = value == "yes",
-                "--hud" => shot.hud = value == "yes",
-                "--photo" => shot.photo = value == "yes",
-                "--flashes" => shot.watch = value == "yes",
-                "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
-                "--knock" => {
-                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
-                    let [x, z, speed] = n[..] else { usage() };
-                    let push = if z.abs() > 1.7 {
-                        Vec3::Z * -z.signum()
-                    } else {
-                        Vec3::X * -x.signum()
-                    };
-                    let at = Vec3::new(x, 0.5, z);
-                    shot.knock = Some(car::Knock { at, push, speed });
-                }
-                "--looks" => shot.looks = value.parse().ok(),
-                "--whom" => shot.whom = value.parse().unwrap_or_else(|_| usage()),
-                "--slide" => shot.slide = value == "yes",
-                "--weather" => {
-                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
-                    let [night, cloud, wet, flash] = n[..] else {
-                        usage()
-                    };
-                    shot.weather = Some(Weather {
-                        night,
-                        cloud,
-                        wet,
-                        flash,
-                    });
-                }
-                "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
-                "--cam" => {
-                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
-                    let [x, y, z, yaw, pitch] = n[..] else {
-                        usage()
-                    };
-                    shot.camera = Some(Transform::from_xyz(x, y, z).with_rotation(
-                        Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0),
-                    ));
-                }
-                "--orbit" => {
-                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
-                    let [yaw, pitch, far] = n[..] else { usage() };
-                    shot.orbit = Some(Vec3::new(yaw.to_radians(), pitch.to_radians(), far));
-                }
-                "--size" => {
-                    let (w, h) = value.split_once('x').unwrap_or_else(|| usage());
-                    let number = |n: &str| n.parse().unwrap_or_else(|_| usage());
-                    shot.size = UVec2::new(number(w), number(h));
-                }
-                "--frames" => shot.frames = value.parse().unwrap_or_else(|_| usage()),
-                _ => usage(),
-            }
+            shot.set(&flag, &value);
         }
         if shot.path.is_empty() {
             usage();
         }
         Some(shot)
     }
+
+    fn set(&mut self, flag: &str, value: &str) {
+        match flag {
+            "--screenshot" => self.path = value.into(),
+            "--at" => self.at = number(value),
+            "--bonnet" => self.bonnet = value == "yes",
+            "--hud" => self.hud = value == "yes",
+            "--photo" => self.photo = value == "yes",
+            "--flashes" => self.watch = value == "yes",
+            "--others" => self.others = number(value),
+            "--knock" => self.knock = Some(knock(numbers(value))),
+            "--looks" => self.looks = value.parse().ok(),
+            "--whom" => self.whom = number(value),
+            "--slide" => self.slide = value == "yes",
+            "--weather" => {
+                let [night, cloud, wet, flash] = numbers(value);
+                self.weather = Some(Weather {
+                    night,
+                    cloud,
+                    wet,
+                    flash,
+                });
+            }
+            "--speed" => self.speed = number(value),
+            "--cam" => {
+                let [x, y, z, yaw, pitch] = numbers(value);
+                self.camera = Some(Transform::from_xyz(x, y, z).with_rotation(Quat::from_euler(
+                    EulerRot::YXZ,
+                    yaw.to_radians(),
+                    pitch.to_radians(),
+                    0.0,
+                )));
+            }
+            "--orbit" => {
+                let [yaw, pitch, far] = numbers(value);
+                self.orbit = Some(Vec3::new(yaw.to_radians(), pitch.to_radians(), far));
+            }
+            "--size" => {
+                let (w, h) = value.split_once('x').unwrap_or_else(|| usage());
+                self.size = UVec2::new(number(w), number(h));
+            }
+            "--frames" => self.frames = number(value),
+            _ => usage(),
+        }
+    }
+}
+
+fn number<T: FromStr>(text: &str) -> T {
+    text.parse().unwrap_or_else(|_| usage())
+}
+
+/// So many numbers with commas between them.
+fn numbers<const N: usize>(text: &str) -> [f32; N] {
+    let all: Vec<f32> = text.split(',').filter_map(|n| n.parse().ok()).collect();
+    all.try_into().unwrap_or_else(|_| usage())
+}
+
+fn knock([x, z, speed]: [f32; 3]) -> car::Knock {
+    let push = if z.abs() > 1.7 {
+        Vec3::Z * -z.signum()
+    } else {
+        Vec3::X * -x.signum()
+    };
+    let at = Vec3::new(x, 0.5, z);
+    car::Knock { at, push, speed }
 }
 
 fn usage() -> ! {

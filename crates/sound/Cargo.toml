@@ -7,3 +7,6 @@ description = "The car's sound, made from numbers: engine, tyres, wind"
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+
+[lints]
+workspace = true

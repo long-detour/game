@@ -8,6 +8,7 @@ use std::collections::VecDeque;
 
 const LANE: f32 = 1.8;
 
+#[derive(Default)]
 struct Trip {
     time: f32,
     worst: f32,
@@ -21,9 +22,77 @@ struct Trip {
     fidget: f32,
 }
 
+impl Trip {
+    /// Writes down a step, where the road has this `bend`.
+    fn note(&mut self, car: &Car, lateral: f32, bend: f32) {
+        let v = car.speed();
+        let off = (lateral - LANE).abs();
+        self.worst = self.worst.max(off);
+        if lateral.abs() > 3.7 - 0.75 {
+            self.off += STEP
+        }
+        self.slide = self.slide.max(car.sideslip().abs().to_degrees());
+        self.thump = self.thump.max(car.thump);
+        self.fastest = self.fastest.max(v * 3.6);
+        self.lurch = self.lurch.max(car.felt.x.abs());
+        // Sideways pull the bend didn't ask for.
+        let needed = v * v * bend;
+        self.fidget += (car.felt.x - needed).powi(2) * STEP;
+        if car.wheels.iter().all(|w| w.load == 0.0) {
+            self.airborne += STEP
+        }
+    }
+}
+
 /// `pace`: the sideways pull, in g, this person is happy with in bends.
 fn trip(pace: f32, limit: f32, reaction: f32) -> Trip {
     trip_in(0, pace, limit, reaction)
+}
+
+/// What somebody at `s` does who's happy with this (pace, limit, reaction).
+fn looks(road: &Road, car: &Car, s: f32, (pace, limit, reaction): (f32, f32, f32)) -> Input {
+    let v = car.speed();
+    // Where the car will be in a moment, against where the lane is.
+    let ahead = 0.45 + reaction;
+    let turn = car.yaw_rate() * ahead * 0.5;
+    let dir = glam::Quat::from_rotation_y(-turn) * car.vel;
+    let will = car.pos + dir * ahead;
+    let miss = road.nearest(will.x, will.z).1 - LANE;
+    let slack = 0.45;
+    let steer = if miss > slack {
+        -1.0
+    } else if miss < -slack {
+        1.0
+    } else {
+        0.0
+    };
+    // The bends coming up set the speed.
+    let mut safe = limit;
+    for k in 0..30 {
+        let d = k as f32 * 5.0;
+        let bend = road.at(s + d).curvature.abs().max(1e-4);
+        safe = safe.min(((pace * 9.81 / bend) + 2.0 * 5.0 * d).sqrt());
+    }
+    Input {
+        steer,
+        throttle: if v < safe - 0.5 { 1.0 } else { 0.0 },
+        brake: if v > safe + 1.5 { 1.0 } else { 0.0 },
+        ..Input::default()
+    }
+}
+
+fn print_step(car: &Car, time: f32, (s, lateral): (f32, f32), key: f32) {
+    println!(
+        "{:6.1} s={s:6.0} {:5.0} km/h lat {lateral:5.2} key {:2.0} steer {:5.2} slip {:5.1} gear {} rpm {:4.0} g {:5.2}",
+        time,
+        car.speed() * 3.6,
+        key,
+        car.steer,
+        car.sideslip().to_degrees(),
+        car.gear,
+        car.rpm,
+        car.felt.x / 9.81
+    );
 }
 
 /// The same in another mile, counted from 0.
@@ -34,18 +103,7 @@ fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
     let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
     let mut seen: VecDeque<Input> =
         VecDeque::from(vec![Input::default(); (reaction / STEP) as usize]);
-    let mut trip = Trip {
-        time: 0.0,
-        worst: 0.0,
-        off: 0.0,
-        taps: 0,
-        slide: 0.0,
-        thump: 0.0,
-        fastest: 0.0,
-        airborne: 0.0,
-        lurch: 0.0,
-        fidget: 0.0,
-    };
+    let mut trip = Trip::default();
     let mut last = 0.0;
     let trace = std::env::var("TRACE").is_ok();
     for i in 0..(240.0 / STEP) as usize {
@@ -53,38 +111,10 @@ fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
         if s > start + 1609.0 {
             break;
         }
-        let v = car.speed();
-        // Where the car will be in a moment, against where the lane is.
-        let ahead = 0.45 + reaction;
-        let turn = car.yaw_rate() * ahead * 0.5;
-        let dir = glam::Quat::from_rotation_y(-turn) * car.vel;
-        let will = car.pos + dir * ahead;
-        let miss = road.0.nearest(will.x, will.z).1 - LANE;
-        let slack = 0.45;
-        let steer = if miss > slack {
-            -1.0
-        } else if miss < -slack {
-            1.0
-        } else {
-            0.0
-        };
-        // The bends coming up set the speed.
-        let mut safe = limit;
-        for k in 0..30 {
-            let d = k as f32 * 5.0;
-            let bend = road.0.at(s + d).curvature.abs().max(1e-4);
-            safe = safe.min(((pace * 9.81 / bend) + 2.0 * 5.0 * d).sqrt());
-        }
-        let keys = Input {
-            steer,
-            throttle: if v < safe - 0.5 { 1.0 } else { 0.0 },
-            brake: if v > safe + 1.5 { 1.0 } else { 0.0 },
-            ..Input::default()
-        };
-        seen.push_back(keys);
+        seen.push_back(looks(&road.0, &car, s, (pace, limit, reaction)));
         let mut keys = seen.pop_front().unwrap();
         keys.bend = if lateral.abs() < 3.7 {
-            road.0.at(s + v * 0.1).curvature
+            road.0.at(s + car.speed() * 0.1).curvature
         } else {
             0.0
         };
@@ -94,42 +124,18 @@ fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
         last = keys.steer;
         car.step(&keys, &road);
         trip.time = i as f32 * STEP;
-        let off = (lateral - LANE).abs();
-        trip.worst = trip.worst.max(off);
-        if lateral.abs() > 3.7 - 0.75 {
-            trip.off += STEP
-        }
-        trip.slide = trip.slide.max(car.sideslip().abs().to_degrees());
-        trip.thump = trip.thump.max(car.thump);
-        trip.fastest = trip.fastest.max(v * 3.6);
-        trip.lurch = trip.lurch.max(car.felt.x.abs());
-        // Sideways pull the bend didn't ask for.
-        let needed = v * v * road.0.at(s).curvature;
-        trip.fidget += (car.felt.x - needed).powi(2) * STEP;
-        if car.wheels.iter().all(|w| w.load == 0.0) {
-            trip.airborne += STEP
-        }
-        if std::env::var("WHERE").is_ok() && off > 4.5 && trip.time > 3.0 {
+        trip.note(&car, lateral, road.0.at(s).curvature);
+        if std::env::var("WHERE").is_ok() && (lateral - LANE).abs() > 4.5 && trip.time > 3.0 {
             println!(
                 "LEFT reaction {reaction:.2} at s={s:.0}, {:.0} km/h, bend radius {:.0}, slip {:.0}",
-                v * 3.6,
+                car.speed() * 3.6,
                 1.0 / road.0.at(s).curvature,
                 car.sideslip().to_degrees()
             );
             return trip;
         }
         if trace && i % 60 == 0 {
-            println!(
-                "{:6.1} s={s:6.0} {:5.0} km/h lat {lateral:5.2} key {:2.0} steer {:5.2} slip {:5.1} gear {} rpm {:4.0} g {:5.2}",
-                trip.time,
-                v * 3.6,
-                keys.steer,
-                car.steer,
-                car.sideslip().to_degrees(),
-                car.gear,
-                car.rpm,
-                car.felt.x / 9.81
-            );
+            print_step(&car, trip.time, (s, lateral), keys.steer);
         }
     }
     trip.fidget = (trip.fidget / trip.time).sqrt() / 9.81;

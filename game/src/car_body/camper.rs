@@ -2,7 +2,16 @@
 //! No real make. It stands on the same wheels as the coupe and is as long and as wide, so it
 //! drives and dents like one. Made by tidy-pepper-76.
 
-use super::*;
+use super::{
+    ARCH, HALF_BASE,
+    coupe::{BLACK, SEAM, SEAT, Shapes},
+    ends::coupe_bumpers,
+    shape::{Shape, hex},
+    skin::ring,
+};
+use bevy::prelude::*;
+use car::WHEEL_RADIUS;
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 const LOW: f32 = 0.27;
 /// The chrome strip, where the colour changes.
@@ -46,10 +55,26 @@ const WINDOWS: [([f32; 2], bool); 9] = [
 const SILL: f32 = BELT + 0.09;
 const HEAD: f32 = TOP - 0.10;
 
+/// All of the walls face away from here.
+const MIDDLE: Vec3 = Vec3::new(0.0, 1.0, 0.04);
+
 pub fn build() -> Shapes {
     let mut s = Shapes::default();
-    let middle = Vec3::new(0.0, 1.0, 0.04);
+    walls(&mut s.paint);
+    windows(&mut s);
+    roof(&mut s.cream);
+    trim(&mut s);
+    underside(&mut s.matte);
+    inside(&mut s.matte);
+    board(&mut s);
+    lamps(&mut s);
+    ends(&mut s);
+    s.bumpers = coupe_bumpers();
+    s
+}
 
+/// Up to the strip.
+fn walls(paint: &mut Shape) {
     // Closer together where the arches are.
     let mut around: Vec<f32> = (0..=128).map(|i| i as f32 / 16.0).collect();
     for i in 0..=1200 {
@@ -63,24 +88,15 @@ pub fn build() -> Shapes {
     around.sort_by(f32::total_cmp);
     around.dedup_by(|a, b| (*a - *b).abs() < 1e-4);
     let last = around.len() - 1;
-    s.paint.grid(9, last + 1, middle, |r, c| {
+    paint.grid(9, last + 1, MIDDLE, |r, c| {
         let p = around[c];
         let low = lower(p);
         wall(p, low + (BELT - low) * r as f32 / 8.0)
     });
+}
 
+fn windows(s: &mut Shapes) {
     // Cream above the strip, in pieces round the windows.
-    let patch = |shape: &mut Shape, p: [f32; 2], y: [f32; 2], inward: f32| {
-        let steps = (((p[1] - p[0]) * 12.0) as usize).max(2);
-        shape.grid(5, steps + 1, middle, |r, c| {
-            let at = wall(
-                p[0] + (p[1] - p[0]) * c as f32 / steps as f32,
-                y[0] + (y[1] - y[0]) * r as f32 / 4.0,
-            );
-            let out = Vec3::new(at.x, 0.0, at.z - 0.04).normalize();
-            at - out * inward
-        });
-    };
     let mut from = WINDOWS[8].0[1] - 8.0;
     for (p, curtain) in WINDOWS {
         patch(&mut s.cream, [from, p[0]], [BELT, TOP], 0.0);
@@ -88,36 +104,60 @@ pub fn build() -> Shapes {
         patch(&mut s.cream, p, [HEAD, TOP], 0.0);
         patch(&mut s.glass, p, [SILL, HEAD], 0.008);
         from = p[1];
-        s.matte.colour = hex(BLACK);
-        let frame: Vec<Vec3> = (0..=48)
-            .map(|i| {
-                let k = i as f32 / 12.0;
-                let (a, b) = match i / 12 {
-                    0 => (k, 0.0),
-                    1 => (1.0, k - 1.0),
-                    2 => (3.0 - k, 1.0),
-                    3 => (0.0, 4.0 - k),
-                    _ => (0.0, 0.0),
-                };
-                wall(p[0] + (p[1] - p[0]) * a, SILL + (HEAD - SILL) * b)
-            })
-            .collect();
-        s.matte.tube(&frame, 0.011, 5);
+        frame(&mut s.matte, p);
         if curtain {
-            // Drawn aside, one at each end, in folds.
-            s.matte.colour = hex(0xb5532e);
-            for (a, b) in [(p[0], p[0] + 0.15), (p[1] - 0.15, p[1])] {
-                s.matte.grid(4, 13, middle, |r, c| {
-                    let k = c as f32 / 12.0;
-                    let at = wall(a + (b - a) * k, SILL + (HEAD - SILL) * r as f32 / 3.0);
-                    let fold = 0.035 + 0.012 * (k * TAU * 2.5).sin();
-                    at - Vec3::X * at.x.signum() * fold
-                });
-            }
+            curtains(&mut s.matte, p);
         }
     }
+}
+
+/// A piece of the wall, or of what's a little inside it.
+fn patch(shape: &mut Shape, p: [f32; 2], y: [f32; 2], inward: f32) {
+    let steps = (((p[1] - p[0]) * 12.0) as usize).max(2);
+    shape.grid(5, steps + 1, MIDDLE, |r, c| {
+        let at = wall(
+            p[0] + (p[1] - p[0]) * c as f32 / steps as f32,
+            y[0] + (y[1] - y[0]) * r as f32 / 4.0,
+        );
+        let out = Vec3::new(at.x, 0.0, at.z - 0.04).normalize();
+        at - out * inward
+    });
+}
+
+fn frame(matte: &mut Shape, p: [f32; 2]) {
+    matte.colour = hex(BLACK);
+    let frame: Vec<Vec3> = (0..=48)
+        .map(|i| {
+            let k = i as f32 / 12.0;
+            let (a, b) = match i / 12 {
+                0 => (k, 0.0),
+                1 => (1.0, k - 1.0),
+                2 => (3.0 - k, 1.0),
+                3 => (0.0, 4.0 - k),
+                _ => (0.0, 0.0),
+            };
+            wall(p[0] + (p[1] - p[0]) * a, SILL + (HEAD - SILL) * b)
+        })
+        .collect();
+    matte.tube(&frame, 0.011, 5);
+}
+
+/// Drawn aside, one at each end, in folds.
+fn curtains(matte: &mut Shape, p: [f32; 2]) {
+    matte.colour = hex(0xb5532e);
+    for (a, b) in [(p[0], p[0] + 0.15), (p[1] - 0.15, p[1])] {
+        matte.grid(4, 13, MIDDLE, |r, c| {
+            let k = c as f32 / 12.0;
+            let at = wall(a + (b - a) * k, SILL + (HEAD - SILL) * r as f32 / 3.0);
+            let fold = 0.035 + 0.012 * (k * TAU * 2.5).sin();
+            at - Vec3::X * at.x.signum() * fold
+        });
+    }
+}
+
+fn roof(cream: &mut Shape) {
     // The roof, a shallow dome.
-    s.cream.grid(9, 97, middle, |r, c| {
+    cream.grid(9, 97, MIDDLE, |r, c| {
         let (sin, cos) = (r as f32 / 8.0 * FRAC_PI_2).sin_cos();
         let edge = wall(8.0 * c as f32 / 96.0, TOP);
         let centre = Vec3::new(0.0, TOP, 0.12);
@@ -128,8 +168,10 @@ pub fn build() -> Shapes {
     let gutter: Vec<Vec3> = (0..=96)
         .map(|i| wall(i as f32 / 12.0, TOP) * Vec3::new(1.006, 1.0, 1.004))
         .collect();
-    s.cream.tube(&gutter, 0.017, 6);
+    cream.tube(&gutter, 0.017, 6);
+}
 
+fn trim(s: &mut Shapes) {
     // Chrome round the belt, and seams of the doors.
     let strip: Vec<Vec3> = (0..=128).map(|i| wall(i as f32 / 16.0, BELT)).collect();
     s.chrome.tube(&strip, 0.013, 6);
@@ -148,12 +190,14 @@ pub fn build() -> Shapes {
         s.chrome.tube(&[foot, mirror], 0.008, 6);
         s.chrome.ellipsoid(mirror, Vec3::new(0.065, 0.085, 0.022));
     }
+}
 
+fn underside(matte: &mut Shape) {
     // The arches' black insides, the floor and what stands on it.
-    s.matte.colour = hex(BLACK);
+    matte.colour = hex(BLACK);
     for side in [-1.0, 1.0] {
         for axle in [-HALF_BASE, HALF_BASE] {
-            s.matte.grid(2, 25, Vec3::new(0.0, 2.0, axle), |r, c| {
+            matte.grid(2, 25, Vec3::new(0.0, 2.0, axle), |r, c| {
                 let (sin, cos) = (PI * c as f32 / 24.0).sin_cos();
                 let y = WHEEL_RADIUS - 0.06 + (ARCH + 0.06) * sin;
                 let x = if r == 0 { 0.852 } else { 0.48 };
@@ -161,31 +205,28 @@ pub fn build() -> Shapes {
             });
         }
     }
-    s.matte
-        .cuboid(Vec3::new(0.0, 0.52, 0.04), Vec3::new(0.96, 0.46, 3.9));
-    s.matte
-        .cuboid(Vec3::new(0.0, 0.33, 0.0), Vec3::new(1.62, 0.12, 1.75));
-    s.matte.colour = hex(0x2a2018);
-    s.matte
-        .cuboid(Vec3::new(0.0, 0.90, 0.04), Vec3::new(1.52, 0.10, 3.45));
-    s.matte.colour = hex(SEAT);
-    for x in [-0.40, 0.40] {
-        s.matte
-            .ellipsoid(Vec3::new(x, 1.12, -0.86), Vec3::new(0.24, 0.27, 0.08));
-    }
-    s.matte.colour = hex(0x7a3b22);
-    s.matte
-        .ellipsoid(Vec3::new(-0.40, 1.14, -1.02), Vec3::new(0.22, 0.17, 0.11));
-    s.matte.colour = hex(0x9a6a4c);
-    s.matte
-        .ellipsoid(Vec3::new(-0.40, 1.38, -1.05), Vec3::new(0.078, 0.11, 0.095));
-    // A straw hat.
-    s.matte.colour = hex(0xc9a45c);
-    s.matte
-        .ellipsoid(Vec3::new(-0.40, 1.45, -1.05), Vec3::new(0.17, 0.018, 0.17));
-    s.matte
-        .ellipsoid(Vec3::new(-0.40, 1.48, -1.05), Vec3::new(0.085, 0.055, 0.09));
+    matte.cuboid(Vec3::new(0.0, 0.52, 0.04), Vec3::new(0.96, 0.46, 3.9));
+    matte.cuboid(Vec3::new(0.0, 0.33, 0.0), Vec3::new(1.62, 0.12, 1.75));
+}
 
+fn inside(matte: &mut Shape) {
+    matte.colour = hex(0x2a2018);
+    matte.cuboid(Vec3::new(0.0, 0.90, 0.04), Vec3::new(1.52, 0.10, 3.45));
+    matte.colour = hex(SEAT);
+    for x in [-0.40, 0.40] {
+        matte.ellipsoid(Vec3::new(x, 1.12, -0.86), Vec3::new(0.24, 0.27, 0.08));
+    }
+    matte.colour = hex(0x7a3b22);
+    matte.ellipsoid(Vec3::new(-0.40, 1.14, -1.02), Vec3::new(0.22, 0.17, 0.11));
+    matte.colour = hex(0x9a6a4c);
+    matte.ellipsoid(Vec3::new(-0.40, 1.38, -1.05), Vec3::new(0.078, 0.11, 0.095));
+    // A straw hat.
+    matte.colour = hex(0xc9a45c);
+    matte.ellipsoid(Vec3::new(-0.40, 1.45, -1.05), Vec3::new(0.17, 0.018, 0.17));
+    matte.ellipsoid(Vec3::new(-0.40, 1.48, -1.05), Vec3::new(0.085, 0.055, 0.09));
+}
+
+fn board(s: &mut Shapes) {
     // The board on the roof, on two bars.
     let roof = TOP + 0.15;
     for z in [-0.55, 0.75] {
@@ -206,7 +247,9 @@ pub fn build() -> Shapes {
     s.matte.colour = hex(0x2f7f86);
     s.matte
         .ellipsoid(board + Vec3::Y * 0.004, Vec3::new(0.055, 0.034, 1.24));
+}
 
+fn lamps(s: &mut Shapes) {
     // Lamps where the coupe has them, so that their light on the road fits.
     for side in [-1.0, 1.0] {
         let p = 0.98 * side;
@@ -225,6 +268,9 @@ pub fn build() -> Shapes {
             );
         }
     }
+}
+
+fn ends(s: &mut Shapes) {
     // A grille of three bars, the plate, and the engine's slots at the back.
     for i in 0..3 {
         let y = 0.66 + 0.05 * i as f32;
@@ -251,6 +297,4 @@ pub fn build() -> Shapes {
             4,
         );
     }
-    s.bumpers = coupe_bumpers();
-    s
 }

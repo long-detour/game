@@ -1,0 +1,8 @@
+# The limits on a function; Cargo.toml makes them hold.
+too-many-lines-threshold = 60
+cognitive-complexity-threshold = 15
+# A Bevy system asks for what it needs with its arguments, so 7. More of them: put those that belong
+# together in one struct with `#[derive(SystemParam)]`, like `Controls` in photo_mode.rs.
+too-many-arguments-threshold = 7
+# Bevy's queries are long types; clippy's own 250 stops ordinary ones.
+type-complexity-threshold = 400

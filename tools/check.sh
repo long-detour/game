@@ -7,10 +7,24 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 # In order of how soon they answer.
-QUICK=(spelling format robot lint)
+QUICK=(spelling size unused format robot lint)
 
 format() { cargo fmt --all --check; }
 lint() { cargo clippy --locked --workspace --all-targets -- -D warnings; }
+# Lines in a file, whatever it's written in.
+size() {
+    local limit=400 long
+    long=$(git ls-files -co --exclude-standard '*.rs' '*.js' '*.mjs' '*.wesl' '*.wgsl' '*.html' '*.sh' |
+        while read -r file; do
+            [ -f "$file" ] && lines=$(wc -l <"$file") && [ "$lines" -gt $limit ] && echo "$file: $lines lines, $limit at most"
+        done)
+    [ -z "$long" ] || { echo "$long"; return 1; }
+}
+unused() {
+    local machete
+    machete=$(command -v cargo-machete || fetch_machete) || return 1
+    "$machete" .
+}
 robot() {
     cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
         node web/pacer.test.mjs
@@ -42,6 +56,8 @@ advice() {
     case $1 in
     format) echo "The code isn't laid out as rustfmt does it. Run 'cargo fmt --all' and commit what it changed." ;;
     lint) echo "Clippy found something; above, each 'error' names the file and line, and mostly says what to write instead. The limits are in Cargo.toml and clippy.toml. Too long or too complex: move a part into a function or file of its own." ;;
+    size) echo "A file is too long to keep in one's head; above is which. Move a part that stands on its own into a file beside it, as game/src/dents.rs does with game/src/dents/. Shorter lines or fewer comments don't help anybody." ;;
+    unused) echo "A crate is in a Cargo.toml and nothing uses it. Take that line out, and run 'cargo check' so that Cargo.lock follows." ;;
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
     web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
@@ -51,29 +67,46 @@ advice() {
     esac
 }
 
-# The spelling checker, one small file, into target/ where nothing else is touched.
 fetch_typos() {
-    local version=v1.53.0 machine sum place
+    local version=v1.53.0
+    fetch typos "$version" "https://github.com/crate-ci/typos/releases/download/$version/typos-$version-MACHINE-unknown-linux-musl.tar.gz" \
+        e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 \
+        836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6 ||
+        { echo "Or install the spelling checker: cargo install typos-cli --locked" >&2; return 1; }
+}
+fetch_machete() {
+    local version=v0.10.1
+    fetch cargo-machete "$version" "https://github.com/bnjbvr/cargo-machete/releases/download/$version/cargo-machete-$version-MACHINE-unknown-linux-musl.tar.gz" \
+        785d381985140ffa172246d82089adeb7f2eb9c774d961c48f77a4494023afb5 \
+        32271da65eee1b52af60aad7ed34c0466d05b58988fbaeadda510bcef5765282 ||
+        { echo "Or install it: cargo install cargo-machete --locked" >&2; return 1; }
+}
+
+# One small program, into target/ where nothing else is touched. Prints where it is.
+#   fetch NAME VERSION URL SUM_X86_64 SUM_AARCH64
+fetch() {
+    local name=$1 version=$2 url=$3 machine sum place
     machine=$(uname -m)
     case "$(uname -s) $machine" in
-    "Linux x86_64") sum=e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 ;;
-    "Linux aarch64") sum=836dc050ba38f728ec8ed35ecb6d47d2959a8a6a9f22003c2dac0e08e605f7e6 ;;
-    *) echo "Install the spelling checker first: cargo install typos-cli --locked" >&2; return 1 ;;
+    "Linux x86_64") sum=$4 ;;
+    "Linux aarch64") sum=$5 ;;
+    *) echo "There's no ready-made $name here for this computer." >&2; return 1 ;;
     esac
-    place=target/typos-$version
-    if [ ! -x "$place/typos" ]; then
+    place=target/$name-$version
+    if [ ! -x "$place/$name" ]; then
         mkdir -p "$place"
-        curl -sSfL --retry 5 --retry-all-errors -o "$place/typos.tar.gz" \
-            "https://github.com/crate-ci/typos/releases/download/$version/typos-$version-$machine-unknown-linux-musl.tar.gz" &&
-            echo "$sum  $place/typos.tar.gz" | sha256sum --check --quiet >&2 &&
-            tar -xzf "$place/typos.tar.gz" -C "$place" ./typos || return 1
+        curl -sSfL --retry 5 --retry-all-errors -o "$place/it.tar.gz" "${url/MACHINE/$machine}" &&
+            echo "$sum  $place/it.tar.gz" | sha256sum --check --quiet >&2 &&
+            tar -xzf "$place/it.tar.gz" -C "$place" || return 1
+        # Some have it in a folder.
+        [ -x "$place/$name" ] || mv "$place"/*/"$name" "$place/" || return 1
     fi
-    echo "$place/typos"
+    echo "$place/$name"
 }
 
 failed=()
 for check in "${@:-${QUICK[@]}}"; do
-    if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch_typos ]]; then
+    if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch* ]]; then
         echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures web" >&2
         exit 2
     fi

@@ -4,7 +4,9 @@
 //!
 //! They only ask the road where it goes, so a new mile has traffic by itself.
 
-use car::{Car, Ground, Input, STEP, WHEEL_RADIUS};
+mod driver;
+
+use car::{Car, Ground, Input, STEP};
 use glam::Vec3;
 use road::Road;
 
@@ -259,144 +261,5 @@ impl Traffic {
                 .distance_squared(to)
                 .total_cmp(&b.car.pos.distance_squared(to))
         })
-    }
-}
-
-impl Other {
-    fn along(&self, road: &Road) -> f32 {
-        if self.real {
-            self.car.vel.dot(road.at(self.s).fwd)
-        } else {
-            self.speed * self.way
-        }
-    }
-
-    /// Back in the lane, pointing the right way: fit to glide on out of sight.
-    fn settled(&self, road: &Road) -> bool {
-        let f = road.at(self.s);
-        (self.lateral - LANE * self.way).abs() < 0.8
-            && self.car.forward().dot(f.fwd) * self.way > 0.98
-            && self.shaken == 0.0
-    }
-
-    /// Along the lane without any physics.
-    fn glide(&mut self, road: &Road, dt: f32) {
-        let wanted = self.input.throttle;
-        // Far away `throttle` holds the speed to go for, see `decide`.
-        if dt > 0.0 && wanted > 1.0 {
-            self.speed += (wanted - self.speed).clamp(-5.0 * dt, 2.0 * dt);
-        }
-        self.s += self.speed * self.way * dt;
-        self.lateral += (LANE * self.way - self.lateral) * dt;
-        let f = road.at(self.s);
-        let mut car = Car::new(f.pos + f.right * self.lateral, f.fwd * self.way, f.up);
-        car.vel = f.fwd * self.way * self.speed;
-        car.gear = 3;
-        for (wheel, old) in car.wheels.iter_mut().zip(self.car.wheels) {
-            wheel.spin = self.speed / WHEEL_RADIUS;
-            wheel.angle = (old.angle + wheel.spin * dt) % std::f32::consts::TAU;
-        }
-        self.car = car;
-        self.stuck = 0.0;
-    }
-
-    /// Looks at the road and at the others, and moves feet and hands.
-    fn decide(&mut self, road: &Road, seen: &[Seen], me: usize) {
-        const EVERY: f32 = STEP * 6.0;
-        let v = self.speed.max(0.0);
-        // Bends set the pace.
-        // Slower in the rain.
-        let storm = road.storm(self.s + 40.0 * self.way);
-        let mut pace = self.likes * (1.0 - 0.2 * storm);
-        for k in 0..12 {
-            let d = k as f32 * 8.0;
-            let bend = road.at(self.s + d * self.way).curvature.abs().max(1e-5);
-            pace = pace.min((3.2 * (1.0 - 0.3 * storm) / bend + 2.0 * 2.2 * d).sqrt());
-        }
-        let mut lane = LANE * self.way;
-        self.answers = (self.answers - EVERY).max(0.0);
-        self.horn = self.answers > 0.0 && self.answers < 0.3;
-        self.lets_by = (self.lets_by - EVERY).max(0.0);
-        if self.lets_by > 0.0 {
-            lane += 0.9 * self.way;
-            pace = pace.min(self.likes * 0.6);
-        }
-        self.round = (self.round - EVERY).max(0.0);
-        let round = self.round > 0.0;
-        if round {
-            lane = -LANE * self.way;
-            pace = pace.min(8.0);
-        }
-        // Is the other lane free for as long as going round somebody takes?
-        let free = seen.iter().enumerate().all(|(i, seen)| {
-            let gap = (seen.s - self.s) * self.way;
-            i == me || seen.lateral * self.way > 0.0 || !(-15.0..170.0).contains(&gap)
-        });
-        for (i, seen) in seen.iter().enumerate() {
-            let gap = (seen.s - self.s) * self.way;
-            let aside = (seen.lateral - self.lateral).abs();
-            if i == me || !(0.0..130.0).contains(&gap) || aside > 2.0 {
-                continue;
-            }
-            let theirs = seen.speed * self.way;
-            if round && theirs.abs() < 1.0 && gap < 25.0 {
-                // Creeps out past it.
-                pace = pace.min(3.5);
-                continue;
-            }
-            // Room to steer round whoever stands still.
-            let keep = if theirs < 1.0 { 12.0 } else { 7.5 };
-            let room = (gap - keep - 0.5 * v).max(0.0);
-            // Slow enough to stop behind them, or to fall in with them.
-            pace = pace.min((theirs.max(0.0).powi(2) + 2.0 * 3.5 * room).sqrt());
-            let meet = gap / (v - theirs).max(0.1);
-            if theirs < -2.0 && meet < 3.2 {
-                // Coming at me, in my lane: over to the edge, brakes and horn.
-                lane += 1.5 * self.way;
-                self.horn = true;
-                pace = pace.min(v * 0.6);
-            } else if theirs < 1.0 && gap < 17.0 && v < 1.5 {
-                // Standing in my way.
-                self.patience -= EVERY;
-                self.horn |= self.patience < 0.0;
-                if self.patience < -0.7 {
-                    self.patience = 5.0;
-                    // Hooted once and nothing moved: round it, if nobody's coming.
-                    if free && self.real {
-                        self.round = 10.0;
-                    }
-                }
-            }
-        }
-
-        if !self.real {
-            self.input = Input {
-                throttle: pace.max(1.1),
-                ..Input::default()
-            };
-            return;
-        }
-        if self.shaken > 0.0 {
-            self.input = Input {
-                brake: 1.0,
-                ..Input::default()
-            };
-            return;
-        }
-        let look = if round { 4.5 + v * 0.3 } else { 5.0 + v * 0.55 };
-        let ahead = road.at(self.s + look * self.way);
-        self.input = car::follow(&self.car, ahead.pos + ahead.right * lane, pace);
-        if pace < 0.5 {
-            self.input = Input {
-                throttle: 0.0,
-                brake: if v > 0.3 { 0.6 } else { 0.0 },
-                ..self.input
-            };
-        }
-        self.stuck = if v < 0.8 && pace > 3.0 {
-            self.stuck + EVERY
-        } else {
-            0.0
-        };
     }
 }
