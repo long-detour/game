@@ -5,6 +5,7 @@
 //! own time back.
 
 use crate::{
+    camera::MainCamera,
     car_body::{Parts, headlight},
     dents::broken,
     drive::{Drive, DriveSet},
@@ -12,7 +13,10 @@ use crate::{
     shot::Shot,
     world::TheRoad,
 };
-use bevy::prelude::*;
+use bevy::{
+    light::cluster::{ClusterConfig, ClusterZConfig, GlobalClusterSettings},
+    prelude::*,
+};
 use road::MILE;
 
 pub struct NightPlugin;
@@ -20,7 +24,7 @@ pub struct NightPlugin;
 impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Lamps>()
-            .add_systems(PostStartup, spawn)
+            .add_systems(PostStartup, (spawn, few_lamps))
             // By now everybody has had a say in last frame's weather, photo mode too.
             .add_systems(First, (switch, fill))
             .add_systems(Update, (fall.run_if(in_play), place).after(DriveSet));
@@ -110,6 +114,27 @@ struct OnCar(Transform);
 const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
 /// How much the glass of the lamps glows, off and on.
 const GLASS: [f32; 2] = [0.7, 30.0];
+
+/// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
+/// and was half a megabyte of buffers made anew every frame.
+fn few_lamps(
+    mut all: ResMut<GlobalClusterSettings>,
+    camera: Single<Entity, With<MainCamera>>,
+    mut commands: Commands,
+) {
+    const PLACES: u32 = 512;
+    commands.entity(*camera).insert(ClusterConfig::FixedZ {
+        total: PLACES,
+        z_slices: 8,
+        z_config: ClusterZConfig::default(),
+        dynamic_resizing: false,
+    });
+    if let Some(card) = &mut all.gpu_clustering {
+        // Every lamp in every place, and room to spare.
+        card.initial_index_list_capacity = PLACES as usize * 8;
+        card.initial_z_slice_list_capacity = 64;
+    }
+}
 
 fn spawn(mut commands: Commands) {
     commands.spawn((

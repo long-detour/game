@@ -2,14 +2,16 @@
 // and leaves the result as `window.bench` and on the page, to copy. For a real graphics card.
 // `node web/compare.mjs before.json after.json` says what got worse.
 import { sum, worst, reason } from './frames.js';
-import { SCENES, address } from './scenes.js';
+import { MILES, SCENES, address, newMiles } from './scenes.js';
+
+const PLACES = [...SCENES, ...newMiles(MILES)];
 
 const KEPT = 'long-road-bench';
 const asked = new URLSearchParams(location.search);
 // `?bench=3` for three seconds each.
 const seconds = Number(asked.get('bench')) || 10;
 const step = asked.get('step');
-const go = next => location.replace(`?bench=${seconds}&step=${next}&smooth=${seconds}&${address(SCENES[next])}`);
+const go = next => location.replace(`?bench=${seconds}&step=${next}&smooth=${seconds}&${address(PLACES[next])}`);
 // Each scene in a page of its own, so that none is slowed down by what the last one left behind.
 const waits = step === null && new Promise(() => {
   sessionStorage.setItem(KEPT, '{}');
@@ -22,7 +24,7 @@ const round = value => (typeof value === 'number' ? Math.round(value * 100) / 10
 
 export async function watch() {
   const frames = await record();
-  const { name } = SCENES[step];
+  const { name } = PLACES[step];
   const mine = Object.fromEntries(Object.entries(sum(frames)).map(([key, value]) => [key, round(value)]));
   const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? '{}');
   kept[name] = {
@@ -30,7 +32,7 @@ export async function watch() {
     worst: worst(frames).slice(0, 3).map(frame => `${round(frame.gap)} ms at ${round(frame.where)} m: ${reason(frame)}`),
   };
   sessionStorage.setItem(KEPT, JSON.stringify(kept));
-  if (Number(step) + 1 < SCENES.length) return go(Number(step) + 1);
+  if (Number(step) + 1 < PLACES.length) return go(Number(step) + 1);
   window.bench = { about: about(), date: new Date().toISOString(), scenes: kept };
   show(JSON.stringify(window.bench, null, 1));
 }
