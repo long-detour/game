@@ -164,7 +164,7 @@ fn any_mile_fits_after_any_other() {
 fn storms() {
     let road = Road::default();
     let mut storms = 0;
-    for i in 0..road.len() as i32 {
+    for i in 0..road.len() as i64 {
         let start = i as f32 * MILE;
         assert_eq!(road.storm(start), 0.0);
         assert_eq!(road.storm(start + MILE - 0.1), 0.0);
