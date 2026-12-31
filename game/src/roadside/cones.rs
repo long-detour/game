@@ -52,6 +52,8 @@ struct Cone {
     /// 0 to 1, for telling one from the next.
     variety: f32,
     body: Body,
+    /// Where it was put up.
+    home: Transform,
     /// When it was hit, in the game's seconds, and where it was until then.
     hit: f32,
     from: Transform,
@@ -61,7 +63,7 @@ struct Cone {
 const LONG_AGO: f32 = 11.0;
 
 impl Cone {
-    fn new(mile: i64, variety: f32, from: Transform) -> Self {
+    fn new(mile: i64, variety: f32, home: Transform) -> Self {
         let body = Body {
             still: f32::MAX,
             ..default()
@@ -70,8 +72,9 @@ impl Cone {
             mile,
             variety,
             body,
+            home,
             hit: f32::MIN,
-            from,
+            from: home,
         }
     }
 
@@ -88,8 +91,12 @@ impl Cone {
         if now - self.hit > LONG_AGO {
             return None;
         }
-        *self = Self::new(self.mile, self.variety, self.from);
-        Some(self.from)
+        let from = self.from;
+        *self = Self {
+            from,
+            ..Self::new(self.mile, self.variety, self.home)
+        };
+        Some(from)
     }
 }
 
@@ -177,12 +184,17 @@ fn keep_near(
 }
 
 /// When a crash is watched again, they're back where they were before it, standing or lying.
+/// When a mile is begun again, all of them stand.
 fn put_back(time: Res<Time>, tape: Res<Tape>, mut cones: Query<(&mut Cone, &mut Transform)>) {
-    if tape.rewound {
-        for (mut cone, mut at) in &mut cones {
-            if let Some(from) = cone.back(time.elapsed_secs()) {
-                *at = from;
-            }
+    if !tape.rewound && !tape.restarted {
+        return;
+    }
+    for (mut cone, mut at) in &mut cones {
+        if tape.restarted {
+            *cone = Cone::new(cone.mile, cone.variety, cone.home);
+            *at = cone.home;
+        } else if let Some(from) = cone.back(time.elapsed_secs()) {
+            *at = from;
         }
     }
 }

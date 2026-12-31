@@ -57,6 +57,8 @@ pub struct Tape {
     driver: Driver,
     /// It has just gone back.
     pub rewound: bool,
+    /// The mile has just been begun again: see `ghost.rs`.
+    pub restarted: bool,
 }
 
 impl Tape {
