@@ -8,6 +8,8 @@ const BUTTONS = [
 ];
 /** Only there while there's a crash to watch again. */
 const WATCH = ['Watch', 'KeyV'];
+/** Over the pedals, for the same thumb. */
+const HAND = ['Handbrake', 'Space'];
 const PEDALS = [['Brake', 'KeyS'], ['Go', 'KeyW']];
 /** So many pixels to the side are all the way. */
 const FULL = 75;
@@ -23,6 +25,8 @@ const STYLE = `
   #thumbs .knob { left: 67px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff6e688; }
   #thumbs .small { top: 10px; left: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: none; }
   #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; }
+  #thumbs .hand { right: 20px; bottom: 188px; }
+  #thumbs .hand button { width: 182px; }
   #thumbs .wheel, #thumbs button { background: #0d0a0a70; border: 1px solid #fff6e640; }
   #thumbs button { pointer-events: auto; color: inherit; font: inherit; padding: 0; border-radius: 10px; min-width: 50px; height: 44px; }
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
@@ -96,13 +100,13 @@ const button = (parent, [text, code]) => {
   };
   return { element, press };
 };
-const single = each => {
-  const { element, press } = button(small, each);
+const single = (each, parent = small) => {
+  const { element, press } = button(parent, each);
   finger(element, () => press('keydown'), () => {}, () => press('keyup'));
   return element;
 };
 const small = add(thumbs, 'div', 'small');
-BUTTONS.forEach(single);
+BUTTONS.forEach(each => single(each));
 const watch = single(WATCH);
 watch.hidden = true;
 window.longDetourOffer = replay => { watch.hidden = !replay; };
@@ -135,6 +139,7 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   pedals.addEventListener(type, event => { if (feet.delete(event.pointerId)) step(); });
 }
 pedals.addEventListener('contextmenu', event => event.preventDefault());
+single(HAND, add(thumbs, 'div', 'hand'));
 add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
 

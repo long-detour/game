@@ -11,7 +11,7 @@ pub struct HudPlugin;
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn)
-            .add_systems(Update, (fit, update.after(DriveSet)));
+            .add_systems(Update, (fit, (update, dial).after(DriveSet)));
     }
 }
 
@@ -65,7 +65,7 @@ pub fn note(words: &str) -> impl Bundle {
 }
 
 const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    F get out and walk    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost";
-const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals";
+const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals and the handbrake";
 
 fn spawn(mut commands: Commands) {
     commands
@@ -116,9 +116,9 @@ fn update(
     drive: Res<Drive>,
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
-    mut help: Single<&mut Visibility, (With<Help>, Without<Dial>)>,
-    mut dial: Single<&mut Visibility, With<Dial>>,
-    mut empty: Local<bool>,
+    mut help: Single<&mut Visibility, With<Help>>,
+    window: Query<&Window>,
+    mut off: Local<bool>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -135,7 +135,19 @@ fn update(
             car.gear.to_string()
         },
     );
-    // On foot there's nothing to read; only when that changes, as photo mode hides it as well.
+    // A phone held upright only asks to be turned: see `web/touch.js`.
+    let upright = touch::here() && window.single().is_ok_and(|w| w.width() < w.height());
+    let show = !upright && !*off;
+    *off |= car.speed().abs() > 8.0 || drive.empty;
+    help.set_if_neq(if show {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
+}
+
+/// On foot there's nothing to read. Only when that changes, as photo mode hides it as well.
+fn dial(drive: Res<Drive>, mut dial: Single<&mut Visibility, With<Dial>>, mut empty: Local<bool>) {
     if *empty != drive.empty {
         *empty = drive.empty;
         **dial = if drive.empty {
@@ -143,8 +155,5 @@ fn update(
         } else {
             Visibility::Inherited
         };
-    }
-    if car.speed().abs() > 8.0 || drive.empty {
-        **help = Visibility::Hidden;
     }
 }
