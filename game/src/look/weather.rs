@@ -190,7 +190,7 @@ fn send(
     numbers[CAR + 4..CAR + 8].copy_from_slice(&car.forward().extend(lake.foam).to_array());
     numbers[CAR + 8..CAR + 12].copy_from_slice(&lake.ring());
     numbers[CAR + 12..CAR + 16].copy_from_slice(&tree.lean());
-    if let Some(level) = mirror.0 {
+    if let Some(level) = mirror.level {
         numbers[CAR + 16..CAR + 18].copy_from_slice(&[level, 1.0]);
     }
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();

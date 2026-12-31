@@ -3,7 +3,7 @@
 //! `mirror`. Only while there's water in view.
 
 use super::{Lit, ground::Skins, ground::WaterMaterial};
-use crate::{camera::MainCamera, early::Early, quality::Quality};
+use crate::{camera::MainCamera, early::Early, quality::Quality, shot::Shot};
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
@@ -39,9 +39,26 @@ impl Plugin for MirrorPlugin {
     }
 }
 
-/// How high the water stands that's mirrored right now, if any is.
-#[derive(Resource, Default)]
-pub struct Mirror(pub Option<f32>);
+#[derive(Resource)]
+pub struct Mirror {
+    /// How high the water stands that's mirrored right now, if any is.
+    pub level: Option<f32>,
+    /// So many frames it still has to look at what you see, before it's used for the first time.
+    /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
+    /// too.
+    rehearses: u8,
+}
+
+impl FromWorld for Mirror {
+    fn from_world(world: &mut World) -> Self {
+        // A picture doesn't wait for that.
+        let shot = world.contains_resource::<Shot>();
+        Self {
+            level: None,
+            rehearses: if shot { 0 } else { 6 },
+        }
+    }
+}
 
 #[derive(Component)]
 struct MirrorCamera;
@@ -123,10 +140,9 @@ type Below = (
     &'static mut EnvironmentMapLight,
 );
 
-/// The nearest water that was in view in the last frame, unless one is under it. Soon after the start
-/// it does as if there were some, so that its shaders are ready before the first lake.
+/// The nearest water that was in view in the last frame, unless one is under it.
 fn look_for_water(
-    quality: Res<Quality>,
+    (quality, early): (Res<Quality>, Early),
     main: Single<&GlobalTransform, With<MainCamera>>,
     waters: Query<
         (&GlobalTransform, &ViewVisibility),
@@ -135,11 +151,16 @@ fn look_for_water(
             Without<MainCamera>,
         ),
     >,
-    early: Early,
     mut mirror: ResMut<Mirror>,
 ) {
+    mirror.level = None;
     if quality.has().mirror == 0.0 {
-        mirror.0 = None;
+        return;
+    }
+    if mirror.rehearses > 0 {
+        if !early.waits() {
+            mirror.rehearses -= 1;
+        }
         return;
     }
     let eye = main.translation();
@@ -148,29 +169,29 @@ fn look_for_water(
         .filter(|(_, seen)| seen.get())
         .map(|(at, _)| at.translation())
         .min_by(|a, b| (a.z - eye.z).abs().total_cmp(&(b.z - eye.z).abs()));
-    mirror.0 = nearest
-        .map(|at| at.y)
-        .filter(|level| eye.y > level + 0.05)
-        .or_else(|| early.getting_ready().then_some(eye.y - 3.0));
+    mirror.level = nearest.map(|at| at.y).filter(|level| eye.y > level + 0.05);
 }
 
 fn follow(
-    mirror: Res<Mirror>,
+    (mirror, quality, early): (Res<Mirror>, Res<Quality>, Early),
     main: Single<Copied, (With<MainCamera>, Without<MirrorCamera>)>,
     below: Single<Below, With<MirrorCamera>>,
 ) {
     let (eye, projection, fog, sky) = main.into_inner();
     let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
         below.into_inner();
-    camera.is_active = mirror.0.is_some();
-    let (Some(level), Projection::Perspective(lens)) = (mirror.0, projection) else {
+    let rehearses = mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits();
+    camera.is_active = rehearses || mirror.level.is_some();
+    let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;
     };
-    let world = mirrored(&eye.affine().into(), level);
+    let (mut world, mut lens) = (eye.to_matrix(), lens.clone());
+    if let Some(level) = mirror.level {
+        world = mirrored(&world, level);
+        lens.near_clip_plane = above(world, level);
+    }
     *place = Transform::from_matrix(world);
     *place_now = GlobalTransform::from(world);
-    let mut lens = lens.clone();
-    lens.near_clip_plane = above(world, level);
     *projection_below = Projection::Perspective(lens);
     fog_below.clone_from(fog);
     sky_below.clone_from(sky);

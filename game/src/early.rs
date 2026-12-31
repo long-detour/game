@@ -19,6 +19,11 @@ impl Early<'_> {
         (FIRST..LAST).contains(&self.0.0)
     }
 
+    /// It's too early for anything the loading page needn't wait for.
+    pub fn waits(&self) -> bool {
+        self.0.0 < FIRST
+    }
+
     /// The one frame in which that begins, and the one in which it's over.
     pub fn begins(&self) -> bool {
         self.0.0 == FIRST
