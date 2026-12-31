@@ -104,15 +104,13 @@ fn shape(w: &Wreck) {
 #[test]
 fn the_harder_the_deeper() {
     for (name, obstacle) in [("wall", wall as fn(Vec3) -> _), ("tree", tree)] {
-        let mut last = -1.0;
         for kmh in [5.0, 15.0, 30.0, 50.0, 80.0, 130.0, 200.0] {
             let c = crash(kmh, &obstacle);
-            let nose = report(name, kmh, &c);
+            report(name, kmh, &c);
             shape(&c.wreck);
             if c.wreck.awake() {
                 println!("STILL AWAKE")
             }
-            last = nose;
         }
     }
 }

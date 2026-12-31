@@ -2018,6 +2018,7 @@ dependencies = [
  "glam",
  "road",
  "robot",
+ "wreck",
 ]
 
 [[package]]

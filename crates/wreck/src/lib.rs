@@ -25,11 +25,10 @@ pub const REACH: f32 = 0.10;
 
 /// Passes over all bars in one push.
 const PASSES: usize = 6;
-/// A point's share in the sums, 1/kg. The cage is nearly without mass, so that what pushes back is
-/// the bars' strength and not their weight.
-const LIGHT: f32 = 6.0;
+/// One over a point's weight in kg. It has to be moved out of the way, but keeps no speed.
+const LIGHT: f32 = 0.5;
 /// Smaller moves than this in one push are rest.
-const STILL: f32 = 2e-5;
+const STILL: f32 = 1e-4;
 
 /// What a push gives back to the car, in its frame.
 #[derive(Clone, Copy, Debug, Default)]
@@ -45,8 +44,18 @@ pub struct Wreck {
     bars: Vec<Bar>,
     version: u32,
     awake: bool,
+    /// What it did last: something that only leans on it is answered with the same again.
+    last: Leaning,
     /// Joules that went into the metal.
     pub taken: f32,
+}
+
+/// Where the points in touch had to be, summed up, and what they pushed back with.
+#[derive(Clone, Copy, Debug, Default)]
+struct Leaning {
+    count: usize,
+    levels: f32,
+    push: Push,
 }
 
 /// Something in the way of a point: it may not go below `level` along `out`.
@@ -75,6 +84,7 @@ impl Wreck {
             bars: bars(),
             version: 0,
             awake: false,
+            last: Leaning::default(),
             taken: 0.0,
         }
     }
@@ -125,6 +135,11 @@ impl Wreck {
         if contacts.is_empty() && !self.awake {
             return Push::default();
         }
+        let levels = contacts.iter().map(|c| c.level).sum::<f32>();
+        let same = (levels - self.last.levels).abs() < STILL * contacts.len() as f32;
+        if !self.awake && same && contacts.len() == self.last.count {
+            return self.last.push;
+        }
         let (before, taken) = (self.moved, self.taken);
         let dt2 = dt * dt;
         for bar in &mut self.bars {
@@ -141,7 +156,7 @@ impl Wreck {
             }
         }
         self.give(dt2);
-        self.note(&before, contacts.is_empty());
+        self.note(&before);
         let mut push = total(&contacts, &self.moved, dt2);
         // The passes are too few to get the force quite right, so the energy sets it: what the
         // metal took, the car has to lose.
@@ -153,6 +168,11 @@ impl Wreck {
         if given > 0.0 && took > given {
             push.force *= (took / given).min(3.0);
         }
+        self.last = Leaning {
+            count: contacts.len(),
+            levels,
+            push,
+        };
         push
     }
 
@@ -165,7 +185,7 @@ impl Wreck {
             let [a, b] = bar.ends.map(usize::from);
             let off = self.moved[b] - self.moved[a] - bar.bent;
             let wanted = (off + bar.pushed * bar.gives) / (bar.light + bar.gives);
-            let now = (bar.pushed - wanted).clamp_length_max(bar.strength * dt2);
+            let now = (bar.pushed - wanted).clamp_length_max(bar.holds(off) * dt2);
             let step = (now - bar.pushed) * LIGHT;
             bar.pushed = now;
             self.moved[a] -= step * bar.free[0];
@@ -176,19 +196,20 @@ impl Wreck {
     /// Bars that pushed as hard as they can stay as they are now.
     fn give(&mut self, dt2: f32) {
         for bar in &mut self.bars {
-            let most = bar.strength * dt2;
+            let [a, b] = bar.ends.map(usize::from);
+            let off = self.moved[b] - self.moved[a] - bar.bent;
+            let most = bar.holds(off) * dt2;
             if bar.pushed.length_squared() < most * most * 0.998 {
                 continue;
             }
-            let [a, b] = bar.ends.map(usize::from);
             let bent = self.moved[b] - self.moved[a] + bar.pushed * bar.gives;
             self.taken += bent.distance(bar.bent) * bar.strength;
             bar.bent = bent;
-            bar.harden(dt2);
+            bar.harden();
         }
     }
 
-    fn note(&mut self, before: &[Vec3; POINTS], alone: bool) {
+    fn note(&mut self, before: &[Vec3; POINTS]) {
         let mut most = 0.0f32;
         for (now, was) in self.moved.iter().zip(before) {
             most = most.max(now.distance_squared(*was));
@@ -197,7 +218,7 @@ impl Wreck {
         if !still {
             self.version += 1;
         }
-        self.awake = !(still && alone);
+        self.awake = !still;
     }
 }
 

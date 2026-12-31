@@ -1,0 +1,173 @@
+//! Crashes of the real car, in numbers: how it folds, what that does to its driving, and that the
+//! same crash leaves the same wreck. `cargo test -p car --test crashes -- --nocapture` prints them.
+
+use car::{Car, Ground, Hit, Input, STEP, crash};
+use glam::{Quat, Vec3};
+use std::time::Instant;
+use wreck::Wreck;
+
+const NONE: Input = Input {
+    steer: 0.0,
+    throttle: 0.0,
+    brake: 0.0,
+    handbrake: false,
+    analog: false,
+    bend: 0.0,
+};
+const GO: Input = Input {
+    throttle: 1.0,
+    ..NONE
+};
+
+/// A plain with a tree at 0,0,-10 or a rail along x = 3.
+struct Yard {
+    tree: bool,
+    rail: bool,
+}
+
+const TREE: Yard = Yard {
+    tree: true,
+    rail: false,
+};
+const RAIL: Yard = Yard {
+    tree: false,
+    rail: true,
+};
+const PLAIN: Yard = Yard {
+    tree: false,
+    rail: false,
+};
+
+impl Ground for Yard {
+    fn at(&self, _: f32, _: f32) -> Hit {
+        Hit::asphalt(0.0, Vec3::Y)
+    }
+    fn solid(&self, c: Vec3, radius: f32) -> Option<(Vec3, f32)> {
+        if self.tree {
+            let from = Vec3::new(c.x, 0.0, c.z + 10.0);
+            let depth = radius + 0.35 - from.length();
+            return (depth > 0.0).then(|| (from.normalize_or(Vec3::Z), depth));
+        }
+        let depth = radius + 0.12 - (3.0 - c.x).abs();
+        (self.rail && depth > 0.0).then(|| (Vec3::X * (c.x - 3.0).signum(), depth))
+    }
+}
+
+/// Going at this many km/h, turned to its right by some degrees.
+fn going(kmh: f32, at: Vec3, right: f32) -> Car {
+    let way = Quat::from_rotation_y(-right.to_radians()) * Vec3::NEG_Z;
+    let mut car = Car::new(at, way, Vec3::Y);
+    car.vel = way * kmh / 3.6;
+    for wheel in &mut car.wheels {
+        wheel.spin = kmh / 3.6 / car::WHEEL_RADIUS;
+    }
+    car
+}
+
+fn run(car: &mut Car, wreck: &mut Wreck, yard: &Yard, seconds: f32, keys: Input) -> f32 {
+    let mut slowest = 0.0f32;
+    for _ in 0..(seconds / STEP) as usize {
+        let start = Instant::now();
+        car.step_bending(&keys, yard, wreck);
+        slowest = slowest.max(start.elapsed().as_secs_f32() * 1e3);
+        assert!(
+            car.pos.is_finite() && car.pos.y > 0.2 && car.pos.y < 1.5,
+            "{}",
+            car.pos
+        );
+        assert!(car.ang.length() < 25.0, "spins at {}", car.ang);
+    }
+    slowest
+}
+
+fn nose(w: &Wreck) -> f32 {
+    most(w, Wreck::LOW.z)
+}
+fn most(w: &Wreck, z: f32) -> f32 {
+    (0..9)
+        .map(|i| {
+            w.moved_at(Vec3::new(i as f32 * 0.19 - 0.76, 0.56, z))
+                .length()
+        })
+        .fold(0.0, f32::max)
+}
+
+fn say(name: &str, car: &Car, w: &Wreck, slowest: f32) {
+    println!(
+        "{name}: nose {:.2} m, windscreen {:.3}, seats {:.3}, tail {:.2}, {:.0} kJ in the metal, now {:.1} km/h at {:.1} {:.1}, slowest step {slowest:.3} ms, awake {}\n   {:.3?}",
+        nose(w),
+        most(w, -0.6),
+        most(w, 0.05),
+        most(w, Wreck::HIGH.z),
+        w.taken / 1e3,
+        car.speed() * 3.6,
+        car.pos.x,
+        car.pos.z,
+        w.awake(),
+        car.bent
+    );
+}
+
+#[test]
+fn into_a_tree() {
+    for kmh in [4.0, 10.0, 20.0, 50.0, 90.0, 150.0, 200.0] {
+        for aside in [0.0, 0.5] {
+            let (mut car, mut w) = (going(kmh, Vec3::X * aside, 0.0), Wreck::new());
+            let slowest = run(&mut car, &mut w, &TREE, 2.0 + 8.0 / kmh * 3.6, NONE);
+            say(
+                &format!("tree at {kmh} km/h, {aside} m aside"),
+                &car,
+                &w,
+                slowest,
+            );
+        }
+    }
+}
+
+#[test]
+fn along_the_rail() {
+    for (kmh, angle) in [(80.0, 4.0), (80.0, 12.0), (80.0, 30.0)] {
+        let (mut car, mut w) = (going(kmh, Vec3::ZERO, angle), Wreck::new());
+        let slowest = run(&mut car, &mut w, &RAIL, 4.0, NONE);
+        say(
+            &format!("rail at {kmh} km/h, {angle} degrees"),
+            &car,
+            &w,
+            slowest,
+        );
+    }
+}
+
+#[test]
+fn into_each_other() {
+    for kmh in [10.0, 30.0, 60.0, 100.0] {
+        let (mut a, mut wa) = (going(kmh, Vec3::Z * 8.0, 0.0), Wreck::new());
+        let (mut b, mut wb) = (going(0.0, Vec3::X * 0.3, 0.0), Wreck::new());
+        for _ in 0..360 {
+            a.step_bending(&NONE, &PLAIN, &mut wa);
+            b.step_bending(&NONE, &PLAIN, &mut wb);
+            crash((&mut a, &mut wa), (&mut b, &mut wb));
+        }
+        say(
+            &format!("{kmh} km/h into the back of another"),
+            &a,
+            &wa,
+            0.0,
+        );
+        say("   the other", &b, &wb, 0.0);
+    }
+}
+
+#[test]
+fn a_wreck_still_drives() {
+    let (mut car, mut w) = (going(45.0, Vec3::X * 0.5, 0.0), Wreck::new());
+    run(&mut car, &mut w, &TREE, 2.0, NONE);
+    let (from, before) = (car.pos, car.forward());
+    run(&mut car, &mut w, &PLAIN, 6.0, GO);
+    println!(
+        "a wreck drives {:.0} m in 6 s, to {:.0} km/h, and turns by {:.0} degrees",
+        car.pos.distance(from),
+        car.speed() * 3.6,
+        before.angle_between(car.forward()).to_degrees()
+    );
+}

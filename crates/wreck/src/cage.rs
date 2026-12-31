@@ -7,7 +7,7 @@ use glam::Vec3;
 const LUMP: f32 = 0.35;
 const LUMP_STRENGTH: f32 = 60.0;
 /// How far a bar moves before it gives, metres.
-const SPRINGS: f32 = 0.008;
+const SPRINGS: f32 = 0.004;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Bar {
@@ -23,6 +23,8 @@ pub struct Bar {
     /// Newtons at which it gave when it was whole, and gives now.
     yields: f32,
     pub strength: f32,
+    /// Folded up: it can't be squeezed any more.
+    pub lump: bool,
     /// Metres for a newton, and the same in the units of one push.
     pub spring: f32,
     pub gives: f32,
@@ -32,16 +34,19 @@ pub struct Bar {
 
 impl Bar {
     /// It gets stronger as it folds, until it's a lump.
-    pub fn harden(&mut self, dt2: f32) {
+    pub fn harden(&mut self) {
         let squeezed = -self.bent.dot(self.way) / self.way.length_squared();
-        self.strength = self.yields
-            * if squeezed > 1.0 - LUMP {
-                LUMP_STRENGTH
-            } else {
-                1.0 + squeezed.max(0.0)
-            };
-        self.spring = SPRINGS / self.strength;
-        self.gives = self.spring / dt2;
+        self.strength = self.yields * (1.0 + squeezed.clamp(0.0, 1.0));
+        self.lump = squeezed > 1.0 - LUMP;
+    }
+
+    /// The most it holds against, when its ends are `off` from where they belong.
+    pub fn holds(&self, off: Vec3) -> f32 {
+        if self.lump && off.dot(self.way) < 0.0 {
+            self.strength * LUMP_STRENGTH
+        } else {
+            self.strength
+        }
     }
 }
 
@@ -71,6 +76,9 @@ fn strength(z: f32) -> f32 {
     ENDS[(z as usize).min(ALONG - 2)] * 11_000.0
 }
 
+/// The most that holds a car's sides out, newtons for a bar.
+const SIDES: f32 = 20_000.0;
+
 pub fn bars() -> Vec<Bar> {
     // Along the car, across it, and upright: how strong beside each other.
     const WAYS: [([usize; 3], f32); 3] = [([0, 0, 1], 1.0), ([1, 0, 0], 1.3), ([0, 1, 0], 0.8)];
@@ -87,7 +95,9 @@ pub fn bars() -> Vec<Bar> {
             if free == [0.0; 2] {
                 continue;
             }
-            let yields = strength((from[2] + to[2]) as f32 / 2.0) * share;
+            let along = strength((from[2] + to[2]) as f32 / 2.0);
+            // A car is made to fold from its ends: its sides are only sheets and pillars.
+            let yields = share * if way[2] == 1 { along } else { along.min(SIDES) };
             bars.push(Bar {
                 ends: [a as u8, b as u8],
                 free,
@@ -96,6 +106,7 @@ pub fn bars() -> Vec<Bar> {
                 bent: Vec3::ZERO,
                 yields,
                 strength: yields,
+                lump: false,
                 spring: SPRINGS / yields,
                 gives: 0.0,
                 pushed: Vec3::ZERO,

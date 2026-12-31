@@ -81,7 +81,7 @@ impl Car {
             let wheel = &mut self.wheels[i];
             wheel.compression = x;
             let shown = (x - STATIC_SAG).clamp(-STATIC_SAG, BUMP_TRAVEL + 0.02);
-            wheel.centre = hub(i) + Vec3::Y * (WHEEL_RADIUS + shown);
+            wheel.centre = hub(i) + self.bent.shift[i] + Vec3::Y * (WHEEL_RADIUS + shown);
             wheel.load = 0.0;
             if x > 0.0 {
                 let damp = if rate[i] > 0.0 {
@@ -103,7 +103,8 @@ impl Car {
 
     /// Front and rear.
     fn ends(&self, input: &Input) -> [End; 2] {
-        let engine = self.engine_torque() * ratio(self.gear) * DRIVELINE;
+        let pull = 1.0 - self.bent.weak;
+        let engine = self.engine_torque() * pull * ratio(self.gear) * DRIVELINE;
         let front = End {
             drive: 0.0,
             brake: self.brake * BRAKE_TORQUE * BRAKE_FRONT,
@@ -135,15 +136,15 @@ impl Car {
         let wheel = &mut self.wheels[i];
         // Along the ground, where the wheel points and where it doesn't.
         let n = hit.normal;
-        let heading = Quat::from_axis_angle(up, -wheel.steer) * forward;
+        let heading = Quat::from_axis_angle(up, -(wheel.steer + self.bent.toe[i])) * forward;
         let along = (heading - n * heading.dot(n)).normalize();
         let across = along.cross(n);
-        let top = self.rot * hub(i);
+        let top = self.rot * (hub(i) + self.bent.shift[i]);
         let contact = top - up * (STATIC_SAG + CG_HEIGHT - wheel.compression);
         wheel.contact = self.pos + contact;
         let v = self.vel + self.ang.cross(contact);
         let (vx, vy) = (v.dot(along), v.dot(across));
-        let (fx, fy) = wheel.grip(end, (vx, vy), hit, dt);
+        let (fx, fy) = wheel.grip(end, self.bent.rub[i], (vx, vy), (hit, dt));
         let load = wheel.load;
         let rolling = -(vx * 4.0).clamp(-1.0, 1.0) * load * (ROLLING + hit.drag);
         (n * load + along * (fx + rolling) + across * fy, contact)
@@ -179,7 +180,13 @@ impl Car {
 
 impl Wheel {
     /// Drive, brakes and the tyre: its push along and across, for its speed `(vx, vy)` that way.
-    fn grip(&mut self, end: &End, (vx, vy): (f32, f32), hit: &Hit, dt: f32) -> (f32, f32) {
+    fn grip(
+        &mut self,
+        end: &End,
+        rub: f32,
+        (vx, vy): (f32, f32),
+        (hit, dt): (&Hit, f32),
+    ) -> (f32, f32) {
         let load = self.load;
         let reference = vx.abs().max(SLOW);
         let slip_now = (self.spin * WHEEL_RADIUS - vx) / reference;
@@ -189,7 +196,7 @@ impl Wheel {
             let over = (slip_now.abs() / PEAK_SLIP - 0.75).clamp(0.0, 0.6);
             brake *= 1.0 - over / 0.6;
         }
-        brake += end.handbrake;
+        brake += end.handbrake + rub;
 
         // The tyre: slip along and across share one grip.
         let sx = slip_now / PEAK_SLIP;
