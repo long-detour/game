@@ -13,6 +13,7 @@ mod radio;
 mod roadside;
 mod shot;
 mod sound;
+mod sparks;
 mod storm;
 mod traffic;
 mod world;
@@ -74,5 +75,6 @@ fn main() {
         traffic::TrafficPlugin,
         dents::DentsPlugin,
     ))
+    .add_plugins(sparks::SparksPlugin)
     .run();
 }
