@@ -16,8 +16,12 @@ use bevy::{
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::{
-        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
+    render::{
+        render_resource::{
+            AsBindGroup, Buffer, BufferDescriptor, BufferUsages, RenderPipelineDescriptor,
+            SpecializedMeshPipelineError,
+        },
+        renderer::{RenderDevice, RenderQueue},
     },
     shader::ShaderRef,
 };
@@ -40,20 +44,15 @@ const SPRAY: u32 = 30;
 const POINTS: usize = 16;
 const STEP: f32 = 2.0;
 
-/// What the shader hears; it's described there.
-#[derive(Clone, Default, ShaderType)]
-struct Now {
-    going: Vec4,
-    turning: Vec4,
-    wheels: [Vec4; 4],
-    middle: [Vec4; POINTS],
-    edge: [Vec4; POINTS],
-}
+/// What the shader hears: going, turning, four wheels, the road's middle, and its edge. It's all
+/// described there.
+const NUMBERS: usize = 6 + 2 * POINTS;
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 pub struct Water {
-    #[uniform(0)]
-    now: Now,
+    /// Written in place: a material that changes gets a new buffer each time.
+    #[storage(0, read_only, buffer)]
+    now: Buffer,
 }
 
 impl Material for Water {
@@ -88,7 +87,7 @@ pub struct WaterMesh;
 
 fn spawn(
     mut commands: Commands,
-    live: Res<Live>,
+    (live, device): (Res<Live>, Res<RenderDevice>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut waters: ResMut<Assets<Lit<Water>>>,
 ) {
@@ -105,12 +104,16 @@ fn spawn(
         .collect();
     let drawn = mesh(seeds.collect(), corners.collect())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, wheels);
+    let now = device.create_buffer(&BufferDescriptor {
+        label: Some("water"),
+        size: (NUMBERS * size_of::<Vec4>()) as u64,
+        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
     commands.spawn((
         WaterMesh,
         Mesh3d(meshes.add(drawn)),
-        MeshMaterial3d(waters.add(live.lit(Water {
-            now: Now::default(),
-        }))),
+        MeshMaterial3d(waters.add(live.lit(Water { now }))),
         (NoFrustumCulling, NotShadowCaster, NotShadowReceiver),
     ));
 }
@@ -128,7 +131,7 @@ pub fn water(
     (storm, drive, road, time): (Res<Storm>, Res<Drive>, Res<TheRoad>, Res<Time>),
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&MeshMaterial3d<Lit<Water>>, &mut Visibility), With<WaterMesh>>,
-    mut waters: ResMut<Assets<Lit<Water>>>,
+    (waters, queue): (Res<Assets<Lit<Water>>>, Res<RenderQueue>),
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
@@ -140,28 +143,31 @@ pub fn water(
         Visibility::Hidden
     };
     visible.set_if_neq(wanted);
-    let Some(mut water) = waters.get_mut(&material.0).filter(|_| storm.rain > 0.0) else {
+    let Some(water) = waters.get(&material.0).filter(|_| storm.rain > 0.0) else {
         return;
     };
-    let now = &mut water.base.now;
+    let mut now = [Vec4::ZERO; NUMBERS];
     let dt = time.delta_secs().clamp(0.001, 0.1);
     let soon = (dt * 8.0).min(1.0);
     let vel = drive.car.vel;
     let change = ((vel - before.vel) / dt).clamp_length_max(15.0);
     before.turning = before.turning.lerp(change, soon);
     before.vel = vel;
-    now.going = vel.extend(storm.rain);
+    now[0] = vel.extend(storm.rain);
     let eye = road.0.nearest(camera.translation.x, camera.translation.z).0;
-    now.turning = before.turning.extend(eye.rem_euclid(30.0));
+    now[1] = before.turning.extend(eye.rem_euclid(30.0));
     for i in 0..4 {
         before.thrown[i] += (thrown(&drive, &road, i, storm.rain) - before.thrown[i]) * soon;
-        now.wheels[i] = drive.car.wheels[i].contact.extend(before.thrown[i]);
+        now[2 + i] = drive.car.wheels[i].contact.extend(before.thrown[i]);
     }
     for i in 0..POINTS {
         let at = road.0.at(eye + i as f32 * STEP);
-        now.middle[i] = (at.pos + at.up * 0.01).extend(0.0);
-        now.edge[i] = (at.right * at.half_width).extend(0.0);
+        now[6 + i] = (at.pos + at.up * 0.01).extend(0.0);
+        now[6 + POINTS + i] = (at.right * at.half_width).extend(0.0);
     }
+    let numbers = now.iter().flat_map(|v| v.to_array());
+    let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();
+    queue.write_buffer(&water.base.now, 0, &bytes);
 }
 
 /// How much spray a wheel throws up, 0 to 1: faster is more, and a puddle much more.

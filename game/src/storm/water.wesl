@@ -15,7 +15,7 @@ struct Water {
     middle: array<vec4<f32>, 16>,
     edge: array<vec4<f32>, 16>,
 }
-@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> water: Water;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> water: Water;
 
 const STEP: f32 = 2.0;
 const REACH: f32 = 30.0;

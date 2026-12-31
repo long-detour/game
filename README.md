@@ -4,7 +4,7 @@
 
 A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
+So far there are a car and four miles of road: one along a lake, a plain second one that shows how to add more, a pass with a storm on it, and tight bends down to a fjord at night.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
@@ -33,6 +33,7 @@ tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
 tools/check.sh speed       # after that: what a frame asks of the graphics card, against main and web/speed.json
 tools/check.sh flashes     # does anything flash so that it could hurt somebody? every frame of a lap
+tools/check.sh laps        # does the world stay as big after four laps? under a minute
 tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
 
