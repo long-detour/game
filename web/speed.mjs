@@ -46,7 +46,9 @@ async function look(address, place) {
     await wait(0.5);
     if (!await browser.started()) throw new Error('The game did not start');
     const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${from + FRAMES})`));
-    if (wrong) throw new Error(`The counting itself went wrong: ${wrong}`);
+    if (wrong) throw new Error(`${name}: the counting itself went wrong: ${wrong}`);
+    // Nothing at all is below every limit, and would pass.
+    if (log.some(frame => !frame.draws)) throw new Error(`${name}: the game stopped drawing`);
     const keys = Object.keys(MEASURES).filter(key => key !== 'download');
     // Too different from one computer to the next to hold anybody to it, but good to know.
     const slow = log.map(frame => frame.ms).sort((a, b) => a - b);
