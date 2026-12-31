@@ -27,6 +27,11 @@ impl Early<'_> {
         self.0.0 == LAST
     }
 
+    /// The second frame: what the first has sent to the graphics card is there.
+    pub fn second(&self) -> bool {
+        self.0.0 == 1
+    }
+
     /// The first moments of the game, when everything is put in its place.
     pub fn starts(&self) -> bool {
         self.0.0 < 2
