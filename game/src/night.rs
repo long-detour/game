@@ -84,7 +84,7 @@ struct Beam;
 struct Glow;
 
 /// Lumens, in the strong light this evening is painted in.
-const BRIGHT: f32 = 6.0e6;
+const BRIGHT: f32 = 3.6e7;
 
 fn spawn(
     mut commands: Commands,
@@ -100,7 +100,7 @@ fn spawn(
     for side in [-1.0, 1.0] {
         let at = headlight() * Vec3::new(side, 1.0, 1.0);
         // Down a little, and each a little outwards.
-        let aim = Vec3::new(0.035 * side, -0.035, -1.0);
+        let aim = Vec3::new(0.05 * side, -0.032, -1.0);
         commands.spawn((
             Beam,
             OnCar(Transform::from_translation(at + Vec3::NEG_Z * 0.1).looking_to(aim, Vec3::Y)),
@@ -108,8 +108,8 @@ fn spawn(
                 color: Color::linear_rgb(1.0, 0.86, 0.62),
                 intensity: 0.0,
                 range: 140.0,
-                inner_angle: 0.06,
-                outer_angle: 0.42,
+                inner_angle: 0.10,
+                outer_angle: 0.56,
                 shadow_maps_enabled: false,
                 ..default()
             },
