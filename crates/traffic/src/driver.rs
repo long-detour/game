@@ -152,8 +152,11 @@ impl Other {
             return;
         }
         if self.shaken > 0.0 {
+            // Held, the brake would drive it backwards once it stands.
+            let stands = self.car.speed() < 0.5;
             self.input = Input {
-                brake: 1.0,
+                brake: if stands { 0.0 } else { 1.0 },
+                handbrake: stands,
                 ..Input::default()
             };
             return;
