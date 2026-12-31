@@ -58,6 +58,8 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 
+On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
+
 To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
 
 ```sh
@@ -117,6 +119,8 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
 **Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` for a row of traffic cones.
+
+**Fewer things made, fewer hitches.** What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 
 **Did it get slower?** With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights and three crashes by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count below catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 

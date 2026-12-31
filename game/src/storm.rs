@@ -16,8 +16,12 @@ use bevy::{
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
-    render::render_resource::{
-        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    render::{
+        render_resource::{
+            AsBindGroup, Buffer, BufferDescriptor, BufferUsages, RenderPipelineDescriptor,
+            SpecializedMeshPipelineError,
+        },
+        renderer::{RenderDevice, RenderQueue},
     },
     shader::ShaderRef,
 };
@@ -148,12 +152,10 @@ fn darken(storm: Res<Storm>, drive: Res<Drive>, road: Res<TheRoad>, mut weather:
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct Rain {
-    /// How the camera moves; how much rain.
-    #[uniform(0)]
-    going: Vec4,
-    /// How the drops fall; the light on them.
-    #[uniform(1)]
-    falling: Vec4,
+    /// How the camera moves and how much rain; how the drops fall and the light on them. Written in
+    /// place: a material that changes gets new buffers each time.
+    #[storage(0, read_only, buffer)]
+    now: Buffer,
 }
 
 impl Material for Rain {
@@ -208,17 +210,21 @@ fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut rains: ResMut<Assets<Rain>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
+    device: Res<RenderDevice>,
 ) {
     let seeds = (0..DROPS as u32).flat_map(|i| [[1, 2, 3].map(|k| chance(i, k)); 4]);
     let corners = [[-1.0, 0.0], [1.0, 0.0], [-1.0, 1.0], [1.0, 1.0]].repeat(DROPS);
     let bare = (NoFrustumCulling, NotShadowCaster, NotShadowReceiver);
+    let now = device.create_buffer(&BufferDescriptor {
+        label: Some("rain"),
+        size: 2 * size_of::<Vec4>() as u64,
+        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
     commands.spawn((
         RainMesh,
         Mesh3d(meshes.add(mesh(seeds.collect(), corners))),
-        MeshMaterial3d(rains.add(Rain {
-            going: Vec4::ZERO,
-            falling: FALL.extend(0.4),
-        })),
+        MeshMaterial3d(rains.add(Rain { now })),
         bare.clone(),
     ));
     commands.spawn((
@@ -242,7 +248,7 @@ fn rain(
     drive: Res<Drive>,
     mut frames: Local<u32>,
     drawn: Single<(&MeshMaterial3d<Rain>, &mut Visibility), With<RainMesh>>,
-    mut rains: ResMut<Assets<Rain>>,
+    (rains, queue): (Res<Assets<Rain>>, Res<RenderQueue>),
     weather: Res<Weather>,
     mut without: Local<Option<bool>>,
 ) {
@@ -258,10 +264,13 @@ fn rain(
     };
     visible.set_if_neq(wanted);
     if wanted == Visibility::Visible
-        && let Some(mut rain) = rains.get_mut(&material.0)
+        && let Some(rain) = rains.get(&material.0)
     {
-        rain.going = drive.car.vel.extend(storm.rain);
-        rain.falling.w = 0.34 * (1.0 - 0.85 * weather.night) + 2.0 * storm.flash;
+        let light = 0.34 * (1.0 - 0.85 * weather.night) + 2.0 * storm.flash;
+        let now = [drive.car.vel.extend(storm.rain), FALL.extend(light)];
+        let numbers = now.iter().flat_map(|v| v.to_array());
+        let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();
+        queue.write_buffer(&rain.now, 0, &bytes);
     }
 }
 

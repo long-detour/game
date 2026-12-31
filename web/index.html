@@ -30,6 +30,7 @@
 </template>
 <script src="./sound.js"></script>
 <script src="./keep.js"></script>
+<script type="module" src="./touch.js"></script>
 <script type="module">
 import { watch } from './pace.js';
 const loading = document.getElementById('loading');
@@ -66,6 +67,7 @@ if (!window.isSecureContext) {
   try {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
+    await import('./reuse.js');
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const [{ default: init }, response] = await Promise.all([
