@@ -55,9 +55,11 @@
       // What the card worked out itself comes back a little later.
       const waiting = answers;
       answers = [];
-      await Promise.all(waiting.map(answer => answer(mine)));
+      await Promise.all(waiting.map(answer => answer(mine))).catch(({ message }) => { wrong ??= message; });
       if (played() === limit) reached();
     }
+    // Then there's nothing to wait for any more.
+    if (wrong) reached();
     next(tick);
   }
   next(tick);
@@ -96,6 +98,7 @@
   GPUAdapter.prototype.requestDevice = async function (...a) {
     device = await adapterAsk.apply(this, a);
     device.addEventListener('uncapturederror', ({ error }) => { wrong ??= error.message; });
+    device.lost.then(({ message }) => { wrong ??= `the graphics card was lost: ${message}`; });
     return device;
   };
 
