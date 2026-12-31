@@ -1,8 +1,9 @@
 // Which graphics setting the game has: `?quality=high` in the address, or else what was chosen here
 // the last time, or else normal. What each has is in game/src/quality.rs.
 
-/** In the game's order. */
-export const NAMES = ['low', 'normal', 'high', 'ultra'];
+import { NAMES } from './names.js';
+
+export { NAMES };
 const KEPT = 'long-detour quality';
 
 const kept = () => { try { return localStorage.getItem(KEPT); } catch { return null; } };
