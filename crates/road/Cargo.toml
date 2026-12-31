@@ -3,7 +3,7 @@ name = "road"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
-description = "The Long Road's miles: their shape, the land around them, and what stands beside them. No engine, no screen."
+description = "Long Detour's miles: their shape, the land around them, and what stands beside them. No engine, no screen."
 
 [dependencies]
 glam = "0.33"
