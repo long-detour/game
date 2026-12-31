@@ -23,6 +23,31 @@ A few things stay true, so that everybody's part keeps working:
 
 A part is easiest to add, and to take out again, when it stands on its own, as each mile and each file in `game/src/` does.
 
+## Begin here
+
+You need [Rust](https://rustup.rs). For the game itself on Linux also `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`; for the road alone, not even that.
+
+```sh
+git clone https://github.com/long-detour/game && cd game
+cargo test -p road -p robot                                        # a robot drives the road: no screen, no engine
+cargo run -p long-detour -- --screenshot out.png --at 785          # a picture, with no screen either
+cargo run -p long-detour                                           # in a window
+```
+
+The first two build only what they need, so begin with the first: the second builds the whole engine once, which takes a while.
+
+A good first change is a mile of your own: one new file and two lines, under [Add a mile](#add-a-mile). Others that are waiting for somebody are the [good first issues](https://github.com/long-detour/game/labels/good%20first%20issue). Where things are:
+
+| | |
+| --- | --- |
+| `crates/road/src/miles/` | the road, one file a mile |
+| `crates/car/` | how the car drives; its numbers are in `tune.rs` |
+| `crates/traffic/`, `wreck/`, `sound/`, `robot/` | the other cars, dents, every sound, and the driver that tests the road. None of them needs the engine |
+| `game/src/` | what you see and press, one file for each thing: `birds.rs`, `storm.rs`, `radio.rs` |
+| `game/src/look/` | sky, light, water, plants, and the shaders (`.wesl`) |
+| `web/` | the page, thumbs, and what measures speed |
+| `tools/check.sh` | every check, and what to do when one fails |
+
 ## Send it in
 
 Work in a fork or a branch and open a pull request. GitHub then checks it, and every check that fails says what to do next. They're about the code and the speed only; what you make is up to you. The quick ones run on your computer as well, with the same words:
@@ -39,6 +64,8 @@ tools/check.sh pictures    # eight places before and after your change, and how 
 
 So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 
+`web` and `speed` need Node 22 or newer and Chromium (`CHROMIUM=google-chrome` if yours is called that); `pictures` and `flashes` need a Vulkan driver, for which Mesa's `mesa-vulkan-drivers` is enough.
+
 They need no keys or accounts, so they work the same from a fork. If it's your first pull request here, GitHub waits with them until one of us has let them run.
 
 ## Drive it
@@ -54,6 +81,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
 | Get out and walk, get back in | F | left button |
+| After a crash: see it again, slowly | V | D-pad up |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
 | Sound off and on | M | |
@@ -65,13 +93,12 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 
 On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
 
-To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
+To play your own build in a browser:
 
 ```sh
-cargo run -p long-detour                       # in a window
 rustup target add wasm32-unknown-unknown
-web/build.sh                                 # for the browser, into dist/
-python3 -m http.server -d dist               # then open http://localhost:8000
+web/build.sh                          # into dist/
+python3 -m http.server -d dist        # then open http://localhost:8000
 ```
 
 A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -p long-detour -- --screenshot out.png --at 785`. `--help` lists the rest.
@@ -143,7 +170,7 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 `node web/speed.mjs` counts what a frame asks of the graphics card at the lake, at dusk, in the storm, under the northern lights, in a crash and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a quarter above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
 
-Measured on an Apple M5 laptop in Chrome, at 1920x993: a steady 60 frames a second along the whole mile, and driving about 2 seconds after the download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
+Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all eight places that `?bench` goes to, after a download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
 
 ## Add a mile
 
@@ -151,7 +178,8 @@ A mile is one file. It doesn't touch the car, the game or anybody else's mile.
 
 1. Copy `crates/road/src/miles/mile_02.rs` to the next number, and put your name in it.
 2. Add its two lines to `crates/road/src/miles/mod.rs`.
-3. Drive it: `cargo test -p road -p robot`. It takes seconds and needs no screen. The robot drives the whole road, on the keyboard, and says at which metre something is wrong.
+3. Drive it: `cargo test -p road -p robot`. It takes seconds and needs no screen. The robot drives the whole road, on the keyboard. If something is wrong, it says in which mile, at which metre, and what usually helps.
+4. Look at it: `cargo run -p long-detour -- --screenshot out.png --at 6700` is 264 m into a fifth mile, as each is 1,609 m long. The last mile is always the one at night, so yours is dark until somebody adds the next; `--weather 0,0,0,0` shows it by day.
 
 What's in the file:
 
