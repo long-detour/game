@@ -11,6 +11,42 @@ fn ridge(az: f32, wide: f32, seed: f32) -> f32 {
         + noise(vec2<f32>(x * 5.1, seed + 13.0)) * 0.12 + noise(vec2<f32>(x * 13.0, seed + 19.0)) * 0.05;
 }
 
+/// Curtains of light, high up: green at the hem, violet above. They come and go within minutes.
+fn northern_lights(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
+    if (elev < 0.02) { return vec3<f32>(0.0); }
+    let t = globals.time;
+    var sum = vec3<f32>(0.0);
+    for (var i = 0; i < 3; i++) {
+        let f = f32(i);
+        // Each hangs from a line that winds across the sky.
+        let wind = noise(vec2<f32>(az * 2.3 + f * 17.0, t * 0.021 + f * 5.0)) * 0.26 + noise(vec2<f32>(az * 7.0 - t * 0.03, f * 9.0)) * 0.05;
+        let hem = 0.045 + f * 0.085 + wind;
+        let above = elev - hem;
+        let folds = 0.35 + 0.65 * noise(vec2<f32>(az * 46.0 + wind * 60.0 + t * 0.11, f * 3.0));
+        let there = smoothstep(0.40, 0.75, noise(vec2<f32>(az * 1.4 + f * 7.0 - t * 0.013, 40.0 + t * 0.017)));
+        let light = smoothstep(-0.012, 0.012, above) * exp(-max(above, 0.0) * 9.0) * folds * there;
+        sum += mix(vec3<f32>(0.10, 0.95, 0.42), vec3<f32>(0.52, 0.16, 0.85), smoothstep(0.02, 0.24, above)) * light;
+    }
+    return sum * 0.30;
+}
+
+/// A shooting star now and then.
+fn falling(d: vec3<f32>) -> vec3<f32> {
+    let turn = globals.time / 7.0;
+    let which = floor(turn);
+    let t = fract(turn) * 7.0 / 0.7;
+    if (t > 1.0 || hash(vec2<f32>(which, 3.0)) < 0.45) { return vec3<f32>(0.0); }
+    let az = (hash(vec2<f32>(which, 7.0)) - 0.62) * 1.5;
+    let from_ = vec2<f32>(az, 0.18 + 0.25 * hash(vec2<f32>(which, 11.0)));
+    let way = normalize(vec2<f32>(hash(vec2<f32>(which, 13.0)) - 0.5, -0.45));
+    let here = vec2<f32>(atan2(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0))) - from_;
+    let along = dot(here, way);
+    let across = abs(dot(here, vec2<f32>(-way.y, way.x)));
+    let head = t * 0.22;
+    let tail = smoothstep(head - 0.09, head, along) * step(along, head);
+    return vec3<f32>(0.9, 0.95, 1.0) * tail * smoothstep(0.0016, 0.0004, across) * sin(t * 3.14159) * 1.6;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = normalize(in.world_position.xyz - view.world_position);
@@ -47,6 +83,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         c += (vec3<f32>(2.6, 2.7, 2.6) * smoothstep(0.0135, 0.0115, off) * (0.72 + 0.28 * noise(d.xy * 210.0))
             + vec3<f32>(0.10, 0.14, 0.22) * exp(-off * 9.0)) * rise;
     }
+    if (n > 0.8) { c += northern_lights(d, elev, az) * smoothstep(0.85, 1.0, n) * (1.0 - cloud()) + falling(d); }
     c = mix(c, horizon(d), exp(-max(elev, 0.0) * 17.0) * 0.75);
     // The sun goes down behind the hills.
     let sunk = acos(clamp(dot(d, normalize(vec3<f32>(SUN.x, SUN.y - n * 0.42, SUN.z))), -1.0, 1.0));
