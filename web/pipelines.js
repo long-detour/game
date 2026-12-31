@@ -46,10 +46,21 @@ for (const [pass, draws] of [
 
 // While it loads, the game waits for them: its first frames would be half empty.
 const next = window.requestAnimationFrame.bind(window);
-window.requestAnimationFrame = callback => next(function turn(time) {
-  if (loading && waiting) next(turn);
-  else callback(time);
-});
+const cancel = window.cancelAnimationFrame.bind(window);
+// A frame that waits is asked for again and gets a new number; the game may cancel it by the first.
+const numbers = new Map();
+window.requestAnimationFrame = callback => {
+  const first = next(function turn(time) {
+    if (loading && waiting) return void numbers.set(first, next(turn));
+    numbers.delete(first);
+    callback(time);
+  });
+  return first;
+};
+window.cancelAnimationFrame = number => {
+  cancel(numbers.get(number) ?? number);
+  numbers.delete(number);
+};
 
 /** When nothing new has been asked for in some frames, or after so long that something is wrong. */
 export function settled(progress) {
