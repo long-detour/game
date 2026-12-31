@@ -8,6 +8,7 @@ mod hud;
 mod lettering;
 mod look;
 mod marks;
+mod photo_mode;
 mod radio;
 mod roadside;
 mod shot;
@@ -67,6 +68,7 @@ fn main() {
         radio::RadioPlugin,
         roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
+        photo_mode::PhotoModePlugin,
     ))
     .run();
 }

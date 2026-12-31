@@ -17,14 +17,24 @@ use bevy::{
     },
 };
 
+/// In `PostUpdate`, the weather goes to everything that's lit. Set it before.
+#[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct WeatherSet;
+
 pub struct WeatherPlugin;
 
 impl Plugin for WeatherPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Weather>()
             .add_systems(PreStartup, prepare)
-            .add_systems(PostUpdate, shine.before(TransformSystems::Propagate))
-            .add_systems(PostUpdate, send.after(TransformSystems::Propagate));
+            .add_systems(
+                PostUpdate,
+                shine.in_set(WeatherSet).before(TransformSystems::Propagate),
+            )
+            .add_systems(
+                PostUpdate,
+                send.in_set(WeatherSet).after(TransformSystems::Propagate),
+            );
     }
 }
 
@@ -188,7 +198,7 @@ fn shine(
         density: 0.0010 * (1.0 + 3.2 * cloud * cloud),
     };
 
-    sky.intensity = UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.65 * cloud) + 2.0 * flash);
+    sky.intensity = UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) + 2.0 * flash);
     let day = Vec3::new(8.6, 4.9, 2.05)
         * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), ease(0.0, 0.4))
         * (1.0 - ease(0.15, 0.42));

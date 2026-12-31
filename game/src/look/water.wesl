@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_road::look::light::{SUN, left, cloud, lightning, sun_light, exposed, horizon, hazed, hash};
+import long_road::look::light::{SUN, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -41,6 +41,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     R = normalize(R);
     let F = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
     var c = mix(vec3<f32>(0.018, 0.032, 0.036) * left(), sky(R), clamp(F, 0.0, 1.0));
+    // The far shore's windows, drawn out towards us by the ripples.
+    if (night() > 0.35) {
+        let window = windows(atan2(-V.x, V.z) + w.x * 0.05);
+        c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * F * 0.35 * smoothstep(0.10, 0.0, V.y) * (0.5 + 0.5 * step(0.45, hash(floor(p * 0.9))));
+    }
     // Glitter: ripples too small to draw tilt the sun into view.
     let H = normalize(V + SUN);
     let spread = 0.0022 + 0.004 * gust;

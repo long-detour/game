@@ -1,6 +1,7 @@
 //! How everything looks: `sky.rs` the light, `ground.rs` the road, the land and the water,
 //! `plants.rs` what grows. They share `light.wesl`, so near and far agree on sun and haze.
 
+mod fireflies;
 mod ground;
 mod photo;
 mod plants;
@@ -8,7 +9,7 @@ mod sky;
 mod weather;
 
 pub use sky::sun_direction;
-pub use weather::Weather;
+pub use weather::{Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};
 
@@ -22,6 +23,7 @@ impl Plugin for LookPlugin {
             sky::SkyPlugin,
             ground::GroundPlugin,
             plants::PlantsPlugin,
+            fireflies::FirefliesPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);
