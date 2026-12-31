@@ -1,26 +1,65 @@
-//! How they get about: round your car, over a rail, past a tree, and out of the way of every car.
+//! How anybody gets about: round cars, over a rail, past a tree, and out of the way of what drives.
 
-use super::{
-    Does, Hiker, Says, WARY,
-    seen::{LONG, Seen, WIDE},
-    turn_to, yaw_of,
-};
-use bevy::math::{Vec2, Vec3};
+use super::seen::{LONG, Seen, WIDE};
+use bevy::math::{Quat, Vec2, Vec3};
 use road::Road;
+use std::f32::consts::{PI, TAU};
 
-impl Hiker {
-    /// There, on the ground, and round your car. True on arrival.
-    pub(super) fn walk(&mut self, road: &Road, you: &Seen, to: Vec3, dt: f32) -> bool {
+/// Seconds they stay where they jumped aside.
+const WARY: f32 = 1.2;
+
+/// Radians to the left of -Z, to look that way.
+pub fn yaw_of(way: Vec3) -> f32 {
+    (-way.x).atan2(-way.z)
+}
+
+/// Somebody on foot.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Feet {
+    pub at: Vec3,
+    /// Which way they look, radians to the left of -Z.
+    pub yaw: f32,
+    /// Metres a second, and how many double steps they've made.
+    pub fast: f32,
+    pub step: f32,
+    /// Seconds until they trust the road again.
+    pub wary: f32,
+}
+
+impl Feet {
+    /// Turns towards `yaw`, by at most so many radians.
+    pub fn turn(&mut self, yaw: f32, most: f32) {
+        let by = (yaw - self.yaw + PI).rem_euclid(TAU) - PI;
+        self.yaw += by.clamp(-most, most);
+    }
+
+    pub fn stance(&self) -> (Vec3, Quat) {
+        (self.at, Quat::from_rotation_y(self.yaw))
+    }
+
+    /// Whether they've just jumped aside, and only watch.
+    pub fn watches(&mut self, dt: f32) -> bool {
+        self.wary -= dt;
+        if self.wary > 0.0 && self.wary < WARY - 2.0 * dt {
+            self.fast = 0.0;
+        }
+        self.wary > 0.0
+    }
+
+    /// There, on the ground, and round cars that stand in the way. True on arrival.
+    pub fn walk(&mut self, road: &Road, cars: &[Seen], to: Vec3, dt: f32) -> bool {
         let far = (to - self.at).with_y(0.0).length();
         if far < 0.06 {
             self.fast = 0.0;
             return true;
         }
-        let way = (you.round(self.at, to) - self.at).with_y(0.0);
-        let next = way.length().max(0.01);
+        let round = cars.iter().map(|car| car.round(self.at, to));
+        let next = round.into_iter().find(|p| *p != to).unwrap_or(to);
+        let way = (next - self.at).with_y(0.0);
+        let near = way.length().max(0.01);
         let wanted = if far > 4.0 { 2.6 } else { 1.5 };
         self.fast += (wanted - self.fast) * (dt * 5.0).min(1.0);
-        self.go(road, way / next * (self.fast * dt).min(next), dt);
+        self.go(road, way / near * (self.fast * dt).min(near), dt);
         false
     }
 
@@ -44,44 +83,19 @@ impl Hiker {
         over
     }
 
-    pub(super) fn go(&mut self, road: &Road, by: Vec3, dt: f32) {
+    fn go(&mut self, road: &Road, by: Vec3, dt: f32) {
         self.at += by;
         let over = self.past(road);
         self.at.y = road.height(self.at.x, self.at.z) + over;
         self.step += by.length() / (1.1 + 0.25 * self.fast);
-        self.yaw = turn_to(self.yaw, yaw_of(by), 9.0 * dt);
+        self.turn(yaw_of(by), 9.0 * dt);
     }
 
-    /// You, on foot, or `None` in your car. Before `live`, each time.
-    pub fn meet(&mut self, road: &Road, walker: Option<Vec3>, dt: f32) {
-        self.says = None;
-        self.walker = walker;
-        let Some(you) = walker.filter(|_| !self.aboard()) else {
-            return;
-        };
-        let way = (self.at - you).with_y(0.0);
+    /// A step back from whoever comes too near.
+    pub fn room(&mut self, road: &Road, from: Vec3, dt: f32) {
+        let way = (self.at - from).with_y(0.0);
         let far = way.length();
-        let hello = match self.does {
-            Does::Waits => Some(Says::Meet),
-            Does::Stays if self.by_the_fire() => Some(Says::Fire),
-            _ => None,
-        };
-        if let Some(hello) = hello
-            && far < 3.5
-            && !std::mem::replace(&mut self.met, true)
-        {
-            self.say(hello);
-        }
-        // By the fire there's time to talk.
-        if far < 4.0 && self.by_the_fire() {
-            self.quiet += dt;
-            if self.quiet > 14.0 {
-                self.chats += 1;
-                self.say(Says::Chat(self.chats - 1));
-            }
-        }
-        // A step back from whoever comes too near.
-        if far < 0.75 && !self.by_the_fire() {
+        if far < 0.75 {
             self.at += way.normalize_or(Vec3::X) * (0.75 - far).min(2.0 * dt);
             self.at.y = road.height(self.at.x, self.at.z);
         }
@@ -89,9 +103,6 @@ impl Hiker {
 
     /// Out of the way of a car, in good time. Nobody is ever run over.
     pub fn mind(&mut self, road: &Road, car: &Seen, dt: f32) {
-        if self.aboard() {
-            return;
-        }
         let p = car.within(self.at);
         let going = car.turned.inverse() * car.going;
         let speed = going.with_y(0.0).length();

@@ -278,7 +278,7 @@ fn somebody_stops_after_a_crash() {
         println!("{kind:?} at {at}: hurt {needs:?}, stopped {stops:?}, stood {stood:.1} s");
         let (_, far, _) = stops.expect("nobody stops");
         assert!((6.0..35.0).contains(&far), "{far:.0} m away");
-        assert!((10.0..16.0).contains(&stood), "stood for {stood:.0} s");
+        assert!((17.0..21.0).contains(&stood), "stood for {stood:.0} s");
         assert!(traffic.others.iter().all(|o| !o.hazard() || o.shaken > 0.0));
     }
 }
