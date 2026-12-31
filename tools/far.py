@@ -6,7 +6,7 @@ import numpy as np,cv2,struct,sys
 from PIL import Image
 SIDES=16
 # pixels high: as many as it has on the screen where it takes over, or a few more
-ROWS=dict(pine=384,pine2=384,oak=256,leafy=256,shrub=128,scrub=128)
+ROWS=dict(pine=448,pine2=448,oak=256,leafy=256,shrub=128,scrub=128)
 def card(a,cut=.42): return a>cut
 def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
     """leaf, wood: vertices (rows of ten, as in the .bin) and triangles. Metres `wide` to each side, `tall` from the ground up."""
@@ -31,9 +31,11 @@ def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
             zb[y0:y1,x0:x1][ok]=zq;rgb[y0:y1,x0:x1][ok]=col;more[y0:y1,x0:x1][ok]=mo
     a=(zb>-1e8).astype('f4');sm=lambda x:cv2.resize(x*(a if x.ndim==2 else a[...,None]),(w,h),interpolation=cv2.INTER_AREA)
     al=cv2.resize(a,(w,h),interpolation=cv2.INTER_AREA);n=np.maximum(al,1e-4)
+    # A leaf or the sky, as in the middle of the pixel. Half a leaf everywhere would be drawn as one solid pad.
+    leaf_=.25*al+.75*a[ss//2::ss,ss//2::ss]
     # averages are of light
     col=np.sqrt(sm(rgb**2)/n[...,None]);deep=np.clip(sm(np.where(a>0,zb,0)/wide)/n*.5+.5,0,1);mo=sm(more)/n[...,None]
-    return np.dstack([col,al]),np.dstack([deep,mo,al])
+    return np.dstack([col,leaf_]),np.dstack([deep,mo,al])
 def sheet(leaf,wood,atlas,wide,tall,bleed,rows):
     """The colours with their alpha, and what else the shader wants to know at half the size; then half the width of a picture in metres."""
     w=max(int(round(rows*2*wide/tall/16)),6)*16;edge=4;A=[];B=[]
@@ -56,7 +58,7 @@ def make(name,out,bleed):
     atlas=np.asarray(Image.open(f'{out}/{name}.webp').convert('RGBA')).astype('f4')/255
     A,B,wide=sheet(*parts,atlas,wide,tall,bleed,ROWS[name])
     u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
-    u1(A).save(f'{out}/{name}-far.webp',quality=60,alpha_quality=60,method=6,exact=True)
+    u1(A).save(f'{out}/{name}-far.webp',quality=55,alpha_quality=60,method=6,exact=True)
     u1(B).save(f'{out}/{name}-deep.webp',quality=80,method=6)
     head[1:3]=wide,tall;b[:28]=struct.pack('<7f',*head);open(f'{out}/{name}.bin','wb').write(b);return A,wide,tall
 if __name__=='__main__':
