@@ -4,6 +4,7 @@
 mod birds;
 mod bushes;
 mod camera;
+mod camp;
 mod car_body;
 mod dents;
 mod drive;
@@ -104,6 +105,7 @@ fn main() {
         birds::BirdsPlugin,
         hitch::HitchPlugin,
         walk::WalkPlugin,
+        camp::CampPlugin,
     ))
     .run();
 }

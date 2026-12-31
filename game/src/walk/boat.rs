@@ -71,6 +71,11 @@ fn home(road: &Road, mile: i64) -> Option<Float> {
     best.map(|best| best.1)
 }
 
+/// Where the boat of a mile lies, and which way the water is.
+pub fn shore(road: &Road, mile: i64) -> Option<(Vec3, Vec3)> {
+    home(road, mile).map(|float| (float.at, float.ahead()))
+}
+
 impl Boat {
     pub fn near(&self, legs: &Legs) -> bool {
         self.lies && self.float.at.with_y(0.0).distance(legs.at.with_y(0.0)) < REACH

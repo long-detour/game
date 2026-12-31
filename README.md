@@ -123,6 +123,10 @@ Stop, press `F`, and you stand beside your car. The keys you drive with walk, th
 
 A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
+### The campsite
+
+Near each boat there's a tent and a fire, on the most even ground the shore has. The fire lights the ground and the tent, and crackles. It's in `game/src/camp.rs`.
+
 ## Birds
 
 Crows, and gulls where there's water, sit on the road every few hundred metres. They fly up before you're there, or when you hoot, and nobody can hit one: a test drives through every flock at five speeds. None sit in the storm or at night. How they behave is in `game/src/birds/flock.rs`, what they look like in `shape.rs` beside it and in `birds.wesl`. By mighty-raven-66.
@@ -156,9 +160,11 @@ And you're not alone out there: if you stand still after a hard crash, somebody 
 
 ![A person in a yellow jacket and a red hat at the roadside, thumb out, with a green rucksack beside them](docs/thumb.jpg)
 
-Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
+![At night by a campfire: somebody sits on a log and looks up, a boat lies on the fjord, and there are northern lights](docs/fire.jpg)
 
-**To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
+Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. If there's a campsite in the mile they're going to, they walk down to it and sit by the fire. You can sit there as well: get out, walk down, and stand still beside the other log. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
+
+**To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting; `--at 5840 --speed 0 --hitch 3,4 --orbit 150,10,5` is the fourth, by the fire. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
 
 ## The storm
 
