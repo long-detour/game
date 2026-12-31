@@ -57,10 +57,17 @@ fn lamps(s: &mut Shapes) {
         s.chrome.tube(&bezel, 0.098, 28);
         s.lens
             .ellipsoid(Vec3::new(x, 0.605, z), Vec3::new(0.083, 0.083, 0.022));
+        // The dark behind each lamp, for when its glass is gone.
+        s.matte.colour = hex(BLACK);
+        s.matte.ellipsoid(
+            Vec3::new(x, 0.605, z + 0.012),
+            Vec3::new(0.081, 0.081, 0.018),
+        );
 
         let mut lamp = [0.44 * side, 0.70 * side];
         lamp.sort_by(f32::total_cmp);
         let frame = panel(&mut s.tail, false, lamp, [0.585, 0.695], 0.014);
+        panel(&mut s.matte, false, lamp, [0.585, 0.695], 0.006);
         s.chrome.tube(&frame, 0.007, 6);
         // Two round bulbs behind each glass, and the bar between them.
         for x in [0.505, 0.635] {

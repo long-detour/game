@@ -52,7 +52,7 @@ pub struct AllCars<'w> {
 
 impl AllCars<'_> {
     /// See [`Battered::who`].
-    fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
+    pub fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
         let others = &self.others.0;
         who.map_or((&self.drive.car, &self.drive.wreck), |who| {
             (&others.others[who].car, &others.wrecks[who])

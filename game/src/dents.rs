@@ -4,12 +4,14 @@
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
+mod lamps;
+mod shards;
 
-pub use self::bumpers::Bumper;
 use self::bumpers::{Fallen, hang, tumble};
+pub use self::{bumpers::Bumper, lamps::broken};
 use crate::{
     drive::{Drive, DriveSet},
-    look::{Bends, bent_tag},
+    look::{Bends, Part, bent_tag},
     sparks::Sparks,
     traffic::Others,
 };
@@ -22,7 +24,13 @@ pub struct DentsPlugin;
 impl Plugin for DentsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Fallen>()
-            .add_systems(Update, (knocks, bend, hang, tumble).chain().after(DriveSet));
+            .add_plugins(shards::ShardsPlugin)
+            .add_systems(
+                Update,
+                (knocks, bend, hang, tumble, lamps::shatter)
+                    .chain()
+                    .after(DriveSet),
+            );
     }
 }
 
@@ -41,6 +49,8 @@ pub struct Battered {
     /// The side that was hit last, -1 left, 1 right: there a bumper lets go first.
     side: f32,
     dropped: [bool; 2],
+    /// Which lamps had gone at the last look: front left and right, rear left and right.
+    dark: [bool; 4],
     wait: f32,
     /// Where it scrapes, in the car's frame, and seconds until that's over.
     scrape: (Vec3, f32),
@@ -98,6 +108,10 @@ impl Battered {
 #[derive(Component)]
 pub struct Metal;
 
+/// On lamps, which break: their glass and what shines behind it.
+#[derive(Component)]
+pub struct Lamp;
+
 /// Slower knocks than this leave nothing, m/s.
 const SCRATCH: f32 = 2.0;
 
@@ -153,7 +167,7 @@ fn bend(
     drive: Res<Drive>,
     others: Res<Others>,
     mut cars: Query<(&mut Battered, &Children)>,
-    metal: Query<(Option<&Bumper>, Option<&MeshTag>), With<Metal>>,
+    metal: Query<(Option<&Bumper>, Has<Lamp>, Option<&MeshTag>), With<Metal>>,
     (bends, queue): (Res<Bends>, Res<RenderQueue>),
 ) {
     for (mut hurt, children) in &mut cars {
@@ -165,13 +179,19 @@ fn bend(
         }
         hurt.sent = version;
         for &child in children {
-            let Ok((bumper, has)) = metal.get(child) else {
+            let Ok((bumper, lamp, has)) = metal.get(child) else {
                 continue;
             };
             let wanted = if version == 0 {
                 MeshTag::new(0)
             } else {
-                bent_tag(slot, bumper.map(|b| b.0))
+                let part = match bumper {
+                    Some(Bumper(0, _)) => Part::FrontBumper,
+                    Some(_) => Part::RearBumper,
+                    None if lamp => Part::Lamp,
+                    None => Part::Body,
+                };
+                bent_tag(slot, part)
             };
             // Most have none, which is the same as 0.
             if has.map_or(0, |tag| tag.value) != wanted.value {
