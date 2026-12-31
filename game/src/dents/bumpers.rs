@@ -28,14 +28,14 @@ pub struct Loose {
 }
 
 impl Loose {
-    /// The one at this `end`, letting go of `car`, whose last knock was on this `side`.
-    fn off(car: &Car, from: Transform, end: usize, side: f32) -> Self {
-        let out = car.model().1 * if end == 0 { Vec3::NEG_Z } else { Vec3::Z };
+    /// The one at this `end`, letting go of `car` drawn at `pose`, last hit on this `side`.
+    fn off(car: &Car, pose: &Transform, from: Transform, (end, side): (usize, f32)) -> Self {
+        let out = pose.rotation * if end == 0 { Vec3::NEG_Z } else { Vec3::Z };
         let arm = from.translation - car.pos;
         Self {
             back: if end == 0 { 0.35 } else { -0.35 },
             vel: (car.vel + car.ang.cross(arm)) * 0.8 + out * 1.5 + Vec3::Y * 2.2,
-            ang: car.ang + car.model().1 * Vec3::new(3.0, 1.5 * side, 2.5),
+            ang: car.ang + pose.rotation * Vec3::new(3.0, 1.5 * side, 2.5),
             still: 0.0,
         }
     }
@@ -105,7 +105,7 @@ pub fn hang(
             } else if !hurt.dropped[end] {
                 hurt.dropped[end] = true;
                 let from = *pose * *at;
-                let loose = Loose::off(car, from, end, hurt.side);
+                let loose = Loose::off(car, pose, from, (end, hurt.side));
                 let entity = commands
                     .spawn((loose, from, mesh.clone(), material.clone()))
                     .id();
