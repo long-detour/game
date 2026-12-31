@@ -19,6 +19,7 @@ mod photo_mode;
 mod radio;
 mod replay;
 mod roadside;
+mod rumble;
 mod shot;
 mod sound;
 mod sparks;
@@ -88,6 +89,7 @@ fn main() {
         dents::DentsPlugin,
     ))
     .add_plugins((
+        rumble::RumblePlugin,
         sparks::SparksPlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,
