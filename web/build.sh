@@ -39,6 +39,8 @@ mkdir dist
   --enable-call-indirect-overlong ${NAMES:+-g} -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
 cp web/index.html web/pace.js web/pacer.js web/pipelines.js web/smooth.js web/frames.js web/card.js web/bench.js web/scenes.js web/sound.js web/sound-worklet.js "$out/sound.wasm" dist/
+miles=$(find crates/road/src/miles -name 'mile_*.rs' | wc -l | tr -d ' ')
+sed -i.bak "s/MILES = 3;/MILES = $miles;/" dist/scenes.js && rm dist/scenes.js.bak
 size=$(wc -c < dist/game_bg.wasm)
 sed -i.bak "s/__WASM_BYTES__/$size/" dist/index.html && rm dist/index.html.bak
 echo "dist/: $((size / 1024 / 1024)) MB of wasm, $(gzip -c dist/game_bg.wasm | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB gzipped"
