@@ -57,8 +57,9 @@ pub fn words(
             walk.door.then_some(IN)
         }
     } else {
-        // Where you stopped on the way, until you've done it once; the start has words of its own.
-        let stopped = drive.s > 60.0 && walk.stood > 1.5 && !walk.knows;
+        // For a few seconds where you stopped on the way, until you've done it once. The start
+        // has words of its own.
+        let stopped = drive.s > 60.0 && (1.5..7.5).contains(&walk.stood) && !walk.knows;
         stopped.then_some(OUT)
     };
     // With thumbs there's a button for F, and it says what it does.
