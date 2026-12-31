@@ -104,8 +104,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install
+      # By itself it doesn't notice when the profiles in Cargo.toml change, keeps what was built with the
+      # old ones, and compiles the engine in every run.
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ hashFiles('Cargo.toml') }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Build for the browser, and drive in Chrome without a graphics card
         run: tools/check.sh web
