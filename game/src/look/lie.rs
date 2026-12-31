@@ -1,6 +1,6 @@
 //! How the land lies, and what the sun doesn't reach beyond the shadow map.
 
-use super::sun_direction;
+use super::{ground::TILE, sun_direction};
 use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use road::{Kind, Road};
@@ -12,11 +12,20 @@ pub struct Lie {
     suns: HashMap<(i32, i32), f32>,
     /// Squares of `CROWN` metres: the lowest and highest leaves.
     crowns: HashMap<(i32, i32), (f32, f32)>,
+    /// The corners of the far tiles as they're drawn, by tile: see `drawn`.
+    tiles: HashMap<(i32, i32), Corners>,
     /// Which miles' trees are in `crowns`.
     planted: HashSet<i64>,
 }
 
 pub const COARSE: f32 = 16.0;
+
+/// The heights of a tile cut into `n` by `n` squares, row by row.
+pub struct Corners {
+    pub n: i32,
+    pub heights: Vec<f32>,
+}
+
 const CROWN: f32 = 4.0;
 
 fn mix4(x: f32, z: f32, size: f32, mut at: impl FnMut(i32, i32) -> f32) -> f32 {
@@ -37,6 +46,32 @@ impl Lie {
                 .entry((i, j))
                 .or_insert_with(|| road.height(i as f32 * COARSE, j as f32 * COARSE))
         })
+    }
+
+    pub fn draws(&mut self, tile: (i32, i32), corners: Corners) {
+        self.tiles.insert(tile, corners);
+    }
+
+    /// How high the ground is drawn here, and how steep, where that's coarser than the land itself.
+    /// What stands on the land there would hang over the picture of it, or be buried.
+    pub fn drawn(&self, x: f32, z: f32) -> Option<(f32, f32)> {
+        let (u, v) = (x / TILE, z / TILE);
+        let Corners { n, heights } = self.tiles.get(&(u.floor() as i32, v.floor() as i32))?;
+        let (u, v) = (u.rem_euclid(1.0) * *n as f32, v.rem_euclid(1.0) * *n as f32);
+        let (a, b) = ((u as i32).min(n - 1), (v as i32).min(n - 1));
+        let (u, v) = (u - a as f32, v - b as f32);
+        let at = |a: i32, b: i32| heights[(b * (n + 1) + a) as usize];
+        let (right, near) = (at(a + 1, b), at(a, b + 1));
+        // The two triangles of a square meet from its right corner to its near one.
+        let (corner, along, across) = if u + v < 1.0 {
+            let y = at(a, b);
+            (y, right - y, near - y)
+        } else {
+            let y = at(a + 1, b + 1);
+            (right + near - y, y - near, y - right)
+        };
+        let steep = Vec2::new(along, across).length() * *n as f32 / TILE;
+        Some((corner + along * u + across * v, steep))
     }
 
     /// How much sun comes over the hills, 0 to 1.
@@ -130,5 +165,6 @@ impl Lie {
             .retain(|&(_, j), _| j as f32 * COARSE <= past_z);
         self.suns.retain(|&(_, j), _| j as f32 * COARSE <= past_z);
         self.crowns.retain(|&(_, j), _| j as f32 * CROWN <= past_z);
+        self.tiles.retain(|&(_, j), _| j as f32 * TILE <= past_z);
     }
 }

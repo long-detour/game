@@ -152,7 +152,13 @@ impl<'a> Plot<'a> {
         let foot = sun * lie.woods(p.x, p.y + half * 0.3, p.z, half + 2.0);
         let top = sun * lie.woods(p.x, p.y + half * 1.7, p.z, half + 2.0);
         let sheet = &mut self.sheets[species];
-        let local = p - self.middle;
+        let mut local = p - self.middle;
+        if let Some((height, steep)) = lie.drawn(p.x, p.z) {
+            // Its picture is upright and as wide as the plant: on a slope, into the ground with it.
+            // And no grass grows out there to hide the thin stem of a shrub.
+            let stem = if species == BUSH { 0.55 } else { 0.0 };
+            local.y = height - half * (steep.min(1.0) * 0.4 + stem);
+        }
         let warm = 0.94 + 0.12 * unit(i as u32, 5);
         for uv in CARD {
             sheet.positions.push(local.to_array());
