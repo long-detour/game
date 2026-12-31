@@ -22,6 +22,11 @@ const REACH: f32 = 30.0;
 /// Seconds that a drop takes to burst, and that spray hangs in the air.
 const BURST: f32 = 0.16;
 const HANGS: f32 = 0.45;
+/// Half the car's body, in metres, how high its middle is over the road, and how far from it the
+/// spray begins to fade: what's flat would be cut off by the doors along a hard line.
+const BODY: vec3<f32> = vec3<f32>(0.80, 0.36, 2.05);
+const MIDDLE: f32 = 0.56;
+const FADES: f32 = 0.35;
 
 struct Drop {
     @builtin(position) position: vec4<f32>,
@@ -33,6 +38,8 @@ struct Drop {
     @location(4) light: vec3<f32>,
     /// Its own number, another each time it bursts.
     @location(5) @interpolate(flat) own: f32,
+    /// Where it's drawn, from the middle of the car's body: to its right, up, and ahead.
+    @location(6) beside: vec3<f32>,
 }
 
 struct Placed { at: vec3<f32>, wide: f32, high: f32, age: f32, strength: f32, own: f32 }
@@ -88,7 +95,8 @@ fn vertex(v: Vertex) -> Drop {
     // Spray is flat, and a wheel or a rail in it would cut it along a hard line. So it's drawn in
     // front of that, nearer by its own radius, and as much smaller: on the screen it's the same.
     let nearer = select(0.0, min(p.wide / distance(p.at, view.world_position), 0.5), sprays);
-    out.position = position_world_to_clip(mix(world, view.world_position, nearer));
+    let drawn = mix(world, view.world_position, nearer);
+    out.position = position_world_to_clip(drawn);
     out.uv = corner;
     out.age = p.age;
     out.own = p.own;
@@ -98,6 +106,10 @@ fn vertex(v: Vertex) -> Drop {
     // white all round it and red behind.
     let car = 0.25 * (water.wheels[0].xyz + water.wheels[1].xyz + water.wheels[2].xyz + water.wheels[3].xyz);
     let back = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
+    let ahead = normalize(car - back);
+    let side = normalize(water.wheels[1].xyz - water.wheels[0].xyz);
+    let off = drawn - car;
+    out.beside = vec3<f32>(dot(off, side), dot(off, cross(side, ahead)) - MIDDLE, dot(off, ahead));
     let dark = smoothstep(0.3, 0.7, night());
     let near = 1.0 / (1.0 + 0.04 * dot(world - car, world - car));
     let behind = 1.0 / (1.0 + 0.7 * dot(world - back, world - back));
@@ -126,5 +138,6 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
         splash = max(splash, smoothstep(0.07 + 0.07 * b, 0.03, length(off)) * step(0.4, fract(a * 7.0 + b)) * step(0.0, t));
     }
     let shape = mix(splash * 0.6, ball * ball * (3.0 - 2.0 * ball), in.spray);
-    return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength, 0.0, 1.0));
+    let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
+    return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
 }
