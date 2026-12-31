@@ -49,6 +49,7 @@ fn tell_around(
     around.now.inside = f32::from(u8::from(inside));
     play_around(&around.now, &around.strikes);
     around.strikes.clear();
+    around.now.door = 0.0;
     let smash = std::mem::take(&mut around.smash);
     // Once more after the last, to say it's over.
     if smash != *last || smash != Smash::default() {
@@ -173,6 +174,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             wings: f32,
             step: f32,
             soft: f32,
+            door: f32,
             away: f32,
         );
         #[wasm_bindgen(js_name = longDetourThunder)]
@@ -191,6 +193,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.wings,
         now.step,
         now.soft,
+        now.door,
         now.away,
     );
     for &metres in strikes {

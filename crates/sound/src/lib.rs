@@ -5,6 +5,7 @@
 mod around;
 mod cabin;
 mod crash;
+mod door;
 mod dsp;
 mod engine;
 mod evening;
@@ -20,6 +21,7 @@ use around::Surroundings;
 use cabin::Cabin;
 use crash::Crash;
 pub use crash::Smash;
+use door::Door;
 use dsp::{Glide, Noise};
 use engine::Engine;
 use evening::Evening;
@@ -103,6 +105,7 @@ pub struct Synth {
     limp: Limp,
     cabin: Cabin,
     feet: Feet,
+    door: Door,
     /// How much of the radio is left where you are.
     radio_left: Glide,
     fade: Glide,
@@ -125,6 +128,7 @@ impl Synth {
             limp: Limp::new(sample_rate),
             cabin: Cabin::new(sample_rate),
             feet: Feet::new(sample_rate),
+            door: Door::new(sample_rate),
             radio_left: Glide::new(sample_rate, 0.1),
             fade: Glide::new(sample_rate, 0.4),
         }
@@ -143,6 +147,7 @@ impl Synth {
     pub fn around(&mut self, around: Around) {
         self.cabin.set(&around);
         self.feet.set(&around);
+        self.door.set(&around);
         self.near = around;
     }
 
@@ -174,7 +179,7 @@ impl Synth {
             let around = self.surroundings.next(&self.near);
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
-            let foot = self.feet.next() * self.mix.around;
+            let near = (self.feet.next() + self.door.next()) * self.mix.around;
             let fade = self.fade.next(1.0);
             let outside = [0, 1].map(|i| {
                 engine[i]
@@ -186,7 +191,7 @@ impl Synth {
             let heard = self.cabin.next(outside, &self.near);
             let side = |i: usize| {
                 let sum =
-                    heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump + foot;
+                    heard[i] + radio[i] * self.mix.radio + crash[i] * self.mix.crash + thump + near;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()
             };

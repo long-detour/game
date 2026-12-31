@@ -119,6 +119,7 @@ fn door(
     (road, tape, time): (Res<TheRoad>, Res<Tape>, Res<Time<Virtual>>),
     mut drive: ResMut<Drive>,
     mut walk: ResMut<Walk>,
+    mut around: ResMut<Around>,
     camera: Single<(Entity, &Transform), With<MainCamera>>,
 ) {
     if tape.plays() {
@@ -140,6 +141,9 @@ fn door(
         drive.car.vel.length() < 1.0
     };
     let pressed = pressed && walk.door;
+    if pressed {
+        around.now.door = 1.0;
+    }
     if pressed && drive.empty {
         drive.empty = false;
     } else if pressed {
