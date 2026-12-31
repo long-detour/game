@@ -67,8 +67,8 @@ pub fn wheel() -> Shape {
     }
     s.ellipsoid(Vec3::ZERO, Vec3::new(0.034, 0.034, 0.014));
     s.colour = hex(0x8d8f92);
-    // Three spokes: one sees by them how far it's turned.
-    for turn in [0.25, 0.5, 0.75] {
+    // One sees by them how far it's turned. Two point a little up: the lower half is out of sight.
+    for turn in [0.19, 0.5, 0.81] {
         s.tube(&[at(TAU * turn, 0.02), at(TAU * turn, RIM)], 0.006, 6);
     }
     s
