@@ -32,7 +32,8 @@ fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
     let high = arm.y - ahead.y * along;
     if (grass) {
         let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
-        return p - vec3<f32>(0.0, max(high - 0.05, 0.0) * under, 0.0);
+        // Just below the ground: lying on it, the blades' wide pictures would show.
+        return p - vec3<f32>(0.0, max(high + 0.12, 0.0) * under, 0.0);
     }
     // One that stands in the car's way goes under it, one beside that leans out.
     let stands = dot(root - weather.car.xyz, right);
