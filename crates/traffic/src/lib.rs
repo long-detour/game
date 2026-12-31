@@ -92,6 +92,17 @@ impl Traffic {
         traffic
     }
 
+    /// The first of them stands in your lane at `s`, shaken, and stays there.
+    pub fn stands(&mut self, road: &Road, s: f32) {
+        let other = &mut self.others[0];
+        (other.s, other.way, other.speed) = (s, 1.0, 0.0);
+        other.lateral = LANE;
+        other.glide(road, 0.0);
+        other.before = other.car;
+        other.real = true;
+        other.shaken = 60.0;
+    }
+
     fn random(&mut self) -> f32 {
         self.seed = self
             .seed
