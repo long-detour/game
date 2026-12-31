@@ -13,7 +13,7 @@ use super::{
     photo,
     weather::{Lit, Live},
 };
-use crate::camera::MainCamera;
+use crate::{beside::asset, camera::MainCamera};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
@@ -163,8 +163,8 @@ struct Garden {
 macro_rules! plant {
     ($name:literal) => {
         (
-            include_bytes!(concat!("../../assets/plants/", $name, ".webp")).as_slice(),
-            include_bytes!(concat!("../../assets/plants/", $name, ".bin")).as_slice(),
+            asset!(concat!("plants/", $name, ".webp")),
+            asset!(concat!("plants/", $name, ".bin")),
         )
     };
 }
@@ -218,7 +218,7 @@ fn load(
             }
         })
         .collect();
-    let (image, pixels) = photo::atlas(include_bytes!("../../assets/plants/grass.webp"));
+    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"));
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),

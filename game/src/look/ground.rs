@@ -12,6 +12,7 @@ use super::{
     weather::{Lit, Live},
 };
 use crate::{
+    beside::asset,
     camera::{CameraSet, MainCamera},
     world::TheRoad,
 };
@@ -90,7 +91,7 @@ pub struct Skins {
 
 macro_rules! ground_photos {
     ($end:literal: $($name:literal)*) => {
-        [$(include_bytes!(concat!("../../assets/ground/", $name, $end)).as_slice()),*]
+        [$(asset!(concat!("ground/", $name, $end))),*]
     };
 }
 

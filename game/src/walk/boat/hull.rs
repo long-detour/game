@@ -149,8 +149,20 @@ fn fittings(parts: &mut Parts) {
         let [a, b, c, d] = inside;
         parts.quad(here, [d, c, b, a], [[0.0; 2]; 4], WOOD);
     }
-    // Where you sit, one before you and one behind you.
-    for (z, wide) in [(-0.95, 0.40), (0.42, 0.54), (1.2, 0.44)] {
+    // Boards at the bow, for whoever comes along.
+    for (z, wide) in [
+        (-1.28, 0.27),
+        (-1.13, 0.33),
+        (-0.98, 0.39),
+        (-0.83, 0.43),
+        (-0.68, 0.47),
+    ] {
+        let half = Vec3::new(wide, 0.0, 0.07);
+        let at = Vec3::new(0.0, 0.20, z);
+        parts.block(here, at - half, at + half + Vec3::Y * 0.035, WOOD);
+    }
+    // Where you sit, and one behind you.
+    for (z, wide) in [(0.42, 0.54), (1.2, 0.44)] {
         parts.block(
             here,
             Vec3::new(-wide, 0.20, z - 0.13),

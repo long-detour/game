@@ -94,6 +94,12 @@ pub fn shore(road: &Road, mile: i64) -> Option<(Vec3, Vec3)> {
 }
 
 impl Boat {
+    /// Where it is on the waves, and how it leans; if there's one.
+    pub fn pose(&self, lake: &Stirred) -> Option<(Vec3, Quat)> {
+        let lifts = lake.lifts(self.float.at);
+        self.lies.then(|| self.float.pose(lifts))
+    }
+
     pub fn near(&self, legs: &Legs) -> bool {
         self.lies && self.float.at.with_y(0.0).distance(legs.at.with_y(0.0)) < REACH
     }

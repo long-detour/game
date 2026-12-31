@@ -8,7 +8,11 @@ cd "$(dirname "$0")/.."
 rm -rf site
 mkdir site
 cp -R dist site/files
-# The page lies above; the counts are the speed check's, and may differ for the same game.
+# The pictures lie above it, as they stay the same from build to build.
+mv site/files/beside site/beside
+sed "s#'./beside/'#'../beside/'#" dist/beside-list.js >site/files/beside-list.js
+grep -q "'../beside/'" site/files/beside-list.js
+# So does the page; the counts are the speed check's, and may differ for the same game.
 rm -f site/files/index.html site/files/counts.json
 build=$(cat site/files/* | shasum | cut -c1-12)
 mv site/files "site/$build"
