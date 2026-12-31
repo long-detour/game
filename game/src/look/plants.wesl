@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, sky_light, sunshine, haze};
+import long_road::look::light::{SUN, sun_light, PI, exposed, sky_light, sunshine, haze, lamps, weather};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -32,7 +32,10 @@ fn vertex(packed: Vertex) -> Lit {
     let V = to_eye / dist;
     let t = globals.time;
     let gust = 0.4 + 0.6 * sin(dot(p.xz, vec2<f32>(0.05, 0.03)) - t * 0.8);
-    let sway = v.uv_b.x * (0.16 * gust + 0.07 * sin(t * 2.3 + p.x * 0.7 + p.z * 0.9));
+    // A storm bends everything over and shakes it.
+    let storm = weather.cloud;
+    let sway = v.uv_b.x * ((0.16 + 0.34 * storm) * gust + (0.07 + 0.08 * storm) * sin(t * 2.3 + p.x * 0.7 + p.z * 0.9)
+        + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8));
     p.x += sway;
     p.z += sway * 0.5;
 
@@ -54,8 +57,10 @@ fn vertex(packed: Vertex) -> Lit {
     let through = select(leaf.x * (0.30 + 1.6 * pow(into, 4.0)), 0.0, wood);
     let glow = vec3<f32>(1.12, 1.05, 0.62);
     let air = haze(p.xyz);
-    out.sunlit = exposed(tint * SUN_LIGHT / PI * sun * (front + through * glow) * (0.35 + 0.65 * open)) * air.a;
-    out.sky = exposed(tint * sky_light(n) * open) * air.a;
+    out.sunlit = exposed(tint * sun_light() / PI * sun * (front + through * glow) * (0.35 + 0.65 * open)) * air.a;
+    // Leaves catch a lamp whichever way they hang.
+    let lit = lamps(p.xyz, V) * 0.75;
+    out.sky = exposed(tint * (sky_light(n) * open + lit)) * air.a;
     out.air = vec4<f32>(exposed(air.rgb), air.a);
     out.world = p;
     out.uv = v.uv;

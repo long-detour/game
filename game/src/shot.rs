@@ -5,6 +5,7 @@
 use crate::{
     camera::{Fixed, MainCamera},
     drive::{Drive, DriveSet},
+    look::Weather,
 };
 use bevy::{
     camera::RenderTarget,
@@ -30,6 +31,8 @@ pub struct Shot {
     pub others: f32,
     /// Something hits the car: where across and along it, and how fast.
     pub knock: Option<car::Knock>,
+    /// What the light is like, if not what the game would make of it.
+    pub weather: Option<Weather>,
     /// With the speed and the key hints.
     hud: bool,
     /// Seen from the bonnet.
@@ -54,6 +57,7 @@ impl Shot {
             slide: false,
             others: 150.0,
             knock: None,
+            weather: None,
             hud: false,
             bonnet: false,
             camera: None,
@@ -82,6 +86,18 @@ impl Shot {
                     shot.knock = Some(car::Knock { at, push, speed });
                 }
                 "--slide" => shot.slide = value == "yes",
+                "--weather" => {
+                    let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
+                    let [night, cloud, wet, flash] = n[..] else {
+                        usage()
+                    };
+                    shot.weather = Some(Weather {
+                        night,
+                        cloud,
+                        wet,
+                        flash,
+                    });
+                }
                 "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
                 "--cam" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -124,6 +140,7 @@ fn usage() -> ! {
          \x20   --others M                  metres to the first car in front\n\
          \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
          \x20   --slide yes                 throws it into a slide\n\
+         \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --size WxH                  1280x720 if left out\n\
@@ -143,7 +160,15 @@ impl Plugin for ShotPlugin {
             )))
             .add_systems(Startup, aim)
             .add_systems(Update, orbit.after(DriveSet))
-            .add_systems(Update, capture);
+            .add_systems(Update, capture)
+            // Last, over whatever the game has set.
+            .add_systems(PostUpdate, weather.before(TransformSystems::Propagate));
+    }
+}
+
+fn weather(shot: Res<Shot>, mut now: ResMut<Weather>) {
+    if let Some(weather) = shot.weather {
+        *now = weather;
     }
 }
 

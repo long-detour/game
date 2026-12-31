@@ -2,7 +2,7 @@
 // width, which way the tree is turned, where it gives way to the near one. uv: corner.
 // uv_b: sun on it, sun on its top. colour: tint; which picture to start from.
 import bevy_pbr::render::{forward_io::{Vertex, VertexOutput, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_road::look::light::{SUN, SUN_LIGHT, PI, exposed, sky_light, hazed};
+import long_road::look::light::{SUN, sun_light, PI, exposed, sky_light, hazed};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -50,6 +50,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Lit from behind, a crown glows round its edge.
     let rim = 0.35 + 0.65 * smoothstep(0.35, 1.0, length(n.xy - V.xy * dot(n, V)));
     let through = leaf.x * (0.25 + 1.5 * pow(into, 4.0)) * rim;
-    let c = in.color.rgb * tex.rgb * (SUN_LIGHT / PI * sun * (front * 0.8 + through * vec3<f32>(1.15, 1.08, 0.55)) + sky_light(n) * (0.35 + 0.5 * in.color.a));
+    let c = in.color.rgb * tex.rgb * (sun_light() / PI * sun * (front * 0.8 + through * vec3<f32>(1.15, 1.08, 0.55)) + sky_light(n) * (0.35 + 0.5 * in.color.a));
     return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), alpha);
 }
