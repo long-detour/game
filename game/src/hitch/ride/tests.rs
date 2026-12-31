@@ -52,6 +52,7 @@ fn they_get_in_and_out_again() {
         }
         let mut seconds = 0.0;
         while one.does != Does::Rides {
+            one.meet(&road, None, DT);
             one.live(&road, &you, (one.s + by, 0.0), DT);
             let p = you.within(one.at);
             let inside = p.x.abs() < 0.85 && p.z > -2.0 && p.z < 2.1;
@@ -65,12 +66,14 @@ fn they_get_in_and_out_again() {
         let mut s = one.s;
         while s < one.to {
             s += 25.0 * DT;
+            one.meet(&road, None, DT);
             one.live(&road, &car(&road, s, 1.8, 25.0), (s, 0.0), DT);
             said.extend(one.says);
             assert_eq!(one.does, Does::Rides);
         }
         let there = car(&road, s, 1.8, 0.0);
         for _ in 0..600 {
+            one.meet(&road, None, DT);
             one.live(&road, &there, (s, 0.0), DT);
             said.extend(one.says);
         }
@@ -102,6 +105,7 @@ fn wherever_you_stop_they_find_a_place_to_stand() {
         one.does = Does::GetsOut(0.0);
         let mut seconds = 0.0;
         while one.does != Does::Stays || one.fast > 0.0 || seconds < 2.0 {
+            one.meet(&road, None, DT);
             one.live(&road, &you, (s, 0.0), DT);
             let before = one.at;
             one.mind(&road, &you, DT);
@@ -128,9 +132,11 @@ fn after_a_crash_they_would_rather_walk() {
     let mut one = someone(&road);
     let s = one.s;
     one.does = Does::Rides;
+    one.meet(&road, None, DT);
     one.live(&road, &car(&road, s, 1.8, 20.0), (s, 9000.0), DT);
     assert_eq!(one.says, Some(Says::Crash));
     for _ in 0..60 {
+        one.meet(&road, None, DT);
         one.live(&road, &car(&road, s, 1.8, 0.0), (s, 9000.0), DT);
     }
     assert!(matches!(one.does, Does::GetsOut(_)));
@@ -149,6 +155,7 @@ fn nobody_is_run_over() {
             while t * speed < 170.0 {
                 you.at = start + f.fwd * speed * t;
                 let before = one.at;
+                one.meet(&road, None, DT);
                 one.live(&road, &you, (one.s, 0.0), DT);
                 one.mind(&road, &you, DT);
                 leap = leap.max((one.at - before).with_y(0.0).length() / DT);
@@ -162,4 +169,38 @@ fn nobody_is_run_over() {
             assert!(nearest >= WIDE - 0.01 && leap < 7.5);
         }
     }
+}
+
+#[test]
+fn they_greet_who_walks_up_and_wait_for_the_driver() {
+    let road = Road::default();
+    let mut one = someone(&road);
+    let s = one.s;
+    let you = car(&road, s - 4.0, 1.8, 0.0);
+    let mut said = vec![];
+    for i in 0..600 {
+        // Up to them, and right on top of them.
+        let feet = one.at + Vec3::X * (5.0 - i as f32 * DT * 2.0).max(0.1);
+        one.meet(&road, Some(feet), DT);
+        said.extend(one.says);
+        one.live(&road, &you, (s - 4.0, 0.0), DT);
+        assert_eq!(one.does, Does::Waits, "gets in with nobody to drive");
+    }
+    assert_eq!(said, [Says::Meet]);
+    for _ in 0..600 {
+        one.meet(&road, None, DT);
+        one.live(&road, &you, (s - 4.0, 0.0), DT);
+    }
+    assert_eq!(one.does, Does::Rides);
+    // Once in, once out: the door is heard twice.
+    let mut one = someone(&road);
+    let mut doors = 0;
+    for _ in 0..1200 {
+        one.done |= one.does == Does::Rides;
+        let before = one.aboard();
+        one.meet(&road, None, DT);
+        one.live(&road, &you, (s - 4.0, 0.0), DT);
+        doors += u32::from(one.at_door(before));
+    }
+    assert_eq!((one.does, doors), (Does::Stays, 2));
 }

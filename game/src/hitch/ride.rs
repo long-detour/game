@@ -45,6 +45,8 @@ pub enum Does {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Says {
     Hello,
+    /// You came up to them on foot.
+    Meet,
     /// You drove off without them.
     Hey,
     Chat(usize),
@@ -79,6 +81,9 @@ pub struct Hiker {
     quiet: f32,
     chats: usize,
     said: [bool; 3],
+    /// Where you walk, if you're out of your car, and whether they've greeted you.
+    walker: Option<Vec3>,
+    met: bool,
     /// They want to get out wherever you stop.
     done: bool,
     /// Seconds until they trust the road again.
@@ -141,6 +146,8 @@ impl Hiker {
             quiet: 0.0,
             chats: 0,
             said: [false; 3],
+            walker: None,
+            met: false,
             done: false,
             wary: 0.0,
             hurt: 0.0,
@@ -153,12 +160,18 @@ impl Hiker {
         one.at = road.beside(s, ASIDE);
         (one.who, one.s, one.home) = (who, s, one.at);
         one.yaw = yaw_of(-road.at(s).fwd);
-        one.does = [Does::Waits, Does::Rides, Does::Stays][does.min(2) as usize];
+        one.does =
+            [Does::Waits, Does::Rides, Does::Stays, Does::GetsIn(CLIMB)][does.min(3) as usize];
         Some(one)
     }
 
     pub fn aboard(&self) -> bool {
         matches!(self.does, Does::GetsIn(_) | Does::Rides | Does::GetsOut(_))
+    }
+
+    /// Whether they've just opened the door, from outside or from within.
+    pub fn at_door(&self, was_aboard: bool) -> bool {
+        self.aboard() && !was_aboard || self.does == Does::GetsOut(0.0)
     }
 
     /// How far into the seat they are, 0 to 1.
@@ -178,7 +191,6 @@ impl Hiker {
 
     /// `taken` is what your car's metal has taken, in joules, and `s` where it is on the road.
     pub fn live(&mut self, road: &Road, you: &Seen, (s, taken): (f32, f32), dt: f32) {
-        self.says = None;
         self.wary -= dt;
         let speed = you.going.length();
         self.stood = if speed < 0.4 { self.stood + dt } else { 0.0 };
@@ -195,9 +207,12 @@ impl Hiker {
                 self.walk(road, you, self.home, dt);
                 if self.fast == 0.0 {
                     let to = you.at - self.at;
-                    let back = yaw_of(-road.at(self.s).fwd);
+                    let back = match self.walker.filter(|you| you.distance(self.at) < 6.0) {
+                        Some(you) => yaw_of(you - self.at),
+                        None => yaw_of(-road.at(self.s).fwd),
+                    };
                     self.yaw = turn_to(self.yaw, back, 2.5 * dt);
-                    if stands && to.length() < NEAR {
+                    if stands && self.walker.is_none() && to.length() < NEAR {
                         self.does = Does::Comes;
                         self.hurt = taken;
                     }
@@ -207,7 +222,9 @@ impl Hiker {
                 if speed > 1.5 || you.at.distance(self.at) > NEAR + 8.0 {
                     self.does = Does::Waits;
                     self.say(Says::Hey);
-                } else if self.walk(road, you, you.at + you.turned * DOOR, dt) {
+                } else if self.walk(road, you, you.at + you.turned * DOOR, dt)
+                    && self.walker.is_none()
+                {
                     self.does = Does::GetsIn(0.0);
                 }
             }
@@ -294,6 +311,25 @@ impl Hiker {
         self.at.y = road.height(self.at.x, self.at.z);
         self.step += by.length() / (1.1 + 0.25 * self.fast);
         self.yaw = turn_to(self.yaw, yaw_of(by), 9.0 * dt);
+    }
+
+    /// You, on foot, or `None` in your car. Before `live`, each time.
+    pub fn meet(&mut self, road: &Road, walker: Option<Vec3>, dt: f32) {
+        self.says = None;
+        self.walker = walker;
+        let Some(you) = walker.filter(|_| !self.aboard()) else {
+            return;
+        };
+        let way = (self.at - you).with_y(0.0);
+        let far = way.length();
+        if far < 3.5 && self.does == Does::Waits && !std::mem::replace(&mut self.met, true) {
+            self.say(Says::Meet);
+        }
+        // A step back from whoever comes too near.
+        if far < 0.75 {
+            self.at += way.normalize_or(Vec3::X) * (0.75 - far).min(2.0 * dt);
+            self.at.y = road.height(self.at.x, self.at.z);
+        }
     }
 
     /// Out of the way of a car, in good time. Nobody is ever run over.

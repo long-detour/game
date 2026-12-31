@@ -89,3 +89,46 @@ fn a_bush_and_then_it_stops() {
     println!("a bush at {:.0} m, then {:.1} m/s", crash.to, car.speed());
     assert!(car.speed().abs() < 1.0);
 }
+
+#[test]
+fn into_the_lake_it_floats_and_then_goes_down_by_the_nose() {
+    let track = Track::default();
+    let mut crash = Crash::find(Kind::Lake, &track.0, 0.0).expect("no way down to a lake");
+    let mut car = crash.car(&track.0);
+    println!("into the lake at {:.0} m", crash.to);
+    let (mut wet, mut sunk) = (None, None);
+    for i in 0..(30.0 / STEP) as usize {
+        let input = crash.drive(&car);
+        car.step(&input, &track);
+        let now = i as f32 * STEP;
+        if car.water.under > 0.0 {
+            wet.get_or_insert(now);
+        }
+        // The roof.
+        if car.water.under > 0.98 {
+            sunk.get_or_insert(now);
+        }
+        if i % 60 == 0 {
+            println!(
+                "{now:4.1} s {:5.1} m/s, {:3.0} % under, {:5.2} m, nose {:4.0} degrees, engine {:.0}",
+                car.vel.length(),
+                car.water.under * 100.0,
+                car.pos.y - car.water.level,
+                car.forward().y.asin().to_degrees(),
+                car.rpm
+            );
+        }
+        assert!(car.pos.is_finite() && car.vel.length() < 30.0);
+        if sunk.is_some_and(|at| now > at + 2.0) {
+            break;
+        }
+    }
+    let (wet, sunk) = (wet.expect("never got wet"), sunk.expect("never sank"));
+    println!(
+        "in the water after {wet:.1} s, under it {:.1} s later",
+        sunk - wet
+    );
+    assert!((3.0..14.0).contains(&(sunk - wet)));
+    assert!(car.forward().y < 0.0, "down by the nose");
+    assert!(car.rpm < 100.0, "the engine is still on");
+}

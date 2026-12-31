@@ -80,6 +80,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | This mile again from its start, against yourself | T | D-pad down |
 | Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
+| Get out and walk, get back in | F | left button |
 | After a crash: see it again, slowly | V | D-pad up |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
@@ -109,6 +110,18 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 `look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
+## Into the lake
+
+A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
+
+## On foot
+
+Stop, press `F`, and you stand beside your car. The keys you drive with walk, the mouse looks around, Shift runs and Space jumps; `F` beside the car gets you back in. The engine is off and the radio stays in the car. Others stop for you and hoot. How you walk is in `game/src/walk/legs.rs`, the rest in `game/src/walk.rs`. For a picture on foot: `--speed 0 --walk -9,3,-60,-4` (metres right of the car and ahead, degrees turned and up). By mighty-raven-66.
+
+### The boat
+
+A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
 ## Birds
 
@@ -155,13 +168,13 @@ It hangs over the pass in Mile 3. It belongs to the place and not to a clock, so
 
 ## Sound, and the browser
 
-`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what, and in a crash how much energy goes into the metal. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
+`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what, and in a crash how much energy goes into the metal. There are no recordings, not even of the car's door (`door.rs`), which shuts behind you and whoever rides along. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
 
 The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`).
 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
-**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` or `bush` drives through those.
+**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
 
 **Fewer things made, fewer hitches.** What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 

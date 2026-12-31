@@ -68,6 +68,8 @@ pub struct Traffic {
     pub others: Vec<Other>,
     /// The cage of each, in the same order.
     pub wrecks: Vec<Wreck>,
+    /// Somebody who walks about: they brake and hoot for them as for a car.
+    pub afoot: Option<Vec3>,
     seed: u32,
     tick: usize,
     trouble: Trouble,
@@ -97,6 +99,7 @@ impl Traffic {
         let mut traffic = Self {
             others: vec![],
             wrecks: vec![Wreck::new(); COUNT],
+            afoot: None,
             seed,
             tick: 0,
             trouble: Trouble::default(),
@@ -210,16 +213,18 @@ impl Traffic {
         }
     }
 
-    /// One step of [`STEP`] seconds, for everybody but you; and you too, if you touch one.
-    pub fn step(&mut self, you: (&mut Car, &mut Wreck), road: &Road, ground: &impl Ground) {
-        let (you, your_wreck) = you;
-        self.tick += 1;
-        let (your_s, your_lateral) = road.nearest(you.pos.x, you.pos.z);
+    /// Where everybody is: the others, you in your car, and you on foot.
+    fn look(
+        &self,
+        road: &Road,
+        you: &Car,
+        (your_s, your_lateral): (f32, f32),
+    ) -> [Seen; COUNT + 2] {
         let mut seen = [Seen {
             s: 1e9,
             lateral: 0.0,
             speed: 0.0,
-        }; COUNT + 1];
+        }; COUNT + 2];
         for (seen, other) in seen.iter_mut().zip(&self.others) {
             *seen = Seen {
                 s: other.s,
@@ -232,6 +237,24 @@ impl Traffic {
             lateral: your_lateral,
             speed: you.vel.dot(road.at(your_s).fwd),
         };
+
+        if let Some(at) = self.afoot {
+            let (s, lateral) = road.nearest(at.x, at.z);
+            seen[COUNT + 1] = Seen {
+                s,
+                lateral,
+                speed: 0.0,
+            };
+        }
+        seen
+    }
+
+    /// One step of [`STEP`] seconds, for everybody but you; and you too, if you touch one.
+    pub fn step(&mut self, you: (&mut Car, &mut Wreck), road: &Road, ground: &impl Ground) {
+        let (you, your_wreck) = you;
+        self.tick += 1;
+        let (your_s, your_lateral) = road.nearest(you.pos.x, you.pos.z);
+        let seen = self.look(road, you, (your_s, your_lateral));
 
         self.be_kind(you, your_wreck, your_s);
         for i in 0..self.others.len() {

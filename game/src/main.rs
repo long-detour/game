@@ -12,6 +12,7 @@ mod flashes;
 mod ghost;
 mod hitch;
 mod hud;
+mod lake;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
 mod lettering;
@@ -31,6 +32,7 @@ mod storm;
 mod touch;
 mod traffic;
 mod tumble;
+mod walk;
 mod world;
 
 use bevy::{
@@ -94,12 +96,14 @@ fn main() {
     ))
     .add_plugins((
         bushes::BushesPlugin,
+        lake::LakePlugin,
         rumble::RumblePlugin,
         sparks::SparksPlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,
         birds::BirdsPlugin,
         hitch::HitchPlugin,
+        walk::WalkPlugin,
     ))
     .run();
 }
