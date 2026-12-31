@@ -48,8 +48,7 @@ fn look(kind: Kind, thing: &Thing) -> (Mesh, Option<Mesh>) {
     (solid.mesh(), written.then(|| faces.mesh()))
 }
 
-/// The meshes of each kind, all made at the start: each costs the graphics card a few new buffers, and
-/// nobody should wait for those on the road.
+/// The meshes of each kind, all made at the start.
 pub struct Looks {
     kinds: HashMap<Kind, (Handle<Mesh>, Option<Handle<Mesh>>)>,
     material: Handle<StandardMaterial>,
