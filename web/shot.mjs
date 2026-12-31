@@ -74,7 +74,7 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.frames_ = 0;
   (function tick() { window.frames_++; requestAnimationFrame(tick); })();
   let tell;
-  Object.defineProperty(window, 'longRoadSound', {
+  Object.defineProperty(window, 'longDetourSound', {
     get: () => (...drive) => {
       window.speed_ = drive[0];
       // The most since it was last set to 0: once somebody asks, the car may stand again.
@@ -126,7 +126,7 @@ await picture('driving');
 const speed = await evaluate('window.speed_');
 console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
 if (!(speed > 1)) problems.push('The car does not move');
-const sound = await evaluate('window.longRoadSoundState()');
+const sound = await evaluate('window.longDetourSoundState()');
 if (sound !== 'running') problems.push(`The sound is ${sound}`);
 if (quick) await finish(await report());
 // Several keys at once: gas, right and handbrake must turn the car, and must not scroll the page.
@@ -142,7 +142,7 @@ await key('keyDown', 'KeyE', 69);
 await key('keyUp', 'KeyE', 69);
 await frames(4);
 await picture('radio');
-if (await evaluate('window.longRoadStation()') !== 1) problems.push('E does not turn the radio on');
+if (await evaluate('window.longDetourStation()') !== 1) problems.push('E does not turn the radio on');
 // Photo mode: time stops, later in the evening, and the picture is saved.
 const press = async (name, code) => { await key('keyDown', name, code); await frames(2); await key('keyUp', name, code); };
 await press('KeyP', 80);

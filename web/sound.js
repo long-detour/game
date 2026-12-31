@@ -1,5 +1,5 @@
 // Plays the car's sound. crates/sound makes it, on the browser's own sound thread, so a slow
-// frame in the game doesn't crackle. The game calls window.longRoadSound(...) once a frame.
+// frame in the game doesn't crackle. The game calls window.longDetourSound(...) once a frame.
 let context, port, player, latest;
 let station = 0;
 let muted = false;
@@ -8,18 +8,18 @@ const send = (...message) => {
   if (port) port.postMessage(message);
   else player?.[message[0]](...message.slice(1));
 };
-window.longRoadSound = (...drive) => {
+window.longDetourSound = (...drive) => {
   latest = drive;
   send('set', ...drive);
 };
 // Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
-window.longRoadAround = (...around) => send('around', ...around);
+window.longDetourAround = (...around) => send('around', ...around);
 // Metal, scraping, glass and where: see `Smash` in crates/sound/src/crash.rs.
-window.longRoadSmash = (...smash) => send('smash', ...smash);
+window.longDetourSmash = (...smash) => send('smash', ...smash);
 // Lightning, this many metres away.
-window.longRoadThunder = metres => send('thunder', metres);
+window.longDetourThunder = metres => send('thunder', metres);
 // The radio: 0 is off, 1.. the stations.
-window.longRoadRadio = number => {
+window.longDetourRadio = number => {
   station = number;
   send('tune', number);
 };
@@ -48,8 +48,8 @@ async function start() {
       }
     };
   }
-  if (latest) window.longRoadSound(...latest);
-  window.longRoadRadio(station);
+  if (latest) window.longDetourSound(...latest);
+  window.longDetourRadio(station);
   node.connect(context.destination);
 }
 
@@ -74,5 +74,5 @@ document.addEventListener('visibilitychange', () => {
   if (!context) return;
   if (document.hidden) context.suspend(); else if (!muted) context.resume();
 });
-window.longRoadStation = () => station;
-window.longRoadSoundState = () => context?.state ?? 'none';
+window.longDetourStation = () => station;
+window.longDetourSoundState = () => context?.state ?? 'none';

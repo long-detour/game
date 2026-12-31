@@ -3,7 +3,7 @@ import bevy_pbr::{
     prepass::io::{Vertex, VertexOutput, decompress_vertex},
     render::{mesh_functions, view_transformations::position_world_to_clip},
 };
-import long_road::look::bent::bend;
+import long_detour::look::bent::bend;
 
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {

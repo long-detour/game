@@ -6,7 +6,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     view_transformations::position_world_to_clip,
 };
-import long_road::look::bent::{bend, bent, moved};
+import long_detour::look::bent::{bend, bent, moved};
 
 /// How far, in metres, the end of a car goes in before its big window cracks, and how much further
 /// until it's all white. A door gives less, and its window is of the kind that crumbles.

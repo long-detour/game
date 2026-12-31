@@ -57,10 +57,10 @@ pub struct Water {
 
 impl Material for Water {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/storm/water.wesl".into()
+        "embedded://long_detour/storm/water.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/storm/water.wesl".into()
+        "embedded://long_detour/storm/water.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Blend

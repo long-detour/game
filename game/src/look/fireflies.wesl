@@ -1,7 +1,7 @@
 // Fireflies: points of light that wander over the grass and blink. position: a fly's home. uv: which
 // corner of its square. normal: numbers of its own, 0 to 1.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{exposed, haze, weather};
+import long_detour::look::light::{exposed, haze, weather};
 
 struct Fly {
     @builtin(position) position: vec4<f32>,

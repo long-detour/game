@@ -29,10 +29,10 @@ struct Fly {}
 
 impl Material for Fly {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/fireflies.wesl".into()
+        "embedded://long_detour/look/fireflies.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/fireflies.wesl".into()
+        "embedded://long_detour/look/fireflies.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
         // The shader answers with no cover, so this only adds light.

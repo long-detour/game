@@ -179,7 +179,7 @@ struct SkyMaterial {
 
 impl Material for SkyMaterial {
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/sky.wesl".into()
+        "embedded://long_detour/look/sky.wesl".into()
     }
     fn enable_prepass() -> bool {
         false

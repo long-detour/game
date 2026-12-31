@@ -41,20 +41,20 @@ export function watch() {
 }
 
 // Where to begin, for looking at one place: `?at=790`. NaN is the start.
-window.longRoadStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
+window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
-window.longRoadAuto = () => new URLSearchParams(location.search).has('auto');
+window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
 // `?crash=tree`, `rail` or `car`: starts a few seconds before that crash, always the same one, in the
 // first place for it after `at`.
-window.longRoadCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
+window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 
 // The game says every frame how many metres along the road the car is; `smooth.js` listens.
-window.longRoadHere = () => {};
+window.longDetourHere = () => {};
 
 // `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
 // are in `leaves_out` in game/src/look/mod.rs.
-window.longRoadTry = (word) =>
+window.longDetourTry = (word) =>
   (new URLSearchParams(location.search).get('try') ?? '').split(',').includes(word);
 
-window.longRoadPace = () => ({ scale, wanted });
+window.longDetourPace = () => ({ scale, wanted });

@@ -60,13 +60,13 @@ struct Leaves {
 
 impl Material for Leaves {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/plants.wesl".into()
+        "embedded://long_detour/look/plants.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/plants.wesl".into()
+        "embedded://long_detour/look/plants.wesl".into()
     }
     fn prepass_fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/plants_shadow.wesl".into()
+        "embedded://long_detour/look/plants_shadow.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::AlphaToCoverage
@@ -93,10 +93,10 @@ struct Far {
 
 impl Material for Far {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/far.wesl".into()
+        "embedded://long_detour/look/far.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/far.wesl".into()
+        "embedded://long_detour/look/far.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::AlphaToCoverage

@@ -172,8 +172,8 @@ fn numbers<const N: usize>(text: &str) -> [f32; N] {
 
 fn usage() -> ! {
     eprintln!(
-        "long-road                         drive, in a window\n\
-         long-road --screenshot out.png    take a picture, with no screen needed\n\
+        "long-detour                       drive, in a window\n\
+         long-detour --screenshot out.png  take a picture, with no screen needed\n\
          \x20   --at S                      the car starts S metres along the road, 100 if left out\n\
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --view chase|bonnet|seat     where it's seen from\n\

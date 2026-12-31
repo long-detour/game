@@ -12,7 +12,7 @@ const SKIP = address.has('crash') ? 1 : 4;
 const fresh = () => ({ own: 0, shaders: 0, buffers: 0, textures: 0 });
 let now = fresh();
 let where = NaN;
-window.longRoadHere = s => { where = s; };
+window.longDetourHere = s => { where = s; };
 
 // Listens to what the game asks of the browser, without changing it.
 for (const [name, what] of [
@@ -85,12 +85,12 @@ export function record() {
 
 export function about() {
   const canvas = document.getElementById('game');
-  return `drawn at ${canvas.width}x${canvas.height}, scale ${window.longRoadPace().scale.toFixed(2)}, ${navigator.userAgent}`;
+  return `drawn at ${canvas.width}x${canvas.height}, scale ${window.longDetourPace().scale.toFixed(2)}, ${navigator.userAgent}`;
 }
 
-/** Called once the game is up. For scripts, `window.longRoadSmooth` is the report when it's done. */
+/** Called once the game is up. For scripts, `window.longDetourSmooth` is the report when it's done. */
 export function watch() {
-  window.longRoadSmooth = record().then(frames => {
+  window.longDetourSmooth = record().then(frames => {
     const text = report(frames, `${location.search}, ${about()}`);
     show(text);
     return text;

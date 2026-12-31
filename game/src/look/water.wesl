@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_road::look::light::{SUN, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash};
+import long_detour::look::light::{SUN, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;

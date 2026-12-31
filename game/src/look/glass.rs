@@ -41,10 +41,10 @@ impl Cracks {
 
 impl MaterialExtension for Cracks {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/glass.wesl".into()
+        "embedded://long_detour/look/glass.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/glass.wesl".into()
+        "embedded://long_detour/look/glass.wesl".into()
     }
 }
 

@@ -1,7 +1,7 @@
 // Falling rain: every drop is a streak in a box that goes with the camera, and comes in again on
 // the other side when it leaves. position: where in the box, 0 to 1. uv: which corner of the streak.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{exposed};
+import long_detour::look::light::{exposed};
 
 /// How the camera moves, m/s; how much rain, 0 to 1.
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> going: vec4<f32>;

@@ -2,7 +2,7 @@
 // the lamp was, slides a little where it lands, and lies there.
 // position and normal: its own random numbers, 0 to 1. uv: which corner, and one number more.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{exposed, sky_light, sun_light, lamps, hazed};
+import long_detour::look::light::{exposed, sky_light, sun_light, lamps, hazed};
 
 struct Thrown {
     /// Where the lamp was; when it broke, in seconds.

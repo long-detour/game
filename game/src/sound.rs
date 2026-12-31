@@ -107,8 +107,8 @@ fn play(d: &Heard) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadSound)]
-        fn long_road_sound(
+        #[wasm_bindgen(js_name = longDetourSound)]
+        fn long_detour_sound(
             speed: f32,
             rpm: f32,
             throttle: f32,
@@ -120,7 +120,7 @@ fn play(d: &Heard) {
             bump: f32,
         );
     }
-    long_road_sound(
+    long_detour_sound(
         d.speed,
         d.rpm,
         d.throttle,
@@ -141,8 +141,8 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadAround)]
-        fn long_road_around(
+        #[wasm_bindgen(js_name = longDetourAround)]
+        fn long_detour_around(
             rain: f32,
             horn: f32,
             right: f32,
@@ -151,10 +151,10 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             rpm: f32,
             other_horn: f32,
         );
-        #[wasm_bindgen(js_name = longRoadThunder)]
-        fn long_road_thunder(metres: f32);
+        #[wasm_bindgen(js_name = longDetourThunder)]
+        fn long_detour_thunder(metres: f32);
     }
-    long_road_around(
+    long_detour_around(
         now.rain,
         now.horn,
         now.right,
@@ -164,7 +164,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.other_horn,
     );
     for &metres in strikes {
-        long_road_thunder(metres);
+        long_detour_thunder(metres);
     }
 }
 
@@ -176,10 +176,10 @@ fn play_smash(now: &Smash) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadSmash)]
-        fn long_road_smash(metal: f32, scrape: f32, glass: f32, right: f32);
+        #[wasm_bindgen(js_name = longDetourSmash)]
+        fn long_detour_smash(metal: f32, scrape: f32, glass: f32, right: f32);
     }
-    long_road_smash(now.metal, now.scrape, now.glass, now.right);
+    long_detour_smash(now.metal, now.scrape, now.glass, now.right);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

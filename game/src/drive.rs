@@ -159,16 +159,16 @@ fn asked() -> (Option<f32>, bool, Option<Kind>) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadStart)]
-        fn long_road_start() -> f32;
-        #[wasm_bindgen(js_name = longRoadAuto)]
-        fn long_road_auto() -> bool;
-        #[wasm_bindgen(js_name = longRoadCrash)]
-        fn long_road_crash() -> String;
+        #[wasm_bindgen(js_name = longDetourStart)]
+        fn long_detour_start() -> f32;
+        #[wasm_bindgen(js_name = longDetourAuto)]
+        fn long_detour_auto() -> bool;
+        #[wasm_bindgen(js_name = longDetourCrash)]
+        fn long_detour_crash() -> String;
     }
-    let at = long_road_start();
+    let at = long_detour_start();
     let at = (at.is_finite() && at.abs() < 20_000.0).then_some(at);
-    (at, long_road_auto(), Kind::named(&long_road_crash()))
+    (at, long_detour_auto(), Kind::named(&long_detour_crash()))
 }
 
 /// Tells the page where on the road the car is, so that a slow frame has a place: see `?smooth`.
@@ -177,10 +177,10 @@ fn tell(drive: Res<Drive>) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadHere)]
-        fn long_road_here(s: f32);
+        #[wasm_bindgen(js_name = longDetourHere)]
+        fn long_detour_here(s: f32);
     }
-    long_road_here(drive.s);
+    long_detour_here(drive.s);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

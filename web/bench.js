@@ -6,7 +6,7 @@ import { MILES, address, scenes } from './scenes.js';
 
 const PLACES = scenes(MILES);
 
-const KEPT = 'long-road-bench';
+const KEPT = 'long-detour-bench';
 const asked = new URLSearchParams(location.search);
 // `?bench=3` for three seconds each.
 const seconds = Number(asked.get('bench')) || 10;

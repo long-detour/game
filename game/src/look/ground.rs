@@ -59,7 +59,7 @@ pub struct GroundMaterial {
 
 impl Material for GroundMaterial {
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/ground.wesl".into()
+        "embedded://long_detour/look/ground.wesl".into()
     }
 }
 
@@ -72,7 +72,7 @@ pub struct WaterMaterial {
 
 impl Material for WaterMaterial {
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/look/water.wesl".into()
+        "embedded://long_detour/look/water.wesl".into()
     }
     fn enable_shadows() -> bool {
         false
