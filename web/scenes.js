@@ -1,5 +1,6 @@
 // The places the game is measured in: `speed.mjs` counts there what a frame asks for, and `?bench`
 // takes the time on a real graphics card. Metres along the road; the car drives itself, or crashes.
+// Those with `clock` are only for `?bench`: counting says nothing about them.
 // Dusk and night come at the end of the lap, however long that is: `left` is metres before it.
 const SCENES = [
   { name: 'lake', at: 790 },
@@ -9,6 +10,9 @@ const SCENES = [
   { name: 'crash into a tree', at: 300, crash: 'tree' },
   { name: 'crash along a rail', at: 300, crash: 'rail' },
   { name: 'crash into a car, in the storm', at: 3700, crash: 'car' },
+  // Whatever a mile needs is made when it begins, which could be a late frame.
+  { name: 'a new mile, with a campsite', at: 4760, clock: true },
+  { name: 'into the lake', at: 300, crash: 'lake' },
 ];
 
 /** How many miles the road has; build.sh writes it here. */

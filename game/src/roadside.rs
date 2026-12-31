@@ -4,14 +4,18 @@
 
 mod kinds;
 mod knocked;
+mod lighthouse;
 mod parts;
 mod sheet;
 mod things;
 
-pub use self::parts::Parts;
 use self::{
     knocked::{KnockedPlugin, Looks},
     sheet::{SHEET, draw_sheet},
+};
+pub use self::{
+    lighthouse::{LAMP, PANE, WINDOWS, on_wall},
+    parts::Parts,
 };
 use crate::{
     drive::{Drive, DriveSet},
@@ -39,6 +43,7 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
             Transform::from_translation(prop.pos).with_rotation(Quat::from_rotation_y(prop.yaw));
         let (solid, faces) = (&mut solid, &mut faces);
         match prop.kind {
+            Kind::Lighthouse => lighthouse::tower(solid, place),
             Kind::MileSign => things::mile_sign(solid, faces, place),
             Kind::Bench => {
                 // It looks out over the edge, away from the road.

@@ -123,8 +123,12 @@ pub fn thing(kind: Kind) -> Option<&'static Thing> {
         Kind::BendLeft | Kind::BendRight => Some(&BEND),
         Kind::ChevronLeft | Kind::ChevronRight => Some(&CHEVRON),
         Kind::Detour => Some(&DETOUR),
-        Kind::Pine | Kind::Broadleaf | Kind::Bush | Kind::Rock | Kind::MileSign | Kind::Bench => {
-            None
-        }
+        Kind::Pine
+        | Kind::Broadleaf
+        | Kind::Bush
+        | Kind::Rock
+        | Kind::MileSign
+        | Kind::Bench
+        | Kind::Lighthouse => None,
     }
 }
