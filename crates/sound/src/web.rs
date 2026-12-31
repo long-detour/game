@@ -54,6 +54,16 @@ extern "C" fn set(
     });
 }
 
+/// 0 is off, 1.. the stations.
+#[unsafe(no_mangle)]
+extern "C" fn tune(station: usize) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.tune(station);
+        }
+    });
+}
+
 /// Makes `count` samples a side and returns where they are: left, then right `MOST` floats on.
 #[unsafe(no_mangle)]
 extern "C" fn render(count: usize) -> *const f32 {
