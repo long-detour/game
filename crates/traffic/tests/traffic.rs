@@ -282,3 +282,40 @@ fn somebody_stops_after_a_crash() {
         assert!(traffic.others.iter().all(|o| !o.hazard() || o.shaken > 0.0));
     }
 }
+
+/// Whoever is hit hard doesn't just drive off: they stay a while, as you'd hope, and then they do.
+#[test]
+fn nobody_hits_and_runs() {
+    let track = Track::default();
+    for (speed, stays) in [(4.0, 0.0..8.0), (16.0, 14.0..25.0)] {
+        let mut car = you(&track, 300.0);
+        let mut wreck = Wreck::new();
+        let mut traffic = Traffic::new(&track.0, 300.0, 14.0, 11);
+        car.vel = car.forward() * (traffic.others[0].car.speed() + speed);
+        for wheel in &mut car.wheels {
+            wheel.spin = car.vel.length() / car::WHEEL_RADIUS;
+        }
+        let (mut hit, mut left) = (None, None);
+        for i in 0..(60.0 / STEP) as usize {
+            let input = Input {
+                throttle: if hit.is_none() { 1.0 } else { 0.0 },
+                handbrake: hit.is_some(),
+                ..Input::default()
+            };
+            car.step_bending(&input, &track, &mut wreck);
+            traffic.step((&mut car, &mut wreck), &track.0, &track);
+            let now = i as f32 * STEP;
+            if car.thump > 1.0 {
+                hit = hit.or(Some(now));
+            }
+            let other = &traffic.others[0];
+            if hit.is_some_and(|hit| now > hit + 0.5) && other.shaken == 0.0 {
+                left = left.or(Some(now));
+            }
+        }
+        let stayed = left.expect("stays for ever") - hit.expect("missed it");
+        let bent = traffic.wrecks[0].taken / 1000.0;
+        println!("{speed} m/s faster: {bent:.0} kJ in theirs, stayed {stayed:.1} s");
+        assert!(stays.contains(&stayed));
+    }
+}
