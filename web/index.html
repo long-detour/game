@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>The Long Road</title>
+<title>Long Detour</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2233; }
   body { color: #f6e3cd; font: 16px/1.5 system-ui, sans-serif; }
@@ -24,7 +24,7 @@
 <div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
 <template id="no-webgpu">
   <h1>The road is ready, but this browser can't draw it yet</h1>
-  <p>The Long Road is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
+  <p>Long Detour is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
   <p>These have it, in their latest versions: <b>Chrome</b> and <b>Edge</b> on Windows, Mac and most Android phones, <b>Safari 26</b> on Mac, iPhone and iPad, and <b>Firefox</b> on Windows and on Macs with an Apple chip. On Linux, Chrome has it for newer graphics cards.</p>
   <p>If yours is one of them, update it, and see that graphics acceleration is on in its settings. Then come back: we'll leave the headlights on.</p>
 </template>
@@ -63,8 +63,10 @@ if (!window.isSecureContext) {
   message.replaceWith(document.getElementById('no-webgpu').content);
 } else {
   try {
-    const plain = new URLSearchParams(location.search).has('plain');
-    const pipelines = !plain && await import('./pipelines.js');
+    // Only when asked for, and before the game, to hear all it does.
+    const asked = new URLSearchParams(location.search);
+    const pipelines = !asked.has('plain') && await import('./pipelines.js');
+    const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const [{ default: init }, response] = await Promise.all([
       import('./game.js'), fetch('./game_bg.wasm'),
     ]);
@@ -96,6 +98,7 @@ if (!window.isSecureContext) {
       loading.classList.add('done');
       canvas.focus();
       watch();
+      if (watcher) watcher.watch();
     }));
   } catch (error) {
     console.error(error);
