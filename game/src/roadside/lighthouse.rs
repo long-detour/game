@@ -133,16 +133,16 @@ fn frame(parts: &mut Parts, at: Transform, half: Vec2) {
 }
 
 fn door(parts: &mut Parts, place: Transform) {
-    let at = place * on_wall(0.0, 1.45);
+    let at = place * on_wall(0.0, 1.45) * Transform::from_xyz(0.0, 0.0, 0.14);
     parts.block(
         at,
-        Vec3::new(-0.45, -1.0, -0.3),
+        Vec3::new(-0.45, -1.0, -0.5),
         Vec3::new(0.45, 1.0, 0.07),
         DOOR,
     );
     parts.block(
         at,
-        Vec3::new(-0.6, 1.0, -0.3),
+        Vec3::new(-0.6, 1.0, -0.5),
         Vec3::new(0.6, 1.16, 0.2),
         STONE,
     );
@@ -150,7 +150,7 @@ fn door(parts: &mut Parts, place: Transform) {
         let (a, b) = (side * 0.45, side * 0.58);
         parts.block(
             at,
-            Vec3::new(a.min(b), -1.0, -0.3),
+            Vec3::new(a.min(b), -1.0, -0.5),
             Vec3::new(a.max(b), 1.0, 0.13),
             STONE,
         );
