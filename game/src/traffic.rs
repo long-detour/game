@@ -1,0 +1,117 @@
+//! The others on the road, drawn. How they drive is in `crates/traffic`.
+
+use crate::{
+    car_body::{OtherLamp, OtherWheel, Parts},
+    dents::Battered,
+    drive::{Drive, DriveSet},
+};
+use ::traffic::{COUNT, Other, Traffic};
+use bevy::prelude::*;
+
+#[derive(Resource)]
+pub struct Others(pub Traffic);
+
+pub struct TrafficPlugin;
+
+impl Plugin for TrafficPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, (dress, place).chain().after(DriveSet));
+    }
+}
+
+/// The car of one of the others: its number, and what it looks like now.
+#[derive(Component)]
+struct Seat {
+    who: usize,
+    life: u32,
+    near: bool,
+}
+
+/// Nearer than this they have turning wheels, glass and lamps that brake.
+const NEAR: f32 = 75.0;
+/// Farther than this nobody sees them.
+const GONE: f32 = 650.0;
+
+fn how_far(other: &Other, drive: &Drive) -> f32 {
+    other.car.pos.distance(drive.car.pos)
+}
+
+/// Gives each its body, near or far, and a new one when somebody else takes its place.
+fn dress(
+    mut commands: Commands,
+    drive: Res<Drive>,
+    others: Res<Others>,
+    parts: Res<Parts>,
+    mut seats: Query<(Entity, &mut Seat)>,
+) {
+    if seats.is_empty() {
+        for who in 0..COUNT {
+            commands.spawn((
+                Battered::who(who),
+                Seat {
+                    who,
+                    life: u32::MAX,
+                    near: false,
+                },
+                Transform::default(),
+                Visibility::Hidden,
+            ));
+        }
+    }
+    for (entity, mut seat) in &mut seats {
+        let other = &others.0.others[seat.who];
+        let far = how_far(other, &drive);
+        let near = far < NEAR + if seat.near { 12.0 } else { 0.0 };
+        if seat.life == other.life && seat.near == near {
+            continue;
+        }
+        (seat.life, seat.near) = (other.life, near);
+        commands
+            .entity(entity)
+            .despawn_related::<Children>()
+            .with_children(|car| {
+                if near {
+                    parts.near(car, other.looks);
+                } else {
+                    parts.far(car, other.looks);
+                }
+                car.spawn((parts.shade(), Transform::from_xyz(0.0, 0.03, 0.0)));
+            });
+    }
+}
+
+fn place(
+    drive: Res<Drive>,
+    others: Res<Others>,
+    parts: Res<Parts>,
+    mut seats: Query<(&Seat, &mut Transform, &mut Visibility, Option<&Children>)>,
+    mut wheels: Query<(&OtherWheel, &mut Transform), Without<Seat>>,
+    mut lamps: Query<(&OtherLamp, &mut MeshMaterial3d<StandardMaterial>)>,
+) {
+    for (seat, mut at, mut visible, children) in &mut seats {
+        let other = &others.0.others[seat.who];
+        visible.set_if_neq(if how_far(other, &drive) < GONE {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
+        *at = drive.between(&other.before, &other.car);
+        if !seat.near {
+            continue;
+        }
+        let braking = other.car.brake > 0.05;
+        for &child in children.into_iter().flatten() {
+            if let Ok((which, mut wheel_at)) = wheels.get_mut(child) {
+                let wheel = other.car.wheels[which.0];
+                wheel_at.translation = wheel.centre;
+                wheel_at.rotation =
+                    Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
+            } else if let Ok((lamp, mut material)) = lamps.get_mut(child) {
+                let wanted = parts.lamp(lamp.0, braking);
+                if material.0 != wanted {
+                    material.0 = wanted;
+                }
+            }
+        }
+    }
+}

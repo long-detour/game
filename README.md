@@ -58,6 +58,12 @@ cargo test -p long-road camera -- --nocapture            # how steady the pictur
 
 The first prints what a driver would notice: acceleration, braking, how fast it answers a key, how far it leans and slides, what a rail or a tree does to it. It also lets nine simulated people, from quick to sleepy, drive Mile 1 with on/off keys, and says who crashed, how often they had to press, and how much they were thrown about.
 
+## The others on the road
+
+Seven other cars share the road, wherever you are on it: they brake for bends and for you, swerve and hoot if you come at them, and go round you if you stop in the lane. How they drive is in `crates/traffic`, and `cargo test -p traffic -- --nocapture` says how they get on with a careful driver, a parked one and one on the wrong side. Near you each has the same physics as yours. They only ask the road where it goes, so a new mile has traffic by itself. Made by tidy-pepper-76.
+
+Cars dent where they're hit, yours and theirs. A bumper hangs after a knock and falls off after a harder one. R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--knock 0.5,-2.05,12` to the picture command above. Made by tidy-pepper-76.
+
 ## Sound, and the browser
 
 `crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.

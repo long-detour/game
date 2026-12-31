@@ -124,6 +124,8 @@ pub struct Car {
     pub felt: Vec3,
     /// How hard it last hit something, m/s; fades.
     pub thump: f32,
+    /// The hardest knock since somebody last took it, for dents and noise.
+    pub knock: Option<Knock>,
     since_shift: f32,
     steer_rate: f32,
     /// Seconds the same steering key has been down.
@@ -131,6 +133,63 @@ pub struct Car {
     /// Seconds since the throttle was let go.
     eased: f32,
     follow: f32,
+}
+
+/// A blow to the body.
+#[derive(Clone, Copy, Debug)]
+pub struct Knock {
+    /// Where, in the model's frame.
+    pub at: Vec3,
+    /// The way it was pushed, in the model's frame: into the metal.
+    pub push: Vec3,
+    /// How fast it met what it hit, m/s.
+    pub speed: f32,
+}
+
+/// Two cars that touch push each other apart: each loses what the other gains.
+pub fn bump(a: &mut Car, b: &mut Car) {
+    if a.pos.distance_squared(b.pos) > 5.0 * 5.0 {
+        return;
+    }
+    // Points round one car's edge, in the other. `out` pushes `a` away from `b`.
+    let mut deepest: Option<(Vec3, Vec3, f32)> = None;
+    let mut look = |edge: &Car, body: &Car, sign: f32| {
+        for (x, z) in EDGE {
+            let local = Vec3::new(x * HALF_WIDTH, 0.10, z * HALF_LENGTH);
+            let point = edge.pos + edge.rot * local;
+            if let Some((out, depth)) = body.inside(point)
+                && deepest.is_none_or(|d| d.2 < depth)
+            {
+                deepest = Some((point, out * sign, depth));
+            }
+        }
+    };
+    look(a, b, 1.0);
+    look(b, a, -1.0);
+    let Some((point, out, depth)) = deepest else {
+        return;
+    };
+    a.pos += out * depth * 0.3;
+    b.pos -= out * depth * 0.3;
+    let (arm_a, arm_b) = (point - a.pos, point - b.pos);
+    let v = a.vel + a.ang.cross(arm_a) - b.vel - b.ang.cross(arm_b);
+    let into = -v.dot(out);
+    if into <= 0.0 {
+        return;
+    }
+    let hit = into * 1.15 / (a.yields(arm_a, out) + b.yields(arm_b, out));
+    let along = v + out * into;
+    let slide = along.length();
+    let mut push = out * hit;
+    if slide > 0.01 {
+        let axis = -along / slide;
+        push += axis * (hit * 0.3).min(slide / (a.yields(arm_a, axis) + b.yields(arm_b, axis)));
+    }
+    a.kick(arm_a, push);
+    b.kick(arm_b, -push);
+    // Each takes half of the blow.
+    a.struck(arm_a, out, into * 0.6);
+    b.struck(arm_b, -out, into * 0.6);
 }
 
 const SUBSTEPS: usize = 4;
@@ -157,6 +216,7 @@ impl Car {
             steer: 0.0,
             felt: Vec3::ZERO,
             thump: 0.0,
+            knock: None,
             since_shift: 9.0,
             steer_rate: 0.0,
             held: 0.0,
@@ -599,29 +659,57 @@ impl Car {
         if into <= 0.0 {
             return;
         }
-        let turn = |axis: Vec3| {
-            let t = self.rot.inverse() * arm.cross(axis);
-            let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
-            (
-                self.rot * (t / inertia),
-                1.0 / MASS + (t * t / inertia).element_sum(),
-            )
-        };
-        let (spin, inverse) = turn(out);
-        let hit = into * 1.1 / inverse;
+        let hit = into * 1.1 / self.yields(arm, out);
+        self.kick(arm, out * hit);
         let along = v + out * into;
         let slide = along.length();
-        self.vel += out * hit / MASS;
-        let mut ang = spin * hit;
         if slide > 0.01 {
             let axis = -along / slide;
-            let (spin, inverse) = turn(axis);
-            let rub = (hit * friction).min(slide / inverse);
-            self.vel += axis * rub / MASS;
-            ang += spin * rub;
+            let rub = (hit * friction).min(slide / self.yields(arm, axis));
+            self.kick(arm, axis * rub);
         }
-        self.ang += ang;
-        self.thump = self.thump.max(into);
+        self.struck(arm, out, into);
+    }
+
+    /// How fast a push of one newton second makes that spot go its way.
+    fn yields(&self, arm: Vec3, axis: Vec3) -> f32 {
+        let t = self.rot.inverse() * arm.cross(axis);
+        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
+        1.0 / MASS + (t * t / inertia).element_sum()
+    }
+
+    fn kick(&mut self, arm: Vec3, push: Vec3) {
+        let t = self.rot.inverse() * arm.cross(push);
+        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
+        self.vel += push / MASS;
+        self.ang += self.rot * (t / inertia);
+    }
+
+    fn struck(&mut self, arm: Vec3, out: Vec3, speed: f32) {
+        self.thump = self.thump.max(speed);
+        if self.knock.is_none_or(|k| k.speed < speed) {
+            let back = self.rot.inverse();
+            self.knock = Some(Knock {
+                at: back * arm + Vec3::Y * CG_HEIGHT,
+                push: back * out,
+                speed,
+            });
+        }
+    }
+
+    /// How deep a point is in the body, seen from above, and the way out; `None` outside.
+    fn inside(&self, point: Vec3) -> Option<(Vec3, f32)> {
+        let p = self.rot.inverse() * (point - self.pos);
+        let (dx, dz) = (HALF_WIDTH - p.x.abs(), HALF_LENGTH - p.z.abs());
+        if dx <= 0.0 || dz <= 0.0 || !(-0.5..=0.9).contains(&p.y) {
+            return None;
+        }
+        let out = if dx < dz {
+            Vec3::X * p.x.signum()
+        } else {
+            Vec3::Z * p.z.signum()
+        };
+        Some((self.rot * out, dx.min(dz)))
     }
 }
 
