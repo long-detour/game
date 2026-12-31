@@ -26,11 +26,17 @@ drives() {
 }
 
 one() {
-    timeout 900 "$0" --screenshot "$@" --flashes yes --size 96x54 2>&1 | grep -E '^[a-z0-9-]+: at most|panicked' || echo "$1: nothing came out"
+    local said code
+    said=$(timeout 900 "$0" --screenshot "$@" --flashes yes --size 96x54 2>&1)
+    code=$?
+    grep -E '^[a-z0-9-]+: at most' <<<"$said" && return
+    # In one go, so that drives side by side don't mix their lines.
+    echo "$1: nothing came out, the game ended with $code
+$(tail -n 8 <<<"$said" | sed "s/^/    $1 said: /")"
 }
 export -f one
 
 out=$(drives | xargs -P "${JOBS:-$(nproc)}" -L1 bash -c 'one "$@"' "$game")
-sort -V <<<"$out"
+sort -sV -t: -k1,1 <<<"$out"
 # Three or more fail, and so does a drive that ended without an answer.
 ! grep -qvE ': at most [0-2] in a second' <<<"$out"
