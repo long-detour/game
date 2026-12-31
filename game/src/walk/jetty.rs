@@ -72,6 +72,15 @@ impl Jetty {
         on.then(|| self.rise(t))
     }
 
+    /// The place on its planks that's nearest to `p`, not quite at the edge.
+    pub fn nearest(&self, p: Vec3) -> Vec3 {
+        let (by, along) = ((p - self.from).with_y(0.0), self.along());
+        let t = by.dot(along);
+        let across = (by - along * t).clamp_length_max(HALF - 0.3);
+        let t = t.clamp(0.0, self.long() - 0.3);
+        (self.from + along * t + across).with_y(self.rise(t))
+    }
+
     /// Where one steps out of a boat at `boat`.
     pub fn step(&self, boat: Vec3) -> Vec3 {
         let along = self.along();

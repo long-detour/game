@@ -38,9 +38,28 @@ mkdir dist
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \
   --enable-call-indirect-overlong ${NAMES:+-g} -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
-cp web/index.html web/icon.svg web/quality.js web/pace.js web/pacer.js web/pipelines.js web/reuse.js web/smooth.js web/frames.js web/card.js web/bench.js web/scenes.js web/sound.js web/keep.js web/rumble.js web/touch.js web/sound-worklet.js "$out/sound.wasm" dist/
+cp web/index.html web/icon.svg web/beside.js web/quality.js web/pace.js web/pacer.js web/pipelines.js web/reuse.js web/smooth.js web/frames.js web/card.js web/bench.js web/scenes.js web/sound.js web/keep.js web/rumble.js web/touch.js web/sound-worklet.js "$out/sound.wasm" dist/
 miles=$(find crates/road/src/miles -name 'mile_*.rs' | wc -l | tr -d ' ')
 sed -i.bak "s/MILES = 3;/MILES = $miles;/" dist/scenes.js && rm dist/scenes.js.bak
 size=$(wc -c < dist/game_bg.wasm)
-sed -i.bak "s/__WASM_BYTES__/$size/" dist/index.html && rm dist/index.html.bak
-echo "dist/: $((size / 1024 / 1024)) MB of wasm, $(gzip -c dist/game_bg.wasm | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB gzipped"
+# What the page loads before the game starts, with its size and what's in it: see beside.js.
+mkdir dist/beside
+{
+  echo "export const WHERE = './beside/';"
+  echo "export const FILES = {"
+  echo "  'game_bg.wasm': ['game_bg.wasm', $size, '$(shasum <dist/game_bg.wasm | cut -c1-12)'],"
+  (cd game/assets && find . -type f ! -name '.*' | LC_ALL=C sort) | while read -r file; do
+    file=${file#./}
+    hash=$(shasum <"game/assets/$file" | cut -c1-12)
+    beside=$hash-$(basename "$file")
+    case $file in
+      # Packed already.
+      *.webp) cp "game/assets/$file" "dist/beside/$beside" ;;
+      # Servers pack only what they know. No name and no date in it: the same file every time.
+      *) beside=$beside.gz && gzip -9nc "game/assets/$file" >"dist/beside/$beside" ;;
+    esac
+    echo "  '$file': ['$beside', $(wc -c <"dist/beside/$beside" | tr -d ' '), '$hash'],"
+  done
+  echo "};"
+} >dist/beside-list.js
+echo "dist/: $((size / 1024 / 1024)) MB of wasm, $(gzip -c dist/game_bg.wasm | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB gzipped, and $(cat dist/beside/* | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB beside it"

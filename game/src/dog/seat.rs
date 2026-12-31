@@ -24,6 +24,9 @@ impl Dog {
 
     /// Where it is, and how it's turned.
     pub fn stance(&self, car: &Seen) -> (Vec3, Quat) {
+        if let Some(boat) = self.shore.boat.filter(|_| self.afloat() > 0.0) {
+            return self.sails(&boat);
+        }
         let share = self.seated();
         if share == 0.0 {
             return self.feet.stance();

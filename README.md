@@ -36,7 +36,7 @@ Whatever you think makes it more fun. There's no plan to follow, and it doesn't 
 
 A few things stay true, so that everybody's part keeps working:
 
-- **It starts fast and runs smoothly in a browser**: 60 frames a second at 1920x1080.
+- **It starts fast and runs smoothly on an ordinary laptop.** What needs a stronger graphics card is just as welcome: it goes into a higher graphics setting.
 - **What others made still works.** Change it if that makes it better, but don't break it.
 - **Everyone can play it.** Nothing taken from other games or from people who didn't agree to it, no real brands, and nothing you wouldn't want on a public page.
 - **It says who made what**, somewhere a player can find it.
