@@ -3,7 +3,14 @@
 //! very first frames: the loading page waits for all that those draw (`web/pipelines.js`), and nobody
 //! should wait for rain while the sun shines.
 
-use bevy::{diagnostic::FrameCount, ecs::system::SystemParam, prelude::*};
+use crate::shot::Shot;
+use bevy::{
+    diagnostic::FrameCount,
+    ecs::system::SystemParam,
+    prelude::*,
+    render::{Extract, ExtractSchedule, RenderApp, render_resource::PipelineCache},
+};
+use std::time::Duration;
 
 /// Each has its turn, one after the other: writing a shader keeps the processor for some
 /// milliseconds, and all in one frame would be a hitch. A new thing gets a line here.
@@ -30,6 +37,28 @@ const FIRST: u32 = 40;
 const APART: u32 = 6;
 /// So many frames are enough for the shader to be asked for.
 const LONG: u32 = 30;
+
+/// Once the road shows, a frame spends no more than this on new shaders, or on one if that takes
+/// longer. The others wait for the next frame, and what needs them isn't in the picture until then.
+const SPENDS: Duration = Duration::from_millis(2);
+
+pub struct EarlyPlugin;
+
+impl Plugin for EarlyPlugin {
+    fn build(&self, app: &mut App) {
+        if let Some(app) = app.get_sub_app_mut(RenderApp) {
+            app.add_systems(ExtractSchedule, take_it_easy);
+        }
+    }
+}
+
+/// Pictures wait for all they need, so they come out the same each time.
+fn take_it_easy(
+    (frame, shot): (Extract<Res<FrameCount>>, Extract<Option<Res<Shot>>>),
+    mut shaders: ResMut<PipelineCache>,
+) {
+    shaders.creation_budget = (frame.0 >= FIRST && shot.is_none()).then_some(SPENDS);
+}
 
 /// A system that draws such a thing asks this.
 #[derive(SystemParam)]

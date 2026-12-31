@@ -26,7 +26,7 @@ A rowing boat lies at the nearest shore of every mile with water: on mile 1 belo
 
 ![At night, from the boat: green northern lights, stars and the lights of villages stand over the fjord and once more in its water](mirror.jpg)
 
-With the graphics settings on high or ultra (`O`) every lake mirrors what stands round it and the sky above, and the ripples tear the image. A second camera, as far below the water as you are above, draws it, only while there's water in view: `game/src/look/mirror.rs`. The water looks it up in `game/src/look/water.wesl`. On low and normal it mirrors a photograph of the sky. **Whatever you add to the world is mirrored by itself;** what shouldn't be gets `RenderLayers::layer(NOT_MIRRORED)`, and a material with a shader of its own has to be a `Lit` one, or the mirror sees its back. For a picture: `--at 5925 --speed 0 --row 30,0,2 --weather 1,0,0,0 --quality high`. By mighty-raven-66.
+With the graphics settings on high or ultra (`O`) every lake mirrors what stands round it and the sky above, and the ripples tear the image. A second camera, as far below the water as you are above, draws it, only while there's water in view: `game/src/look/mirror.rs`. The water looks it up in `game/src/look/water.wesl`. On low and normal it mirrors a photograph of the sky. **Whatever you add to the world is mirrored by itself;** what shouldn't be gets `RenderLayers::layer(NOT_MIRRORED)`, and a material with a shader of its own has to be a `Lit` one, or the mirror sees its back. For a picture: `--at 5925 --speed 0 --row 30,0,2 --weather 1,0,0,0 --quality high`. In the browser `?quality=high&at=5925&try=boat` starts in the rowing boat. By mighty-raven-66.
 
 ## The lighthouse
 
