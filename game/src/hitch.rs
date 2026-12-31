@@ -8,7 +8,7 @@ mod ride;
 use crate::{
     drive::{Drive, DriveSet},
     hud,
-    person::{self, CHEST, Held, Person, Pose, Skin},
+    person::{self, CHEST, Held, Person, Pose, Skin, seen::Seen},
     replay::Tape,
     shot::Shot,
     sound::Around,
@@ -18,7 +18,7 @@ use crate::{
 use bevy::prelude::*;
 use people::{PEOPLE, Somebody};
 pub use ride::Hiker;
-use ride::{Does, Says, Seen};
+use ride::{Does, Says};
 
 pub struct HitchPlugin;
 
@@ -155,10 +155,10 @@ fn live(
 /// How they hold themselves, for what they do.
 fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
     let eyes = Vec3::Y * 1.6;
-    let on_foot = Quat::from_rotation_y(hiker.yaw);
-    let (left, up) = hiker.looks(on_foot, hiker.at + eyes, eyes_at);
-    let far = hiker.at.distance(you.at);
-    let coming = you.going.dot(hiker.at - you.at) > 0.0;
+    let on_foot = Quat::from_rotation_y(hiker.feet.yaw);
+    let (left, up) = hiker.looks(on_foot, hiker.feet.at + eyes, eyes_at);
+    let far = hiker.feet.at.distance(you.at);
+    let coming = you.going.dot(hiker.feet.at - you.at) > 0.0;
     let mut stands = Pose::default();
     stands.turns[CHEST] = Quat::from_rotation_x((clock * 1.7).sin() * 0.012);
     match hiker.does {
@@ -173,11 +173,11 @@ fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
             }
         }
         // A look up at who comes, and else into the fire.
-        _ if hiker.by_the_fire() && eyes_at.distance(hiker.at) < 12.0 => {
+        _ if hiker.by_the_fire() && eyes_at.distance(hiker.feet.at) < 12.0 => {
             Pose::rest(clock).look(left, up)
         }
         _ if hiker.by_the_fire() => Pose::rest(clock).look(0.25 * (clock * 0.2).sin(), -0.15),
-        _ if hiker.fast > 0.0 => Pose::walk(hiker.step, hiker.fast),
+        _ if hiker.feet.fast > 0.0 => Pose::walk(hiker.feet.step, hiker.feet.fast),
         Does::Stays if far < 60.0 && (you.going.length() > 0.5 || clock % 9.0 < 2.5) => {
             stands.wave(clock).look(left, up)
         }

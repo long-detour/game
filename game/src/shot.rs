@@ -291,7 +291,7 @@ fn orbit(
         .as_ref()
         .filter(|one| shot.hitch.is_some() && !one.aboard());
     let car = on_foot.map_or(car, |one| {
-        Transform::from_translation(one.at + Vec3::Y * 0.3)
+        Transform::from_translation(one.feet.at + Vec3::Y * 0.3)
     });
     let from = car.transform_point(Vec3::Y * 0.62 + turn * Vec3::Z * far);
     *camera.0 =

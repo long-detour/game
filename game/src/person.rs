@@ -2,7 +2,9 @@
 //! body looks like is in `person/body.rs`. It faces -Z, as the cars do, and its feet are at 0.
 
 mod body;
+pub mod feet;
 mod head;
+pub mod seen;
 
 pub use body::{Clothes, Hat, mesh};
 

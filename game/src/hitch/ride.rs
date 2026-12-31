@@ -1,15 +1,16 @@
 //! What a hitchhiker does: waits, comes to the car, rides along, gets out, and keeps out of the way
 //! of every car. Nothing here draws.
 
-mod feet;
-mod seen;
-
-pub use seen::Seen;
-
-use crate::{camp, storm::chance};
+use crate::{
+    camp,
+    person::{
+        feet::{Feet, yaw_of},
+        seen::Seen,
+    },
+    storm::chance,
+};
 use bevy::math::{EulerRot, Quat, Vec3};
 use road::{HALF_WIDTH, MILE, Road};
-use std::f32::consts::{PI, TAU};
 
 /// Metres of road for each of them.
 const APART: f32 = 1500.0;
@@ -24,8 +25,6 @@ const RIDE: f32 = 900.0;
 /// The door on the passenger's side, and the seat, in the car. The feet are at a body's 0.
 const DOOR: Vec3 = Vec3::new(1.22, 0.0, 0.25);
 pub const SEAT: Vec3 = Vec3::new(0.33, -0.51, 0.02);
-/// Seconds they stay where they jumped aside.
-const WARY: f32 = 1.2;
 /// Seconds to get in or out.
 const CLIMB: f32 = 0.9;
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -94,12 +93,7 @@ pub struct Hiker {
     pub s: f32,
     pub to: f32,
     pub does: Does,
-    pub at: Vec3,
-    /// Which way they look, radians to the left of -Z.
-    pub yaw: f32,
-    /// Metres a second on foot, and how many double steps they've made.
-    pub fast: f32,
-    pub step: f32,
+    pub feet: Feet,
     /// What they say now, if anything.
     pub says: Option<Says>,
     home: Vec3,
@@ -118,8 +112,6 @@ pub struct Hiker {
     met: bool,
     /// They want to get out wherever you stop.
     done: bool,
-    /// Seconds until they trust the road again.
-    wary: f32,
     /// What the car had taken when they looked last, joules.
     hurt: f32,
 }
@@ -145,15 +137,6 @@ fn suits(road: &Road, s: f32) -> bool {
     straight && solids.is_empty() && (spot.y - edge.y).abs() < 0.3
 }
 
-fn yaw_of(way: Vec3) -> f32 {
-    (-way.x).atan2(-way.z)
-}
-
-fn turn_to(from: f32, to: f32, most: f32) -> f32 {
-    let by = (to - from + PI).rem_euclid(TAU) - PI;
-    from + by.clamp(-most, most)
-}
-
 impl Hiker {
     /// The one of stretch `k`, if there's a good place.
     pub fn waits(road: &Road, k: i32) -> Option<Self> {
@@ -169,10 +152,11 @@ impl Hiker {
             s,
             to: camp.map_or(mile as f32 * MILE + 40.0, |camp| camp.s),
             does: Does::Waits,
-            at,
-            yaw: yaw_of(-road.at(s).fwd),
-            fast: 0.0,
-            step: 0.0,
+            feet: Feet {
+                at,
+                yaw: yaw_of(-road.at(s).fwd),
+                ..Feet::default()
+            },
             says: None,
             home: at,
             camp,
@@ -184,7 +168,6 @@ impl Hiker {
             walker: None,
             met: false,
             done: false,
-            wary: 0.0,
             hurt: 0.0,
         })
     }
@@ -192,15 +175,15 @@ impl Hiker {
     /// Whoever is asked for, in the middle of something: `--hitch`.
     pub fn for_picture(road: &Road, s: f32, who: u32, does: u32) -> Option<Self> {
         let mut one = (0..9).find_map(|k| Self::waits(road, k))?;
-        one.at = road.beside(s, ASIDE);
-        (one.who, one.s, one.home) = (who, s, one.at);
-        one.yaw = yaw_of(-road.at(s).fwd);
+        one.feet.at = road.beside(s, ASIDE);
+        (one.who, one.s, one.home) = (who, s, one.feet.at);
+        one.feet.yaw = yaw_of(-road.at(s).fwd);
         one.does =
             [Does::Waits, Does::Rides, Does::Stays, Does::GetsIn(CLIMB)][does.min(3) as usize];
         one.camp = Camp::find(road, road.index_at(s)).filter(|_| does == 4);
         if let Some(camp) = one.camp {
-            (one.does, one.at, one.home) = (Does::Stays, camp.seat, camp.seat);
-            one.yaw = yaw_of(camp.fire - camp.seat);
+            (one.does, one.feet.at, one.home) = (Does::Stays, camp.seat, camp.seat);
+            one.feet.yaw = yaw_of(camp.fire - camp.seat);
         }
         Some(one)
     }
@@ -216,7 +199,7 @@ impl Hiker {
 
     /// Whether they sit by the fire.
     pub fn by_the_fire(&self) -> bool {
-        self.does == Does::Stays && self.camp.is_some() && self.fast == 0.0
+        self.does == Does::Stays && self.camp.is_some() && self.feet.fast == 0.0
     }
 
     /// How far into the seat they are, 0 to 1.
@@ -236,27 +219,24 @@ impl Hiker {
 
     /// `taken` is what your car's metal has taken, in joules, and `s` where it is on the road.
     pub fn live(&mut self, road: &Road, you: &Seen, (s, taken): (f32, f32), dt: f32) {
-        self.wary -= dt;
+        let watches = self.feet.watches(dt);
         let speed = you.going.length();
         self.stood = if speed < 0.4 { self.stood + dt } else { 0.0 };
         let stands = self.stood > STANDS && !self.afloat && (you.turned * Vec3::Y).y > 0.7;
         match self.does {
-            Does::Waits | Does::Comes | Does::Stays if self.wary > 0.0 => {
-                // Watches it go by.
-                if self.wary < WARY - 2.0 * dt {
-                    self.fast = 0.0;
-                    self.yaw = turn_to(self.yaw, yaw_of(you.at - self.at), 4.0 * dt);
-                }
+            // Something drives by.
+            Does::Waits | Does::Comes | Does::Stays if watches => {
+                self.feet.turn(yaw_of(you.at - self.feet.at), 4.0 * dt);
             }
             Does::Waits => {
-                self.walk(road, you, self.home, dt);
-                if self.fast == 0.0 {
-                    let to = you.at - self.at;
-                    let back = match self.walker.filter(|you| you.distance(self.at) < 6.0) {
-                        Some(you) => yaw_of(you - self.at),
+                self.feet.walk(road, &[*you], self.home, dt);
+                if self.feet.fast == 0.0 {
+                    let to = you.at - self.feet.at;
+                    let back = match self.walker.filter(|you| you.distance(self.feet.at) < 6.0) {
+                        Some(you) => yaw_of(you - self.feet.at),
                         None => yaw_of(-road.at(self.s).fwd),
                     };
-                    self.yaw = turn_to(self.yaw, back, 2.5 * dt);
+                    self.feet.turn(back, 2.5 * dt);
                     if stands && self.walker.is_none() && to.length() < NEAR {
                         self.does = Does::Comes;
                         self.hurt = taken;
@@ -264,10 +244,12 @@ impl Hiker {
                 }
             }
             Does::Comes => {
-                if speed > 1.5 || you.at.distance(self.at) > NEAR + 8.0 {
+                if speed > 1.5 || you.at.distance(self.feet.at) > NEAR + 8.0 {
                     self.does = Does::Waits;
                     self.say(Says::Hey);
-                } else if self.walk(road, you, you.at + you.turned * DOOR, dt)
+                } else if self
+                    .feet
+                    .walk(road, &[*you], you.at + you.turned * DOOR, dt)
                     && self.walker.is_none()
                 {
                     self.does = Does::GetsIn(0.0);
@@ -282,15 +264,15 @@ impl Hiker {
             Does::Rides => self.ride(s, speed, taken, stands, dt),
             Does::GetsOut(t) if t < CLIMB => {
                 self.does = Does::GetsOut(t + dt);
-                self.at = you.at + you.turned * DOOR;
-                self.yaw = yaw_of(you.turned * Vec3::NEG_Z);
+                self.feet.at = you.at + you.turned * DOOR;
+                self.feet.yaw = yaw_of(you.turned * Vec3::NEG_Z);
             }
             Does::GetsOut(_) => self.arrive(road, you, s),
             Does::Stays => {
-                self.walk(road, you, self.home, dt);
-                if self.fast == 0.0 {
+                self.feet.walk(road, &[*you], self.home, dt);
+                if self.feet.fast == 0.0 {
                     let to = self.camp.map_or(you.at, |camp| camp.fire);
-                    self.yaw = turn_to(self.yaw, yaw_of(to - self.at), 3.0 * dt);
+                    self.feet.turn(yaw_of(to - self.feet.at), 3.0 * dt);
                 }
             }
         }
@@ -307,12 +289,52 @@ impl Hiker {
         }
         self.camp = None;
         // At the edge, on whichever side the door is; out in the fields, a few steps off.
-        let (_, side) = road.nearest(self.at.x, self.at.z);
+        let (_, side) = road.nearest(self.feet.at.x, self.feet.at.z);
         self.home = if side.abs() < 9.0 {
             road.beside(s, side.signum() * side.abs().max(ASIDE + 0.5))
         } else {
-            self.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
+            self.feet.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
         };
+    }
+
+    /// You, on foot, or `None` in your car. Before `live`, each time.
+    pub fn meet(&mut self, road: &Road, walker: Option<Vec3>, dt: f32) {
+        self.says = None;
+        self.walker = walker;
+        let Some(you) = walker.filter(|_| !self.aboard()) else {
+            return;
+        };
+        let way = (self.feet.at - you).with_y(0.0);
+        let far = way.length();
+        let hello = match self.does {
+            Does::Waits => Some(Says::Meet),
+            Does::Stays if self.by_the_fire() => Some(Says::Fire),
+            _ => None,
+        };
+        if let Some(hello) = hello
+            && far < 3.5
+            && !std::mem::replace(&mut self.met, true)
+        {
+            self.say(hello);
+        }
+        // By the fire there's time to talk.
+        if far < 4.0 && self.by_the_fire() {
+            self.quiet += dt;
+            if self.quiet > 14.0 {
+                self.chats += 1;
+                self.say(Says::Chat(self.chats - 1));
+            }
+        }
+        if !self.by_the_fire() {
+            self.feet.room(road, you, dt);
+        }
+    }
+
+    /// Out of the way of a car.
+    pub fn mind(&mut self, road: &Road, car: &Seen, dt: f32) {
+        if !self.aboard() {
+            self.feet.mind(road, car, dt);
+        }
     }
 
     /// Your car is in the water, and maybe its engine is off for good. After `meet`, each time.
@@ -355,7 +377,7 @@ impl Hiker {
 
     /// Where to draw them: on their feet, or in the seat of your car.
     pub fn stance(&self, you: &Seen) -> (Vec3, Quat) {
-        let foot = (self.at, Quat::from_rotation_y(self.yaw));
+        let foot = self.feet.stance();
         let seated = self.seated();
         if seated == 0.0 {
             return foot;
