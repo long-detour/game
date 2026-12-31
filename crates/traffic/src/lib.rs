@@ -82,6 +82,15 @@ struct Seen {
     speed: f32,
 }
 
+/// How fast to go behind somebody who does `theirs`, with `room` metres to spare.
+/// Too close, it's a little slower than they are, or one would stay there.
+fn behind(theirs: f32, room: f32) -> f32 {
+    if room < 0.0 {
+        return (theirs + 0.25 * room).max(0.0);
+    }
+    (theirs * theirs + 7.0 * room).sqrt()
+}
+
 impl Traffic {
     /// Everybody in their place around somebody at `s`, with a car `first` metres in front.
     pub fn new(road: &Road, s: f32, first: f32, seed: u32) -> Self {
@@ -286,7 +295,7 @@ impl Traffic {
             .filter(|o| o.lateral > 0.0 && (0.0..150.0).contains(&(o.s - s)))
             .map(|o| {
                 let theirs = (o.speed * o.way).max(0.0);
-                (theirs * theirs + 7.0 * (o.s - s - 8.0 - 0.6 * v).max(0.0)).sqrt()
+                behind(theirs, o.s - s - 8.0 - 0.6 * v)
             })
             .fold(f32::MAX, f32::min)
     }
