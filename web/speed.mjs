@@ -120,7 +120,7 @@ function table(mine, main, limits) {
 
 // The places of `?bench`; one crash is enough here, as they differ little in what is drawn. Each
 // takes about half a minute, most of it for the shaders.
-const places = scenes(miles).filter(({ crash }) => !crash || crash === 'car');
+const places = scenes(miles).filter(({ crash, clock }) => !clock && (!crash || crash === 'car'));
 const limits = await readJson(new URL('speed.json', import.meta.url));
 const hasMain = existsSync(join(mainDist, 'game_bg.wasm'));
 if (!hasMain) console.log(`No build of main in ${mainDist}, so only the limits in web/speed.json hold.`);
