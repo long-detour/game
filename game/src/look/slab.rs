@@ -2,7 +2,7 @@
 
 use super::{
     ground::{SLAB, Skins, TILE, WIDE, reaches},
-    lie::{COARSE, Lie},
+    lie::{COARSE, Corners, Lie},
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
@@ -290,7 +290,7 @@ impl Tile<'_> {
     fn add_to(&self, sheet: &mut Sheet, lie: &mut Lie, water: Option<f32>) {
         let n = self.n;
         let step = TILE / n as f32;
-        let first = sheet.positions.len() as u32;
+        let first = sheet.positions.len();
         for b in 0..=n {
             for a in 0..=n {
                 let (x, z) = (
@@ -315,11 +315,16 @@ impl Tile<'_> {
                     over_water(water, y),
                 ));
                 if a < n && b < n {
-                    let q = first + (b * (n + 1) + a) as u32;
+                    let q = first as u32 + (b * (n + 1) + a) as u32;
                     let r = q + n as u32 + 1;
                     sheet.indices.extend([q, r, q + 1, q + 1, r, r + 1]);
                 }
             }
+        }
+        if n < 4 {
+            let tile = (self.corner / TILE).round().as_ivec2();
+            let heights = sheet.positions[first..].iter().map(|p| p.y).collect();
+            lie.draws((tile.x, tile.y), Corners { n, heights });
         }
     }
 
