@@ -24,19 +24,20 @@ fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     return mix(near, far, f.z);
 }
 
-/// Where the metal at `at` is now. Squeezed sheet creases, always in the same places.
+/// One set of straight, sharp folds: from -1 in the valleys to 1 on the ridges.
+fn folds(at: vec3<f32>, across: vec3<f32>) -> f32 {
+    return abs(fract(dot(at, across)) - 0.5) * 4.0 - 1.0;
+}
+
+/// Where the metal at `at` is now. Squeezed sheet creases, always in the same places: a few big
+/// folds that cross each other, and flat metal between them.
 fn place(car: u32, at: vec3<f32>) -> vec3<f32> {
     let m = moved(car, at);
-    let crease = vec3<f32>(
-        sin(dot(at, vec3<f32>(9.0, 31.0, 23.0))),
-        sin(dot(at, vec3<f32>(27.0, -12.0, 34.0))),
-        sin(dot(at, vec3<f32>(-31.0, 25.0, 14.0))),
-    ) + 0.5 * vec3<f32>(
-        sin(dot(at, vec3<f32>(-52.0, 21.0, 47.0))),
-        sin(dot(at, vec3<f32>(44.0, 39.0, -55.0))),
-        sin(dot(at, vec3<f32>(19.0, -58.0, 41.0))),
-    );
-    return at + m.xyz + crease * m.w * 0.022;
+    let big = folds(at, vec3<f32>(0.9, 0.7, 2.9));
+    let other = folds(at, vec3<f32>(-2.1, 1.3, 1.7));
+    let small = folds(at, vec3<f32>(3.4, -2.2, 4.3));
+    let crease = vec3<f32>(0.5 * other + 0.3 * small, big + 0.6 * other + 0.25 * small, 0.6 * big - 0.4 * small);
+    return at + m.xyz + crease * m.w * 0.028;
 }
 
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.

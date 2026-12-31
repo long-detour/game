@@ -203,6 +203,27 @@ fn into_each_other() {
     }
 }
 
+/// Exactly in line, nearly, half beside each other, and a little turned: never through each other.
+#[test]
+fn nobody_slips_past() {
+    for (aside, turned) in [(0.0, 0.0), (0.02, 0.0), (0.1, 3.0), (0.3, -4.0), (0.8, 0.0)] {
+        let (mut a, mut wa) = (going(60.0, Vec3::Z * 8.0, turned), Wreck::new());
+        let (mut b, mut wb) = (going(0.0, Vec3::X * aside, 0.0), Wreck::new());
+        let mut nearest = f32::MAX;
+        for _ in 0..360 {
+            a.step_bending(&NONE, &PLAIN, &mut wa);
+            b.step_bending(&NONE, &PLAIN, &mut wb);
+            crash((&mut a, &mut wa), (&mut b, &mut wb));
+            nearest = nearest.min(a.pos.distance(b.pos));
+        }
+        say(&format!("{aside} m aside, {turned} degrees"), &a, &wa, 0.0);
+        say("   the other", &b, &wb, 0.0);
+        println!("   {nearest:.2} m between their middles at the nearest");
+        assert!(most(&wa, 0.05) < 0.05, "the seats stay where they are");
+        assert!(nearest > 2.8, "one went through the other");
+    }
+}
+
 #[test]
 fn a_wreck_still_drives() {
     let (mut car, mut w) = (going(45.0, Vec3::X * 0.5, 0.0), Wreck::new());

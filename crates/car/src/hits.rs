@@ -73,21 +73,63 @@ fn edge<'a>(car: &'a Car, wreck: &'a Wreck) -> impl Iterator<Item = Vec3> + 'a {
     })
 }
 
-/// How deep a point in the world is in a car as it is now, and the way out.
-fn within(car: &Car, wreck: &Wreck, point: Vec3) -> Option<(Vec3, f32)> {
+/// How far out a car's side or end is as it is now, in the model's frame: `out` says which.
+fn face(wreck: &Wreck, out: Vec3, aside: f32) -> f32 {
+    let half = if out.z == 0.0 {
+        HALF_WIDTH
+    } else {
+        half_length(out.z)
+    };
+    let across = Vec3::new(out.z.abs(), 0.0, out.x.abs());
+    let on = out * half + across * aside + Vec3::Y * BUMPERS;
+    half + wreck.moved_at(on).dot(out)
+}
+
+/// The side or end of a car, in its own frame, that looks the most this way in the world.
+fn facing(car: &Car, way: Vec3) -> Vec3 {
+    let way = car.model().1.inverse() * way;
+    if way.x.abs() > way.z.abs() {
+        Vec3::X * way.x.signum()
+    } else {
+        Vec3::Z * way.z.signum()
+    }
+}
+
+/// How deep a point in the world is in a car as it is now, and the way out through one `side`.
+fn within(car: &Car, wreck: &Wreck, point: Vec3, side: Vec3) -> Option<(Vec3, f32)> {
     let (origin, turn) = car.model();
     let p = turn.inverse() * (point - origin);
     if p.x.abs() > HALF_WIDTH || p.z.abs() > half_length(p.z) || !(0.0..=1.4).contains(&p.y) {
         return None;
     }
-    let (side, end) = (Vec3::X * p.x.signum(), Vec3::Z * p.z.signum());
-    let face = |out: Vec3, half: f32| {
-        let on = (p - out * p.dot(out) + out * half).with_y(BUMPERS);
-        (out, half + wreck.moved_at(on).dot(out) - p.dot(out))
+    let aside = if side.x == 0.0 { p.x } else { p.z };
+    let depth = face(wreck, side, aside) - p.dot(side);
+    (depth > 0.0).then(|| (turn * side, depth))
+}
+
+/// Which way `a` gets out of `b`: where they overlap the least. One way for the whole of both:
+/// if each corner took its own nearest way out, two cars in line would slip past each other.
+fn apart(a: (&Car, &Wreck), b: (&Car, &Wreck)) -> Vec3 {
+    let between = a.0.model().0 - b.0.model().0;
+    let reach = |(car, wreck): (&Car, &Wreck), way: Vec3| {
+        let side = facing(car, way);
+        let half = [-0.6, 0.0, 0.6].map(|aside| face(wreck, side, aside));
+        let other = if side.x == 0.0 {
+            HALF_WIDTH
+        } else {
+            Wreck::HIGH.z
+        };
+        let straight = (car.model().1 * side).dot(way).min(1.0);
+        half[0].min(half[1]).min(half[2]) * straight + other * (1.0 - straight * straight).sqrt()
     };
-    let (aside, along) = (face(side, HALF_WIDTH), face(end, half_length(p.z)));
-    let (out, depth) = if aside.1 < along.1 { aside } else { along };
-    (depth > 0.0).then(|| (turn * out, depth))
+    let ways = [a.0, b.0].into_iter().flat_map(|car| {
+        let turn = car.model().1;
+        [turn * Vec3::X, turn * Vec3::Z]
+    });
+    let overlap = |way: Vec3| reach(a, -way) + reach(b, way) - between.dot(way);
+    ways.map(|way| way * between.dot(way).signum())
+        .min_by(|x, y| overlap(*x).total_cmp(&overlap(*y)))
+        .unwrap_or(Vec3::X)
 }
 
 /// The height at which cars meet, in the model's frame.
@@ -99,8 +141,10 @@ pub fn crash(a: (&mut Car, &mut Wreck), b: (&mut Car, &mut Wreck)) {
     if a.pos.distance_squared(b.pos) > 5.0 * 5.0 {
         return;
     }
-    let of_a = edge(a, wreck_a).filter_map(|p| Some((p, within(b, wreck_b, p)?, 1.0)));
-    let of_b = edge(b, wreck_b).filter_map(|p| Some((p, within(a, wreck_a, p)?, -1.0)));
+    let way = apart((a, wreck_a), (b, wreck_b));
+    let (side_a, side_b) = (facing(a, -way), facing(b, way));
+    let of_a = edge(a, wreck_a).filter_map(|p| Some((p, within(b, wreck_b, p, side_b)?, 1.0)));
+    let of_b = edge(b, wreck_b).filter_map(|p| Some((p, within(a, wreck_a, p, side_a)?, -1.0)));
     let deepest = of_a.chain(of_b).max_by(|x, y| x.1.1.total_cmp(&y.1.1));
     let Some((point, (way, depth), sign)) = deepest else {
         return;
