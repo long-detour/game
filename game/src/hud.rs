@@ -67,7 +67,7 @@ pub fn note(words: &str) -> impl Bundle {
     )
 }
 
-const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    F get out and walk    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost";
+const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    F get out and walk    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost    O settings";
 const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals and the handbrake";
 
 fn spawn(mut commands: Commands) {
