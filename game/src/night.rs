@@ -152,10 +152,9 @@ fn fill(weather: Res<Weather>, mut fill: Single<&mut PointLight, With<Fill>>) {
 fn switch(
     // The lamps go on warming up when photo mode has stopped the game's time.
     time: Res<Time<Real>>,
-    weather: Res<Weather>,
+    (drive, weather): (Res<Drive>, Res<Weather>),
     parts: Option<Res<Parts>>,
     mut lamps: ResMut<Lamps>,
-    drive: Res<Drive>,
     mut beams: Query<(&mut SpotLight, &Beam)>,
     mut materials: ResMut<Assets<CarMaterial>>,
     shot: Option<Res<Shot>>,
