@@ -3,7 +3,7 @@
 //! What each of them has is in `Quality::has`, and nowhere else.
 
 use crate::shot::Shot;
-use bevy::prelude::*;
+use bevy::{input::InputSystems, prelude::*};
 
 /// The one that's set. It may change while somebody drives: `resource_changed::<Quality>` says when.
 #[derive(Resource, Clone, Copy, Default, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -51,7 +51,8 @@ impl Plugin for QualityPlugin {
         let shot = app.world().get_resource::<Shot>();
         let asked = shot.and_then(|shot| shot.quality);
         app.insert_resource(asked.unwrap_or_else(|| chosen().unwrap_or_default()))
-            .add_systems(First, listen.run_if(not(resource_exists::<Shot>)));
+            .add_systems(First, listen.run_if(not(resource_exists::<Shot>)))
+            .add_systems(PreUpdate, stand_still.after(InputSystems));
     }
 }
 
@@ -62,20 +63,57 @@ fn listen(mut quality: ResMut<Quality>) {
     }
 }
 
-#[cfg(target_arch = "wasm32")]
+/// While the menu (`web/menu.js`) is open, time stops and the gamepad is the menu's. The keyboard
+/// is already: the browser gives it to the menu.
+fn stand_still(
+    mut time: ResMut<Time<Virtual>>,
+    mut pads: Query<&mut Gamepad>,
+    mut stopped: Local<bool>,
+) {
+    let open = page::menu();
+    if open {
+        for mut pad in &mut pads {
+            pad.digital_mut().reset_all();
+            *pad.analog_mut() = default();
+        }
+        // Photo mode may have stopped it before, and then it stays so afterwards.
+        if !time.is_paused() {
+            time.pause();
+            *stopped = true;
+        }
+    } else if *stopped {
+        time.unpause();
+        *stopped = false;
+    }
+}
+
 fn chosen() -> Option<Quality> {
+    Quality::ALL.get(page::quality()?).copied()
+}
+
+#[cfg(target_arch = "wasm32")]
+mod page {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_name = longDetourQuality)]
         fn long_detour_quality() -> usize;
+        #[wasm_bindgen(js_name = longDetourMenu)]
+        pub fn menu() -> bool;
     }
-    Quality::ALL.get(long_detour_quality()).copied()
+    pub fn quality() -> Option<usize> {
+        Some(long_detour_quality())
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn chosen() -> Option<Quality> {
-    None
+mod page {
+    pub fn quality() -> Option<usize> {
+        None
+    }
+    pub fn menu() -> bool {
+        false
+    }
 }
 
 #[cfg(test)]
