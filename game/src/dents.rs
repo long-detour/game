@@ -13,6 +13,7 @@ pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
     heard::Ears,
     lamps::broken,
+    shards::Shards,
 };
 use crate::{
     drive::{Drive, DriveSet},

@@ -1,4 +1,4 @@
-// Bits of a broken lamp. Nothing is kept from frame to frame: each flies in a parabola from where
+// Bits of a broken lamp, and leaves off a bush. Nothing is kept from frame to frame: each flies in a parabola from where
 // the lamp was, slides a little where it lands, and lies there.
 // position and normal: its own random numbers, 0 to 1. uv: which corner, and one number more.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
@@ -7,7 +7,7 @@ import long_detour::look::light::{exposed, sky_light, sun_light, lamps, hazed};
 struct Thrown {
     /// Where the lamp was; when it broke, in seconds.
     began: vec4<f32>,
-    /// How it moved, m/s; 1 for red glass.
+    /// How it moved, m/s; 0 for clear glass, 1 for red, 2 for leaves.
     going: vec4<f32>,
     /// The ground's normal where it lands; 0 if nothing has broken yet.
     up: vec4<f32>,
@@ -25,6 +25,33 @@ fn turned(v: vec3<f32>, axis: vec3<f32>, angle: f32) -> vec3<f32> {
     return v * cos(angle) + cross(axis, v) * sin(angle) + axis * dot(axis, v) * (1.0 - cos(angle));
 }
 
+/// The air slows a leaf at once; then it flutters down at a walking pace, and is gone after a while.
+fn leaf(a: vec3<f32>, b: vec3<f32>, corner: vec2<f32>, age: f32) -> Bit {
+    const SLOWS: f32 = 2.4;
+    let up = thrown.up.xyz;
+    let sinks = 0.7 + 0.7 * b.z;
+    let start = thrown.began.xyz + a * 1.1;
+    let speed = thrown.going.xyz * (0.25 + 1.1 * b.x) + vec3<f32>(a.x * 5.0, b.y * 2.5, a.z * 5.0);
+    let high = max(dot(up, start - thrown.floor.xyz), 0.0);
+    let lands = (high + (speed.y + sinks) / SLOWS) / sinks;
+    let t = min(age, lands);
+    let far = (1.0 - exp(-SLOWS * t)) / SLOWS;
+    let sway = sin(t * (4.0 + 4.0 * b.y) + b.x * 6.28) * 0.09 * min(t, 1.0);
+    var at = start + speed * far + vec3<f32>(sway, sinks * (far - t), sway * a.z * 2.0);
+    // Never under the ground, wherever that slopes to.
+    at += up * max(0.012 - dot(up, at - thrown.floor.xyz), 0.0);
+    let axis = normalize(a + vec3<f32>(0.01, 0.02, 0.01));
+    let normal = select(turned(vec3<f32>(0.0, 1.0, 0.0), axis, t * (3.0 + 9.0 * b.y)), normalize(up + a * 0.6), age >= lands);
+    let right = normalize(cross(normal, vec3<f32>(0.3, 0.1, 0.95)));
+    let angle = corner.x * 2.1 + corner.y * 6.28;
+    let size = (0.026 + 0.030 * b.z) * (1.0 - smoothstep(14.0, 18.0, age));
+    let world = at + (right * cos(angle) + cross(right, normal) * sin(angle) * 0.45) * size;
+    let sun = abs(dot(normal, vec3<f32>(-0.56651, 0.15643, -0.80907)));
+    let light = sky_light(normal) + sun_light() * (0.15 + 0.6 * sun) + lamps(world, normal);
+    let colour = mix(vec3<f32>(0.055, 0.095, 0.018), vec3<f32>(0.15, 0.13, 0.03), b.x);
+    return Bit(position_world_to_clip(world), exposed(hazed(light * colour, world)));
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Bit {
     var out: Bit;
@@ -36,6 +63,9 @@ fn vertex(packed: Vertex) -> Bit {
     if (thrown.up.w == 0.0 || age < 0.0) {
         out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
         return out;
+    }
+    if (thrown.going.w > 1.5) {
+        return leaf(a, b, v.uv.xy, age);
     }
     let up = thrown.up.xyz;
     let start = thrown.began.xyz + a * 0.14;

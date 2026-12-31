@@ -1,7 +1,7 @@
 //! What the light is like, and how our shaders learn of it.
 
 use super::sky::{Skies, UNIT};
-use crate::camera::MainCamera;
+use crate::{camera::MainCamera, drive::Drive};
 use bevy::{
     ecs::system::SystemParamItem,
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -59,8 +59,10 @@ pub type Lit<M> = ExtendedMaterial<M, Live>;
 
 /// How many lamps reach our shaders.
 const LAMPS: usize = 2;
-/// The weather, then for each lamp: place and reach, direction and cone, colour and cone.
-const NUMBERS: usize = 4 + LAMPS * 12;
+/// The weather, then for each lamp: place and reach, direction and cone, colour and cone. Then your
+/// car, for the plants.
+const NUMBERS: usize = CAR + 8;
+const CAR: usize = 4 + LAMPS * 12;
 
 /// One small buffer that all our materials share. Writing to it touches no material, so changing
 /// the weather each frame costs nothing else.
@@ -131,6 +133,7 @@ fn send(
     live: Res<Live>,
     queue: Res<RenderQueue>,
     spots: Query<(&SpotLight, &GlobalTransform)>,
+    drive: Res<Drive>,
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
@@ -146,7 +149,7 @@ fn send(
     let wet = if dry { 0.0 } else { wet };
     numbers[..4].copy_from_slice(&[night, cloud, wet, flash]);
     let on = spots.iter().filter(|(spot, _)| spot.intensity > 0.0);
-    for ((spot, at), out) in on.zip(numbers[4..].chunks_mut(12)) {
+    for ((spot, at), out) in on.zip(numbers[4..CAR].chunks_mut(12)) {
         // As Bevy does it for its own materials.
         let scale = 1.0 / (spot.inner_angle.cos() - spot.outer_angle.cos()).max(1e-4);
         let colour =
@@ -155,6 +158,10 @@ fn send(
         out[4..8].copy_from_slice(&at.forward().extend(scale).to_array());
         out[8..].copy_from_slice(&colour.extend(-spot.outer_angle.cos() * scale).to_array());
     }
+    // The faster it goes, the longer the grass behind it takes to stand up again, in metres.
+    let (car, bent) = (drive.pose(), (drive.car.vel.length() * 0.2).clamp(0.4, 4.0));
+    numbers[CAR..CAR + 4].copy_from_slice(&car.translation.extend(bent).to_array());
+    numbers[CAR + 4..].copy_from_slice(&car.forward().extend(0.0).to_array());
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }

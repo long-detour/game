@@ -15,6 +15,8 @@ pub struct Smash {
     pub glass: f32,
     /// 0..1: how hard a car hit a traffic cone, which is hollow.
     pub plastic: f32,
+    /// 0..1: how fast a car went into a bush.
+    pub leaves: f32,
     /// Where most of it is: -1 left, 1 right.
     pub right: f32,
 }
@@ -46,6 +48,7 @@ pub struct Crash {
     scrape: Scrape,
     glass: Glass,
     plastic: Plastic,
+    leaves: Leaves,
     right: f32,
     side: Glide,
 }
@@ -63,6 +66,7 @@ impl Crash {
             scrape: Scrape::new(rate),
             glass: Glass::new(rate),
             plastic: Plastic::new(rate),
+            leaves: Leaves::new(rate),
             right: 0.0,
             side: Glide::new(rate, 0.05),
         }
@@ -78,6 +82,7 @@ impl Crash {
         self.scrape.wanted = now.scrape.clamp(0.0, 1.0);
         self.glass.shatter(now.glass);
         self.plastic.strike(now.plastic);
+        self.leaves.left = self.leaves.left.max(now.leaves.clamp(0.0, 1.0));
         if now != Smash::default() {
             self.right = now.right.clamp(-1.0, 1.0);
         }
@@ -87,7 +92,8 @@ impl Crash {
         let sum = self.metal()
             + self.scrape.next(&mut self.noise)
             + self.glass.next()
-            + self.plastic.next(&mut self.noise);
+            + self.plastic.next(&mut self.noise)
+            + self.leaves.next(&mut self.noise);
         if sum == 0.0 {
             return [0.0; 2];
         }
@@ -218,6 +224,37 @@ impl Plastic {
             .map(|(wall, (hz, q, loud))| wall.next(struck, hz, q).band * loud)
             .sum::<f32>()
             * 40.0
+    }
+}
+
+/// Leaves and twigs along the metal: a rush of many small snaps, high and dry.
+struct Leaves {
+    rate: f32,
+    /// How much of the rush is still to come, 0 to 1.
+    left: f32,
+    gust: LowPass,
+    dry: Svf,
+}
+
+impl Leaves {
+    fn new(rate: f32) -> Self {
+        Self {
+            rate,
+            left: 0.0,
+            gust: LowPass::new(rate),
+            dry: Svf::new(rate),
+        }
+    }
+
+    fn next(&mut self, noise: &mut Noise) -> f32 {
+        if self.left < QUIET {
+            return 0.0;
+        }
+        self.left *= 1.0 - 1.0 / (0.16 * self.rate);
+        let uneven = (0.6 + 9.0 * self.gust.next(noise.next(), 28.0)).clamp(0.1, 1.6);
+        let snap = if noise.next().abs() < 0.012 { 3.6 } else { 0.0 };
+        let rush = noise.next() * (0.35 + snap);
+        self.dry.next(rush, 2600.0, 0.8).band * uneven * self.left
     }
 }
 

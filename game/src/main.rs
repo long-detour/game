@@ -2,6 +2,7 @@
 //! what they share. `--screenshot out.png` takes a picture instead of opening a window.
 
 mod birds;
+mod bushes;
 mod camera;
 mod car_body;
 mod dents;
@@ -90,6 +91,7 @@ fn main() {
         dents::DentsPlugin,
     ))
     .add_plugins((
+        bushes::BushesPlugin,
         rumble::RumblePlugin,
         sparks::SparksPlugin,
         replay::ReplayPlugin,
