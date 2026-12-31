@@ -27,6 +27,8 @@ pub struct Around {
     /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water.
     pub step: f32,
     pub soft: f32,
+    /// Your car's door is opened this frame, and falls shut behind somebody: how loud, 0..1.
+    pub door: f32,
     /// Metres from your car, on foot. Its radio fades.
     pub away: f32,
 }
@@ -47,6 +49,7 @@ impl Default for Around {
             wings: 0.0,
             step: 0.0,
             soft: 0.0,
+            door: 0.0,
             away: 0.0,
         }
     }

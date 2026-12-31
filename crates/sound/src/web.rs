@@ -72,6 +72,7 @@ extern "C" fn around(
     wings: f32,
     step: f32,
     soft: f32,
+    door: f32,
     away: f32,
 ) {
     PLAYER.with_borrow_mut(|player| {
@@ -89,6 +90,7 @@ extern "C" fn around(
                 wings,
                 step,
                 soft,
+                door,
                 away,
             });
         }

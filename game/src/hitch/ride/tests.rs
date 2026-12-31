@@ -192,4 +192,15 @@ fn they_greet_who_walks_up_and_wait_for_the_driver() {
         one.live(&road, &you, (s - 4.0, 0.0), DT);
     }
     assert_eq!(one.does, Does::Rides);
+    // Once in, once out: the door is heard twice.
+    let mut one = someone(&road);
+    let mut doors = 0;
+    for _ in 0..1200 {
+        one.done |= one.does == Does::Rides;
+        let before = one.aboard();
+        one.meet(&road, None, DT);
+        one.live(&road, &you, (s - 4.0, 0.0), DT);
+        doors += u32::from(one.at_door(before));
+    }
+    assert_eq!((one.does, doors), (Does::Stays, 2));
 }
