@@ -110,6 +110,7 @@ fn say(name: &str, car: &Car, w: &Wreck, slowest: f32) {
 
 #[test]
 fn into_a_tree() {
+    let mut last = 0.0;
     for kmh in [4.0, 10.0, 20.0, 50.0, 90.0, 150.0, 200.0] {
         for aside in [0.0, 0.5] {
             let (mut car, mut w) = (going(kmh, Vec3::X * aside, 0.0), Wreck::new());
@@ -120,8 +121,36 @@ fn into_a_tree() {
                 &w,
                 slowest,
             );
+            let (deep, screen) = (nose(&w), most(&w, -0.6));
+            assert!(deep < 1.45 && screen < 0.35, "the cabin stays whole");
+            assert!(most(&w, 0.05) < 0.02, "the seats stay where they are");
+            assert!(most(&w, Wreck::HIGH.z) < 0.02, "nothing hit the tail");
+            assert!(car.speed() < 8.0, "a tree stops a car");
+            assert!(!w.awake(), "at rest it costs nothing");
+            if kmh <= 10.0 {
+                assert!(deep < 0.06, "a slow knock is a scratch");
+            }
+            if kmh == 50.0 {
+                assert!(deep > 0.3, "the front folds");
+                assert!(screen < 0.05, "but not the cabin");
+            }
+            // Off the middle, a fast car glances off; and past this there is nothing left to fold.
+            if aside == 0.0 && kmh <= 150.0 {
+                assert!(deep >= last, "harder folds more");
+                last = deep;
+            }
         }
     }
+}
+
+#[test]
+fn the_same_crash_leaves_the_same_wreck() {
+    let wreck = || {
+        let (mut car, mut w) = (going(70.0, Vec3::X * 0.3, 5.0), Wreck::new());
+        run(&mut car, &mut w, &TREE, 3.0, NONE);
+        (car.pos, car.rot, *w.moved())
+    };
+    assert_eq!(wreck(), wreck());
 }
 
 #[test]
@@ -135,6 +164,13 @@ fn along_the_rail() {
             &w,
             slowest,
         );
+        let side = w.moved().iter().map(|m| m.length()).fold(0.0, f32::max);
+        match angle {
+            4.0 => assert!(side < 0.03 && car.speed() > 18.0, "it only scrapes"),
+            12.0 => assert!(side < 0.15 && car.speed() > 10.0, "a dent, and on it goes"),
+            _ => assert!(side > 0.15, "that's a crash"),
+        }
+        assert!(car.pos.x < 3.0, "nobody gets through a rail");
     }
 }
 
@@ -155,6 +191,15 @@ fn into_each_other() {
             0.0,
         );
         say("   the other", &b, &wb, 0.0);
+        let (front, tail) = (nose(&wa), most(&wb, Wreck::HIGH.z));
+        assert!(nose(&wb) < 0.02, "its front was never touched");
+        if kmh == 10.0 {
+            assert!(front.max(tail) < 0.06, "a slow knock is a scratch");
+        }
+        if kmh == 60.0 {
+            assert!(front > 0.08 && tail > 0.08, "both fold");
+        }
+        assert!((a.speed() - b.speed()).abs() < 3.0, "they share the speed");
     }
 }
 
@@ -170,4 +215,5 @@ fn a_wreck_still_drives() {
         car.speed() * 3.6,
         before.angle_between(car.forward()).to_degrees()
     );
+    assert!(car.pos.distance(from) > 40.0, "it still gets home");
 }

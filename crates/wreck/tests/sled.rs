@@ -88,29 +88,18 @@ fn report(name: &str, kmh: f32, c: &Crash) -> f32 {
     nose
 }
 
-fn shape(w: &Wreck) {
-    if std::env::var("SHAPE").is_err() {
-        return;
-    }
-    for z in 0..5 {
-        for x in 0..5 {
-            let m = w.moved()[x + 5 * (1 + 3 * z)];
-            print!("({:5.2} {:5.2} {:5.2}) ", m.x, m.y, m.z);
-        }
-        println!();
-    }
-}
-
 #[test]
 fn the_harder_the_deeper() {
     for (name, obstacle) in [("wall", wall as fn(Vec3) -> _), ("tree", tree)] {
+        let mut last = 0.0;
         for kmh in [5.0, 15.0, 30.0, 50.0, 80.0, 130.0, 200.0] {
             let c = crash(kmh, &obstacle);
-            report(name, kmh, &c);
-            shape(&c.wreck);
-            if c.wreck.awake() {
-                println!("STILL AWAKE")
-            }
+            let nose = report(name, kmh, &c);
+            assert!(nose > last, "harder folds more");
+            assert!(c.back < 1.0 + kmh / 25.0, "it hardly bounces");
+            assert!(c.wreck.taken > 0.0 || kmh < 10.0, "the metal takes it");
+            assert!(!c.wreck.awake(), "at rest it costs nothing");
+            last = nose;
         }
     }
 }

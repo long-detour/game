@@ -29,6 +29,13 @@ const PASSES: usize = 6;
 const LIGHT: f32 = 0.5;
 /// Smaller moves than this in one push are rest.
 const STILL: f32 = 1e-4;
+/// After this many pushes that bend next to nothing, it has settled. Then it only springs, until
+/// something presses it in by this much, in metres, with this many newtons for a metre.
+const CALM: u8 = 24;
+const LEANS: f32 = 4e-3;
+const STIFF: f32 = 2e6;
+/// Joules in one push that are no crash.
+const LEANING: f32 = 10.0;
 
 /// What a push gives back to the car, in its frame.
 #[derive(Clone, Copy, Debug, Default)]
@@ -43,19 +50,10 @@ pub struct Wreck {
     moved: [Vec3; POINTS],
     bars: Vec<Bar>,
     version: u32,
-    awake: bool,
-    /// What it did last: something that only leans on it is answered with the same again.
-    last: Leaning,
+    /// Pushes since something last bent for good.
+    calm: u8,
     /// Joules that went into the metal.
     pub taken: f32,
-}
-
-/// Where the points in touch had to be, summed up, and what they pushed back with.
-#[derive(Clone, Copy, Debug, Default)]
-struct Leaning {
-    count: usize,
-    levels: f32,
-    push: Push,
 }
 
 /// Something in the way of a point: it may not go below `level` along `out`.
@@ -83,8 +81,7 @@ impl Wreck {
             moved: [Vec3::ZERO; POINTS],
             bars: bars(),
             version: 0,
-            awake: false,
-            last: Leaning::default(),
+            calm: CALM,
             taken: 0.0,
         }
     }
@@ -101,7 +98,7 @@ impl Wreck {
 
     /// False for a car at rest in its shape: then there's nothing to work out.
     pub fn awake(&self) -> bool {
-        self.awake
+        self.calm < CALM
     }
 
     /// How far the metal at a place in the car's frame has moved.
@@ -132,19 +129,23 @@ impl Wreck {
                 })
             })
             .collect();
-        if contacts.is_empty() && !self.awake {
+        // Let go, it stays as it is. The few millimetres it would spring back can't be seen, and a
+        // car leaning on a tree would buzz with them for ever.
+        if contacts.is_empty() {
+            self.calm = CALM;
             return Push::default();
         }
-        let levels = contacts.iter().map(|c| c.level).sum::<f32>();
-        let same = (levels - self.last.levels).abs() < STILL * contacts.len() as f32;
-        if !self.awake && same && contacts.len() == self.last.count {
-            return self.last.push;
+        if !self.awake() && self.leans(&mut contacts, dt * dt) {
+            return total(&contacts, &self.moved, dt * dt);
         }
         let (before, taken) = (self.moved, self.taken);
         let dt2 = dt * dt;
         for bar in &mut self.bars {
             bar.pushed = Vec3::ZERO;
             bar.gives = bar.spring / dt2;
+        }
+        for contact in &mut contacts {
+            contact.pressed = 0.0;
         }
         for pass in 0..PASSES {
             self.pull(dt2, pass % 2 == 1);
@@ -156,7 +157,7 @@ impl Wreck {
             }
         }
         self.give(dt2);
-        self.note(&before);
+        self.note(&before, taken);
         let mut push = total(&contacts, &self.moved, dt2);
         // The passes are too few to get the force quite right, so the energy sets it: what the
         // metal took, the car has to lose.
@@ -168,12 +169,16 @@ impl Wreck {
         if given > 0.0 && took > given {
             push.force *= (took / given).min(3.0);
         }
-        self.last = Leaning {
-            count: contacts.len(),
-            levels,
-            push,
-        };
         push
+    }
+
+    /// Whether a settled cage is pressed by no more than it springs, and how hard it answers then.
+    fn leans(&self, contacts: &mut [Contact], dt2: f32) -> bool {
+        contacts.iter_mut().all(|contact| {
+            let short = contact.level - self.moved[contact.point].dot(contact.out);
+            contact.pressed = short.max(0.0) * STIFF * dt2;
+            short < LEANS
+        })
     }
 
     /// One pass: each bar pushes its ends back to where they belong, no harder than it can. There
@@ -209,16 +214,16 @@ impl Wreck {
         }
     }
 
-    fn note(&mut self, before: &[Vec3; POINTS]) {
-        let mut most = 0.0f32;
-        for (now, was) in self.moved.iter().zip(before) {
-            most = most.max(now.distance_squared(*was));
-        }
-        let still = most < STILL * STILL;
-        if !still {
+    fn note(&mut self, before: &[Vec3; POINTS], taken: f32) {
+        let far = |(now, was): (&Vec3, &Vec3)| now.distance_squared(*was) > STILL * STILL;
+        if self.moved.iter().zip(before).any(far) {
             self.version += 1;
         }
-        self.awake = !still;
+        self.calm = if self.taken > taken + LEANING {
+            0
+        } else {
+            (self.calm + 1).min(CALM)
+        };
     }
 }
 
