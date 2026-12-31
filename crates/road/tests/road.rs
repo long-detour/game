@@ -158,3 +158,26 @@ fn any_mile_fits_after_any_other() {
         }
     }
 }
+
+/// A storm is over at both ends of its mile, comes gradually, and only there is standing water.
+#[test]
+fn storms() {
+    let road = Road::default();
+    let mut storms = 0;
+    for i in 0..road.len() as i32 {
+        let start = i as f32 * MILE;
+        assert_eq!(road.storm(start), 0.0);
+        assert_eq!(road.storm(start + MILE - 0.1), 0.0);
+        let there: Vec<f32> = (0..MILE as i32)
+            .map(|m| road.storm(start + m as f32))
+            .collect();
+        assert!(there.windows(2).all(|w| (w[1] - w[0]).abs() < 0.03));
+        storms += usize::from(there.contains(&1.0));
+        for puddle in road.placed(i).puddles() {
+            assert!(road.storm(start + puddle.s) > 0.3, "a puddle on a dry road");
+            assert!(puddle.lateral.abs() < HALF_WIDTH);
+            assert!(road.puddle(start + puddle.s, puddle.lateral) > 0.99);
+        }
+    }
+    assert!(storms > 0);
+}
