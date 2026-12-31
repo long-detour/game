@@ -97,6 +97,16 @@ fn follow(
     }
 }
 
+/// How low the camera may go there: over the ground, and over a lake that the car is in.
+fn lowest(road: &TheRoad, car: &Car, eye: Vec3) -> f32 {
+    let land = road.0.height(eye.x, eye.z) + 0.6;
+    if car.water.under > 0.0 {
+        land.max(car.water.level + 1.2)
+    } else {
+        land
+    }
+}
+
 impl Rig {
     /// It trembles with the road under it: nothing on smooth asphalt at a walk, a lot on grass.
     /// `fast` is its own speed, 0 to 1.
@@ -180,10 +190,7 @@ impl Rig {
                 let car_at = pose.translation.with_y(self.height);
                 let up = 2.0 - 0.15 * fast - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
-                eye.y = eye.y.max(road.0.height(eye.x, eye.z) + 0.6);
-                if car.water.under > 0.0 {
-                    eye.y = eye.y.max(car.water.level + 1.2);
-                }
+                eye.y = eye.y.max(lowest(road, car, eye));
                 let look = car_at + now * 6.0 + Vec3::Y * (1.05 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
                 place.rotate_y(-self.lead);
