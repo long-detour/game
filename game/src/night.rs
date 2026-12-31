@@ -5,25 +5,27 @@
 //! own time back.
 
 use crate::{
-    car_body::headlight,
+    car_body::{Parts, headlight},
     drive::{Drive, DriveSet},
     look::Weather,
     shot::Shot,
     world::TheRoad,
 };
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::prelude::*;
 use road::MILE;
 
 pub struct NightPlugin;
 
 impl Plugin for NightPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn).add_systems(
-            Update,
-            (fall.run_if(not(resource_exists::<Shot>)), headlights)
-                .chain()
-                .after(DriveSet),
-        );
+        app.init_resource::<Lamps>()
+            .add_systems(PostStartup, spawn)
+            // By now everybody has had a say in last frame's weather, photo mode too.
+            .add_systems(First, switch)
+            .add_systems(
+                Update,
+                (fall.run_if(not(resource_exists::<Shot>)), place).after(DriveSet),
+            );
     }
 }
 
@@ -54,7 +56,7 @@ fn smooth(t: f32) -> f32 {
 }
 
 fn fall(
-    time: Res<Time>,
+    time: Res<Time<Virtual>>,
     drive: Res<Drive>,
     road: Res<TheRoad>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -62,6 +64,10 @@ fn fall(
     mut now: Local<Option<f32>>,
     mut always: Local<bool>,
 ) {
+    // Photo mode has stopped time, and the hour is its own.
+    if time.is_paused() {
+        return;
+    }
     if keys.just_pressed(KeyCode::KeyN) {
         *always = !*always;
     }
@@ -80,32 +86,32 @@ fn fall(
 
 #[derive(Component)]
 struct Beam;
-#[derive(Component)]
-struct Glow;
 
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 3.6e7;
 
-fn spawn(
-    mut commands: Commands,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    let glow = meshes.add(Sphere::new(0.086).mesh().ico(2).unwrap());
-    let light = materials.add(StandardMaterial {
-        base_color: Color::BLACK,
-        emissive: LinearRgba::rgb(1.0, 0.86, 0.62) * 30.0,
-        ..default()
-    });
+/// How bright the headlights are now, 0..1.
+#[derive(Resource, Default)]
+struct Lamps(Option<f32>);
+
+/// Where on the car something sits.
+#[derive(Component)]
+struct OnCar(Transform);
+
+const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
+/// How much the glass of the lamps glows, off and on.
+const GLASS: [f32; 2] = [0.7, 30.0];
+
+fn spawn(mut commands: Commands) {
     for side in [-1.0, 1.0] {
-        let at = headlight() * Vec3::new(side, 1.0, 1.0);
+        let at = headlight() * Vec3::new(side, 1.0, 1.0) + Vec3::NEG_Z * 0.1;
         // Down a little, and each a little outwards.
         let aim = Vec3::new(0.05 * side, -0.032, -1.0);
         commands.spawn((
             Beam,
-            OnCar(Transform::from_translation(at + Vec3::NEG_Z * 0.1).looking_to(aim, Vec3::Y)),
+            OnCar(Transform::from_translation(at).looking_to(aim, Vec3::Y)),
             SpotLight {
-                color: Color::linear_rgb(1.0, 0.86, 0.62),
+                color: WARM.into(),
                 intensity: 0.0,
                 range: 140.0,
                 inner_angle: 0.10,
@@ -114,58 +120,47 @@ fn spawn(
                 ..default()
             },
         ));
-        commands.spawn((
-            Glow,
-            OnCar(Transform::from_translation(at).with_scale(Vec3::new(1.0, 1.0, 0.3))),
-            Mesh3d(glow.clone()),
-            MeshMaterial3d(light.clone()),
-            NotShadowCaster,
-            Visibility::Hidden,
-        ));
     }
 }
 
-/// Where on the car something sits.
-#[derive(Component)]
-struct OnCar(Transform);
-
-fn headlights(
-    time: Res<Time>,
-    drive: Res<Drive>,
+/// On when the sun has gone or a storm is over you, and not off again for a moment's light.
+fn switch(
+    // The lamps go on warming up when photo mode has stopped the game's time.
+    time: Res<Time<Real>>,
     weather: Res<Weather>,
+    parts: Option<Res<Parts>>,
+    mut lamps: ResMut<Lamps>,
     mut beams: Query<&mut SpotLight, With<Beam>>,
-    mut glows: Query<&mut Visibility, With<Glow>>,
-    mut places: Query<(&OnCar, &mut Transform)>,
-    mut on: Local<Option<f32>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let was = on.unwrap_or(0.0);
-    // On when the sun has gone or a storm is over you, and not off again for a moment's light.
+    let Some(parts) = parts else { return };
+    let was = lamps.0;
     let dark = weather.night.max(0.8 * weather.cloud);
-    let wanted = f32::from(u8::from(dark > if was > 0.5 { 0.22 } else { 0.30 }));
-    // A lamp takes a moment to warm up. In a picture it's already on.
-    let now = match *on {
+    let on = dark > if was.unwrap_or(0.0) > 0.5 { 0.22 } else { 0.30 };
+    let wanted = f32::from(u8::from(on));
+    // In a picture they're already warm.
+    let now = match was {
         None => wanted,
+        Some(was) if (wanted - was).abs() < 0.01 => wanted,
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
-    *on = Some(now);
-    let now = if now < 0.01 { 0.0 } else { now };
+    // Only when it changes: touching a material sends it to the graphics card again.
+    if was == Some(now) {
+        return;
+    }
+    lamps.0 = Some(now);
     for mut beam in &mut beams {
-        if beam.intensity != now * BRIGHT {
-            beam.intensity = now * BRIGHT;
-        }
+        beam.intensity = now * BRIGHT;
     }
-    for mut glow in &mut glows {
-        glow.set_if_neq(if now > 0.3 {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        });
+    if let Some(mut lens) = materials.get_mut(&parts.your_lens) {
+        lens.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
     }
-    if now > 0.0 {
-        let car = drive.pose();
-        for (on_car, mut place) in &mut places {
-            *place = car * on_car.0;
-        }
+}
+
+fn place(drive: Res<Drive>, mut places: Query<(&OnCar, &mut Transform)>) {
+    let car = drive.pose();
+    for (on_car, mut place) in &mut places {
+        *place = car * on_car.0;
     }
 }
 

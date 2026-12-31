@@ -16,10 +16,6 @@ pub struct LookPlugin;
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Weather {
-            night: 1.0,
-            ..default()
-        });
         load_shader_library!(app, "light.wesl");
         app.add_plugins((
             weather::WeatherPlugin,
