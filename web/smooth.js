@@ -1,7 +1,7 @@
 // `?smooth` in the address: watches every frame for a minute (`?smooth=600` for ten) and then shows
 // what the drive was like, to copy. Goes with `auto`, `at` and `crash`, and is only loaded when
 // asked for. What it counts is in `frames.js`.
-import { time } from './card.js';
+import { time as timeCard } from './card.js';
 import { report } from './frames.js';
 
 const address = new URLSearchParams(location.search);
@@ -33,7 +33,7 @@ window.requestAnimationFrame = callback => next(time => {
     callback(time);
   } finally {
     now.own += performance.now() - before;
-    time(now);
+    timeCard(now);
   }
 });
 // The game's, and the sound's.
