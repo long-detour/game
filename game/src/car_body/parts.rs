@@ -9,7 +9,7 @@ use super::{
     simple::{beam_mesh, shade_mesh, whole},
 };
 use crate::{
-    dents::{Bumper, Metal},
+    dents::{Bumper, Lamp, Metal},
     look::{Bends, CarMaterial},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -25,8 +25,9 @@ type Flat = Handle<StandardMaterial>;
 /// The meshes of one car, with what they're made of.
 pub struct Set {
     paint: Handle<Mesh>,
-    /// Chrome, seats and seams, lenses.
+    /// Chrome, seats and seams.
     fixed: Vec<(Handle<Mesh>, Material)>,
+    lens: (Handle<Mesh>, Material),
     glass: (Handle<Mesh>, Material),
     /// Glass and bulbs.
     pub tail: [Handle<Mesh>; 2],
@@ -112,6 +113,7 @@ impl Parts {
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),
+                Lamp,
                 Metal,
                 Mesh3d(theirs.tail[i].clone()),
                 MeshMaterial3d(self.paints.tail[i][0].clone()),
@@ -137,6 +139,7 @@ impl Parts {
             (&self.far_bulbs, &self.paints.tail[1][0]),
         ] {
             car.spawn((
+                Lamp,
                 Metal,
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
@@ -203,7 +206,6 @@ impl Set {
         let mut fixed = vec![
             (add(&shapes.chrome), chrome.clone()),
             (add(&shapes.matte), matte.clone()),
-            (add(&shapes.lens), lens.clone()),
         ];
         if !shapes.cream.positions.is_empty() {
             fixed.push((add(&shapes.cream), paints.cream.clone()));
@@ -211,6 +213,7 @@ impl Set {
         Self {
             paint: add(&shapes.paint),
             fixed,
+            lens: (add(&shapes.lens), lens.clone()),
             glass: (add(&shapes.glass), paints.glass.clone()),
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
             wheel: [(add(tyre), matte.clone()), (add(rim), chrome.clone())],
@@ -241,6 +244,12 @@ impl Set {
                 .entity(entity)
                 .insert(Bumper(end, BUMPERS[end]));
         }
+        car.spawn((
+            Lamp,
+            Metal,
+            Mesh3d(self.lens.0.clone()),
+            MeshMaterial3d(self.lens.1.clone()),
+        ));
         car.spawn((
             Metal,
             Mesh3d(self.glass.0.clone()),

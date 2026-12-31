@@ -85,10 +85,19 @@ impl Bends {
     }
 }
 
-/// What says to a mesh that it's a part of the bent car `slot`; `bumper` 0 is the front one.
-pub fn tag(slot: usize, bumper: Option<usize>) -> MeshTag {
-    let part = bumper.map_or(0, |end| end as u32 + 1);
-    MeshTag::new((slot as u32 + 1) | (part << 8))
+/// Parts of a car that don't just bend with the rest.
+#[derive(Clone, Copy)]
+pub enum Part {
+    Body,
+    FrontBumper,
+    RearBumper,
+    /// Gone once the metal round it has moved far enough: see `lost` in `bent.wesl`.
+    Lamp,
+}
+
+/// What says to a mesh that it's this part of the bent car `slot`.
+pub fn tag(slot: usize, part: Part) -> MeshTag {
+    MeshTag::new((slot as u32 + 1) | ((part as u32) << 8))
 }
 
 /// Metres between the points.
