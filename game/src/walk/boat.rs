@@ -263,6 +263,7 @@ pub fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::walk::legs::Wish;
 
     /// Every mile with water has one, afloat, near enough to walk to, and with land beside it.
     #[test]
@@ -288,5 +289,48 @@ mod tests {
             assert!(land.distance(float.at) < STEP + 0.6);
         }
         assert!(boats >= 2);
+    }
+
+    /// From where it lies to every lighthouse, at the oars, and out on the island.
+    #[test]
+    fn rows_to_the_lighthouse() {
+        let road = Road::default();
+        for mile in 0..road.len() as i64 {
+            let placed = road.placed(mile);
+            let mut props = placed.props().iter();
+            let Some(tower) = props.find(|p| p.kind == road::Kind::Lighthouse) else {
+                continue;
+            };
+            let tower = placed.origin + tower.pos;
+            let mut float = home(&road, mile).unwrap();
+            let mut seconds = 0.0;
+            while float.at.distance(tower) > 32.0 && seconds < 240.0 {
+                let to = (tower - float.at).with_y(0.0).normalize();
+                let right = float.ahead().cross(to).y * -1.0;
+                let wish = Wish {
+                    to: Vec2::new((right * 2.0).clamp(-1.0, 1.0), 1.0),
+                    ..default()
+                };
+                float.step(1.0 / 30.0, wish, |p| depth(&road, p));
+                seconds += 1.0 / 30.0;
+            }
+            // On until it touches the ground.
+            for _ in 0..300 {
+                let ahead = Wish {
+                    to: Vec2::Y,
+                    ..default()
+                };
+                float.step(1.0 / 30.0, ahead, |p| depth(&road, p));
+            }
+            println!("rowed to the lighthouse in {seconds:.0} s");
+            assert!(seconds < 150.0, "stuck at {}", float.at);
+            let boat = Boat {
+                float,
+                lies: true,
+                ..default()
+            };
+            let land = boat.landing(&road).expect("land to step on");
+            assert!(land.distance(tower) < 40.0);
+        }
     }
 }
