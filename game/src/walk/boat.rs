@@ -306,7 +306,7 @@ mod tests {
             let mut seconds = 0.0;
             while float.at.distance(tower) > 32.0 && seconds < 240.0 {
                 let to = (tower - float.at).with_y(0.0).normalize();
-                let right = float.ahead().cross(to).y * -1.0;
+                let right = -float.ahead().cross(to).y;
                 let wish = Wish {
                     to: Vec2::new((right * 2.0).clamp(-1.0, 1.0), 1.0),
                     ..default()
