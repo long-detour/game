@@ -17,7 +17,7 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 
 Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
 
-The doors open when you get in or out. A crash that bends the frame round one springs its latch: then it swings with every move of the car. A worse one tears it off, and so does a tree that catches an open door (`game/src/dents/doors.rs`, by tidy-pepper-76).
+The doors open when you get in or out. A crash that bends the frame round one, or folds the wing against it, springs its latch: then it swings with every move of the car. A worse one tears it off, and so does a tree that catches an open door (`game/src/dents/doors.rs`, by tidy-pepper-76).
 
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
 
@@ -44,6 +44,8 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 - `Outline`: the shape of a part, drawn flat, with round corners.
 - `cut`: cuts that shape out of a surface, or a hole for it, and folds the edge over. The surface is a formula that says where each point is, so the light runs on unbroken from one part to the next.
 - `Hinge`: where a part turns, how far, how much bending its latch bears, and how much tears it off.
+
+How strong the doors are: `springs` and `tears` in `hinge`, in the file below. To look at it: `--crash car --after 5`, and with `--harder 1.6` it hits that car 1.6 times as fast.
 
 Your car is its first user. `game/src/car_body/doors.rs` cuts the right door out of the skin and the cabin, and the left one is its mirror image. For another part, begin with a copy of that file. While nothing is open, the whole car is still one mesh for each material: a part is drawn by itself only from the moment it moves.
 

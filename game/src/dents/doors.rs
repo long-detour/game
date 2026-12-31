@@ -263,9 +263,10 @@ mod tests {
     use car::STEP;
     use robot::crash::Kind;
 
-    fn after(kind: Kind) -> (Drive, [Held; 2]) {
+    fn after(kind: Kind, faster: f32) -> (Drive, [Held; 2]) {
         let road = TheRoad::default();
         let (mut drive, mut others) = Drive::before_crash(kind, 300.0, &road).expect("a place");
+        drive.car.vel *= faster;
         for _ in 0..(6.0 / STEP) as usize {
             drive.decide(&others, &road);
             drive.step(&mut others, &road);
@@ -273,7 +274,7 @@ mod tests {
         let held = [-1.0, 1.0].map(|side| {
             let hinge = hinge(side);
             println!(
-                "{kind:?} {side}: {:.3} m",
+                "{kind:?} x{faster} {side}: {:.3} m",
                 hinge.strained(|p| drive.wreck.moved_at(p))
             );
             Held::Latched.after(&hinge, &drive.wreck)
@@ -284,11 +285,18 @@ mod tests {
     #[test]
     fn a_scrape_leaves_them_shut() {
         for kind in [Kind::Bush, Kind::Cones] {
-            assert_eq!(after(kind).1, [Held::Latched; 2], "{kind:?}");
+            assert_eq!(after(kind, 1.0).1, [Held::Latched; 2], "{kind:?}");
         }
-        for kind in [Kind::Tree, Kind::Rail, Kind::Car] {
-            after(kind);
+    }
+
+    #[test]
+    fn a_hard_crash_springs_one_and_a_harder_one_tears_it_off() {
+        for kind in [Kind::Tree, Kind::Rail] {
+            after(kind, 1.0);
+            after(kind, 1.6);
         }
+        assert_eq!(after(Kind::Car, 1.0).1, [Held::Swings, Held::Latched]);
+        assert_eq!(after(Kind::Car, 1.6).1[0], Held::Gone);
     }
 
     #[test]
@@ -307,7 +315,7 @@ mod tests {
 
     #[test]
     fn it_turns_about_its_hinge_even_when_thats_bent() {
-        let (drive, _) = after(Kind::Tree);
+        let (drive, _) = after(Kind::Tree, 1.0);
         let hinge = hinge(1.0);
         let bent = hinge.at + drive.wreck.moved_at(hinge.at);
         let at = place(&hinge, 0.8, &drive.wreck).transform_point(bent);

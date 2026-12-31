@@ -15,8 +15,9 @@ pub struct Hinge {
     pub carries: Vec3,
     /// Where it latches.
     pub latch: Vec3,
-    /// How far latch and hinge have to be pulled out of place before it springs open, and before it
-    /// comes off, metres.
+    /// Places in the panels before and behind it, which press on it when they're folded.
+    pub beside: [Vec3; 2],
+    /// How much strain, in metres, springs it open, and how much tears it off: see `strained`.
     pub springs: f32,
     pub tears: f32,
     /// The middle of its weight.
@@ -31,10 +32,17 @@ pub struct Swing {
 }
 
 impl Hinge {
-    /// How far the metal round the latch has moved against that round the hinge. `moved` says for a
-    /// place how far it has.
+    /// How badly its frame is bent, in metres: how far the metal round the latch has moved against
+    /// that round the hinge, and a share of how far the panels beside it are pushed against it.
+    /// `moved` says for a place how far it has.
     pub fn strained(&self, moved: impl Fn(Vec3) -> Vec3) -> f32 {
-        (moved(self.latch) - moved(self.at)).length()
+        const PRESSES: f32 = 0.5;
+        let hinge = moved(self.at);
+        let pressed = self.beside.map(|place| {
+            let towards = (self.middle - place).normalize_or(Vec3::ZERO);
+            (moved(place) - hinge).dot(towards).max(0.0)
+        });
+        (moved(self.latch) - hinge).length() + PRESSES * pressed[0].max(pressed[1])
     }
 
     /// Where a point of the part is when that's open by `angle`.
@@ -83,6 +91,7 @@ mod tests {
             opens: 1.1,
             carries: Vec3::Z * 0.03,
             latch: Vec3::new(0.8, 0.6, 0.65),
+            beside: [Vec3::new(0.8, 0.6, -1.4), Vec3::new(0.8, 0.6, 1.3)],
             springs: 0.04,
             tears: 0.2,
             middle: Vec3::new(0.8, 0.6, 0.1),
@@ -117,5 +126,8 @@ mod tests {
         let door = door();
         assert!(door.strained(|_| Vec3::X * 0.3) < 1e-6);
         assert!(door.strained(|p| Vec3::Z * p.z * -0.1) > 0.1);
+        // The wing before it is pushed back, or pulled away.
+        let wing = |by: f32| door.strained(|p| Vec3::Z * if p.z < -1.0 { by } else { 0.0 });
+        assert!(wing(0.2) > 0.09 && wing(-0.2) < 1e-6);
     }
 }

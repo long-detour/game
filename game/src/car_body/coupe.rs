@@ -345,7 +345,7 @@ mod tests {
 
     #[test]
     fn every_window_knows_which_it_is() {
-        let all = build();
+        let all = build().shut();
         let mut glass = all.glass;
         glass.join(&all.quarter);
         let mut panes = glass.colours.clone();
