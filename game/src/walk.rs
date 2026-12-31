@@ -24,7 +24,7 @@ use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
-use boat::Boat;
+pub use boat::Boat;
 pub use boat::shore;
 use legs::{Body, Legs, Place, Wish};
 use road::Surface;
