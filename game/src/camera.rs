@@ -1,6 +1,8 @@
 //! The camera: behind the car, on its bonnet, or in the driver's seat (C changes). Much of what speed feels like is
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
+mod glance;
+
 use crate::{
     car_body::EYE,
     drive::{Drive, DriveSet},
@@ -31,7 +33,10 @@ impl Plugin for CameraPlugin {
             .add_systems(PreStartup, spawn)
             .add_systems(
                 Update,
-                (change, follow).chain().in_set(CameraSet).after(DriveSet),
+                (change, glance::glance, follow)
+                    .chain()
+                    .in_set(CameraSet)
+                    .after(DriveSet),
             );
     }
 }
@@ -57,6 +62,7 @@ struct Rig {
     slope: f32,
     /// How far it looks into the bend, radians.
     lead: f32,
+    glance: glance::Glance,
     time: f32,
 }
 
@@ -130,7 +136,7 @@ impl Rig {
         let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
         let eye = pose.transform_point(EYE + sway.clamp_length_max(0.035));
         let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
-        place.rotate_local_y(-self.lead * 0.5);
+        place.rotate_local_y(-self.lead * 0.5 - self.glance.now);
         place.rotate_local_x(-0.05);
         place
     }
@@ -187,7 +193,7 @@ impl Rig {
 
         let fast = (self.speed / 50.0).min(1.0);
         let shake = self.shake(car, fast);
-        let now = Vec3::new(heading.sin(), 0.0, -heading.cos());
+        let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
         let fov = NARROW + (WIDE - NARROW) * fast.powf(0.8);
         match view {
             View::Chase => {
@@ -208,7 +214,7 @@ impl Rig {
                 let mut place =
                     Transform::from_translation(eye + shake).with_rotation(pose.rotation);
                 // Into the bend, as a driver looks.
-                place.rotate_local_y(-self.lead * 0.7);
+                place.rotate_local_y(-self.lead * 0.7 - self.glance.now);
                 (place, fov + 6.0)
             }
             View::Seat => (self.seat(pose, shake), fov + 10.0),

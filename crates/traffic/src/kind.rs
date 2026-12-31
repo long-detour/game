@@ -74,6 +74,11 @@ impl Traffic {
         self.trouble.needs_help()
     }
 
+    /// Who has stopped for you, or is about to.
+    pub fn helper(&self) -> Option<&Other> {
+        self.others.iter().find(|other| other.help.is_some())
+    }
+
     /// Finds somebody to stop, and lets them go again. `s` is where you are.
     pub(crate) fn be_kind(&mut self, you: &Car, wreck: &Wreck, s: f32) {
         self.trouble.look(you, wreck);
