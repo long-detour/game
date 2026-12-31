@@ -2,6 +2,7 @@
 //! How you walk is in `walk/legs.rs`; here are the keys, the mouse and what you see.
 
 mod boat;
+mod jetty;
 mod legs;
 mod rest;
 mod words;
@@ -44,6 +45,7 @@ impl Plugin for WalkPlugin {
                 Update,
                 (
                     boat::lie,
+                    jetty::build,
                     door,
                     walk,
                     rest::rest,
@@ -271,11 +273,18 @@ fn walk(
         ground: &road,
         water: road.0.placed(road.0.index_of(legs.at.z)).water(),
         cars: &cars,
+        jetty: boat.jetty,
     };
     if let Some(hard) = legs.step(dt, wish, &place) {
         around.now.step = hard;
         around.now.soft = match road.0.ground(legs.at.x, legs.at.z).surface {
             _ if place.water.is_some_and(|water| water > legs.at.y + 0.03) => 3.0,
+            _ if boat
+                .jetty
+                .is_some_and(|jetty| jetty.top(legs.at, 0.0).is_some()) =>
+            {
+                5.0
+            }
             // The café's tiles.
             _ if around.now.cafe > 0.5 => 4.0,
             Surface::Asphalt => 0.0,
