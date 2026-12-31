@@ -4,6 +4,7 @@ use crate::{
     car_body::{OtherDriver, OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
+    early::Early,
     greet::Greets,
     look::{CarMaterial, Weather},
     sound::Around,
@@ -167,16 +168,14 @@ fn light(
     mut plain: ResMut<Assets<StandardMaterial>>,
     mut beams: Query<&mut Visibility, With<Beam>>,
     mut lit: Local<f32>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
     let dark = weather.night.max(0.4 * weather.cloud);
     if (dark - *lit).abs() > 0.01 {
         *lit = dark;
         parts.light(&mut materials, &mut plain, dark);
     }
-    // Drawn, black, for the first moments, so that nothing has to be compiled at nightfall.
-    *frames = (*frames + 1).min(120);
-    let show = if dark > 0.02 || *frames < 120 {
+    let show = if dark > 0.02 || early.getting_ready() {
         Visibility::Inherited
     } else {
         Visibility::Hidden

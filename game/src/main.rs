@@ -14,6 +14,7 @@ mod dog;
 mod drive;
 mod drivers;
 mod early;
+mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
@@ -140,5 +141,6 @@ fn game(app: &mut App) {
         train::TrainPlugin,
         lighthouse::LighthousePlugin,
         shore::ShorePlugin,
+        fireworks::FireworksPlugin,
     ));
 }

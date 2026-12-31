@@ -18,13 +18,21 @@ Near each boat there's a tent and a fire, on the most even ground the shore has.
 
 ## The boat
 
-A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
+![A wooden jetty with a lantern leads to a red and white rowing boat; behind it, across the water, an island with a lighthouse in the low sun](jetty.jpg)
+
+A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A wooden jetty with a lantern leads to it (`walk/jetty.rs`), as long as the shore needs. A new mile with `.water(…)` gets both by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
 ## The lighthouse
 
 ![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
 
 Row out on mile 4 and there's an island with a lighthouse, and a bench. From dusk on its two beams turn over the water, one turn in 24 seconds, so that it never flashes. The island is in `crates/road/src/miles/mile_04.rs`, the tower in `game/src/roadside/lighthouse.rs`, its light in `game/src/lighthouse.rs`. Another mile with water gets one with `.place(Kind::Lighthouse, s, lateral)`, on land you make for it. For a picture: `--at 5925 --speed 0 --weather 1,0,0,0 --walk -12,0,-82,5`.
+
+## Fireworks
+
+![At night, from the boat: a heart of sparks over the fjord and its mirror image in the water, a lighthouse beside it](fireworks.jpg)
+
+From 30 December to 6 January they go up behind the lighthouse whenever you come to mile 4 at night, and on every third lap for the rest of the year. The thud takes its time across the water. `?try=fireworks` has them at once, as has `LONG_DETOUR_TRY=fireworks` for a picture. When and where each goes up is in `game/src/fireworks.rs`, how its sparks fly in `fireworks.wesl`: a new shape is a few lines in `way`. They mustn't flash, so `tools/flashes.sh` drives past them. By mighty-raven-66.
 
 ## Into the lake
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::hitch::goal::Seat;
 use crate::person::seen::{LONG, WIDE};
 use std::f32::consts::PI;
 
@@ -25,7 +26,7 @@ fn they_stand_along_the_whole_road() {
     let there: Vec<Hiker> = (0..lap).filter_map(|k| Hiker::waits(&road, k)).collect();
     for one in &there {
         println!("{:.0} m, to {:.0} m", one.s, one.to);
-        assert!(one.to - one.s > RIDE && one.to - one.s < RIDE + MILE + 50.0);
+        assert!(one.to - one.s > RIDE && one.to - one.s < 2.0 * MILE);
         assert!(road.nearest(one.feet.at.x, one.feet.at.z).1 > HALF_WIDTH);
     }
     assert!(
@@ -208,20 +209,22 @@ fn they_greet_who_walks_up_and_wait_for_the_driver() {
 }
 
 #[test]
-fn they_walk_down_to_the_fire_and_sit() {
+fn they_walk_to_the_fire_or_the_counter_and_sit() {
     let road = Road::default();
     let lap = 2 * (road.len() as f32 * MILE / APART) as i32;
-    let camps = (0..lap).filter_map(|k| Hiker::waits(&road, k));
-    let mut seen = 0;
-    for mut one in camps.filter(|one| one.camp.is_some()) {
-        let camp = one.camp.unwrap();
-        let you = car(&road, camp.s, 1.8, 0.0);
-        (one.does, seen) = (Does::GetsOut(0.0), seen + 1);
+    let all = (0..lap).filter_map(|k| Hiker::waits(&road, k));
+    let mut seen = [0, 0];
+    for mut one in all.filter(|one| one.goal.is_some()) {
+        let goal = one.goal.unwrap();
+        let house = crate::cafe::place(&road, road.index_at(goal.s));
+        let you = car(&road, goal.s, 1.8, 0.0);
+        one.does = Does::GetsOut(0.0);
+        seen[usize::from(goal.what == Seat::Stool)] += 1;
         let (mut seconds, mut high) = (0.0, 0.0f32);
-        while !one.by_the_fire() || seconds < 2.0 {
+        while !one.sits() || seconds < 2.0 {
             one.meet(&road, None, DT);
             let before = one.feet.at;
-            one.live(&road, &you, (camp.s, 0.0), DT);
+            one.live(&road, &you, (goal.s, 0.0), DT);
             if seconds > 2.0 {
                 assert!(
                     one.feet.at.distance(before) < 0.2,
@@ -229,23 +232,33 @@ fn they_walk_down_to_the_fire_and_sit() {
                     one.feet.at
                 );
             }
+            if let Some(house) = house.filter(|_| goal.what == Seat::Stool) {
+                // In at the door, not through the wall.
+                let home = house.compute_affine().inverse();
+                let [a, b] = [before, one.feet.at].map(|p| home.transform_point3(p));
+                let through = a.z > 0.0 && b.z <= 0.0;
+                assert!(
+                    !through || (2.6..3.5).contains(&b.x),
+                    "through the wall at {b}"
+                );
+            }
             high = high.max(one.feet.at.y - road.height(one.feet.at.x, one.feet.at.z));
             seconds += DT;
             assert!(
                 seconds < 90.0,
                 "{:.0} m short",
-                one.feet.at.distance(camp.seat)
+                one.feet.at.distance(goal.seat())
             );
         }
         println!(
-            "{:.0} m along: by the fire after {seconds:.0} s, {high:.1} m up on the way",
-            camp.s
+            "{:.0} m along: {:?} after {seconds:.0} s, {high:.1} m up on the way",
+            goal.s, goal.what
         );
-        assert!(one.feet.at.distance(camp.seat) < 0.1);
+        assert!(one.feet.at.distance(goal.seat()) < 0.1);
         one.meet(&road, Some(one.feet.at + Vec3::X * 2.0), DT);
-        assert_eq!(one.says, Some(Says::Fire));
+        assert_eq!(one.says, Some(Says::Join));
     }
-    assert!(seen > 1);
+    assert!(seen[0] > 1 && seen[1] > 0, "{seen:?}");
 }
 
 #[test]

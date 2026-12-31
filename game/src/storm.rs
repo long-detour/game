@@ -5,7 +5,7 @@ mod water;
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
-    early::getting_ready,
+    early::Early,
     look::{Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -13,7 +13,6 @@ use crate::{
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
-    diagnostic::FrameCount,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -248,7 +247,7 @@ fn spawn(
 fn rain(
     storm: Res<Storm>,
     drive: Res<Drive>,
-    frames: Res<FrameCount>,
+    early: Early,
     drawn: Single<(&MeshMaterial3d<Rain>, &mut Visibility), With<RainMesh>>,
     (rains, queue): (Res<Assets<Rain>>, Res<RenderQueue>),
     weather: Res<Weather>,
@@ -256,7 +255,7 @@ fn rain(
 ) {
     let (material, mut visible) = drawn.into_inner();
     let wanted = if (storm.rain > 0.0 && !*without.get_or_insert_with(|| leaves_out("norain")))
-        || getting_ready(&frames)
+        || early.getting_ready()
     {
         Visibility::Visible
     } else {
@@ -313,7 +312,7 @@ fn bolt(
     storm: Res<Storm>,
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&Mesh3d, &MeshMaterial3d<StandardMaterial>, &mut Visibility), With<Bolt>>,
-    frames: Res<FrameCount>,
+    early: Early,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -326,7 +325,7 @@ fn bolt(
         *shape = mesh(points, uvs);
     }
     let lit = storm.bolt > 0.0;
-    visible.set_if_neq(if lit || getting_ready(&frames) {
+    visible.set_if_neq(if lit || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden

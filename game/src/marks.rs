@@ -7,13 +7,12 @@ pub use self::puffs::Puffs;
 use self::puffs::{PUFFS, PuffMesh, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
-    early::{begins, ends},
+    early::Early,
     world::TheRoad,
 };
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
-    diagnostic::FrameCount,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
@@ -192,17 +191,17 @@ fn spawn(
 /// Both are drawn early, empty, so that their shaders are ready before the first slide. Then they cost
 /// nothing until needed.
 fn rest(
-    frames: Res<FrameCount>,
+    early: Early,
     marks: Res<Marks>,
     puffs: Res<Puffs>,
     mut drawn: Query<(&mut Visibility, Has<MarkMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
 ) {
-    if begins(&frames) {
+    if early.begins() {
         for (mut visible, _) in &mut drawn {
             *visible = Visibility::Visible;
         }
     }
-    if !ends(&frames) {
+    if !early.ends() {
         return;
     }
     for (mut visible, is_marks) in &mut drawn {

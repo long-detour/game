@@ -2,11 +2,13 @@
 //! Who they are is in `hitch/people.rs`, what they do in `hitch/ride.rs`; here they're drawn, and
 //! what they say is written.
 
+mod goal;
 mod people;
 mod ride;
 
 use crate::{
     drive::{Drive, DriveSet},
+    early::Early,
     greet::GreetPlugin,
     person::{
         self, CHEST, Held, Person, Pose, Skin,
@@ -22,6 +24,7 @@ use crate::{
     you::YouPlugin,
 };
 use bevy::prelude::*;
+use goal::Seat;
 use people::{PEOPLE, Somebody};
 pub use ride::Hiker;
 use ride::{Does, Says};
@@ -171,10 +174,10 @@ fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
             }
         }
         // A look up at who comes, and else into the fire.
-        _ if hiker.by_the_fire() && eyes_at.distance(hiker.feet.at) < 12.0 => {
+        _ if hiker.sits() && eyes_at.distance(hiker.feet.at) < 12.0 => {
             Pose::rest(clock).look(left, up)
         }
-        _ if hiker.by_the_fire() => Pose::rest(clock).look(0.25 * (clock * 0.2).sin(), -0.15),
+        _ if hiker.sits() => Pose::rest(clock).look(0.25 * (clock * 0.2).sin(), -0.15),
         _ if hiker.feet.fast > 0.0 => Pose::walk(hiker.feet.step, hiker.feet.fast),
         Does::Stays if far < 60.0 && (you.going.length() > 0.5 || clock % 9.0 < 2.5) => {
             stands.wave(clock).look(left, up)
@@ -199,15 +202,13 @@ fn hold(
     others: Res<Others>,
     time: Res<Time>,
     mut people: Query<(&mut Transform, &mut Visibility, &mut Held)>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
-    // Drawn for the first moments in any case, so that the first one doesn't wait for a shader.
-    *frames = frames.saturating_add(1);
     let Ok((mut at, mut seen, mut held)) = people.get_mut(figure.0.whole) else {
         return;
     };
     let Some(hiker) = &near.hiker else {
-        seen.set_if_neq(if *frames < 120 {
+        seen.set_if_neq(if early.getting_ready() {
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -218,6 +219,7 @@ fn hold(
     let you = yours(&drive);
     let size = who(hiker).tall / person::TALL;
     let (mut spot, turned) = hiker.stance(&you);
+    spot += Vec3::Y * hiker.up;
     // Short or tall, everybody sits on the same seat.
     spot += turned * Vec3::Y * person::HIP * (1.0 - size) * hiker.seated();
     *at = Transform::from_translation(spot)
@@ -227,8 +229,10 @@ fn hold(
         Some(feet) => feet + Vec3::Y * 1.6,
         None => you.at + Vec3::Y,
     };
-    let wanted = pose(hiker, &you, eyes, near.clock);
-    let share = if *frames < 3 {
+    let mut wanted = pose(hiker, &you, eyes, near.clock);
+    // The rucksack stays on the floor.
+    wanted.pack.y -= hiker.up;
+    let share = if early.starts() {
         1.0
     } else {
         1.0 - (-time.delta_secs() * 9.0).exp()
@@ -242,8 +246,11 @@ fn hold(
 fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
     let person = who(hiker);
     let mile = &road.0.placed(road.0.index_at(hiker.to)).mile.name;
-    let place = &match hiker.camp {
-        Some(_) => format!("the campsite in {mile}"),
+    let seat = hiker.goal.map(|goal| goal.what);
+    let inside = seat == Some(Seat::Stool);
+    let place = &match seat {
+        Some(Seat::Stool) => "the café called HALFWAY".into(),
+        Some(Seat::Log) => format!("the campsite in {mile}"),
         None => mile.clone(),
     };
     let words = match says {
@@ -256,13 +263,17 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
             "Hello! I'm {}. I'd love a ride, if there's a seat free.",
             person.name
         ),
-        Says::Fire => "Sit down, there's room on the other log. Isn't it quiet here?".into(),
+        Says::Join if inside => "Here, have a stool! The coffee's as good as they say.".into(),
+        Says::Join => "Sit down, there's room on the other log. Isn't it quiet here?".into(),
         Says::Hey => "Hey! Wait for me!".into(),
         Says::Chat(n) => person.chat[n % person.chat.len()].into(),
         Says::Fast => person.fast.into(),
         Says::Crash => person.crash.into(),
         Says::Wet => person.wet.into(),
-        Says::Soon if hiker.camp.is_some() => {
+        Says::Soon if inside => {
+            "There, the red house with the sign! Pull in, and come in for a coffee yourself.".into()
+        }
+        Says::Soon if seat.is_some() => {
             "The camp is down there by the water. Stop anywhere, I'll walk down.".into()
         }
         Says::Soon => format!("{place} is just up there. Anywhere behind the sign is fine."),

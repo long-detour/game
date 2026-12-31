@@ -10,7 +10,7 @@ game=${1:-target/debug/long-detour}
 miles=$(grep -c '::mile()' crates/road/src/miles/mod.rs)
 # What can't flash by itself is left out: it takes most of the time. Shadows only get coarser: without
 # them GitHub's software driver (Mesa 26.2.4) crashes after some seconds.
-export LONG_DETOUR_TRY=map512,nomsaa,nograss,near35,noshafts,nobloom
+export LONG_DETOUR_TRY=map512,nomsaa,nograss,near35,noshafts,nobloom,fireworks
 
 # Metres in one go, and the frames that takes: 24 metres and 30 frames a second.
 piece=600

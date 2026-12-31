@@ -4,14 +4,13 @@
 //! nothing.
 
 use crate::{
-    early::begins,
+    early::Early,
     look::{Lit, Live},
     world::TheRoad,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
     camera::visibility::NoFrustumCulling,
-    diagnostic::FrameCount,
     ecs::system::SystemParam,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
@@ -31,10 +30,7 @@ impl Plugin for ShardsPlugin {
         embedded_asset!(app, "shards.wesl");
         app.add_plugins(MaterialPlugin::<Lit<Glass>>::default())
             .add_systems(Startup, spawn)
-            .add_systems(
-                Update,
-                first.run_if(|frames: Res<FrameCount>| begins(&frames)),
-            );
+            .add_systems(Update, first.run_if(|early: Early| early.begins()));
     }
 }
 

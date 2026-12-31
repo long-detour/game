@@ -6,14 +6,13 @@ use super::{Storm, chance, mesh};
 use crate::{
     camera::MainCamera,
     drive::Drive,
-    early::getting_ready,
+    early::Early,
     look::{Lit, Live, leaves_out},
     world::TheRoad,
 };
 use bevy::{
     asset::embedded_asset,
     camera::visibility::NoFrustumCulling,
-    diagnostic::FrameCount,
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -132,11 +131,11 @@ pub fn water(
     (storm, drive, road, time): (Res<Storm>, Res<Drive>, Res<TheRoad>, Res<Time>),
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&MeshMaterial3d<Lit<Water>>, &mut Visibility), With<WaterMesh>>,
-    (waters, queue, frames): (Res<Assets<Lit<Water>>>, Res<RenderQueue>, Res<FrameCount>),
+    (waters, queue, early): (Res<Assets<Lit<Water>>>, Res<RenderQueue>, Early),
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
-    let wanted = if storm.rain > 0.0 || getting_ready(&frames) {
+    let wanted = if storm.rain > 0.0 || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden
