@@ -73,6 +73,7 @@ fn press(
     (mut tape, mut drive, mut others): (ResMut<Tape>, ResMut<Drive>, ResMut<Others>),
     mut bests: ResMut<Bests>,
 ) {
+    tape.restarted = false;
     if time.is_paused() || tape.plays() {
         return;
     }
@@ -94,6 +95,7 @@ fn press(
     let start = mile as f32 * MILE + 3.0;
     drive.back_to(start, &road);
     tape.forget();
+    tape.restarted = true;
     // The same traffic every time, so that every try is as hard. Another life, for what is drawn.
     others.0 = Traffic::new(&road.0, start, CLEAR, 11);
     for other in &mut others.0.others {

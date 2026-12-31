@@ -103,7 +103,8 @@ pub struct Now {
     pub speed: f32,
     /// Another one after it was put back on the road.
     pub life: u32,
-    /// Somebody drives, and not a robot or a replay.
+    /// Somebody drives, and not a robot or a replay. So watching a crash once more ends the mile, and
+    /// that's meant: with a crash in it, it would hardly be anybody's best.
     pub yours: bool,
     pub pos: Vec3,
     pub rot: Quat,

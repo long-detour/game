@@ -147,9 +147,9 @@ fn keep_near(
     }
 }
 
-/// When a crash is watched again, they stand where they stood.
+/// When a crash is watched again or a mile begun again, they stand where they stood.
 fn stand_again(tape: Res<Tape>, mut cones: Query<(&mut Cone, &mut Transform)>) {
-    if tape.rewound {
+    if tape.rewound || tape.restarted {
         for (mut cone, mut at) in &mut cones {
             if cone.body.take().is_some() {
                 *at = cone.home;
