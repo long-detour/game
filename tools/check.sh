@@ -18,6 +18,8 @@ size() {
         while read -r file; do
             [ -f "$file" ] && lines=$(wc -l <"$file") && [ "$lines" -gt $limit ] && echo "$file: $lines lines, $limit at most"
         done)
+    # What a stranger reads first. How a part works is told on its page in docs/.
+    [ "$(wc -w <README.md)" -le 900 ] || long="$long"$'\n'"README.md: more than 900 words; put it on a page in docs/"
     [ -z "$long" ] || { echo "$long"; return 1; }
 }
 unused() {
