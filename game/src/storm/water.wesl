@@ -21,7 +21,7 @@ const STEP: f32 = 2.0;
 const REACH: f32 = 30.0;
 /// Seconds that a drop takes to burst, and that spray hangs in the air.
 const BURST: f32 = 0.16;
-const HANGS: f32 = 0.55;
+const HANGS: f32 = 0.45;
 
 struct Drop {
     @builtin(position) position: vec4<f32>,
@@ -47,7 +47,7 @@ fn burst(seed: vec3<f32>) -> Placed {
         + mix(water.edge[i].xyz, water.edge[i + 1u].xyz, t) * (place.y * 2.0 - 1.0);
     let size = 0.025 + 0.045 * sqrt(age);
     let falls = step(seed.y, water.going.w);
-    return Placed(at, size, size * 1.1, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)));
+    return Placed(at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)));
 }
 
 /// It left its wheel a moment ago, where the wheel was then, and slows down in the air.
@@ -62,8 +62,8 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.08 + size * 0.7, 0.0);
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 2.5) / 4.0, 0.0, 1.0);
-    let fade = (1.0 - age) * (1.0 - age) * min(age * 10.0, 1.0);
-    return Placed(at, size, size * 2.0, age, wheel.w * fade * clear);
+    let fade = (1.0 - age) * min(age * 10.0, 1.0);
+    return Placed(at, size, size * 2.0, age, 0.6 * wheel.w * fade * clear);
 }
 
 @vertex
@@ -99,9 +99,14 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
     let x = in.uv.x;
     // A soft ball.
     let ball = clamp(1.0 - length(vec2<f32>(x, in.uv.y * 2.0 - 1.0)), 0.0, 1.0);
-    // A little crown that rises and falls apart.
-    let arch = (0.25 + 0.7 * in.age) * (1.0 - x * x);
-    let crown = smoothstep(0.30, 0.0, abs(in.uv.y - arch)) * smoothstep(1.0, 0.7, abs(x));
-    let shape = mix(crown * 0.55, ball * ball * (3.0 - 2.0 * ball), in.spray);
-    return vec4<f32>(in.light * mix(1.7, 1.0, in.spray), clamp(shape * in.strength, 0.0, 1.0));
+    // A ring that spreads on the wet road, and three droplets thrown up from it.
+    let across = vec2<f32>(x, (in.uv.y - 0.16) * 6.5) / (0.25 + 0.65 * in.age);
+    var splash = smoothstep(0.35, 0.0, abs(length(across) - 0.9)) * 0.7;
+    let up = 0.16 + 3.0 * in.age * (1.0 - in.age);
+    for (var k = -1.0; k < 1.5; k += 1.0) {
+        let off = vec2<f32>(x - k * (0.1 + 0.6 * in.age), in.uv.y - up * (1.0 - 0.3 * abs(k)));
+        splash = max(splash, smoothstep(0.13, 0.04, length(off)));
+    }
+    let shape = mix(splash * 0.6, ball * ball * (3.0 - 2.0 * ball), in.spray);
+    return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength, 0.0, 1.0));
 }

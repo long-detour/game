@@ -3,7 +3,12 @@
 //! how the car and the road lie. Meshes written anew each frame cost 10 ms of it.
 
 use super::{Storm, chance, mesh};
-use crate::{camera::MainCamera, drive::Drive, look::leaves_out, world::TheRoad};
+use crate::{
+    camera::MainCamera,
+    drive::Drive,
+    look::{Lit, Live, leaves_out},
+    world::TheRoad,
+};
 use bevy::{
     asset::embedded_asset,
     camera::visibility::NoFrustumCulling,
@@ -23,14 +28,14 @@ pub struct WaterPlugin;
 impl Plugin for WaterPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "water.wesl");
-        app.add_plugins(MaterialPlugin::<Water>::default())
+        app.add_plugins(MaterialPlugin::<Lit<Water>>::default())
             .add_systems(Startup, spawn);
     }
 }
 
 const BURSTS: u32 = 450;
 /// For each wheel.
-const SPRAY: u32 = 12;
+const SPRAY: u32 = 30;
 /// Points along the road, and metres from one to the next, as in the shader.
 const POINTS: usize = 16;
 const STEP: f32 = 2.0;
@@ -83,8 +88,9 @@ pub struct WaterMesh;
 
 fn spawn(
     mut commands: Commands,
+    live: Res<Live>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut waters: ResMut<Assets<Water>>,
+    mut waters: ResMut<Assets<Lit<Water>>>,
 ) {
     let bursts = if leaves_out("nosplash") { 0 } else { BURSTS };
     let sprays = if leaves_out("nospray") { 0 } else { SPRAY * 4 };
@@ -102,9 +108,9 @@ fn spawn(
     commands.spawn((
         WaterMesh,
         Mesh3d(meshes.add(drawn)),
-        MeshMaterial3d(waters.add(Water {
+        MeshMaterial3d(waters.add(live.lit(Water {
             now: Now::default(),
-        })),
+        }))),
         (NoFrustumCulling, NotShadowCaster, NotShadowReceiver),
     ));
 }
@@ -121,8 +127,8 @@ pub struct Before {
 pub fn water(
     (storm, drive, road, time): (Res<Storm>, Res<Drive>, Res<TheRoad>, Res<Time>),
     camera: Single<&Transform, With<MainCamera>>,
-    drawn: Single<(&MeshMaterial3d<Water>, &mut Visibility), With<WaterMesh>>,
-    mut waters: ResMut<Assets<Water>>,
+    drawn: Single<(&MeshMaterial3d<Lit<Water>>, &mut Visibility), With<WaterMesh>>,
+    mut waters: ResMut<Assets<Lit<Water>>>,
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
@@ -137,7 +143,7 @@ pub fn water(
     let Some(mut water) = waters.get_mut(&material.0).filter(|_| storm.rain > 0.0) else {
         return;
     };
-    let now = &mut water.now;
+    let now = &mut water.base.now;
     let dt = time.delta_secs().clamp(0.001, 0.1);
     let soon = (dt * 8.0).min(1.0);
     let vel = drive.car.vel;
@@ -167,5 +173,5 @@ fn thrown(drive: &Drive, road: &TheRoad, wheel: usize, rain: f32) -> f32 {
     }
     let fast = ((drive.car.vel.length() - 5.0) / 20.0).clamp(0.0, 1.2);
     let deep = (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
-    (rain * fast * (0.34 + 0.6 * deep)).min(1.0)
+    (rain * fast * (0.6 + 0.4 * deep)).min(1.0)
 }
