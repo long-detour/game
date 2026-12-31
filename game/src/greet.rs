@@ -14,7 +14,7 @@ use crate::{
     visit::Visit,
 };
 use ::traffic::Other;
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 pub struct GreetPlugin;
 
@@ -132,6 +132,8 @@ fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, skin: Res<Ski
         .collect();
     let person = skin.person(&mut commands, bodies[0].clone());
     commands.entity(person.whole).insert(Visibility::Hidden);
+    // The car's own shadow hides theirs.
+    commands.entity(person.skin).insert(NotShadowCaster);
     commands.insert_resource(Figure(person, bodies));
 }
 

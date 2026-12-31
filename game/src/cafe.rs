@@ -45,6 +45,8 @@ impl Plugin for CafePlugin {
 
 /// How much higher one sits on a stool than on a log, metres.
 const STOOL: f32 = 0.27;
+/// From farther away one can't see who's in there, metres.
+const SEEN: f32 = 70.0;
 
 #[derive(Resource, Default)]
 pub struct Cafe {
@@ -179,6 +181,7 @@ fn build(
         .id();
     let body = meshes.add(person::mesh(&keeper::CLOTHES));
     let keeper = skin.person(&mut commands, body);
+    commands.entity(keeper.skin).insert(NotShadowCaster);
     commands.entity(whole).add_child(keeper.whole);
     commands.insert_resource(House {
         whole,
@@ -273,8 +276,13 @@ fn serve(
         let wanted = cafe.keeper.pose(look, from_them);
         held.0 = held.0.towards(&wanted, 1.0 - (-dt * 9.0).exp());
     }
-    if let Ok((mut at, _)) = places.get_mut(house.keeper.whole) {
-        *at = Transform::from_translation(keeper::STANDS).with_rotation(turned);
+    if let Ok((mut at, mut seen)) = places.get_mut(house.keeper.whole) {
+        at.set_if_neq(Transform::from_translation(keeper::STANDS).with_rotation(turned));
+        seen.set_if_neq(if eyes.distance(there.translation) < SEEN {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
     }
     if let Ok((mut at, mut seen)) = places.get_mut(house.cup) {
         at.translation = cup_at;
