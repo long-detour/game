@@ -78,8 +78,8 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let bumper = select(part, 0u, part == 3u);
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
     let at = position + offset;
-    // Bumpers are too stiff for creases, and the cabin holds.
-    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, bumper > 0u);
+    // Bumpers and glass are too stiff for creases, and the cabin holds.
+    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u);
     let here = place(car, at, creases);
     // How the sheet turns, from two spots beside it on the sheet.
     const STEP: f32 = 0.012;
