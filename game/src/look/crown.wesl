@@ -15,10 +15,16 @@ fn picture_there(gone: f32) -> f32 { return min(gone * 2.0, 1.0); }
 fn model_gone(gone: f32) -> f32 { return max(gone * 2.0 - 1.0, 0.0); }
 
 /// Between 0 and 1, another for each pixel, evenly spread among neighbours (Jimenez's interleaved
-/// gradient noise). The picture is there in the pixels below `picture_there`, the model in those above
-/// `model_gone`.
+/// gradient noise).
 fn sieve(at: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(floor(at), vec2<f32>(0.06711056, 0.00583715))));
+}
+
+/// `alpha` of something of which only `there` is left, 0 to 1. A pixel has four samples and so four
+/// steps; the noise hides them. Whole pixels at once would be seen as dots against the sky.
+fn partly(alpha: f32, there: f32, at: vec2<f32>) -> f32 {
+    if (there >= 1.0) { return alpha; }
+    return clamp(alpha * there + (sieve(at) - 0.5) * 0.25 * min(alpha, 1.0), 0.0, 1.0);
 }
 
 /// How far the wind moves what sways fully, at `p`.

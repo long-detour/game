@@ -5,7 +5,7 @@
 // A picture knows how far each of its points is towards us. So between two sides it can be turned
 // for real, and one side becomes the next without a jump.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, sieve, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, partly, wind, leant, tinted, through_crown, lit}};
 import long_detour::look::light::weather;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
@@ -97,11 +97,15 @@ fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
 @fragment
 fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let step_ = max(length(dpdx(in.at)), length(dpdy(in.at)));
-    if (sieve(in.position.xy) >= in.how.z) { discard; }
     let lod = max(log2(step_ / form.crown.w * form.far.w * 0.25), 0.0);
     let side = floor(in.how.y) % SIDES;
     let between = fract(in.how.y);
     let next = smoothstep(0.35, 0.65, between);
+    // Much of a picture is empty: where there's nothing even in a blurred one, that's all.
+    let nearest = floor(in.how.y + 0.5) % SIDES;
+    let rough = vec2<f32>(in.at.x / form.far.x * 0.5 + 0.5, 1.0 - in.at.y / form.crown.w);
+    let tile = vec2<f32>(nearest % 4.0, floor(nearest / 4.0)) + clamp(rough, vec2<f32>(0.02), vec2<f32>(0.98));
+    if (textureSampleLevel(photo, photo_sampler, tile * 0.25, max(lod, log2(form.far.z / 4.0 / 14.0))).a < 0.01) { discard; }
     var it: Point;
     if (next < 1.0) { it = look(side, between * TURN / SIDES, in.at, in.eye, lod); }
     if (next > 0.0) {
@@ -116,9 +120,10 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
             it = other;
         }
     }
-    // An edge is as wide as a pixel; from far away the picture's own softness is all there is.
-    let alpha = clamp((it.colour.a - 0.5) * max(1.0, 1.6 - lod * 0.3) + 0.5, 0.0, 1.0);
-    if (alpha < 0.1) { discard; }
+    // An edge is as wide as a pixel, never more: some cards draw what's half there as a net of dots.
+    let sharp = clamp(1.0 / max(fwidth(it.colour.a), 0.001), 3.0, 40.0);
+    let alpha = partly(clamp((it.colour.a - 0.5) * sharp + 0.5, 0.0, 1.0), in.how.z, in.position.xy);
+    if (alpha < 0.02) { discard; }
 
     let size = in.how.x;
     let to = view.world_position - in.foot;
