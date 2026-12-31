@@ -208,13 +208,13 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
         drive.before = drive.car;
     }
     let mut traffic = Traffic::new(&road.0, at, first, 11);
+    if let Some(crash) = crash.and_then(|kind| Drive::before_crash(kind, at, &road)) {
+        (drive, traffic) = crash;
+    }
     if let Some(looks) = shot.as_ref().and_then(|shot| shot.looks) {
         for other in &mut traffic.others[..2] {
             other.looks = looks;
         }
-    }
-    if let Some(crash) = crash.and_then(|kind| Drive::before_crash(kind, at, &road)) {
-        (drive, traffic) = crash;
     }
     let mut tape = Tape::default();
     if let Some(shot) = &shot {

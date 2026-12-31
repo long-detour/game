@@ -6,6 +6,8 @@ use road::Road;
 
 /// Seconds between two looks at the road.
 const EVERY: f32 = STEP * 6.0;
+/// Metres from the middle where somebody stops at the edge: half on the grass.
+const EDGE: f32 = 3.4;
 
 /// Where somebody wants to be, and how fast.
 struct Plan {
@@ -31,6 +33,7 @@ impl Other {
         (self.lateral - LANE * self.way).abs() < 0.8
             && self.car.forward().dot(f.fwd) * self.way > 0.98
             && self.shaken == 0.0
+            && self.help.is_none()
     }
 
     /// Along the lane without any physics.
@@ -90,6 +93,11 @@ impl Other {
             lane += 0.9 * self.way;
             pace = pace.min(self.likes * 0.6);
         }
+        if let Some(help) = self.help {
+            let left = (help.at - self.s) * self.way;
+            lane = EDGE * self.way;
+            pace = pace.min((2.0 * 2.2 * left.max(0.0)).sqrt());
+        }
         let round = self.round > 0.0;
         if round {
             lane = -LANE * self.way;
@@ -124,7 +132,7 @@ impl Other {
             plan.lane += 1.5 * self.way;
             self.horn = true;
             plan.pace = plan.pace.min(v * 0.6);
-        } else if theirs < 1.0 && gap < 17.0 && v < 1.5 {
+        } else if theirs < 1.0 && gap < 17.0 && v < 1.5 && self.help.is_none() {
             self.wait(free);
         }
     }
@@ -172,6 +180,7 @@ impl Other {
             self.input = Input {
                 throttle: 0.0,
                 brake: if v > 0.3 { 0.6 } else { 0.0 },
+                handbrake: self.help.is_some() && v < 0.5,
                 ..self.input
             };
         }

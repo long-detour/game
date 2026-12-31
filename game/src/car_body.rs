@@ -5,6 +5,7 @@
 mod camper;
 mod coupe;
 mod ends;
+mod hazard;
 mod paint;
 mod parts;
 mod seat;
@@ -40,7 +41,15 @@ impl Plugin for CarBodyPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn).add_systems(
             Update,
-            (place, shade, light_up, seat::handle, seat::sit).after(DriveSet),
+            (
+                place,
+                shade,
+                light_up,
+                hazard::blink,
+                seat::handle,
+                seat::sit,
+            )
+                .after(DriveSet),
         );
     }
 }
@@ -129,7 +138,9 @@ fn spawn(
             Visibility::default(),
         ))
         .with_children(|car| {
-            parts.yours.body(car, &parts.paints.all[0]);
+            parts
+                .yours
+                .body(car, &parts.paints.all[0], &parts.paints.amber);
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),

@@ -23,6 +23,7 @@ drives() {
     done
     # What the road alone doesn't show. If yours flashes when something happens, add a line.
     echo "crash --at 760 --speed 24 --slide yes --frames 150"
+    echo "hazard --at 3700 --crash car --after 8 --orbit 20,10,5 --frames 150"
     echo "bonnet --at 3700 --speed 24 --view bonnet --frames 300"
     echo "seat --at 3700 --speed 24 --view seat --frames 300"
     # Into a car in the storm: lamps break, glass cracks, sparks fly, and the car may spin.
