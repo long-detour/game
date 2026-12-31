@@ -285,8 +285,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn whoever_was_added_last_is_met_first_and_everybody_has_a_turn() {
+        assert_eq!(people::turn(0) as usize, PEOPLE.len() - 1);
+        let mut met: Vec<_> = (0..PEOPLE.len() as i32).map(people::turn).collect();
+        met.sort_unstable();
+        met.dedup();
+        assert_eq!(met.len(), PEOPLE.len());
+        // And that one stands in the first mile.
+        assert!(ride::place(ride::next(0.0, 3.0)) < road::MILE);
+        assert_eq!(ride::next(0.0, 3.0), 0);
+    }
+
+    #[test]
     fn everybody_has_something_to_say() {
-        for one in &PEOPLE {
+        for one in PEOPLE {
             assert!(one.hello.contains("{}"), "{}: where to?", one.name);
             assert!(!one.chat.is_empty() && !one.by.is_empty());
             // It has to be read while driving.

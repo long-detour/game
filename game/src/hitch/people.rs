@@ -1,4 +1,5 @@
-//! Who stands at the roadside. To add somebody, add them to `PEOPLE`: they turn up by themselves.
+//! Who stands at the roadside. To add somebody, add them at the end of `PEOPLE`. Whoever was added
+//! last is the first one meets, within the first mile.
 //! `{}` in what they say when they get in is where they want to go.
 
 use crate::person::{Clothes, Hat};
@@ -22,7 +23,13 @@ pub struct Somebody {
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 8] = [
+/// Which of them stands in stretch `k` of the road: the newest first, and then one after the other.
+pub fn turn(k: i32) -> u32 {
+    let count = PEOPLE.len() as i32;
+    (count - 1 - k.rem_euclid(count)) as u32
+}
+
+pub const PEOPLE: &[Somebody] = &[
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",

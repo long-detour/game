@@ -1,6 +1,7 @@
 //! Who sits at the table by the window: somebody else each time you come by. Stand beside them or
 //! sit down opposite, and they tell you of something there is to find on this road.
-//! To add somebody, add them to `GUESTS`. To have your own piece of the road told of, add a line.
+//! To add somebody, add them at the end of `GUESTS`: the newest is there first. To have your own
+//! piece of the road told of, add a line.
 
 use crate::person::{Clothes, FINGERS, Hat, Pose};
 use bevy::prelude::*;
@@ -15,7 +16,7 @@ pub struct Guest {
     pub tells: &'static [&'static str],
 }
 
-pub const GUESTS: [Guest; 4] = [
+pub const GUESTS: &[Guest] = &[
     Guest {
         name: "Ilse",
         by: "silver-cocoa-53",
@@ -113,7 +114,7 @@ const THINKS: f32 = 13.0;
 
 #[derive(Default)]
 pub struct Table {
-    /// Which of `GUESTS` it is: whoever comes after the last one.
+    /// Which of `GUESTS` it is.
     pub who: usize,
     /// How much each has told already.
     told: [usize; GUESTS.len()],
@@ -124,9 +125,9 @@ pub struct Table {
 }
 
 impl Table {
-    /// Somebody else sits there now.
+    /// Somebody else sits there now. The first is whoever was added last.
     pub fn next(&mut self) {
-        self.who = (self.who + 1) % GUESTS.len();
+        self.who = (self.who + GUESTS.len() - 1) % GUESTS.len();
         (self.near, self.rests) = (0.0, 0.0);
     }
 
@@ -201,7 +202,7 @@ mod tests {
 
     #[test]
     fn what_they_say_fits_on_the_screen() {
-        for guest in &GUESTS {
+        for guest in GUESTS {
             assert!(!guest.tells.is_empty());
             for told in guest.tells {
                 assert!(told.len() <= 100, "{}: {told}", guest.name);
