@@ -92,6 +92,8 @@ Seven other cars share the road, wherever you are on it: they brake for bends an
 
 Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
 
+For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
+
 ## The storm
 
 ![Forked lightning over a grey pass, with rain and a wet road](docs/storm.jpg)

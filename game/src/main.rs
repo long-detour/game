@@ -16,6 +16,7 @@ mod marks;
 mod night;
 mod photo_mode;
 mod radio;
+mod replay;
 mod roadside;
 mod shot;
 mod sound;
@@ -83,6 +84,6 @@ fn main() {
         traffic::TrafficPlugin,
         dents::DentsPlugin,
     ))
-    .add_plugins(sparks::SparksPlugin)
+    .add_plugins((sparks::SparksPlugin, replay::ReplayPlugin))
     .run();
 }
