@@ -2,7 +2,7 @@
 // Nothing is kept from frame to frame: where each one is follows from its number and the time.
 // position: its own random numbers, 0 to 1. uv: which corner. uv.x beyond 2 is spray.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{exposed, sky_light, hazed, hash};
+import long_road::look::light::{exposed, sky_light, hazed, hash, night};
 
 struct Water {
     /// How the car moves, m/s; how much rain, 0 to 1.
@@ -88,7 +88,15 @@ fn vertex(v: Vertex) -> Drop {
     out.age = p.age;
     out.strength = p.strength;
     out.spray = select(0.0, 1.0, sprays);
-    out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)), world));
+    // By night the sky gives next to nothing: then it's the car's own lamps that show the water,
+    // white all round it and red behind.
+    let car = 0.25 * (water.wheels[0].xyz + water.wheels[1].xyz + water.wheels[2].xyz + water.wheels[3].xyz);
+    let back = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
+    let dark = smoothstep(0.3, 0.7, night());
+    let near = 1.0 / (1.0 + 0.04 * dot(world - car, world - car));
+    let behind = 1.0 / (1.0 + 0.7 * dot(world - back, world - back));
+    let own = dark * (vec3<f32>(0.060, 0.070, 0.085) * near + vec3<f32>(0.050, 0.004, 0.003) * behind);
+    out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own, world));
     // Too faint to see: not drawn at all.
     if (p.strength < 0.01) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
