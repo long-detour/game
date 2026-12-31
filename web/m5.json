@@ -1,0 +1,90 @@
+{
+ "about": "drawn at 1920x937, scale 1.00, Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+ "date": "2026-12-31T07:00:05.231Z",
+ "scenes": {
+  "lake": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 2.65,
+   "card": 11.8,
+   "memory": 274.83,
+   "worst": []
+  },
+  "dusk, headlights": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 2.84,
+   "card": 9.11,
+   "memory": 271.55,
+   "worst": []
+  },
+  "storm": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 3.03,
+   "card": 7.86,
+   "memory": 266.84,
+   "worst": []
+  },
+  "northern lights": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 2.52,
+   "card": 13.07,
+   "memory": 271.62,
+   "worst": []
+  },
+  "crash into a tree": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 2.39,
+   "card": 13.29,
+   "memory": 266.41,
+   "worst": []
+  },
+  "crash along a rail": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 2.66,
+   "card": 13.06,
+   "memory": 272.97,
+   "worst": []
+  },
+  "crash into a car, in the storm": {
+   "frames": 600,
+   "average": 60,
+   "slowest": 59.52,
+   "late": 0,
+   "stutters": 0,
+   "longest": 16.8,
+   "own": 3.1,
+   "card": 7.85,
+   "memory": 265.67,
+   "worst": []
+  }
+ }
+}

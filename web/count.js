@@ -63,6 +63,9 @@
     reached = () => done(JSON.stringify({ log: log.slice(from), wrong }));
   });
 
+  /** How far it is, to tell slow from stuck. */
+  window.countSoFar = () => ({ frame, waiting: queue.length, wrong });
+
   // ---- Listening to the game
 
   const own = new Map();
