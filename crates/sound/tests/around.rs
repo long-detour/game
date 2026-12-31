@@ -348,3 +348,20 @@ fn a_bell_and_a_cup_ring_once_and_are_over() {
         );
     }
 }
+
+/// One hears it after the light, softly, and it's over soon.
+#[test]
+fn fireworks_thud_later_from_far_off() {
+    let mut lit = false;
+    let heard = hear(8.0, |_, synth| {
+        if !lit {
+            synth.bang(515.0);
+            lit = true;
+        }
+    });
+    let [before, thud, after] = [(0.0, 1.4), (1.5, 1.8), (7.0, 8.0)]
+        .map(|(from, to)| db(part(&heard, from, to), 0) - cruise());
+    println!("fireworks: {before:.0} dB, {thud:.0}, {after:.0}, beside a cruising car");
+    assert!(before < -60.0 && after < -50.0);
+    assert!((-14.0..3.0).contains(&thud));
+}

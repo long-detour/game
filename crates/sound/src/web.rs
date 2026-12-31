@@ -141,6 +141,15 @@ extern "C" fn thunder(metres: f32) {
     });
 }
 
+#[unsafe(no_mangle)]
+extern "C" fn bang(metres: f32) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.bang(metres);
+        }
+    });
+}
+
 /// 0 is off, 1.. the stations.
 #[unsafe(no_mangle)]
 extern "C" fn tune(station: usize) {

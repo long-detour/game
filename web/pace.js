@@ -43,6 +43,8 @@ export function watch() {
 // Where to begin, for looking at one place: `?at=790`. NaN is the start.
 window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
+// Fireworks over the fjord from 30 December to 6 January, by the player's own clock.
+window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
 window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
 // `?crash=tree`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the

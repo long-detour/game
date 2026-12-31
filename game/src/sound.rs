@@ -25,12 +25,18 @@ pub struct Around {
     /// What was smashed since the last frame: add to it.
     pub smash: Smash,
     strikes: Vec<f32>,
+    bangs: Vec<f32>,
 }
 
 impl Around {
     /// Lightning struck this many metres away. The thunder takes its time by itself.
     pub fn thunder(&mut self, metres: f32) {
         self.strikes.push(metres);
+    }
+
+    /// Fireworks burst this many metres away.
+    pub fn bang(&mut self, metres: f32) {
+        self.bangs.push(metres);
     }
 }
 
@@ -53,6 +59,7 @@ fn tell_around(
         around.now.door = 1.0;
     }
     play_around(&around.now, &around.strikes);
+    around.bangs.drain(..).for_each(play_bang);
     around.strikes.clear();
     (around.now.door, around.now.ting) = (0.0, 0.0);
     let smash = std::mem::take(&mut around.smash);
@@ -218,6 +225,20 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn play_around(_: &sound::Around, _: &[f32]) {}
+
+#[cfg(target_arch = "wasm32")]
+fn play_bang(metres: f32) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourBang)]
+        fn long_detour_bang(metres: f32);
+    }
+    long_detour_bang(metres);
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn play_bang(_: f32) {}
 
 #[cfg(target_arch = "wasm32")]
 fn play_smash(now: &Smash) {
