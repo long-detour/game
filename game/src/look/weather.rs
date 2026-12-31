@@ -1,7 +1,7 @@
 //! What the light is like, and how our shaders learn of it.
 
 use super::sky::{Skies, UNIT};
-use crate::{camera::MainCamera, drive::Drive};
+use crate::{camera::MainCamera, drive::Drive, lake::Foam};
 use bevy::{
     ecs::system::SystemParamItem,
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -133,7 +133,7 @@ fn send(
     live: Res<Live>,
     queue: Res<RenderQueue>,
     spots: Query<(&SpotLight, &GlobalTransform)>,
-    drive: Res<Drive>,
+    (drive, foam): (Res<Drive>, Res<Foam>),
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
@@ -161,7 +161,7 @@ fn send(
     // The faster it goes, the longer the grass behind it takes to stand up again, in metres.
     let (car, bent) = (drive.pose(), (drive.car.vel.length() * 0.2).clamp(0.4, 4.0));
     numbers[CAR..CAR + 4].copy_from_slice(&car.translation.extend(bent).to_array());
-    numbers[CAR + 4..].copy_from_slice(&car.forward().extend(0.0).to_array());
+    numbers[CAR + 4..].copy_from_slice(&car.forward().extend(foam.0).to_array());
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }

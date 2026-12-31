@@ -14,7 +14,7 @@ window.longDetourSound = (...drive) => {
 };
 // Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
 window.longDetourAround = (...around) => send('around', ...around);
-// Metal, scraping, glass, plastic, leaves and where: see `Smash` in crates/sound/src/crash.rs.
+// Metal, scraping, glass, plastic, leaves, water and where: see `Smash` in crates/sound/src/crash.rs.
 window.longDetourSmash = (...smash) => send('smash', ...smash);
 // Lightning, this many metres away.
 window.longDetourThunder = metres => send('thunder', metres);

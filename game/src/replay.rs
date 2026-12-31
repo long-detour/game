@@ -219,7 +219,9 @@ fn stand(car: Transform, road: &TheRoad) -> Vec3 {
     };
     let spots = [(-4.6, 1.6), (4.6, 1.6), (-5.2, -0.5), (5.2, -0.5)].map(|(aside, ahead)| {
         let spot = car.translation + right * aside + forward * ahead;
-        spot.with_y(road.at(spot.x, spot.z).height + 1.35)
+        // Not under a lake.
+        let lake = road.water(spot.x, spot.z).unwrap_or(f32::MIN);
+        spot.with_y(road.at(spot.x, spot.z).height.max(lake) + 1.35)
     });
     // The first of the best.
     spots

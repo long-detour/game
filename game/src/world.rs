@@ -24,4 +24,8 @@ impl car::Ground for TheRoad {
     fn solid(&self, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
         robot::solid(&self.0, centre, radius)
     }
+
+    fn water(&self, _x: f32, z: f32) -> Option<f32> {
+        robot::water(&self.0, z)
+    }
 }

@@ -43,8 +43,20 @@ pub struct Spot {
     pub view: Vec3,
 }
 
+/// Radians from the view over the water to each log, and metres from the fire.
+const LOGS: [f32; 2] = [0.9, -0.9];
+const LOG_OUT: f32 = 1.55;
+
+impl Spot {
+    /// Where one sits on a log: the ground below it.
+    pub fn seat(&self, road: &Road, log: usize) -> Vec3 {
+        let p = self.fire + Quat::from_rotation_y(LOGS[log]) * self.view * LOG_OUT;
+        p.with_y(road.height(p.x, p.z))
+    }
+}
+
 /// The most even ground near the boat, dry and not under a tree.
-fn spot(road: &Road, mile: i64) -> Option<Spot> {
+pub fn spot(road: &Road, mile: i64) -> Option<Spot> {
     let water = road.placed(mile).water()?;
     let (boat, away) = walk::shore(road, mile)?;
     let mut near = vec![];

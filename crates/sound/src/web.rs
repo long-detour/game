@@ -72,6 +72,7 @@ extern "C" fn around(
     wings: f32,
     step: f32,
     soft: f32,
+    door: f32,
     away: f32,
     fire: f32,
 ) {
@@ -90,6 +91,7 @@ extern "C" fn around(
                 wings,
                 step,
                 soft,
+                door,
                 away,
                 fire,
             });
@@ -98,7 +100,15 @@ extern "C" fn around(
 }
 
 #[unsafe(no_mangle)]
-extern "C" fn smash(metal: f32, scrape: f32, glass: f32, plastic: f32, leaves: f32, right: f32) {
+extern "C" fn smash(
+    metal: f32,
+    scrape: f32,
+    glass: f32,
+    plastic: f32,
+    leaves: f32,
+    water: f32,
+    right: f32,
+) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
             player.synth.smash(Smash {
@@ -107,6 +117,7 @@ extern "C" fn smash(metal: f32, scrape: f32, glass: f32, plastic: f32, leaves: f
                 glass,
                 plastic,
                 leaves,
+                water,
                 right,
             });
         }

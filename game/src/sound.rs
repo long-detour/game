@@ -39,7 +39,8 @@ fn tell_around(
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
     (view, elsewhere): (Res<View>, Query<(), (With<MainCamera>, With<Fixed>)>),
-    mut last: Local<Smash>,
+    drive: Res<Drive>,
+    (mut last, mut was_empty): (Local<Smash>, Local<bool>),
 ) {
     let horn =
         keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
@@ -47,8 +48,13 @@ fn tell_around(
     // Photo mode and the replay take the camera out of the car.
     let inside = *view == View::Seat && elsewhere.is_empty();
     around.now.inside = f32::from(u8::from(inside));
+    // You got out, or in.
+    if std::mem::replace(&mut *was_empty, drive.empty) != drive.empty {
+        around.now.door = 1.0;
+    }
     play_around(&around.now, &around.strikes);
     around.strikes.clear();
+    around.now.door = 0.0;
     let smash = std::mem::take(&mut around.smash);
     // Once more after the last, to say it's over.
     if smash != *last || smash != Smash::default() {
@@ -173,6 +179,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
             wings: f32,
             step: f32,
             soft: f32,
+            door: f32,
             away: f32,
             fire: f32,
         );
@@ -192,6 +199,7 @@ fn play_around(now: &sound::Around, strikes: &[f32]) {
         now.wings,
         now.step,
         now.soft,
+        now.door,
         now.away,
         now.fire,
     );
@@ -215,6 +223,7 @@ fn play_smash(now: &Smash) {
             glass: f32,
             plastic: f32,
             leaves: f32,
+            water: f32,
             right: f32,
         );
     }
@@ -224,6 +233,7 @@ fn play_smash(now: &Smash) {
         now.glass,
         now.plastic,
         now.leaves,
+        now.water,
         now.right,
     );
 }

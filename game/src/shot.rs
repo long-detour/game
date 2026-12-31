@@ -5,6 +5,7 @@
 use crate::{
     camera::{Fixed, MainCamera, View},
     drive::{Drive, DriveSet},
+    hitch::Near,
     look::{Weather, WeatherSet},
     traffic::Others,
 };
@@ -57,6 +58,8 @@ pub struct Shot {
     photo: bool,
     /// A ghost drives so many metres ahead, see `ghost.rs`.
     pub ghost: Option<f32>,
+    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp. `orbit` goes round them.
+    pub hitch: Option<[f32; 2]>,
     /// With the speed and the key hints.
     hud: bool,
     /// Where it's seen from.
@@ -92,6 +95,7 @@ impl Shot {
             laps: 0,
             photo: false,
             ghost: None,
+            hitch: None,
             hud: false,
             view: View::Chase,
             camera: None,
@@ -124,6 +128,7 @@ impl Shot {
             }
             "--hud" => self.hud = value == "yes",
             "--ghost" => self.ghost = Some(number(value)),
+            "--hitch" => self.hitch = Some(numbers(value)),
             "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
             "--laps" => {
@@ -194,8 +199,9 @@ fn usage() -> ! {
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
+         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
          \x20   --others M                  metres to the first car in front\n\
-         \x20   --crash tree|rail|car|cones|bush  starts a few seconds before that\n\
+         \x20   --crash tree|rail|car|cones|bush|lake  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\
          \x20   --again T                   then watches the crash once more, from T seconds on\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
@@ -259,7 +265,7 @@ fn weather(shot: Res<Shot>, mut now: ResMut<Weather>) {
 
 fn orbit(
     shot: Res<Shot>,
-    others: Res<Others>,
+    (others, near): (Res<Others>, Res<Near>),
     drive: Res<Drive>,
     mut camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
@@ -280,6 +286,13 @@ fn orbit(
         Some(other) => drive.between(&other.before, &other.car),
         None => drive.pose(),
     };
+    let on_foot = near
+        .hiker
+        .as_ref()
+        .filter(|one| shot.hitch.is_some() && !one.aboard());
+    let car = on_foot.map_or(car, |one| {
+        Transform::from_translation(one.at + Vec3::Y * 0.3)
+    });
     let from = car.transform_point(Vec3::Y * 0.62 + turn * Vec3::Z * far);
     *camera.0 =
         Transform::from_translation(from).looking_at(car.transform_point(Vec3::Y * 0.62), Vec3::Y);

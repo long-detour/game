@@ -9,12 +9,14 @@ mod driver;
 mod gearbox;
 mod hits;
 mod tune;
+mod water;
 mod wheels;
 
 pub use bent::{Bent, MOST_RUB};
 pub use driver::follow;
 pub use hits::{bump, crash};
 pub use tune::*;
+pub use water::Water;
 
 use glam::{Quat, Vec3};
 use wreck::Wreck;
@@ -25,6 +27,11 @@ pub trait Ground {
 
     /// Something solid (a guardrail, a tree) overlapping a ball: the way out, and how far.
     fn solid(&self, _centre: Vec3, _radius: f32) -> Option<(Vec3, f32)> {
+        None
+    }
+
+    /// How high still water stands here, in the world, if there's any: the ground may be above it.
+    fn water(&self, _x: f32, _z: f32) -> Option<f32> {
         None
     }
 }
@@ -136,6 +143,8 @@ pub struct Car {
     pub knock: Option<Knock>,
     /// What crashes have done to the way it drives.
     pub bent: Bent,
+    /// How deep it is in a lake.
+    pub water: Water,
     since_shift: f32,
     steer_rate: f32,
     /// Seconds the same steering key has been down.
@@ -182,6 +191,7 @@ impl Car {
             thump: 0.0,
             knock: None,
             bent: Bent::default(),
+            water: Water::default(),
             since_shift: 9.0,
             steer_rate: 0.0,
             held: 0.0,
@@ -251,8 +261,10 @@ impl Car {
             wheel.skid = 0.0;
             wheel.slip = 0.0;
         }
+        let water = ground.water(self.pos.x, self.pos.z);
         for _ in 0..SUBSTEPS {
             self.substep(input, &hits, STEP / SUBSTEPS as f32);
+            self.float(water, STEP / SUBSTEPS as f32);
             if let Some(wreck) = &mut wreck {
                 self.crumple(ground, wreck, STEP / SUBSTEPS as f32);
             }

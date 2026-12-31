@@ -60,6 +60,10 @@ impl Car {
 
     /// The engine: tied to the wheels, or revving freely while the clutch is open.
     fn rev(&mut self) {
+        if self.water.drowned() {
+            self.rpm *= 1.0 - STEP / 0.25;
+            return;
+        }
         let wheels = self.driven_rpm().max(0.0);
         let (to, time) = if self.shifting > 0.0 {
             (wheels.max(IDLE), 0.07)
@@ -80,7 +84,7 @@ impl Car {
 
     /// At the crankshaft.
     pub(crate) fn engine_torque(&self) -> f32 {
-        if self.shifting > 0.0 {
+        if self.shifting > 0.0 || self.water.drowned() {
             return 0.0;
         }
         let wheels = self.driven_rpm();
