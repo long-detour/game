@@ -1,6 +1,6 @@
 //! Sparks, where metal scrapes along metal or along the road.
 
-use crate::{camera::MainCamera, drive::Drive};
+use crate::{camera::MainCamera, drive::Drive, early::Early};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -117,14 +117,12 @@ fn fly(
     mut sparks: ResMut<Sparks>,
     drawn: Single<(&Mesh3d, &mut Visibility), With<SparkMesh>>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
     let (mesh, mut visible) = drawn.into_inner();
     let dt = time.delta_secs().min(0.05);
     let any = sparks.all.iter().any(|spark| spark.left > 0.0);
-    // Drawn, empty, for the first moments, so that the first scrape doesn't wait for a shader.
-    *frames = (*frames + 1).min(120);
-    visible.set_if_neq(if any || *frames < 120 {
+    visible.set_if_neq(if any || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden

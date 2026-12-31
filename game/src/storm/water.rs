@@ -6,6 +6,7 @@ use super::{Storm, chance, mesh};
 use crate::{
     camera::MainCamera,
     drive::Drive,
+    early::Early,
     look::{Lit, Live, NOT_MIRRORED, leaves_out},
     world::TheRoad,
 };
@@ -122,7 +123,6 @@ fn spawn(
 /// What it was a frame ago.
 #[derive(Default)]
 pub struct Before {
-    frames: u32,
     vel: Vec3,
     turning: Vec3,
     thrown: [f32; 4],
@@ -132,13 +132,11 @@ pub fn water(
     (storm, drive, road, time): (Res<Storm>, Res<Drive>, Res<TheRoad>, Res<Time>),
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&MeshMaterial3d<Lit<Water>>, &mut Visibility), With<WaterMesh>>,
-    (waters, queue): (Res<Assets<Lit<Water>>>, Res<RenderQueue>),
+    (waters, queue, early): (Res<Assets<Lit<Water>>>, Res<RenderQueue>, Early),
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
-    // Drawn, empty, for the first moments, so that its shader is ready before the first drop.
-    before.frames = before.frames.saturating_add(1);
-    let wanted = if storm.rain > 0.0 || before.frames < 120 {
+    let wanted = if storm.rain > 0.0 || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden

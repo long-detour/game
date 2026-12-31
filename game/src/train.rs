@@ -7,6 +7,7 @@ mod line;
 
 use crate::{
     drive::{Drive, DriveSet},
+    early::Early,
     look::{Lit, Live},
     shot::Shot,
     sound::Around,
@@ -191,7 +192,7 @@ fn run(
     shot: Option<Res<Shot>>,
     mut train: ResMut<Train>,
     mut things: Query<(&mut Transform, &mut Visibility)>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
     let train = &mut *train;
     let mile = road.0.index_at(drive.s);
@@ -219,10 +220,9 @@ fn run(
             at.set_if_neq(there);
         }
     };
-    // Drawn for the first moments in any case, deep down, so that the first train doesn't wait for
-    // its shader.
-    *frames = frames.saturating_add(1);
-    let ready = (*frames < 120).then_some(Transform::from_xyz(0.0, -900.0, 0.0));
+    let ready = early
+        .getting_ready()
+        .then_some(Transform::from_xyz(0.0, -900.0, 0.0));
     let line = train.lines[which].as_ref();
     let found = line.map(|line| (line, engine(train.since, line.long())));
     for (i, car) in train.cars.iter().enumerate() {

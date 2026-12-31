@@ -3,7 +3,7 @@
 //! `mirror`. Only while there's water in view.
 
 use super::{Lit, ground::Skins, ground::WaterMaterial};
-use crate::{camera::MainCamera, quality::Quality};
+use crate::{camera::MainCamera, early::Early, quality::Quality};
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
@@ -123,7 +123,8 @@ type Below = (
     &'static mut EnvironmentMapLight,
 );
 
-/// The nearest water that was in view in the last frame, unless one is under it.
+/// The nearest water that was in view in the last frame, unless one is under it. Soon after the start
+/// it does as if there were some, so that its shaders are ready before the first lake.
 fn look_for_water(
     quality: Res<Quality>,
     main: Single<&GlobalTransform, With<MainCamera>>,
@@ -134,15 +135,23 @@ fn look_for_water(
             Without<MainCamera>,
         ),
     >,
+    early: Early,
     mut mirror: ResMut<Mirror>,
 ) {
+    if quality.has().mirror == 0.0 {
+        mirror.0 = None;
+        return;
+    }
     let eye = main.translation();
     let nearest = waters
         .iter()
-        .filter(|(_, seen)| quality.has().mirror > 0.0 && seen.get())
+        .filter(|(_, seen)| seen.get())
         .map(|(at, _)| at.translation())
         .min_by(|a, b| (a.z - eye.z).abs().total_cmp(&(b.z - eye.z).abs()));
-    mirror.0 = nearest.map(|at| at.y).filter(|level| eye.y > level + 0.05);
+    mirror.0 = nearest
+        .map(|at| at.y)
+        .filter(|level| eye.y > level + 0.05)
+        .or_else(|| early.getting_ready().then_some(eye.y - 3.0));
 }
 
 fn follow(

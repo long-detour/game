@@ -7,6 +7,7 @@
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
+    early::Early,
     look::{Lit, Live, NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -327,13 +328,11 @@ fn draw(
     drawn: Single<(&MeshMaterial3d<Lit<Sparks>>, &mut Visibility)>,
     (skins, queue): (Res<Assets<Lit<Sparks>>>, Res<RenderQueue>),
     mut water: Local<Vec4>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
-    // Drawn for the first moments in any case, so that the first one doesn't wait for a shader.
-    *frames = frames.saturating_add(1);
     let (skin, mut visible) = drawn.into_inner();
     let on = show.on();
-    visible.set_if_neq(if on || *frames < 120 {
+    visible.set_if_neq(if on || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden

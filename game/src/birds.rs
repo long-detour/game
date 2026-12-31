@@ -6,6 +6,7 @@ mod shape;
 
 use crate::{
     drive::{Drive, DriveSet},
+    early::Early,
     look::{Lit, Live, Weather, leaves_out},
     sound::Around,
     traffic::Others,
@@ -163,15 +164,13 @@ fn draw(
     near: Res<Near>,
     drawn: Single<(&MeshMaterial3d<Lit<Birds>>, &mut Visibility)>,
     (skins, queue): (Res<Assets<Lit<Birds>>>, Res<RenderQueue>),
-    mut frames: Local<u32>,
+    early: Early,
     mut without: Local<Option<bool>>,
 ) {
-    // Drawn for the first moments in any case, so that the first flock doesn't wait for a shader.
-    *frames = frames.saturating_add(1);
     let (skin, mut visible) = drawn.into_inner();
     let without = *without.get_or_insert_with(|| leaves_out("nobirds"));
     let flock = near.0.as_ref().filter(|_| !without);
-    visible.set_if_neq(if flock.is_some() || *frames < 120 {
+    visible.set_if_neq(if flock.is_some() || early.getting_ready() {
         Visibility::Visible
     } else {
         Visibility::Hidden
