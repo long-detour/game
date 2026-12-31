@@ -4,6 +4,7 @@ use super::{
     camper,
     coupe::{self, BUMPERS, Shapes},
     ends,
+    hazard::blinker,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     shape::Shape,
     simple::{beam_mesh, shade_mesh, whole},
@@ -31,6 +32,7 @@ pub struct Set {
     glass: (Handle<Mesh>, Handle<GlassMaterial>),
     /// Glass and bulbs.
     pub tail: [Handle<Mesh>; 2],
+    amber: Handle<Mesh>,
     wheel: [(Handle<Mesh>, Material); 2],
     /// Front and rear.
     bumpers: [(Handle<Mesh>, Material); 2],
@@ -116,7 +118,7 @@ impl Parts {
     pub fn near(&self, car: &mut ChildSpawnerCommands, looks: u32) {
         let paint = &self.paints.all[1 + looks as usize % (PAINTS.len() - 1)];
         let theirs = &self.theirs[kind(looks)];
-        theirs.body(car, paint);
+        theirs.body(car, paint, &self.paints.amber);
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),
@@ -141,6 +143,7 @@ impl Parts {
             Mesh3d(mesh.clone()),
             MeshMaterial3d(self.far_material.clone()),
         ));
+        car.spawn(blinker(&self.theirs[kind(looks)].amber, &self.paints.amber));
         for (mesh, material) in [
             (&self.far_lens, &self.paints.lens),
             (&self.far_bulbs, &self.paints.tail[1][0]),
@@ -223,12 +226,13 @@ impl Set {
             lens: (add(&shapes.lens), lens.clone()),
             glass: (add(&shapes.glass), paints.glass.clone()),
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
+            amber: add(&shapes.amber),
             wheel: [(add(tyre), matte.clone()), (add(rim), chrome.clone())],
             bumpers: [0, 1].map(|i| (add(&shapes.bumpers[i]), chrome.clone())),
         }
     }
 
-    pub fn body(&self, car: &mut ChildSpawnerCommands, paint: &Material) {
+    pub fn body(&self, car: &mut ChildSpawnerCommands, paint: &Material, amber: &Material) {
         let mut part = |mesh: &Handle<Mesh>, material: &Material, at: Vec3| {
             car.spawn((
                 Metal,
@@ -251,6 +255,7 @@ impl Set {
                 .entity(entity)
                 .insert(Bumper(end, BUMPERS[end]));
         }
+        car.spawn(blinker(&self.amber, amber));
         car.spawn((
             Lamp,
             Metal,

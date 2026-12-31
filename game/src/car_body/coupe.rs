@@ -27,6 +27,8 @@ pub struct Shapes {
     pub glass: Shape,
     pub tail: Shape,
     pub bulbs: Shape,
+    /// The hazard lights, see hazard.rs.
+    pub amber: Shape,
     pub lens: Shape,
     /// The second colour of a camper.
     pub cream: Shape,

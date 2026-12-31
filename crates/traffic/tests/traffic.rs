@@ -240,3 +240,45 @@ fn somebody_shaken_stands_still() {
     assert!(hardest > 5.0, "missed it");
     assert!(traffic.others[0].car.vel.length() < 1.0 && you.vel.length() < 2.0);
 }
+
+/// You sit in your wreck in your lane: somebody stops, stays a little, and drives on. One
+/// does, and no more.
+#[test]
+fn somebody_stops_after_a_crash() {
+    let track = Track::default();
+    for (kind, at) in [
+        (Kind::Tree, 300.0),
+        (Kind::Tree, 2500.0),
+        (Kind::Car, 3700.0),
+    ] {
+        let mut crash = Crash::find(kind, &track.0, at).expect("a place for it");
+        let (mut car, mut wreck) = (crash.car(&track.0), Wreck::new());
+        let mut traffic = Traffic::new(&track.0, crash.from, 150.0, 11);
+        if kind == Kind::Car {
+            traffic.stands(&track.0, crash.to);
+        }
+        let (mut stops, mut stood, mut needs) = (None, 0.0, None);
+        for i in 0..(180.0 / STEP) as usize {
+            let input = crash.drive(&car);
+            car.step_bending(&input, &track, &mut wreck);
+            traffic.step((&mut car, &mut wreck), &track.0, &track);
+            let now = i as f32 * STEP;
+            if traffic.you_need_help() {
+                needs = needs.or(Some(now));
+            }
+            let kind = traffic
+                .others
+                .iter()
+                .find(|o| o.hazard() && o.shaken == 0.0);
+            if let Some(kind) = kind.filter(|o| o.car.speed().abs() < 0.4) {
+                stops = stops.or(Some((now, kind.car.pos.distance(car.pos), kind.car.pos)));
+                stood += STEP;
+            }
+        }
+        println!("{kind:?} at {at}: hurt {needs:?}, stopped {stops:?}, stood {stood:.1} s");
+        let (_, far, _) = stops.expect("nobody stops");
+        assert!((6.0..35.0).contains(&far), "{far:.0} m away");
+        assert!((10.0..16.0).contains(&stood), "stood for {stood:.0} s");
+        assert!(traffic.others.iter().all(|o| !o.hazard() || o.shaken > 0.0));
+    }
+}

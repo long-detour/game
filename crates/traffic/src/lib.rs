@@ -5,9 +5,11 @@
 //! They only ask the road where it goes, so a new mile has traffic by itself.
 
 mod driver;
+mod kind;
 
 use car::{Car, Ground, Input, STEP};
 use glam::Vec3;
+use kind::{Help, Trouble};
 use road::Road;
 use wreck::Wreck;
 
@@ -55,6 +57,8 @@ pub struct Other {
     lets_by: f32,
     /// Seconds until the short hoot back is over.
     answers: f32,
+    /// Stops for you after a crash.
+    help: Option<Help>,
 }
 
 #[derive(Clone)]
@@ -64,6 +68,7 @@ pub struct Traffic {
     pub wrecks: Vec<Wreck>,
     seed: u32,
     tick: usize,
+    trouble: Trouble,
 }
 
 /// Somebody or something on the road, as a driver sees it.
@@ -83,6 +88,7 @@ impl Traffic {
             wrecks: vec![Wreck::new(); COUNT],
             seed,
             tick: 0,
+            trouble: Trouble::default(),
         };
         for i in 0..COUNT {
             // The first is close enough to meet in the first minute, and not in your face.
@@ -168,6 +174,7 @@ impl Traffic {
             round: 0.0,
             lets_by: 0.0,
             answers: 0.0,
+            help: None,
         };
         other.glide(road, 0.0);
         other.before = other.car;
@@ -214,6 +221,7 @@ impl Traffic {
             speed: you.vel.dot(road.at(your_s).fwd),
         };
 
+        self.be_kind(you, your_wreck, your_s);
         for i in 0..self.others.len() {
             let off = self.others[i].s - your_s;
             let stuck = self.others[i].stuck > 20.0;

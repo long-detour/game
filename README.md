@@ -94,6 +94,8 @@ Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`c
 
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
 
+And you're not alone out there: if you stand still after a hard crash, somebody stops, half on the verge with their hazard lights on, waits a little, and drives on when you do (`crates/traffic/src/kind.rs`).
+
 ## The storm
 
 ![Forked lightning over a grey pass, with rain and a wet road](docs/storm.jpg)

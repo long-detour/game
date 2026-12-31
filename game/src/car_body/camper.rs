@@ -264,6 +264,11 @@ fn lamps(s: &mut Shapes) {
         s.matte.colour = hex(BLACK);
         s.matte
             .ellipsoid(at + Vec3::Z * 0.014, Vec3::new(0.097, 0.097, 0.026));
+        // On the wall itself, at their own height.
+        let (front, rear) = (wall(p.rem_euclid(8.0), 0.80), wall(4.0 - 0.80 * side, 0.91));
+        for at in [front, rear] {
+            s.amber.ellipsoid(at, Vec3::new(0.060, 0.038, 0.034));
+        }
         let back = wall(4.0 - 0.80 * side, 0.74);
         let lamp = Vec3::new(0.67 * side, 0.74, back.z + 0.015);
         s.tail.ellipsoid(lamp, Vec3::new(0.062, 0.125, 0.030));
