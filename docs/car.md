@@ -45,7 +45,7 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 - `cut`: cuts that shape out of a surface, or a hole for it, and folds the edge over. The surface is a formula that says where each point is, so the light runs on unbroken from one part to the next.
 - `Hinge`: where a part turns, how far, how much bending its latch bears, and how much tears it off.
 
-How strong the doors are: `springs` and `tears` in `hinge`, in the file below. To look at it: `--crash car --after 5`, and with `--harder 1.6` it hits that car 1.6 times as fast.
+How strong the doors are: `springs` and `tears` in `hinge`, in the file below. To look at it: `--at 300 --crash car --after 5`, and with `--harder 2` it hits that car twice as fast.
 
 Your car is its first user. `game/src/car_body/doors.rs` cuts the right door out of the skin and the cabin, and the left one is its mirror image. For another part, begin with a copy of that file. While nothing is open, the whole car is still one mesh for each material: a part is drawn by itself only from the moment it moves.
 

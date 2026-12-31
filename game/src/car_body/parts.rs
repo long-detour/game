@@ -1,7 +1,9 @@
 //! What every car is put together from, yours and the others'.
 
 use super::{
-    camper, coupe, ends,
+    camper, coupe,
+    doors::Door,
+    ends,
     hazard::blinker,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     set::{Look, Set},
@@ -65,6 +67,17 @@ pub struct OtherDriver;
 #[derive(Component)]
 pub struct OtherLamp(pub usize);
 
+/// A door as parts of its own: see `skin` for the order.
+fn hung(door: &Door, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] {
+    let mut mesh = |shape: &Shape| meshes.add(shape.clone().mesh());
+    [
+        Look::Metal(mesh(&door.paint), paints.all[0].clone()),
+        Look::Metal(mesh(&door.matte), paints.matte.clone()),
+        Look::Metal(mesh(&door.chrome), paints.chrome.clone()),
+        Look::Glass(mesh(&door.glass), paints.glass.clone()),
+    ]
+}
+
 impl Parts {
     pub fn new(
         paints: Paints,
@@ -98,15 +111,10 @@ impl Parts {
         let own = Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
-        let doors = apart.doors.each_ref().map(|door| {
-            let mut mesh = |shape: &Shape| meshes.add(shape.clone().mesh());
-            [
-                Look::Metal(mesh(&door.paint), paints.all[0].clone()),
-                Look::Metal(mesh(&door.matte), paints.matte.clone()),
-                Look::Metal(mesh(&door.chrome), paints.chrome.clone()),
-                Look::Glass(mesh(&door.glass), paints.glass.clone()),
-            ]
-        });
+        let doors = apart
+            .doors
+            .each_ref()
+            .map(|door| hung(door, &paints, meshes));
         let holes = [&apart.paint, &apart.matte, &apart.chrome, &apart.glass]
             .map(|shape| meshes.add(shape.clone().mesh()));
         Self {

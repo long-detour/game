@@ -243,7 +243,7 @@ pub fn hinge(side: f32) -> Hinge {
         latch: out(REAR_EDGE, 0.60),
         beside: [out(-1.4, 0.60), out(1.3, 0.60)],
         springs: 0.035,
-        tears: 0.085,
+        tears: 0.15,
         middle: out((FRONT_EDGE + REAR_EDGE) / 2.0, 0.62),
     }
 }
