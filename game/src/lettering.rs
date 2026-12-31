@@ -43,7 +43,7 @@ impl Plate {
         self.paint(from, to, colour, |p| {
             let dx = (p.0 - middle.0).abs() - half.0 + radius;
             let dy = (p.1 - middle.1).abs() - half.1 + radius;
-            radius - dx.max(0.0).hypot(dy.max(0.0)) - dx.max(dy).min(0.0)
+            radius - length(dx.max(0.0), dy.max(0.0)) - dx.max(dy).min(0.0)
         });
     }
 
@@ -113,8 +113,13 @@ impl Plate {
         let (mut bytes, mut levels) = (vec![], 0);
         loop {
             levels += 1;
-            for p in &level {
-                bytes.extend([srgb(p[0]), srgb(p[1]), srgb(p[2]), 255]);
+            // Most of a sign is one colour, and the curve is slow: only work out what changes.
+            let (mut last, mut made) = ([-1.0; 3], [0; 4]);
+            for &p in &level {
+                if p != last {
+                    (last, made) = (p, [srgb(p[0]), srgb(p[1]), srgb(p[2]), 255]);
+                }
+                bytes.extend(made);
             }
             if w == 1 && h == 1 {
                 return (bytes, levels);
@@ -149,5 +154,10 @@ fn to_segment(p: Point, a: Point, b: Point) -> f32 {
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let t = ((p.0 - a.0) * dx + (p.1 - a.1) * dy) / (dx * dx + dy * dy).max(1e-9);
     let t = t.clamp(0.0, 1.0);
-    (p.0 - a.0 - t * dx).hypot(p.1 - a.1 - t * dy)
+    length(p.0 - a.0 - t * dx, p.1 - a.1 - t * dy)
+}
+
+/// `hypot` without its care for huge numbers, which costs several times as much.
+fn length(x: f32, y: f32) -> f32 {
+    (x * x + y * y).sqrt()
 }
