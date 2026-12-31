@@ -63,6 +63,8 @@ if (!window.isSecureContext) {
   message.replaceWith(document.getElementById('no-webgpu').content);
 } else {
   try {
+    // Only when asked for, and before the game, to hear all it does.
+    const smooth = new URLSearchParams(location.search).has('smooth') && await import('./smooth.js');
     const [{ default: init }, response] = await Promise.all([
       import('./game.js'), fetch('./game_bg.wasm'),
     ]);
@@ -88,6 +90,7 @@ if (!window.isSecureContext) {
       loading.classList.add('done');
       canvas.focus();
       watch();
+      if (smooth) smooth.watch();
     }));
   } catch (error) {
     console.error(error);
