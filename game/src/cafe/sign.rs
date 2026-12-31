@@ -21,8 +21,8 @@ const FACES: [(Point, Point); 3] = [
 ];
 const AMBER: [f32; 3] = [1.0, 0.42, 0.10];
 const PALE: [f32; 3] = [1.0, 0.82, 0.55];
-const TEAL: [f32; 3] = [0.010, 0.055, 0.055];
-const BOARD: [f32; 3] = [0.012, 0.014, 0.012];
+const TEAL: [f32; 3] = [0.003, 0.022, 0.022];
+const BOARD: [f32; 3] = [0.0018, 0.0022, 0.0020];
 
 pub fn picture() -> Image {
     let mut plate = Plate::new(SIZE.0, SIZE.1);

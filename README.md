@@ -127,6 +127,12 @@ Stop, press `F`, and you stand beside your car. The keys you drive with walk, th
 
 A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
+### The café
+
+![At night: a low red house with lit windows and a sign that says HALFWAY, under green and purple northern lights](docs/cafe.jpg)
+
+At the end of mile 3, where the storm is over, there's a café called HALFWAY. Pull in, get out with `F`, go in by the door and stand still at the counter: you sit down, and somebody pours you a coffee. `game/src/cafe/house.rs` is what it looks like, `keeper.rs` who runs it and what they say. **A café fits any mile:** a lay-by about 15 m wide where the road is level, and `.place(Kind::Cafe, 1446.0, 13.5)`. Its walls are in `crates/road/src/cafe.rs`; neither cars nor people go through them. For a picture inside: `--at 4664.7 --speed 0 --walk 13.3,4.3,115,-8`. By silver-cocoa-53.
+
 ### The campsite
 
 Near each boat there's a tent and a fire, on the most even ground the shore has. The fire lights the ground and the tent, and crackles. It's in `game/src/camp.rs`.
