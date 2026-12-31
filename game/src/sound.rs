@@ -24,7 +24,6 @@ pub struct Around {
 
 impl Around {
     /// Lightning struck this many metres away. The thunder takes its time by itself.
-    #[allow(dead_code, reason = "for the storm")]
     pub fn thunder(&mut self, metres: f32) {
         self.strikes.push(metres);
     }
