@@ -24,18 +24,21 @@ const ONLY_ENGINE: Mix = Mix {
     tyres: 0.0,
     wind: 0.0,
     evening: 0.0,
+    radio: 0.0,
 };
 const ONLY_TYRES: Mix = Mix {
     engine: 0.0,
     tyres: 1.0,
     wind: 0.0,
     evening: 0.0,
+    radio: 0.0,
 };
 const ONLY_WIND: Mix = Mix {
     engine: 0.0,
     tyres: 0.0,
     wind: 1.0,
     evening: 0.0,
+    radio: 0.0,
 };
 
 /// One second of a steady state, once it has settled.
@@ -236,6 +239,7 @@ fn crickets_when_you_stop() {
         tyres: 0.0,
         wind: 0.0,
         evening: 1.0,
+        radio: 0.0,
     };
     let at = |speed| {
         db(&steady(

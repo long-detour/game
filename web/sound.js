@@ -1,12 +1,20 @@
 // Plays the car's sound. crates/sound makes it, on the browser's own sound thread, so a slow
 // frame in the game doesn't crackle. The game calls window.longRoadSound(...) once a frame.
 let context, port, player, latest;
+let station = 0;
 let muted = false;
 
 window.longRoadSound = (...drive) => {
   latest = drive;
-  if (port) port.postMessage(drive);
+  if (port) port.postMessage({ drive });
   else player?.set(...drive);
+};
+
+// The radio: 0 is off, 1.. the stations.
+window.longRoadRadio = number => {
+  station = number;
+  if (port) port.postMessage({ station });
+  else player?.tune(station);
 };
 
 async function start() {
@@ -34,6 +42,7 @@ async function start() {
     };
   }
   if (latest) window.longRoadSound(...latest);
+  window.longRoadRadio(station);
   node.connect(context.destination);
 }
 
@@ -58,4 +67,5 @@ document.addEventListener('visibilitychange', () => {
   if (!context) return;
   if (document.hidden) context.suspend(); else if (!muted) context.resume();
 });
+window.longRoadStation = () => station;
 window.longRoadSoundState = () => context?.state ?? 'none';

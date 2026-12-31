@@ -85,7 +85,7 @@ fn spawn(mut commands: Commands) {
             },
             BackgroundColor(Color::srgba(0.05, 0.04, 0.04, 0.55)),
             Text::new(
-                "W A S D or arrows to drive    Space handbrake    C view    R back on the road    M sound",
+                "W A S D or arrows to drive    Space handbrake    C view    R back on the road    E Q radio    M sound",
             ),
             TextFont {
                 font_size: FontSize::Px(18.0),
