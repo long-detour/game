@@ -214,7 +214,8 @@ fn bend(
             let Ok((bumper, lamp, has)) = metal.get(child) else {
                 continue;
             };
-            let wanted = if version == 0 {
+            // Yours always has its number, for the dirt on it.
+            let wanted = if version == 0 && slot > 0 {
                 MeshTag::new(0)
             } else {
                 let part = match bumper {
@@ -223,7 +224,7 @@ fn bend(
                     None if lamp => Part::Lamp,
                     None => Part::Body,
                 };
-                bent_tag(slot, part)
+                bent_tag(slot, part, version != 0)
             };
             // Most have none, which is the same as 0.
             if has.map_or(0, |tag| tag.value) != wanted.value {

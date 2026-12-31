@@ -52,7 +52,10 @@ impl Leaving<'_, '_> {
         } else {
             Part::RearBumper
         };
-        let new = self.commands.spawn((bumper, bent_tag(slot, part))).id();
+        let new = self
+            .commands
+            .spawn((bumper, bent_tag(slot, part, true)))
+            .id();
         if let Some(old) = self.fallen.all[place].replace(new) {
             self.commands.entity(old).despawn();
         }

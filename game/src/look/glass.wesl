@@ -7,7 +7,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     view_transformations::position_world_to_clip,
 };
-import long_detour::look::bent::{bend, bent, moved};
+import long_detour::look::bent::{bend, bent, hurt, moved};
 
 /// How far, in metres, the end of a car goes in before its big window cracks, and how much further
 /// until it's all white. A door gives less, and its window is of the kind that crumbles.
@@ -56,7 +56,7 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.position = position_world_to_clip(out.world_position.xyz);
     // The mesh says, as its colour, which pane this is: see `pane` in car_body/shape.rs.
     let pane = v.color;
-    let tag = mesh_functions::get_tag(i);
+    let tag = hurt(i);
     var hit = vec2<f32>(0.0);
     if (tag > 0u) { hit = cracked((tag & 255u) - 1u, pane); }
     let along = select(v.position.x, v.position.z, pane.z > 0.5) - pane.x;

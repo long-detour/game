@@ -4,6 +4,7 @@ use super::{
     ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR, ends,
     shape::{Shape, hex, round},
     skin::*,
+    under::under,
 };
 use bevy::prelude::*;
 use car::WHEEL_RADIUS;
@@ -87,6 +88,7 @@ pub fn build() -> Shapes {
             .cuboid(Vec3::new(0.0, 0.575, z), Vec3::new(0.36, 0.23, 0.022));
     }
     underside(&mut s.matte);
+    under(&mut s.matte, Vec3::new(-0.48, 0.285, 1.80));
     cabin_walls(&mut s);
     inside(&mut s);
     ends::ends(&mut s);

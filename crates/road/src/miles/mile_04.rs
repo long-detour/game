@@ -4,11 +4,14 @@
 use crate::{
     Kind, Land, Mile, Side,
     Step::{self, *},
-    noise::{hills, smoothstep},
+    noise::{hills, lerp, smoothstep},
 };
 
 /// How high the fjord lies, from where the mile begins.
 const FJORD: f32 = -41.5;
+
+/// The middle of an island in it, in the mile's own coordinates: 195 m left of the road at 1100 m.
+const ISLE: (f32, f32) = (-147.6, -1029.2);
 
 const ROUTE: [Step; 16] = [
     Straight(110.0),
@@ -72,6 +75,31 @@ pub fn mile() -> Mile {
         // To stop, and look at the water.
         .lay_by(1080.0, 1170.0, Side::Left, 8.0)
         .place(Kind::Bench, 1125.0, -10.4)
+        // On the island: you can row there.
+        .place(Kind::Lighthouse, 1100.0, -195.0)
+        .place(Kind::Bench, 1097.0, -186.0)
+        .place(Kind::Pine, 1111.0, -198.0)
+        .place(Kind::Pine, 1107.5, -204.0)
+        .place(Kind::Pine, 1114.0, -193.0)
+        .place(Kind::Bush, 1094.0, -199.0)
+        .place(Kind::Bush, 1091.0, -190.0)
+        .place(Kind::Bush, 1101.0, -184.0)
+        .place(Kind::Bush, 1106.0, -188.0)
+        .place(Kind::Bush, 1098.0, -206.0)
+        .place(Kind::Bush, 1104.0, -209.0)
+        .place(Kind::Bush, 1088.0, -203.0)
+        .place(Kind::Bush, 1113.0, -201.0)
+        .place(Kind::Bush, 1116.0, -189.0)
+        .place(Kind::Bush, 1109.0, -179.0)
+        .place(Kind::Bush, 1095.0, -179.0)
+        .place(Kind::Bush, 1087.0, -195.0)
+        .place(Kind::Rock, 1083.0, -181.0)
+        .place(Kind::Rock, 1079.5, -190.0)
+        .place(Kind::Rock, 1085.0, -212.0)
+        .place(Kind::Rock, 1097.0, -217.0)
+        .place(Kind::Rock, 1121.0, -204.0)
+        .place(Kind::Rock, 1118.0, -182.0)
+        .place(Kind::Rock, 1108.0, -173.5)
         .place(Kind::BendLeft, 262.0, 7.0)
         .place(Kind::Pine, 1330.0, 15.0)
 }
@@ -89,10 +117,27 @@ fn land(l: Land) -> f32 {
     let down = high * (1.0 - (1.0 - along) * (1.0 - along));
     let bed = 8.0 * smoothstep(shore - 20.0, shore + 60.0, left);
     let far = 150.0 * smoothstep(480.0, 950.0, left);
-    l.level + hill + folds - down - bed + far
+    let isle = smoothstep(
+        47.0,
+        13.0,
+        from_isle(l) + 5.0 * hills(l.x, l.z, 24.0, 2, 73),
+    );
+    lerp(
+        l.level + hill + folds - down - bed + far,
+        FJORD + 4.6 + 0.5 * hills(l.x, l.z, 17.0, 2, 79),
+        isle,
+    )
+}
+
+fn from_isle(l: Land) -> f32 {
+    (l.x - ISLE.0).hypot(l.z - ISLE.1)
 }
 
 fn trees(l: Land) -> f32 {
+    if from_isle(l) < 60.0 {
+        // Only what's placed there.
+        return 0.0;
+    }
     let clumps = hills(l.x, l.z, 65.0, 2, 71);
     // Thick on the hill; on the water's side only so many that you see it through them, and none
     // along the shore.

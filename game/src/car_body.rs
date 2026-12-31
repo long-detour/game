@@ -12,6 +12,7 @@ mod seat;
 mod shape;
 mod simple;
 mod skin;
+mod under;
 
 pub use coupe::BUMPERS;
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
