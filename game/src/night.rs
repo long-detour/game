@@ -5,6 +5,7 @@
 //! own time back.
 
 use crate::{
+    car_body::headlight,
     drive::{Drive, DriveSet},
     look::Weather,
     shot::Shot,
@@ -82,8 +83,6 @@ struct Beam;
 #[derive(Component)]
 struct Glow;
 
-/// Where the lamps are on the car: metres to the side, up, and forward.
-const LAMP: Vec3 = Vec3::new(0.59, 0.605, -2.13);
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 6.0e6;
 
@@ -92,19 +91,19 @@ fn spawn(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let glow = meshes.add(Sphere::new(0.07).mesh().ico(2).unwrap());
+    let glow = meshes.add(Sphere::new(0.086).mesh().ico(2).unwrap());
     let light = materials.add(StandardMaterial {
         base_color: Color::BLACK,
         emissive: LinearRgba::rgb(1.0, 0.86, 0.62) * 30.0,
         ..default()
     });
     for side in [-1.0, 1.0] {
-        let at = LAMP * Vec3::new(side, 1.0, 1.0);
+        let at = headlight() * Vec3::new(side, 1.0, 1.0);
         // Down a little, and each a little outwards.
         let aim = Vec3::new(0.035 * side, -0.035, -1.0);
         commands.spawn((
             Beam,
-            OnCar(Transform::from_translation(at).looking_to(aim, Vec3::Y)),
+            OnCar(Transform::from_translation(at + Vec3::NEG_Z * 0.1).looking_to(aim, Vec3::Y)),
             SpotLight {
                 color: Color::linear_rgb(1.0, 0.86, 0.62),
                 intensity: 0.0,
@@ -117,7 +116,7 @@ fn spawn(
         ));
         commands.spawn((
             Glow,
-            OnCar(Transform::from_translation(at).with_scale(Vec3::new(1.0, 1.0, 0.4))),
+            OnCar(Transform::from_translation(at).with_scale(Vec3::new(1.0, 1.0, 0.3))),
             Mesh3d(glow.clone()),
             MeshMaterial3d(light.clone()),
             NotShadowCaster,

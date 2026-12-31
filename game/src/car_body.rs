@@ -371,6 +371,11 @@ fn deck_at(z: f32, x: f32) -> Vec3 {
     Vec3::new(x, low + (high - low) * k + bulge(z, x), z)
 }
 
+/// The middle of the right headlight's glass.
+pub fn headlight() -> Vec3 {
+    Vec3::new(0.59, 0.605, skin_z(true, 0.52, 0.605) - 0.008)
+}
+
 /// Where a line along the car at `x` and `y` leaves it.
 fn skin_z(front: bool, x: f32, y: f32) -> f32 {
     let inside = |z: f32| {
