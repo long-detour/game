@@ -3,6 +3,8 @@
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
+    look::Weather,
+    sound::Around,
     world::TheRoad,
 };
 use bevy::{
@@ -26,7 +28,12 @@ impl Plugin for StormPlugin {
         app.add_plugins(MaterialPlugin::<Rain>::default())
             .init_resource::<Storm>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, (storm, rain, splash, bolt).chain().after(DriveSet));
+            .add_systems(
+                Update,
+                (storm, tell, darken, rain, splash, bolt)
+                    .chain()
+                    .after(DriveSet),
+            );
     }
 }
 
@@ -111,6 +118,25 @@ fn storm(
     };
     let flash = strike(0.0, 0.05) + 0.7 * strike(0.11, 0.05) + 0.5 * strike(0.24, 0.12);
     storm.flash = if flash < 0.004 { 0.0 } else { flash.min(1.0) };
+}
+
+/// The storm's part of what's heard.
+fn tell(storm: Res<Storm>, mut around: ResMut<Around>) {
+    around.now.rain = storm.rain;
+    if let Some(metres) = storm.thunder {
+        around.thunder(metres);
+    }
+}
+
+/// The storm's part of the light. The cloud reaches further than the rain, so that one sees it
+/// coming; the road is wet where it rains.
+fn darken(storm: Res<Storm>, drive: Res<Drive>, road: Res<TheRoad>, mut weather: ResMut<Weather>) {
+    weather.cloud = road
+        .0
+        .storm(drive.s + 150.0)
+        .max(road.0.storm(drive.s - 60.0));
+    weather.wet = (storm.rain * 1.6).min(1.0);
+    weather.flash = storm.flash;
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
@@ -315,6 +341,7 @@ fn rain(
     mut frames: Local<u32>,
     drawn: Single<(&MeshMaterial3d<Rain>, &mut Visibility), With<RainMesh>>,
     mut rains: ResMut<Assets<Rain>>,
+    weather: Res<Weather>,
 ) {
     // Drawn, empty, for the first moments, so that its shader is ready before the first drop.
     *frames = frames.saturating_add(1);
@@ -329,7 +356,7 @@ fn rain(
         && let Some(mut rain) = rains.get_mut(&material.0)
     {
         rain.going = drive.car.vel.extend(storm.rain);
-        rain.falling.w = 0.42 + 2.0 * storm.flash;
+        rain.falling.w = 0.34 * (1.0 - 0.85 * weather.night) + 2.0 * storm.flash;
     }
 }
 
