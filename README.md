@@ -113,7 +113,7 @@ To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning
 
 ## Into the lake
 
-A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
+A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A ring of waves runs out from it (`game/src/lake/waves.rs`), and what floats can ask `Stirred::lifts` how it tilts there: the rowing boat does. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
 
 ## On foot
 

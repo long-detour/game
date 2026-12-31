@@ -81,7 +81,8 @@ fn splash(
     lake.foam += (wanted - lake.foam) * (dt / if wanted > lake.foam { 0.15 } else { 1.5 }).min(1.0);
 
     if enters {
-        lake.splash(car.pos, hard);
+        // The water stops it a few metres on, and that's where most of it is pushed away.
+        lake.splash(car.pos + car.vel * 0.35, hard);
     }
     if enters || (since.moved > APART && hard > 0.05 && !sinks) {
         since.moved = 0.0;

@@ -28,7 +28,8 @@ fn ring(p: vec2<f32>) -> vec2<f32> {
     let away = p - weather.ring.xy;
     let far = length(away);
     let behind = far - weather.ring.z;
-    let group = exp(-pow((behind + 3.0) / 3.0, 2.0)) * weather.ring.w / sqrt(1.0 + far * 0.2);
+    let within = (behind + 3.0) / 3.0;
+    let group = exp(-within * within) * weather.ring.w / sqrt(1.0 + far * 0.2);
     return away / max(far, 0.01) * group * 1.96 * cos(behind * 1.96);
 }
 

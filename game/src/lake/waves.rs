@@ -10,7 +10,7 @@ const SPEED: f32 = 2.6;
 /// How long the group of waves is, metres, and how far it stays behind its front.
 const LONG: f32 = 3.0;
 /// Metres up and down, close to a hard splash.
-const HIGH: f32 = 0.16;
+const HIGH: f32 = 0.30;
 /// Seconds until it has run out; there's nothing to see any more.
 const LASTS: f32 = 30.0;
 
@@ -41,7 +41,7 @@ impl Stirred {
 
     /// For the shader: where, how far the ring has run, and how high it is there.
     pub fn ring(&self) -> [f32; 4] {
-        let high = self.hard * HIGH * (-self.age / 8.0).exp();
+        let high = self.hard * HIGH * (-self.age / 11.0).exp();
         [self.at.x, self.at.y, self.age * SPEED, high]
     }
 
