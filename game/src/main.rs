@@ -30,6 +30,7 @@ mod marks;
 mod night;
 mod person;
 mod photo_mode;
+mod quality;
 mod radio;
 mod replay;
 mod roadside;
@@ -103,7 +104,7 @@ fn main() {
 /// Everything there is in the world, each a plugin of its own. A group holds 15 at most.
 fn game(app: &mut App) {
     app.add_plugins((
-        world::WorldPlugin,
+        (world::WorldPlugin, quality::QualityPlugin),
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
