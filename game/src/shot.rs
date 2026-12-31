@@ -7,6 +7,7 @@ use crate::{
     drive::{Drive, DriveSet},
     hitch::Near,
     look::{Weather, WeatherSet},
+    quality::Quality,
     traffic::Others,
 };
 use bevy::{
@@ -51,6 +52,8 @@ pub struct Shot {
     pub again: Option<f32>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
+    /// The graphics setting, if not normal.
+    pub quality: Option<Quality>,
     /// Instead of taking a picture at the end, looks at every one of them for flashes, with the
     /// road's own time of day.
     pub watch: bool,
@@ -102,6 +105,7 @@ impl Shot {
             after: 0.0,
             again: None,
             weather: None,
+            quality: None,
             watch: false,
             laps: 0,
             photo: false,
@@ -160,6 +164,7 @@ impl Shot {
                     flash,
                 });
             }
+            "--quality" => self.quality = Some(Quality::named(value).unwrap_or_else(|| usage())),
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
             "--dirt" => self.dirt = Some(numbers(value)),
@@ -242,6 +247,7 @@ fn usage() -> ! {
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --dirt dust,mud              on the car, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
+         \x20   --quality Q                 low, normal, high or ultra\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --flashes yes               no picture, but looks for flashes: see tools/flashes.sh\n\
