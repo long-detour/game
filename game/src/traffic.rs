@@ -4,6 +4,8 @@ use crate::{
     car_body::{OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
+    look::Weather,
+    sound::Around,
 };
 use ::traffic::{COUNT, Other, Traffic};
 use bevy::prelude::*;
@@ -15,7 +17,7 @@ pub struct TrafficPlugin;
 
 impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, (dress, place).chain().after(DriveSet));
+        app.add_systems(Update, (dress, place, hear, light).chain().after(DriveSet));
     }
 }
 
@@ -76,6 +78,7 @@ fn dress(
                     parts.far(car, other.looks);
                 }
                 car.spawn((parts.shade(), Transform::from_xyz(0.0, 0.03, 0.0)));
+                car.spawn((Beam, parts.beam()));
             });
     }
 }
@@ -113,5 +116,59 @@ fn place(
                 }
             }
         }
+    }
+}
+
+/// You hear the nearest of them, and they hear you.
+fn hear(
+    drive: Res<Drive>,
+    mut others: ResMut<Others>,
+    mut around: ResMut<Around>,
+    mut hooting: Local<bool>,
+) {
+    let hoots = around.now.horn > 0.5;
+    if hoots && !*hooting {
+        others.0.hoot(&drive.car);
+    }
+    *hooting = hoots;
+    let Some(other) = others.0.nearest(drive.car.pos) else {
+        around.now.ahead = 1000.0;
+        around.now.other_horn = 0.0;
+        return;
+    };
+    let to = drive.car.rot.inverse() * (other.car.pos - drive.car.pos);
+    (around.now.right, around.now.ahead) = (to.x, -to.z);
+    around.now.speed = other.car.speed().abs();
+    around.now.rpm = other.car.rpm;
+    around.now.other_horn = f32::from(u8::from(other.horn));
+}
+
+/// The light a car throws on the road.
+#[derive(Component)]
+struct Beam;
+
+/// They drive with their lamps on when it gets dark, and in a storm.
+fn light(
+    weather: Res<Weather>,
+    parts: Res<Parts>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut beams: Query<&mut Visibility, With<Beam>>,
+    mut lit: Local<f32>,
+    mut frames: Local<u32>,
+) {
+    let dark = weather.night.max(0.4 * weather.cloud);
+    if (dark - *lit).abs() > 0.01 {
+        *lit = dark;
+        parts.light(&mut materials, dark);
+    }
+    // Drawn, black, for the first moments, so that nothing has to be compiled at nightfall.
+    *frames = (*frames + 1).min(120);
+    let show = if dark > 0.02 || *frames < 120 {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut beam in &mut beams {
+        beam.set_if_neq(show);
     }
 }

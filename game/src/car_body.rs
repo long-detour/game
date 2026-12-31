@@ -97,6 +97,44 @@ fn shade_mesh() -> Mesh {
     shape.mesh()
 }
 
+/// Two pools of light that run together, from just before the bumper to 24 m ahead.
+fn beam_mesh() -> Mesh {
+    const LONG: usize = 16;
+    const WIDE: usize = 17;
+    let mut shape = Shape::default();
+    let spot = |r: usize, c: usize| {
+        let far = (r as f32 / (LONG - 1) as f32).powf(1.5);
+        let side = c as f32 / (WIDE - 1) as f32 * 2.0 - 1.0;
+        (far, side)
+    };
+    shape.grid(LONG, WIDE, Vec3::NEG_Y, |r, c| {
+        let (far, side) = spot(r, c);
+        Vec3::new(side * (1.3 + 3.2 * far), 0.05, -2.3 - 22.0 * far)
+    });
+    for (i, colour) in shape.colours.iter_mut().enumerate() {
+        let (far, side) = spot(i / WIDE, i % WIDE);
+        let across = (1.0 - side * side).powi(2);
+        let along = (far * 9.0).min(1.0) * (1.0 - far).powi(2);
+        let k = across * along;
+        *colour = [k, k, k, 1.0];
+    }
+    // A halo before each lamp, for whoever comes the other way.
+    for x in [-0.59, 0.59] {
+        let first = shape.positions.len();
+        let middle = Vec3::new(x, 0.605, FRONT - 0.12);
+        shape.grid(7, 17, middle + Vec3::Z, |r, c| {
+            let (sin, cos) = (TAU * c as f32 / 16.0).sin_cos();
+            middle + Vec3::new(cos, sin, 0.0) * 0.10 * r as f32
+        });
+        for (i, colour) in shape.colours[first..].iter_mut().enumerate() {
+            let k = 9.0 * (1.0 - (i / 17) as f32 / 6.0).powi(3);
+            *colour = [k, k, k, 1.0];
+        }
+    }
+    shape.mesh()
+}
+
+const LENS_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.85, 0.6);
 const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.035, 0.012);
 /// How bright, driving and braking. They are never quite dark: it's evening.
 const GLASS: [f32; 2] = [0.05, 1.6];
@@ -145,10 +183,13 @@ pub struct Parts {
     /// Glass and bulbs, each dark and braking.
     tail: [[Material; 2]; 2],
     shade: (Handle<Mesh>, Material),
+    /// The light of the others' headlamps on the road.
+    beam: (Handle<Mesh>, Material),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
     far: Vec<Handle<Mesh>>,
     far_material: Material,
     far_lens: Handle<Mesh>,
+    far_bulbs: Handle<Mesh>,
     lens: Material,
     /// The headlamps of your own car, so that they can be switched on.
     #[expect(dead_code, reason = "for the headlights, which come next")]
@@ -194,22 +235,52 @@ impl Parts {
         }
     }
 
-    /// The same in two pieces, without moving parts.
+    /// The same in three pieces, without moving parts.
     pub fn far(&self, car: &mut ChildSpawnerCommands, looks: u32) {
         let mesh = &self.far[looks as usize % self.far.len()];
         car.spawn((
             Mesh3d(mesh.clone()),
             MeshMaterial3d(self.far_material.clone()),
         ));
-        car.spawn((
-            Mesh3d(self.far_lens.clone()),
-            MeshMaterial3d(self.lens.clone()),
-            NotShadowCaster,
-        ));
+        for (mesh, material) in [
+            (&self.far_lens, &self.lens),
+            (&self.far_bulbs, &self.tail[1][0]),
+        ] {
+            car.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                NotShadowCaster,
+            ));
+        }
     }
 
     pub fn lamp(&self, lamp: usize, braking: bool) -> Material {
         self.tail[lamp][usize::from(braking)].clone()
+    }
+
+    /// Lights the others' lamps for the night, 0 to 1, and all tail lamps with them.
+    pub fn light(&self, materials: &mut Assets<StandardMaterial>, night: f32) {
+        let mut glow = |material: &Material, glow: LinearRgba| {
+            if let Some(mut material) = materials.get_mut(material) {
+                material.emissive = glow;
+            }
+        };
+        let on = (night / 0.5).clamp(0.0, 1.0);
+        glow(&self.lens, LENS_GLOW * (0.7 + 40.0 * on));
+        for (lamp, idle, lit) in [(0, GLASS[0], 0.35), (1, BULBS[0], 3.0)] {
+            glow(&self.tail[lamp][0], TAIL_GLOW * (idle + (lit - idle) * on));
+        }
+        if let Some(mut beam) = materials.get_mut(&self.beam.1) {
+            beam.base_color = Color::linear_rgb(0.20 * on, 0.165 * on, 0.11 * on);
+        }
+    }
+
+    pub fn beam(&self) -> impl Bundle {
+        (
+            Mesh3d(self.beam.0.clone()),
+            MeshMaterial3d(self.beam.1.clone()),
+            NotShadowCaster,
+        )
     }
 
     pub fn shade(&self) -> impl Bundle {
@@ -320,7 +391,7 @@ fn spawn(
     let lens = materials.add(StandardMaterial {
         base_color: Color::srgb(0.75, 0.75, 0.72),
         perceptual_roughness: 0.1,
-        emissive: LinearRgba::rgb(1.0, 0.85, 0.6) * 0.7,
+        emissive: LENS_GLOW * 0.7,
         ..default()
     });
 
@@ -353,11 +424,22 @@ fn spawn(
         }
     };
     let (yours, theirs) = (set(None, &your_lens), set(Some(CLOSE_BY), &lens));
+    let far_bulbs = meshes.add(shapes.bulbs.simpler(0.03).mesh());
     let far_lens = meshes.add(shapes.lens.simpler(0.05).mesh());
     let parts = Parts {
         yours,
         theirs,
         tail,
+        beam: (
+            meshes.add(beam_mesh()),
+            materials.add(StandardMaterial {
+                base_color: Color::BLACK,
+                unlit: true,
+                alpha_mode: AlphaMode::Add,
+                depth_bias: 30.0,
+                ..default()
+            }),
+        ),
         shade: (
             meshes.add(shade_mesh()),
             materials.add(StandardMaterial {
@@ -373,6 +455,7 @@ fn spawn(
             ..default()
         }),
         far_lens,
+        far_bulbs,
         lens,
         your_lens,
         paints,

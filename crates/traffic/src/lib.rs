@@ -43,6 +43,10 @@ pub struct Other {
     patience: f32,
     /// Going round somebody who stands in the way: seconds left.
     round: f32,
+    /// You hooted from behind: over to the edge until this many seconds are over.
+    lets_by: f32,
+    /// Seconds until the short hoot back is over.
+    answers: f32,
 }
 
 pub struct Traffic {
@@ -135,10 +139,29 @@ impl Traffic {
             stuck: 0.0,
             patience: 1.0 + 3.0 * self.random(),
             round: 0.0,
+            lets_by: 0.0,
+            answers: 0.0,
         };
         other.glide(road, 0.0);
         other.before = other.car;
         other
+    }
+
+    /// You hoot. Whoever is in front goes over to the edge and slows down to let you by; anybody
+    /// else hoots back.
+    pub fn hoot(&mut self, you: &Car) {
+        for other in self.others.iter_mut().filter(|o| o.real) {
+            let to = other.car.pos - you.pos;
+            if to.length() > 60.0 || other.lets_by > 0.0 || other.answers > 0.0 {
+                continue;
+            }
+            let same_way = other.car.forward().dot(you.forward()) > 0.5;
+            if same_way && to.dot(you.forward()) > 0.0 && other.shaken == 0.0 {
+                other.lets_by = 7.0;
+            } else {
+                other.answers = 0.8;
+            }
+        }
     }
 
     /// One step of [`STEP`] seconds, for everybody but you; and you too, if you touch one.
@@ -282,7 +305,13 @@ impl Other {
             pace = pace.min((3.2 * (1.0 - 0.3 * storm) / bend + 2.0 * 2.2 * d).sqrt());
         }
         let mut lane = LANE * self.way;
-        self.horn = false;
+        self.answers = (self.answers - EVERY).max(0.0);
+        self.horn = self.answers > 0.0 && self.answers < 0.3;
+        self.lets_by = (self.lets_by - EVERY).max(0.0);
+        if self.lets_by > 0.0 {
+            lane += 0.9 * self.way;
+            pace = pace.min(self.likes * 0.6);
+        }
         self.round = (self.round - EVERY).max(0.0);
         let round = self.round > 0.0;
         if round {
@@ -320,7 +349,7 @@ impl Other {
             } else if theirs < 1.0 && gap < 17.0 && v < 1.5 {
                 // Standing in my way.
                 self.patience -= EVERY;
-                self.horn = self.patience < 0.0;
+                self.horn |= self.patience < 0.0;
                 if self.patience < -0.7 {
                     self.patience = 5.0;
                     // Hooted once and nothing moved: round it, if nobody's coming.

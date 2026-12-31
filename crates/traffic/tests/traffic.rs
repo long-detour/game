@@ -173,3 +173,33 @@ fn keep_to_the_road_in_a_storm() {
     assert_eq!(seen.knocks, 0);
     assert!(seen.off_road < 0.5 && seen.fell == 0);
 }
+
+/// Hoot at somebody slow in front, and they let you by.
+#[test]
+fn a_hoot_makes_room() {
+    let track = Track::default();
+    let mut car = you(&track, 300.0);
+    let mut traffic = Traffic::new(&track.0, 300.0, 25.0, 11);
+    let (mut widest, mut before) = (0.0f32, 0.0);
+    for i in 0..(9.0 / STEP) as usize {
+        if i == 240 {
+            before = track
+                .0
+                .nearest(traffic.others[0].car.pos.x, traffic.others[0].car.pos.z)
+                .1;
+            traffic.hoot(&car);
+        }
+        let style = Style {
+            lane: 1.8,
+            top: 14.0,
+            bends: 3.0,
+        };
+        car.step(&keys(&car, &track.0, &style), &track);
+        traffic.step(&mut car, &track.0, &track);
+        let other = &traffic.others[0].car;
+        widest = widest.max(track.0.nearest(other.pos.x, other.pos.z).1);
+    }
+    println!("in lane at {before:.1} m from the middle, after a hoot {widest:.1} m");
+    assert!(widest > before + 0.5 && widest < 3.2);
+    assert!(car.knock.is_none());
+}
