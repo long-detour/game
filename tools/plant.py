@@ -8,7 +8,7 @@ from scipy.spatial import cKDTree
 from scipy.cluster.vq import kmeans2
 from PIL import Image
 S=dict(oak=('jacaranda_tree','',95,1500,1.0,.7),leafy=('tree_small_02','',70,1100,1.0,.62),
- pine=('pine_tree_01','_a_LOD0',150,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',130,560,1.0,.9),
+ pine=('pine_tree_01','_a_LOD0',190,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',165,560,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 ms=[m for m in load(src) if part in m['node'] and 'dead' not in m['mat']['name']]
@@ -30,7 +30,7 @@ ext=np.array(ext);cnt=np.bincount(lab,minlength=K)
 good=np.argsort(-cnt);pick=good[[1,K//8,K//5,K//4]]
 # leave out some twigs whole, for sky between them
 def thin(I):
-    keep={'oak':.5,'leafy':.72,'pine':.85,'pine2':.85}.get(name,1.0);b=np.floor(I[:,0]/dict(oak=1500,leafy=260).get(name,5200)).astype(int);return rng.random(b.max()+1)[b]<keep
+    keep={'oak':.5,'leafy':.72,'pine':.6,'pine2':.6}.get(name,1.0);b=np.floor(I[:,0]/dict(oak=1500,leafy=260).get(name,5200)).astype(int);return rng.random(b.max()+1)[b]<keep
 R=512;atlas=np.zeros((R*2,R*2,4),'f4')
 top=3
 near=[tree.query(((p[0][p[1][:,0]]))*flat,workers=2)[1] for p in leaf]
@@ -41,10 +41,12 @@ for j,i in enumerate(pick):
     fw=[(p[0],p[1][np.linalg.norm((p[0][p[1][:,0]]-cen[i])/ext[i].max(),axis=1)<.8],*p[2:]) for p in fw]
     e=ext[i];im,_=render(lp+fw,F if j<top else np.array([F[0],F[2],-F[1]]),cen[i],e[0],(e[1] if j<top else e[2]),R-16,R-16,shade=e.max()*(.35 if 'pine' in name else .28))
     # what's in it, as large as it goes: a card is as wide as its leaves
-    sx,sy=[np.cumsum(im[...,3].sum(k))/im[...,3].sum() for k in(0,1)];x0,x1=np.searchsorted(sx,[.02,.98]);y0,y1=np.searchsorted(sy,[.02,.98])
+    e_=.008 if 'pine' in name else .02;sx,sy=[np.cumsum(im[...,3].sum(k))/im[...,3].sum() for k in(0,1)];x0,x1=np.searchsorted(sx,[e_,1-e_]);y0,y1=np.searchsorted(sy,[e_,1-e_])
     im=np.dstack([im[...,:3]*im[...,3:],im[...,3]]);im=cv2.resize(im[y0:y1+1,x0:x1+1],(R-16,R-16),interpolation=cv2.INTER_AREA);im[...,:3]/=np.maximum(im[...,3:],1e-3)
     yy,xx=np.mgrid[-1:1:(R-16)*1j,-1:1:(R-16)*1j];nz=cv2.resize(rng.random((14,14),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.6+cv2.resize(rng.random((45,45),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.4
-    im[...,3]*=np.clip((1.12-(np.abs(xx)**3+np.abs(yy)**3)**(1/3)-nz*.42)*14,0,1)
+    # needles end by themselves; broad leaves would end in a straight line at the card's edge
+    wide_,round_=(1.34,6) if 'pine' in name else (1.12,3)
+    im[...,3]*=np.clip((wide_-(np.abs(xx)**round_+np.abs(yy)**round_)**(1/round_)-nz*.42)*14,0,1)
     atlas[(j//2)*R+8:(j//2+1)*R-8,(j%2)*R+8:(j%2+1)*R-8]=im
 for y in range(2):
     for x in range(2): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
