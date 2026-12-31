@@ -44,6 +44,16 @@ pictures() {
 flashes() {
     cargo build --locked -p long-road && tools/flashes.sh
 }
+# Four laps with nothing drawn, in under a minute: does the world stay as big as it was?
+laps() {
+    local said
+    cargo build --locked -p long-road || return 1
+    said=$(cd game && timeout 600 "${CARGO_TARGET_DIR:-../target}/debug/long-road" --laps 4 --at 6 2>&1)
+    grep -E '^(Lap|Nothing|More)' <<<"$said"
+    grep -q '^Nothing grows' <<<"$said" && return
+    grep -q '^More' <<<"$said" || tail -n 8 <<<"$said"
+    return 1
+}
 web() { web/build.sh && node web/shot.mjs web 320x180 6 quick; }
 # Counts what a frame asks of the graphics card. Needs the build that `web` makes; with a build of
 # main in target/main-dist it compares with that too.
@@ -68,6 +78,7 @@ advice() {
     speed) echo "A frame asks more of the graphics card than it did, or than there is room for; above is where, what of, and what usually helps. The goal is 60 frames a second at 1920x1080. If it's worth what it costs, raise that number in web/speed.json in the same pull request and say why. To compare here: build main, copy its dist/ to target/main-dist, then build yours." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
     flashes) echo "Something flashes three times or more within a second over a quarter of the picture, which can give some people a seizure. Above, the drives with 3 or more: the metre where it began and the second when it was worst. Let a big light come once and fade, wait longer before the next, or make it cover less of the picture: Storm::flash in game/src/storm.rs does the first. If a drive says 'nothing came out', the game stopped, and its last words are above." ;;
+    laps) echo "The world gets bigger with every lap, so a long drive gets slower and at last runs out of memory; above is what there's more and more of. Whatever is made for a piece of road has to go when the car has passed it: keep_near in game/src/roadside.rs does that, with despawn(). A mesh or material goes by itself once nobody holds its handle. If it says the car is stuck, it can't drive the road there by itself." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
     esac
@@ -113,7 +124,7 @@ fetch() {
 failed=()
 for check in "${@:-${QUICK[@]}}"; do
     if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch* ]]; then
-        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures web speed" >&2
+        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures flashes laps web speed" >&2
         exit 2
     fi
     echo "== $check"
