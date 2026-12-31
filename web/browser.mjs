@@ -118,10 +118,12 @@ const watchCanvas = () => {
 
 /** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it. */
 export async function open(width, height, { webgpu = true } = {}) {
+  // The page gets its size further down. The window is larger, because Chrome counts one of 320x180
+  // as hidden and gives it no frames.
   const profile = await mkdtemp(join(tmpdir(), 'long-road-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${width},${height}`, 'about:blank',
+    ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   const port = await new Promise((found, failed) => {
     let text = '';
