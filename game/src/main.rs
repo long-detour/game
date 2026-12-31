@@ -8,6 +8,7 @@ mod camera;
 mod camp;
 mod car_body;
 mod dents;
+mod dirt;
 mod drive;
 mod drivers;
 #[cfg(not(target_arch = "wasm32"))]
@@ -49,11 +50,9 @@ use bevy::{
     winit::WinitPlugin,
 };
 
-fn main() {
-    let shot = shot::Shot::from_args();
-    let taking_picture = shot.is_some();
-
-    let window = WindowPlugin {
+/// None for a picture.
+fn window(taking_picture: bool) -> WindowPlugin {
+    WindowPlugin {
         primary_window: (!taking_picture).then(|| Window {
             title: "Long Detour".into(),
             canvas: Some("#game".into()),
@@ -68,12 +67,20 @@ fn main() {
             ExitCondition::OnAllClosed
         },
         ..default()
-    };
-    let plugins = DefaultPlugins.set(window).set(RenderPlugin {
-        // A picture must not be taken while shaders are still compiling.
-        synchronous_pipeline_compilation: taking_picture,
-        ..default()
-    });
+    }
+}
+
+fn main() {
+    let shot = shot::Shot::from_args();
+    let taking_picture = shot.is_some();
+
+    let plugins = DefaultPlugins
+        .set(window(taking_picture))
+        .set(RenderPlugin {
+            // A picture must not be taken while shaders are still compiling.
+            synchronous_pipeline_compilation: taking_picture,
+            ..default()
+        });
 
     let mut app = App::new();
     if let Some(shot) = shot {
@@ -102,6 +109,7 @@ fn main() {
     ))
     .add_plugins((
         bushes::BushesPlugin,
+        dirt::DirtPlugin,
         lake::LakePlugin,
         rumble::RumblePlugin,
         sparks::SparksPlugin,

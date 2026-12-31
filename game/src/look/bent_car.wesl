@@ -1,14 +1,27 @@
-// Cars, as Bevy draws them, but bent.
+// Cars, as Bevy draws them, but bent, and yours with the dirt it has gathered.
 import bevy_pbr::render::{
     mesh_functions,
-    forward_io::{Vertex, VertexOutput, decompress_vertex},
+    forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     view_transformations::position_world_to_clip,
 };
-import long_detour::look::bent::bend;
+import long_detour::look::bent::{bend, bent};
+
+struct Car {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(2) color: vec4<f32>,
+    /// Where on the car, metres, before it was bent; 1 on yours.
+    @location(3) on: vec4<f32>,
+    @location(4) @interpolate(flat) instance: u32,
+}
 
 @vertex
-fn vertex(packed: Vertex) -> VertexOutput {
-    var out: VertexOutput;
+fn vertex(packed: Vertex) -> Car {
+    var out: Car;
     let i = packed.instance_index;
     let v = decompress_vertex(packed, i);
     let metal = bend(i, v.position, v.normal, v.color);
@@ -17,7 +30,77 @@ fn vertex(packed: Vertex) -> VertexOutput {
     out.world_normal = mesh_functions::mesh_normal_local_to_world(metal.normal, i);
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
+    out.instance = i;
+    // Bumpers are made round their own middle.
+    let tag = mesh_functions::get_tag(i);
+    let part = (tag >> 8u) & 255u;
+    var at = v.position;
+    if (part == 1u) { at += vec3<f32>(0.0, bent.low.w, bent.low.z); }
+    if (part == 2u) { at += vec3<f32>(0.0, bent.high.w, bent.high.z); }
+    out.on = vec4<f32>(at, select(0.0, 1.0, (tag & 255u) == 1u));
+    return out;
+}
+
+fn dice(p: vec3<f32>) -> f32 {
+    var q = fract(p * 0.1031);
+    q += dot(q, q.zyx + 31.32);
+    return fract((q.x + q.y) * q.z);
+}
+
+fn blots(p: vec3<f32>) -> f32 {
+    let i = floor(p);
+    let f = fract(p);
+    let u = f * f * (3.0 - 2.0 * f);
+    let e = vec2<f32>(0.0, 1.0);
+    let low = mix(mix(dice(i), dice(i + e.yxx), u.x), mix(dice(i + e.xyx), dice(i + e.yyx), u.x), u.y);
+    let high = mix(mix(dice(i + e.xxy), dice(i + e.yxy), u.x), mix(dice(i + e.xyy), dice(i + e.yyy), u.x), u.y);
+    return mix(low, high, u.z);
+}
+
+/// How much dust and how much mud is here, 0 to 1. The wheels throw it up behind them, and most of
+/// it stays low.
+fn soiled(at: vec3<f32>) -> vec2<f32> {
+    const WHEELS: f32 = 1.275;
+    let behind = at.z + vec2<f32>(WHEELS, -WHEELS);
+    // From just before a wheel to a metre behind it.
+    let plumes = smoothstep(vec2<f32>(-0.45), vec2<f32>(0.15), behind) * (1.0 - smoothstep(vec2<f32>(0.3), vec2<f32>(1.2), behind));
+    let plume = max(plumes.x, plumes.y);
+    let tail = smoothstep(1.7, 2.1, at.z);
+    let low = 1.0 - smoothstep(0.25, 1.05, at.y);
+    let rough = blots(at * 5.0) * 0.6 + blots(at * 19.0) * 0.4;
+    let dust = bent.dirt.x * (0.13 + 0.42 * low + 0.30 * plume * low + 0.30 * tail) * (0.45 + 1.1 * rough);
+    let reach = bent.dirt.y * (0.10 + low * low * (0.55 + 0.75 * plume) + 0.2 * tail * low);
+    let spots = blots(at * 34.0) * 0.55 + rough * 0.45;
+    return clamp(vec2<f32>(dust, smoothstep(0.98, 0.80, spots + 0.75 - reach * 0.85)), vec2<f32>(0.0), vec2<f32>(0.95, 0.97));
+}
+
+@fragment
+fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var v: VertexOutput;
+    v.position = in.position;
+    v.world_position = in.world_position;
+    v.world_normal = in.world_normal;
+    v.color = in.color;
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
-    out.instance_index = i;
+    v.instance_index = in.instance;
+    var pbr = pbr_input_from_standard_material(v, is_front);
+    pbr.material.base_color = alpha_discard(pbr.material.flags, pbr.material.alpha_cutoff, pbr.material.base_color);
+    // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
+    if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
+        let dirt = soiled(in.on.xyz);
+        let most = max(dirt.x, dirt.y);
+        let colour = mix(vec3<f32>(0.34, 0.255, 0.165), vec3<f32>(0.075, 0.050, 0.030), dirt.y);
+        pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, colour, most), pbr.material.base_color.a);
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.92, most);
+        pbr.material.metallic *= 1.0 - most;
+        pbr.material.clearcoat *= 1.0 - most;
+    }
+    var out: FragmentOutput;
+    if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
+        out.color = apply_pbr_lighting(pbr);
+    } else {
+        out.color = pbr.material.base_color;
+    }
+    out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

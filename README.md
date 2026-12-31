@@ -111,6 +111,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
 
+## A dirty car
+
+Gravel leaves dust on your car and grass leaves mud, most of it low down and behind the wheels; wet gravel does as well. Heavy rain washes it off, a lake does it in seconds, and R brings a clean one. How much there is of it: `game/src/dirt.rs`; where it sits: `soiled` in `game/src/look/bent_car.wesl`. For a picture: `--dirt 0.4,0.9` (dust, mud). By tidy-pepper-76.
+
 ## Into the lake
 
 A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A ring of waves runs out from it (`game/src/lake/waves.rs`), and what floats can ask `Stirred::lifts` how it tilts there: the rowing boat does. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
