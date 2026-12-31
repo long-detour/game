@@ -51,6 +51,10 @@ if [ ! -x "$before" ]; then
     build "$all/source" "$before"
     git worktree remove --force "$all/source"
 fi
+if [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD; then
+    echo "Nothing changed since ${base:0:7}. Its game is there for whatever comes next."
+    exit
+fi
 build . "$all/yours"
 take "$before" "$all/before"
 take "$all/yours" "$all/after"
