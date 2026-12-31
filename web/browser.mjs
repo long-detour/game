@@ -6,7 +6,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-const types = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm' };
+const types = { html: 'text/html', js: 'text/javascript', wasm: 'application/wasm', svg: 'image/svg+xml' };
 
 /** Serves a folder. Returns its address and how to stop. */
 export async function serve(folder) {
