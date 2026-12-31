@@ -102,7 +102,9 @@ fn windows(s: &mut Shapes) {
         patch(&mut s.cream, [from, p[0]], [BELT, TOP], 0.0);
         patch(&mut s.cream, p, [BELT, SILL], 0.0);
         patch(&mut s.cream, p, [HEAD, TOP], 0.0);
+        let first = s.glass.positions.len();
         patch(&mut s.glass, p, [SILL, HEAD], 0.008);
+        s.glass.pane(first);
         from = p[1];
         frame(&mut s.matte, p);
         if curtain {
@@ -258,9 +260,15 @@ fn lamps(s: &mut Shapes) {
         let at = Vec3::new(0.59 * side, 0.62, z);
         s.chrome.tube(&[at + Vec3::Z * 0.20, at], 0.118, 28);
         s.lens.ellipsoid(at, Vec3::new(0.10, 0.10, 0.03));
+        // The dark behind each lamp, for when its glass is gone.
+        s.matte.colour = hex(BLACK);
+        s.matte
+            .ellipsoid(at + Vec3::Z * 0.014, Vec3::new(0.097, 0.097, 0.026));
         let back = wall(4.0 - 0.80 * side, 0.74);
         let lamp = Vec3::new(0.67 * side, 0.74, back.z + 0.015);
         s.tail.ellipsoid(lamp, Vec3::new(0.062, 0.125, 0.030));
+        s.matte
+            .ellipsoid(lamp - Vec3::Z * 0.012, Vec3::new(0.060, 0.120, 0.027));
         for y in [-0.05, 0.05] {
             s.bulbs.ellipsoid(
                 lamp + Vec3::new(0.0, y, 0.022),

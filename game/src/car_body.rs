@@ -17,9 +17,9 @@ pub use skin::headlight;
 
 use self::paint::Paints;
 use crate::{
-    dents::{Battered, Metal},
+    dents::{Battered, Lamp, Metal},
     drive::{Drive, DriveSet},
-    look::{Bends, CarMaterial},
+    look::{Bends, CarMaterial, GlassMaterial},
 };
 use bevy::prelude::*;
 
@@ -109,10 +109,11 @@ fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<CarMaterial>>,
+    mut glasses: ResMut<Assets<GlassMaterial>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
     bends: Res<Bends>,
 ) {
-    let paints = Paints::new(&mut materials, &bends);
+    let paints = Paints::new(&mut materials, &mut glasses, &bends);
     let parts = Parts::new(paints, &mut meshes, &mut materials, &mut plain, &bends);
     commands
         .spawn((
@@ -127,6 +128,7 @@ fn spawn(
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),
+                    Lamp,
                     Metal,
                     Mesh3d(parts.yours.tail[i].clone()),
                     MeshMaterial3d(parts.lamp(i, false)),

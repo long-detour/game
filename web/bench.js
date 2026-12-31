@@ -2,9 +2,9 @@
 // and leaves the result as `window.bench` and on the page, to copy. For a real graphics card.
 // `node web/compare.mjs before.json after.json` says what got worse.
 import { sum, worst, reason } from './frames.js';
-import { MILES, SCENES, address, newMiles } from './scenes.js';
+import { MILES, address, scenes } from './scenes.js';
 
-const PLACES = [...SCENES, ...newMiles(MILES)];
+const PLACES = scenes(MILES);
 
 const KEPT = 'long-road-bench';
 const asked = new URLSearchParams(location.search);

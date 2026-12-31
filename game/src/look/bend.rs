@@ -3,6 +3,7 @@
 //! from the start, so nothing has to be compiled in the moment of a crash. A car nobody has hit
 //! skips it, and one that isn't bending just now sends nothing.
 
+use crate::dents::MOST_FALLEN;
 use bevy::{
     asset::embedded_asset,
     ecs::system::SystemParamItem,
@@ -25,6 +26,8 @@ use wreck::{ACROSS, ALONG, POINTS, UP, Wreck};
 const GRID: [usize; 3] = [ACROSS, UP, ALONG];
 /// You and the others.
 const CARS: usize = 1 + ::traffic::COUNT;
+/// And bumpers that lie on the road.
+const SLOTS: usize = CARS + MOST_FALLEN;
 
 const VEC4: usize = 16;
 const BINDING: u32 = 100;
@@ -51,7 +54,7 @@ impl Plugin for BendPlugin {
 fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQueue>) {
     let buffer = device.create_buffer(&BufferDescriptor {
         label: Some("bent cars"),
-        size: ((2 + CARS * POINTS) * VEC4) as u64,
+        size: ((2 + SLOTS * POINTS) * VEC4) as u64,
         usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
@@ -78,6 +81,11 @@ impl Bends {
         }
     }
 
+    /// The slot of a bumper on the road.
+    pub fn fallen(which: usize) -> usize {
+        CARS + which
+    }
+
     /// Sends how far each point of car `slot` (0 is you) has moved. Only when that has changed.
     pub fn send(&self, queue: &RenderQueue, slot: usize, moved: &[Vec3; POINTS]) {
         let from = (2 + slot * POINTS) * VEC4;
@@ -85,10 +93,19 @@ impl Bends {
     }
 }
 
-/// What says to a mesh that it's a part of the bent car `slot`; `bumper` 0 is the front one.
-pub fn tag(slot: usize, bumper: Option<usize>) -> MeshTag {
-    let part = bumper.map_or(0, |end| end as u32 + 1);
-    MeshTag::new((slot as u32 + 1) | (part << 8))
+/// Parts of a car that don't just bend with the rest.
+#[derive(Clone, Copy)]
+pub enum Part {
+    Body,
+    FrontBumper,
+    RearBumper,
+    /// Gone once the metal round it has moved far enough: see `lost` in `bent.wesl`.
+    Lamp,
+}
+
+/// What says to a mesh that it's this part of the bent car `slot`.
+pub fn tag(slot: usize, part: Part) -> MeshTag {
+    MeshTag::new((slot as u32 + 1) | ((part as u32) << 8))
 }
 
 /// Metres between the points.

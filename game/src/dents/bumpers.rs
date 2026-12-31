@@ -1,8 +1,14 @@
 //! Bumpers that hang, fall off and tumble down the road.
 
 use super::Battered;
-use crate::{drive::Drive, look::CarMaterial, sparks::Sparks, traffic::Others, world::TheRoad};
-use bevy::{ecs::system::SystemParam, prelude::*};
+use crate::{
+    drive::Drive,
+    look::{Bends, CarMaterial, Part, bent_tag},
+    sparks::Sparks,
+    traffic::Others,
+    world::TheRoad,
+};
+use bevy::{ecs::system::SystemParam, prelude::*, render::renderer::RenderQueue};
 use car::{Car, Ground};
 use wreck::Wreck;
 
@@ -14,11 +20,42 @@ pub struct Bumper(pub usize, pub Vec3);
 /// in metres.
 const HANGS: f32 = 0.10;
 const FALLS: f32 = 0.30;
-/// Bumpers on the road, oldest first.
+/// Bumpers on the road, the newest over the oldest.
 #[derive(Resource, Default)]
-pub struct Fallen(Vec<Entity>);
+pub struct Fallen {
+    all: [Option<Entity>; MOST_FALLEN],
+    next: usize,
+}
 
-const MOST_FALLEN: usize = 10;
+pub const MOST_FALLEN: usize = 10;
+
+/// What it takes to leave a bumper on the road.
+#[derive(SystemParam)]
+pub struct Leaving<'w, 's> {
+    commands: Commands<'w, 's>,
+    fallen: ResMut<'w, Fallen>,
+    bends: Res<'w, Bends>,
+    queue: Res<'w, RenderQueue>,
+}
+
+impl Leaving<'_, '_> {
+    /// It stays as bent as it came off, whatever becomes of its car.
+    fn leave(&mut self, end: usize, wreck: &Wreck, bumper: impl Bundle) {
+        let place = self.fallen.next;
+        self.fallen.next = (place + 1) % MOST_FALLEN;
+        let slot = Bends::fallen(place);
+        self.bends.send(&self.queue, slot, wreck.moved());
+        let part = if end == 0 {
+            Part::FrontBumper
+        } else {
+            Part::RearBumper
+        };
+        let new = self.commands.spawn((bumper, bent_tag(slot, part))).id();
+        if let Some(old) = self.fallen.all[place].replace(new) {
+            self.commands.entity(old).despawn();
+        }
+    }
+}
 
 #[derive(Component)]
 pub struct Loose {
@@ -52,7 +89,7 @@ pub struct AllCars<'w> {
 
 impl AllCars<'_> {
     /// See [`Battered::who`].
-    fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
+    pub fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
         let others = &self.others.0;
         who.map_or((&self.drive.car, &self.drive.wreck), |who| {
             (&others.others[who].car, &others.wrecks[who])
@@ -70,10 +107,9 @@ type BumperParts<'a> = (
 
 /// Lets the bumpers of battered cars hang and fall.
 pub fn hang(
-    mut commands: Commands,
+    mut leaving: Leaving,
     time: Res<Time>,
     all: AllCars,
-    mut fallen: ResMut<Fallen>,
     mut cars: Query<(&mut Battered, &Transform, &Children)>,
     mut bumpers: Query<BumperParts, Without<Battered>>,
     mut sparks: ResMut<Sparks>,
@@ -112,13 +148,7 @@ pub fn hang(
                 hurt.dropped[end] = true;
                 let from = *pose * at.with_translation(place);
                 let loose = Loose::off(car, pose, from, (end, hurt.side));
-                let entity = commands
-                    .spawn((loose, from, mesh.clone(), material.clone()))
-                    .id();
-                fallen.0.push(entity);
-                if fallen.0.len() > MOST_FALLEN {
-                    commands.entity(fallen.0.remove(0)).despawn();
-                }
+                leaving.leave(end, wreck, (loose, from, mesh.clone(), material.clone()));
             }
         }
     }
@@ -194,7 +224,9 @@ pub fn tumble(
     for (entity, mut loose, mut at) in &mut loose {
         let from = at.translation - drive.car.pos;
         if from.length_squared() > 350.0 * 350.0 {
-            fallen.0.retain(|e| *e != entity);
+            for place in &mut fallen.all {
+                place.take_if(|e| *e == entity);
+            }
             commands.entity(entity).despawn();
             continue;
         }

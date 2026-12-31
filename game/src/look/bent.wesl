@@ -55,17 +55,31 @@ fn place(car: u32, at: vec3<f32>, creases: f32) -> vec3<f32> {
     return at + m.xyz + crease * m.w * creases * 0.045 + vec3<f32>(0.0, buckle(car, at), 0.0);
 }
 
+/// Where the lamps sit: how far out, how high, and at which end.
+const LAMP: vec2<f32> = vec2<f32>(0.6, 0.62);
+/// Metal that has moved this far has broken the lamp in it. The same as `BREAKS` in dents/lamps.rs.
+const BREAKS: f32 = 0.12;
+
+/// Whether the lamp that has a point at `at` is broken. The same answer for all of that lamp.
+fn lost(car: u32, at: vec3<f32>) -> bool {
+    let centre = vec3<f32>(sign(at.x) * LAMP.x, LAMP.y, select(bent.low.z, bent.high.z, at.z > 0.0));
+    return length(moved(car, centre).xyz) > BREAKS;
+}
+
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
-    // 0 for a whole car. Else the car's number from 1, and which bumper it is: 1 front, 2 rear.
+    // 0 for a whole car. Else the car's number from 1, and which part it is: 1 the front bumper, 2 the rear one, 3 lamps.
     let tag = mesh_functions::get_tag(instance);
     if (tag == 0u) { return Metal(position, normal, colour); }
     let car = (tag & 255u) - 1u;
-    let bumper = tag >> 8u;
+    let part = tag >> 8u;
+    // All in one point: nothing of it is drawn.
+    if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour); }
+    let bumper = select(part, 0u, part == 3u);
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
     let at = position + offset;
-    // Bumpers are too stiff for creases, and the cabin holds.
-    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, bumper > 0u);
+    // Bumpers and glass are too stiff for creases, and the cabin holds.
+    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u);
     let here = place(car, at, creases);
     // How the sheet turns, from two spots beside it on the sheet.
     const STEP: f32 = 0.012;

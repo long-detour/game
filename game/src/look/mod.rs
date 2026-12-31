@@ -3,6 +3,7 @@
 
 mod bend;
 mod fireflies;
+mod glass;
 mod ground;
 mod lie;
 mod photo;
@@ -11,9 +12,10 @@ mod sky;
 mod slab;
 mod weather;
 
-pub use bend::{Bends, CarMaterial, tag as bent_tag};
+pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
+pub use glass::{Cracks, GlassMaterial};
 pub use sky::sun_direction;
-pub use weather::{Weather, WeatherSet};
+pub use weather::{Lit, Live, Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};
 
@@ -29,6 +31,7 @@ impl Plugin for LookPlugin {
             plants::PlantsPlugin,
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
+            glass::GlassPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);

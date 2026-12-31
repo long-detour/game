@@ -1,0 +1,77 @@
+// Bits of a broken lamp. Nothing is kept from frame to frame: each flies in a parabola from where
+// the lamp was, slides a little where it lands, and lies there.
+// position and normal: its own random numbers, 0 to 1. uv: which corner, and one number more.
+import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
+import long_road::look::light::{exposed, sky_light, sun_light, lamps, hazed};
+
+struct Thrown {
+    /// Where the lamp was; when it broke, in seconds.
+    began: vec4<f32>,
+    /// How it moved, m/s; 1 for red glass.
+    going: vec4<f32>,
+    /// The ground's normal where it lands; 0 if nothing has broken yet.
+    up: vec4<f32>,
+    /// A point of that ground; which throw it is.
+    floor: vec4<f32>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> thrown: Thrown;
+
+struct Bit {
+    @builtin(position) position: vec4<f32>,
+    @location(0) light: vec3<f32>,
+}
+
+fn turned(v: vec3<f32>, axis: vec3<f32>, angle: f32) -> vec3<f32> {
+    return v * cos(angle) + cross(axis, v) * sin(angle) + axis * dot(axis, v) * (1.0 - cos(angle));
+}
+
+@vertex
+fn vertex(packed: Vertex) -> Bit {
+    var out: Bit;
+    let v = decompress_vertex(packed, packed.instance_index);
+    let a = v.position - 0.5;
+    let b = v.normal;
+    // The clock starts again after an hour.
+    let age = globals.time - thrown.began.w;
+    if (thrown.up.w == 0.0 || age < 0.0) {
+        out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
+        return out;
+    }
+    let up = thrown.up.xyz;
+    let start = thrown.began.xyz + a * 0.14;
+    let speed = thrown.going.xyz * (0.5 + 0.7 * b.x) + vec3<f32>(a.x * 4.0, 0.4 + b.y * 2.6, a.z * 4.0);
+    // When it meets the ground.
+    let high = max(dot(up, start - thrown.floor.xyz), 0.0);
+    let rise = dot(up, speed);
+    let g = 9.81 * up.y;
+    let lands = (rise + sqrt(rise * rise + 2.0 * g * high)) / g;
+    let t = min(age, lands);
+    let slid = 1.0 - exp(-7.0 * max(age - lands, 0.0));
+    let along = speed - up * rise;
+    var at = start + speed * t - vec3<f32>(0.0, 4.905 * t * t, 0.0) + along * slid * 0.05;
+    at += up * (0.004 + 0.004 * b.z);
+    // It tumbles in the air and lies nearly flat on the road.
+    let axis = normalize(a + vec3<f32>(0.01, 0.02, 0.01));
+    let lying = age >= lands;
+    let tilt = normalize(up + a * 0.35);
+    let normal = select(turned(vec3<f32>(0.0, 1.0, 0.0), axis, t * (8.0 + 22.0 * b.y)), tilt, lying);
+    let right = normalize(cross(normal, vec3<f32>(0.3, 0.1, 0.95)));
+    let ahead = cross(right, normal);
+    let angle = v.uv.x * 2.1 + v.uv.y * 6.28;
+    let size = 0.014 + 0.026 * b.z * b.z;
+    let world = at + (right * cos(angle) + ahead * sin(angle)) * size;
+    // Glass is dark until it catches a light.
+    let to = normalize(view.world_position - world);
+    let n = select(-normal, normal, dot(normal, to) > 0.0);
+    let glint = pow(max(dot(n, normalize(to + vec3<f32>(-0.56651, 0.15643, -0.80907))), 0.0), 24.0);
+    let light = sky_light(n) * 0.55 + sun_light() * glint * 1.5 + lamps(world, n) * 0.8;
+    let colour = select(vec3<f32>(0.85, 0.92, 0.95), vec3<f32>(0.75, 0.06, 0.04), thrown.going.w > 0.5);
+    out.light = exposed(hazed(light * colour, world));
+    out.position = position_world_to_clip(world);
+    return out;
+}
+
+@fragment
+fn fragment(in: Bit) -> @location(0) vec4<f32> {
+    return vec4<f32>(in.light, 1.0);
+}
