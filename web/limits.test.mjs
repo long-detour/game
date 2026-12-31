@@ -5,14 +5,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { MEASURES, tooMuch } from './limits.mjs';
 
-const limits = JSON.parse(await readFile(new URL('speed.json', import.meta.url), 'utf8'));
+// Those of that day: today's can be tightened without this being wrong.
+const limits = { draws: 350, triangles: 500_000, bytes: 750_000, buffers: 10, solid: 8.5, blended: 3.5, download: 15 };
+const todays = JSON.parse(await readFile(new URL('speed.json', import.meta.url), 'utf8'));
 const good = { draws: 232, triangles: 364_426, bytes: 595_681, buffers: 7.08, solid: 5.06, blended: 2.35 };
 const spray = { ...good, blended: 2.35 + 7.1 };
 const splashes = { ...good, bytes: 595_681 + 47_000, buffers: 7.08 + 1 };
 const judge = (counted, more = {}) =>
   tooMuch({ place: 'storm', counted, main: good, limits, mainLimits: limits, ...more });
 
-assert.deepEqual(Object.keys(limits), Object.keys(MEASURES));
+assert.deepEqual(Object.keys(todays), Object.keys(MEASURES));
 assert.deepEqual(judge(good), []);
 assert.equal(judge(spray).length, 1);
 assert.match(judge(spray)[0], /blended/);
