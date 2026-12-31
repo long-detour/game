@@ -44,7 +44,9 @@ impl Plugin for SkyPlugin {
             // Everything that isn't the sun's comes from the sky's cube maps.
             .insert_resource(GlobalAmbientLight::NONE)
             .insert_resource(DirectionalLightShadowMap {
-                size: if super::leaves_out("map2048") {
+                size: if super::leaves_out("map512") {
+                    512
+                } else if super::leaves_out("map2048") {
                     2048
                 } else {
                     4096

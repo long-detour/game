@@ -8,8 +8,9 @@ cd "$(dirname "$0")/.." || exit 1
 game=${1:-target/debug/long-road}
 
 miles=$(grep -c '::mile()' crates/road/src/miles/mod.rs)
-# What can't flash by itself is left out: it takes most of the time.
-export LONG_ROAD_TRY=noshadow,nomsaa,nograss,near35,noshafts,nobloom
+# What can't flash by itself is left out: it takes most of the time. Shadows only get coarser: without
+# them GitHub's software driver (Mesa 26.2.4) crashes after some seconds.
+export LONG_ROAD_TRY=map512,nomsaa,nograss,near35,noshafts,nobloom
 
 # Metres in one go, and the frames that takes: 24 metres and 30 frames a second.
 piece=600
