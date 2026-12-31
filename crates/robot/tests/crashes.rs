@@ -42,6 +42,11 @@ fn a_tree_and_a_rail() {
 #[test]
 fn room_for_a_car_in_the_way() {
     let track = Track::default();
-    let crash = Crash::find(Kind::Car, &track.0, 300.0).expect("nowhere to crash");
-    assert!((50.0..60.0).contains(&(crash.to - crash.from)));
+    // The second is in the storm, where the speed check has it.
+    for from in [300.0, 3700.0] {
+        let crash = Crash::find(Kind::Car, &track.0, from).expect("nowhere to crash");
+        println!("a car stands at {:.0} m", crash.to);
+        assert!((50.0..60.0).contains(&(crash.to - crash.from)));
+        assert!(crash.to < from + 500.0, "far from where it was asked for");
+    }
 }

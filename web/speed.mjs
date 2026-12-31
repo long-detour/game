@@ -19,6 +19,9 @@ const PLACES = [
   { name: 'dusk, headlights', at: 2950 },
   { name: 'storm', at: 3860 },
   { name: 'northern lights', at: 4600 },
+  // From before the blow until all has come to rest.
+  { name: 'crash into a tree', at: 300, crash: 'tree' },
+  { name: 'crash into a car, in the storm', at: 3700, crash: 'car' },
 ];
 const FROM = 180;
 const FRAMES = 120;
@@ -40,17 +43,21 @@ const mean = (log, key) => {
 
 const counter = await readFile(new URL('count.js', import.meta.url), 'utf8');
 
-async function count(address, { at, from = FROM }) {
+async function count(address, { name, at, crash, from = FROM }) {
   const browser = await open(960, 540);
   try {
     const source = `${counter}(${JSON.stringify({ from, every: EVERY })})`;
     await browser.call('Page.addScriptToEvaluateOnNewDocument', { source });
-    await browser.call('Page.navigate', { url: `${address}?scale=1&auto&at=${at}` });
+    await browser.call('Page.navigate', { url: `${address}?scale=1&at=${at}&${crash ? `crash=${crash}` : 'auto'}` });
     await wait(0.5);
     if (!await browser.started()) throw new Error('The game did not start');
     const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${from + FRAMES})`));
     if (wrong) throw new Error(`The counting itself went wrong: ${wrong}`);
     const keys = Object.keys(MEASURES).filter(key => key !== 'download');
+    // Too different from one computer to the next to hold anybody to it, but good to know.
+    const slow = log.map(frame => frame.ms).sort((a, b) => a - b);
+    const [usual, slowest] = [slow[slow.length >> 1], slow.at(-1)].map(ms => ms.toFixed(1));
+    console.log(`${name}: the processor took ${usual} ms a frame, ${slowest} ms for the slowest`);
     return Object.fromEntries(keys.map(key => [key, mean(log, key)]));
   } finally {
     await browser.close();
