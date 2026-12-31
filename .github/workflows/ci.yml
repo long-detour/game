@@ -46,6 +46,40 @@ jobs:
       - run: tools/check.sh lint
         if: ${{ !cancelled() }}
 
+  # What needs the game itself, on Mesa's drivers in place of a graphics card.
+  native:
+    runs-on: ubuntu-latest
+    env:
+      GAMES: ${{ github.workspace }}/games
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev mesa-vulkan-drivers
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # A pull request is checked out as if merged, so main is the first of its two parents.
+      - id: main
+        run: echo "commit=$(git rev-parse ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'HEAD' }})" >>"$GITHUB_OUTPUT"
+      # Each run on main leaves its game for the pull requests after it. If it isn't there yet, it's built.
+      - uses: actions/cache@v4
+        with:
+          path: games
+          key: game-${{ steps.main.outputs.commit }}
+      - run: tools/check.sh pictures
+        env:
+          BASE: ${{ steps.main.outputs.commit }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: |
+            target/pictures/after/*.png
+            target/pictures/changed/*.png
+          if-no-files-found: ignore
+
   web:
     runs-on: ubuntu-latest
     steps:

@@ -12,8 +12,19 @@ QUICK=(spelling format robot lint)
 format() { cargo fmt --all --check; }
 lint() { cargo clippy --locked --workspace --all-targets -- -D warnings; }
 robot() {
-    cargo test --locked -p road -p car -p robot -p sound -p traffic -- --nocapture &&
+    cargo test --locked -p road -p car -p robot -p sound -p traffic -p pictures -- --nocapture &&
         node web/pacer.test.mjs
+}
+# Says how much the picture changed. A change isn't a fault; it only fails if there's no picture.
+pictures() {
+    tools/pictures.sh ${BASE:+"$BASE"} || return 1
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+            printf '### What this changes in the picture\n\n'
+            cat target/pictures/table.md
+            printf '\nBefore, after and the difference side by side: `pictures`, under Artifacts. A change is no fault; it is there to see whether it is the one you meant.\n'
+        } >>"$GITHUB_STEP_SUMMARY"
+    fi
 }
 web() { web/build.sh && node web/shot.mjs web 320x180; }
 spelling() {
@@ -29,6 +40,7 @@ advice() {
     lint) echo "Clippy found something; above, each 'error' names the file and line, and mostly says what to write instead. The limits are in Cargo.toml and clippy.toml. Too long or too complex: move a part into a function or file of its own." ;;
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
     web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
+    pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
     esac
@@ -57,7 +69,7 @@ fetch_typos() {
 failed=()
 for check in "${@:-${QUICK[@]}}"; do
     if ! declare -F "$check" >/dev/null || [[ $check == advice || $check == fetch_typos ]]; then
-        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: web" >&2
+        echo "There's no check called '$check'. The quick ones: ${QUICK[*]}; and: pictures web" >&2
         exit 2
     fi
     echo "== $check"

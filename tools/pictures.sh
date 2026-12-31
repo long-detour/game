@@ -23,12 +23,14 @@ SIZE=${SIZE:-480x270}
 
 all=$PWD/target/pictures
 base=$(git rev-parse "${1:-$(git merge-base origin/main HEAD)}")
-mkdir -p "$all/games"
+# Main's game stays here for the next time.
+games=${GAMES:-$all/games}
+mkdir -p "$all" "$games"
 
 # Builds the game in the folder $1 and copies it to $2. Both share target/, so that the engine is
 # built once.
 build() {
-    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -p long-road)
+    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -q -p long-road)
     cp target/debug/long-road "$2"
 }
 # All pictures by the game $1, into the folder $2, two at a time.
@@ -42,15 +44,15 @@ take() {
     ' take "$1" "$2" {} "$SIZE"
 }
 
-before=$all/games/$base
+before=$games/$base
 if [ ! -x "$before" ]; then
     echo "Building the game as it was at ${base:0:7}"
     git worktree add --force --detach "$all/source" "$base" >/dev/null
     build "$all/source" "$before"
     git worktree remove --force "$all/source"
 fi
-build . "$all/games/yours"
+build . "$all/yours"
 take "$before" "$all/before"
-take "$all/games/yours" "$all/after"
+take "$all/yours" "$all/after"
 rm -rf "$all/changed"
 cargo run --locked -q -p pictures -- "$all/before" "$all/after" "$all/changed" | tee "$all/table.md"
