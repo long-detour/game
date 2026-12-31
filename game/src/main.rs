@@ -1,6 +1,7 @@
 //! Long Detour: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
 //! what they share. `--screenshot out.png` takes a picture instead of opening a window.
 
+mod beside;
 mod birds;
 mod bushes;
 mod cafe;

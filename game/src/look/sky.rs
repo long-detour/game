@@ -4,7 +4,7 @@ use super::{
     photo,
     weather::{Lit, Live},
 };
-use crate::camera::MainCamera;
+use crate::{beside::asset, camera::MainCamera};
 use bevy::{
     asset::embedded_asset,
     camera::{Hdr, visibility::NoFrustumCulling},
@@ -98,10 +98,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let (diffuse, specular) = (
-        include_bytes!("../../assets/sky_diffuse.bin"),
-        include_bytes!("../../assets/sky_specular.bin"),
-    );
+    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
     let mut pair = |diffuse: &[u8], specular: &[u8]| {
         (
             images.add(photo::cube(diffuse, 8, 1)),
@@ -165,7 +162,7 @@ pub struct SkyPhoto(pub Handle<Image>);
 
 impl FromWorld for SkyPhoto {
     fn from_world(world: &mut World) -> Self {
-        let photo = photo::plain(include_bytes!("../../assets/sky.webp"));
+        let photo = photo::plain(asset!("sky.webp"));
         Self(world.resource_mut::<Assets<Image>>().add(photo))
     }
 }
