@@ -145,6 +145,12 @@ pub fn throw(drive: Res<Drive>, road: Res<TheRoad>, time: Res<Time>, mut puffs: 
     }
 }
 
+/// A puff is flat, and what stands in it would cut it along a hard line. So it's drawn in front of
+/// that, nearer to the camera by its own radius, and as much smaller: on the screen it's the same.
+fn in_front(far: f32, radius: f32) -> f32 {
+    1.0 - (radius / far.max(0.01)).min(0.5)
+}
+
 /// Moves them on and draws them.
 pub fn show(
     time: Res<Time>,
@@ -177,11 +183,13 @@ pub fn show(
         if fade < 0.006 {
             continue;
         }
+        let nearer = in_front(at.distance(camera.translation), size);
         for (j, corner) in [-right + up, right + up, -right - up, right - up]
             .into_iter()
             .enumerate()
         {
-            positions[i * 4 + j] = (at + corner).to_array();
+            positions[i * 4 + j] =
+                (camera.translation + (at + corner - camera.translation) * nearer).to_array();
             colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
         }
     }
@@ -198,4 +206,15 @@ pub fn show(
         mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
     }
     *shown = any;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_puff_is_drawn_in_front_of_what_stands_in_it() {
+        assert!((8.0 * in_front(8.0, 1.5) - 6.5).abs() < 1e-4);
+        assert!(in_front(0.0, 1.5) > 0.0, "never behind the camera");
+    }
 }

@@ -85,7 +85,10 @@ fn vertex(v: Vertex) -> Drop {
     let up = select(vec3<f32>(0.0, 1.0, 0.0), view.world_from_view[1].xyz, sprays);
     let raised = select(corner.y, corner.y - 0.5, sprays);
     let world = p.at + right * corner.x * p.wide + up * raised * p.high;
-    out.position = position_world_to_clip(world);
+    // Spray is flat, and a wheel or a rail in it would cut it along a hard line. So it's drawn in
+    // front of that, nearer by its own radius, and as much smaller: on the screen it's the same.
+    let nearer = select(0.0, min(p.wide / distance(p.at, view.world_position), 0.5), sprays);
+    out.position = position_world_to_clip(mix(world, view.world_position, nearer));
     out.uv = corner;
     out.age = p.age;
     out.own = p.own;
