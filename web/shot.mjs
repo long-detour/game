@@ -13,8 +13,12 @@ const problems = [];
 
 const without = await open(width, height, { webgpu: false });
 await without.call('Page.navigate', { url: site.address });
-await wait(2);
-const told = await without.evaluate("document.getElementById('loading').innerText");
+// On a busy computer it takes a while to say so.
+let told = '';
+for (let i = 0; i < 60 && !/WebGPU/.test(told); i++) {
+  await wait(0.5);
+  told = await without.evaluate("document.getElementById('loading')?.innerText ?? ''");
+}
 await writeFile(`${prefix}-no-webgpu.png`, await without.page());
 if (!/WebGPU/.test(told) || !/Chrome/.test(told)) problems.push(`Without WebGPU the page says: ${told}`);
 await without.close();
