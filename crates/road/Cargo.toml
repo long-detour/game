@@ -8,3 +8,5 @@ description = "The Long Road's miles: their shape, the land around them, and wha
 [dependencies]
 glam = "0.33"
 
+[lints]
+workspace = true

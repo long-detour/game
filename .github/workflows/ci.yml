@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: tools/check.sh spelling
+      - run: tools/check.sh spelling size unused
 
   # No engine: a minute or so. The robot drives every mile here.
   robot:

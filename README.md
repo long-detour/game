@@ -28,11 +28,13 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 Work in a fork or a branch and open a pull request. GitHub then checks it, and every check that fails says what to do next. They're about the code and the speed only; what you make is up to you. The quick ones run on your computer as well, with the same words:
 
 ```sh
-tools/check.sh             # spelling, layout, the robot's drive, clippy
+tools/check.sh             # spelling, sizes, unused crates, layout, clippy, the robot's drive
 tools/check.sh spelling    # only one of them
 tools/check.sh web         # the browser build and a drive in Chrome: several minutes
 tools/check.sh pictures    # eight places before and after your change, and how much each differs
 ```
+
+So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 
 They need no keys or accounts, so they work the same from a fork. If it's your first pull request here, GitHub waits with them until one of us has let them run.
 

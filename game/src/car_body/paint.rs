@@ -1,0 +1,122 @@
+//! What cars are made of.
+
+use super::parts::Material;
+use bevy::prelude::*;
+
+/// Yours is the first.
+pub const PAINTS: [(f32, f32, f32); 7] = [
+    (0.05, 0.30, 0.40),
+    (0.42, 0.05, 0.04),
+    (0.62, 0.58, 0.48),
+    (0.09, 0.16, 0.09),
+    (0.55, 0.33, 0.06),
+    (0.30, 0.32, 0.34),
+    (0.05, 0.06, 0.13),
+];
+/// The second colour of a camper.
+pub const CREAM: Color = Color::srgb(0.80, 0.76, 0.66);
+
+pub const LENS_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.85, 0.6);
+pub const TAIL_GLOW: LinearRgba = LinearRgba::rgb(1.0, 0.035, 0.012);
+/// How bright, driving and braking. They are never quite dark: it's evening.
+pub const GLASS: [f32; 2] = [0.05, 1.6];
+pub const BULBS: [f32; 2] = [0.9, 9.0];
+
+pub struct Paints {
+    pub all: Vec<Material>,
+    pub cream: Material,
+    pub chrome: Material,
+    pub matte: Material,
+    pub glass: Material,
+    pub lens: Material,
+    pub your_lens: Material,
+    /// Glass and bulbs, each dark and braking.
+    pub tail: [[Material; 2]; 2],
+}
+
+impl Paints {
+    pub fn new(materials: &mut Assets<StandardMaterial>) -> Self {
+        let lens = StandardMaterial {
+            base_color: Color::srgb(0.75, 0.75, 0.72),
+            perceptual_roughness: 0.1,
+            emissive: LENS_GLOW * 0.7,
+            ..default()
+        };
+        Self {
+            all: PAINTS
+                .map(|(r, g, b)| materials.add(lacquer(Color::srgb(r, g, b), 0.45)))
+                .to_vec(),
+            cream: materials.add(lacquer(CREAM, 0.0)),
+            chrome: materials.add(StandardMaterial {
+                base_color: Color::srgb(0.80, 0.80, 0.81),
+                perceptual_roughness: 0.18,
+                metallic: 1.0,
+                ..default()
+            }),
+            // Rubber, seats, seams, the number plate: the colours are in the mesh.
+            matte: materials.add(StandardMaterial {
+                base_color: Color::WHITE,
+                perceptual_roughness: 0.8,
+                reflectance: 0.25,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            }),
+            glass: materials.add(StandardMaterial {
+                base_color: Color::srgba(0.03, 0.04, 0.045, 0.55),
+                perceptual_roughness: 0.06,
+                reflectance: 0.6,
+                alpha_mode: AlphaMode::Blend,
+                ..default()
+            }),
+            your_lens: materials.add(lens.clone()),
+            lens: materials.add(lens),
+            tail: [
+                GLASS.map(|glow| materials.add(lamp(Color::srgb(0.30, 0.012, 0.010), 0.12, glow))),
+                BULBS.map(|glow| materials.add(lamp(Color::srgb(0.45, 0.02, 0.015), 0.3, glow))),
+            ],
+        }
+    }
+}
+
+/// Metal flakes under a clear, glossy coat.
+fn lacquer(base_color: Color, metallic: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color,
+        perceptual_roughness: 0.38,
+        metallic,
+        clearcoat: 1.0,
+        clearcoat_perceptual_roughness: 0.06,
+        ..default()
+    }
+}
+
+fn lamp(base_color: Color, perceptual_roughness: f32, glow: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color,
+        perceptual_roughness,
+        emissive: TAIL_GLOW * glow,
+        ..default()
+    }
+}
+
+/// The dark under a car: nothing but its own colour, see-through.
+pub fn shade() -> StandardMaterial {
+    StandardMaterial {
+        unlit: true,
+        alpha_mode: AlphaMode::Blend,
+        depth_bias: 20.0,
+        ..default()
+    }
+}
+
+/// Light on the road, added to what's there. Black by day.
+pub fn beam() -> StandardMaterial {
+    StandardMaterial {
+        base_color: Color::BLACK,
+        unlit: true,
+        alpha_mode: AlphaMode::Add,
+        depth_bias: 30.0,
+        ..default()
+    }
+}
