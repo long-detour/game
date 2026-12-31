@@ -42,7 +42,10 @@ pub fn whole(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color) -> Mes
     }
     join(&shapes.matte, grey(1.0), here);
     join(&shapes.cream, CREAM.to_linear(), here);
-    join(&shapes.glass, grey(0.02), here);
+    // A window's colours say which pane it is.
+    let mut glass = shapes.glass.clone();
+    glass.colours.fill([1.0; 4]);
+    join(&glass, grey(0.02), here);
     join(&shapes.tail, LinearRgba::rgb(0.35, 0.01, 0.01), here);
     for i in 0..4 {
         let x = if i % 2 == 0 { -car::TRACK } else { car::TRACK } / 2.0;
