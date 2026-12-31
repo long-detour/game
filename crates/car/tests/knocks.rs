@@ -95,3 +95,30 @@ fn comes_back_from_the_grass() {
     let (car, _, spin, _) = thrown(90.0, -4.0, false, -1.5, go, 1.2);
     assert!(spin < 1.2 && car.sideslip().abs() < 0.3);
 }
+
+/// The dents go by this: where it was hit, and which way the metal goes.
+#[test]
+fn a_knock_says_where_it_landed() {
+    for (what, kmh, degrees, tree, x) in [
+        ("rail, a graze", 80.0, 8.0, false, 0.0),
+        ("rail, head on", 40.0, 85.0, false, 0.0),
+        ("tree, the middle", 50.0, 0.0, true, 0.0),
+        ("tree, the right wing", 50.0, 0.0, true, -0.6),
+    ] {
+        let (car, ..) = thrown(kmh, degrees, tree, x, Input::default(), 3.5);
+        let knock = car.knock.expect("it hit something");
+        println!(
+            "{what}: at {:.2}, pushed {:.2}, {:.1} m/s",
+            knock.at, knock.push, knock.speed
+        );
+        let (at, push) = (knock.at, knock.push);
+        assert!(at.x.abs() < 1.0 && at.z.abs() < 2.4 && (0.0..1.3).contains(&at.y));
+        assert!((push.length() - 1.0).abs() < 1e-3);
+        assert!(
+            push.dot(at - Vec3::Y * at.y) < 0.0,
+            "pulled out, not pushed in"
+        );
+        // Up against the skin, not in the middle of the car.
+        assert!(at.x.abs() > 0.7 || at.z.abs() > 1.8);
+    }
+}

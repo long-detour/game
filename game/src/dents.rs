@@ -5,6 +5,7 @@
 
 use crate::{
     drive::{Drive, DriveSet},
+    sparks::Sparks,
     traffic::Others,
     world::TheRoad,
 };
@@ -36,6 +37,8 @@ pub struct Battered {
     side: f32,
     dropped: [bool; 2],
     wait: f32,
+    /// Where it scrapes, in the car's frame, and seconds until that's over.
+    scrape: (Vec3, f32),
 }
 
 impl Battered {
@@ -176,6 +179,7 @@ fn knocks(
     mut drive: ResMut<Drive>,
     mut others: ResMut<Others>,
     mut cars: Query<&mut Battered>,
+    mut sparks: ResMut<Sparks>,
 ) {
     for mut hurt in &mut cars {
         let (car, life): (&mut Car, u32) = match hurt.who {
@@ -197,6 +201,17 @@ fn knocks(
             };
             continue;
         }
+        if hurt.scrape.1 > 0.0 {
+            hurt.scrape.1 -= time.delta_secs();
+            let (origin, turn) = car.model();
+            let arm = turn * hurt.scrape.0;
+            let going = car.vel + car.ang.cross(arm);
+            if going.length() > 4.0 {
+                let floor = car.wheels[0].contact.y;
+                let count = (going.length() * 12.0).min(240.0) * time.delta_secs();
+                sparks.throw(origin + arm, going, floor, count);
+            }
+        }
         if hurt.wait > 0.0 {
             hurt.wait -= time.delta_secs();
             continue;
@@ -204,6 +219,9 @@ fn knocks(
         let Some(knock) = car.knock.take() else {
             continue;
         };
+        if knock.speed > 0.15 {
+            hurt.scrape = (knock.at, 0.12);
+        }
         if knock.speed < SCRATCH {
             continue;
         }
@@ -280,6 +298,7 @@ fn bumpers(
     mut fallen: ResMut<Fallen>,
     mut cars: Query<(&mut Battered, &Transform, &Children)>,
     mut bumpers: Query<BumperParts, Without<Battered>>,
+    mut sparks: ResMut<Sparks>,
 ) {
     for (mut hurt, pose, children) in &mut cars {
         let car = hurt.who.map_or(&drive.car, |who| &others.0.others[who].car);
@@ -303,6 +322,13 @@ fn bumpers(
                 let holds = Vec3::X * -hurt.side * 0.8;
                 *at = Transform::from_translation(bumper.1 + holds - turn * holds)
                     .with_rotation(turn);
+                // Its low end drags every now and then.
+                if car.speed() > 5.0 && shake > 0.1 {
+                    let end = *pose * at.transform_point(Vec3::X * hurt.side * 0.8);
+                    let floor = car.wheels[0].contact.y;
+                    let count = car.speed() * 4.0 * time.delta_secs();
+                    sparks.throw(end.with_y(floor + 0.03), car.vel, floor, count);
+                }
             } else if !hurt.dropped[end] {
                 hurt.dropped[end] = true;
                 let from = *pose * *at;
@@ -391,6 +417,7 @@ fn tumble(
     road: Res<TheRoad>,
     mut fallen: ResMut<Fallen>,
     mut loose: Query<(Entity, &mut Loose, &mut Transform)>,
+    mut sparks: ResMut<Sparks>,
 ) {
     for (entity, mut loose, mut at) in &mut loose {
         let from = at.translation - drive.car.pos;
@@ -414,6 +441,11 @@ fn tumble(
         let dt = time.delta_secs().min(0.1) / steps;
         for _ in 0..steps as usize {
             fall(&mut loose, &mut at, &*road, dt);
+        }
+        let floor = road.at(at.translation.x, at.translation.z).height;
+        if at.translation.y < floor + 0.25 && loose.vel.length() > 4.0 {
+            let count = loose.vel.length() * 4.0 * time.delta_secs();
+            sparks.throw(at.translation.with_y(floor + 0.03), loose.vel, floor, count);
         }
     }
 }
