@@ -2,10 +2,14 @@
 //! body looks like is in `person/body.rs`. It faces -Z, as the cars do, and its feet are at 0.
 
 mod body;
+pub mod feet;
 mod head;
+pub mod seen;
+pub mod talk;
 
 pub use body::{Clothes, Hat, mesh};
 
+use crate::drive::DriveSet;
 use bevy::{
     camera::visibility::NoFrustumCulling,
     mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
@@ -219,7 +223,10 @@ pub struct PersonPlugin;
 
 impl Plugin for PersonPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, prepare)
+        app.init_resource::<talk::Talk>()
+            .add_systems(PreStartup, prepare)
+            .add_systems(Startup, talk::spawn)
+            .add_systems(Update, talk::speak.after(DriveSet))
             .add_systems(PostUpdate, hold.before(TransformSystems::Propagate));
     }
 }

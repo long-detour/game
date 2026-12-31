@@ -22,7 +22,7 @@ pub struct Somebody {
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 6] = [
+pub const PEOPLE: [Somebody; 7] = [
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",
@@ -178,5 +178,31 @@ pub const PEOPLE: [Somebody; 6] = [
         crash: "Hm. Half a metre at the front, I'd say. I can fix that. Not here, though. I'll go for my tools.",
         wet: "The engine bay fills first. Watch. There. Now the nose goes. Shall we swim?",
         bye: "Here's fine. Mind the front end, it's a good one.",
+    },
+    Somebody {
+        name: "Pim",
+        by: "brisk-sage-99",
+        tall: 1.58,
+        clothes: Clothes {
+            skin: 0xc79a72,
+            hair: 0x1c1a1f,
+            long: 0.08,
+            hat: Hat::Brim(0x3b2f4a),
+            jacket: 0x5a3f73,
+            trousers: 0x8a7a5c,
+            shoes: 0x7a2f22,
+            pack: 0xc7a24a,
+        },
+        hello: "Three minutes and nine seconds I've stood here. I mend clocks. {}, please.",
+        chat: &[
+            "If you hear ticking, that's my rucksack. All of it.",
+            "I timed the sunset once. It was late.",
+            "Somebody drove this mile faster than you. I think it was you.",
+            "Sixty to the second, or it isn't smooth. Clocks, I'm talking about clocks.",
+        ],
+        fast: "Slower! You'll get us there before we left!",
+        crash: "Nothing's ticking. No, wait. There. I'll take us both home on foot, the clock and me.",
+        wet: "This watch is good to thirty metres. How deep is it here, would you say?",
+        bye: "On the dot! I don't know which dot, but thank you!",
     },
 ];

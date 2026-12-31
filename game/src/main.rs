@@ -33,6 +33,7 @@ mod storm;
 mod touch;
 mod traffic;
 mod tumble;
+mod visit;
 mod walk;
 mod world;
 
