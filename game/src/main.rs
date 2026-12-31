@@ -40,6 +40,7 @@ mod sparks;
 mod storm;
 mod touch;
 mod traffic;
+mod train;
 mod tumble;
 mod visit;
 mod walk;
@@ -127,10 +128,13 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
         hitch::HitchPlugin,
+    ))
+    .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,
         cafe::CafePlugin,
         dog::DogPlugin,
+        train::TrainPlugin,
         lighthouse::LighthousePlugin,
         shore::ShorePlugin,
     ));
