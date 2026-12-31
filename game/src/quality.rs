@@ -25,7 +25,8 @@ pub struct Has {
     pub shadows: usize,
     pub maps: usize,
     pub shaded: f32,
-    /// Trees have all their branches so many times as far as in `Normal`.
+    /// Trees have all their branches so many times as far as in `Normal`. Below 1, their far
+    /// pictures also turn from side to side in steps, which costs half as much: `look/far.wesl`.
     pub branches: f32,
     /// So many times as much grass grows.
     pub grass: f32,
