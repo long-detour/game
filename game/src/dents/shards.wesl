@@ -2,7 +2,7 @@
 // the lamp was, slides a little where it lands, and lies there.
 // position and normal: its own random numbers, 0 to 1. uv: which corner, and one number more.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_detour::look::light::{exposed, sky_light, sun_light, lamps, hazed};
+import long_detour::look::light::{PI, exposed, sky_light, sun_light, lamps, hazed};
 
 struct Thrown {
     /// Where the lamp was; when it broke, in seconds.
@@ -19,6 +19,8 @@ struct Thrown {
 struct Bit {
     @builtin(position) position: vec4<f32>,
     @location(0) light: vec3<f32>,
+    /// Where in a leaf, in its own size: it's cut out of its triangle. 0 for glass.
+    @location(1) leaf: vec2<f32>,
 }
 
 fn turned(v: vec3<f32>, axis: vec3<f32>, angle: f32) -> vec3<f32> {
@@ -43,13 +45,17 @@ fn leaf(a: vec3<f32>, b: vec3<f32>, corner: vec2<f32>, age: f32) -> Bit {
     let axis = normalize(a + vec3<f32>(0.01, 0.02, 0.01));
     let normal = select(turned(vec3<f32>(0.0, 1.0, 0.0), axis, t * (3.0 + 9.0 * b.y)), normalize(up + a * 0.6), age >= lands);
     let right = normalize(cross(normal, vec3<f32>(0.3, 0.1, 0.95)));
-    let angle = corner.x * 2.1 + corner.y * 6.28;
-    let size = (0.026 + 0.030 * b.z) * (1.0 - smoothstep(14.0, 18.0, age));
-    let world = at + (right * cos(angle) + cross(right, normal) * sin(angle) * 0.45) * size;
+    let own = vec2<f32>(cos(corner.x * 2.0944), sin(corner.x * 2.0944));
+    // One right before the eye would fill half the picture.
+    let near = smoothstep(0.9, 2.2, distance(at, view.world_position));
+    let size = (0.030 + 0.030 * b.z) * (1.0 - smoothstep(14.0, 18.0, age)) * near;
+    let turn = corner.y * 6.28;
+    let long = right * cos(turn) + cross(right, normal) * sin(turn);
+    let world = at + (long * own.x + cross(long, normal) * own.y) * size;
     let sun = abs(dot(normal, vec3<f32>(-0.56651, 0.15643, -0.80907)));
-    let light = sky_light(normal) + sun_light() * (0.15 + 0.6 * sun) + lamps(world, normal);
-    let colour = mix(vec3<f32>(0.055, 0.095, 0.018), vec3<f32>(0.15, 0.13, 0.03), b.x);
-    return Bit(position_world_to_clip(world), exposed(hazed(light * colour, world)));
+    let light = sky_light(normal) + sun_light() / PI * (0.3 + 0.7 * sun) + lamps(world, normal);
+    let colour = mix(vec3<f32>(0.075, 0.115, 0.025), vec3<f32>(0.17, 0.14, 0.04), b.x) * (0.6 + 0.8 * b.y);
+    return Bit(position_world_to_clip(world), exposed(hazed(light * colour, world)), own);
 }
 
 @vertex
@@ -98,10 +104,16 @@ fn vertex(packed: Vertex) -> Bit {
     let colour = select(vec3<f32>(0.85, 0.92, 0.95), vec3<f32>(0.75, 0.06, 0.04), thrown.going.w > 0.5);
     out.light = exposed(hazed(light * colour, world));
     out.position = position_world_to_clip(world);
+    out.leaf = vec2<f32>(0.0);
     return out;
 }
 
 @fragment
 fn fragment(in: Bit) -> @location(0) vec4<f32> {
-    return vec4<f32>(in.light, 1.0);
+    // Pointed at both ends, with a paler rib down the middle.
+    let along = (in.leaf.x - 0.15) / 0.65;
+    let wide = 0.27 * (1.0 - along * along);
+    if (abs(in.leaf.y) > wide && any(in.leaf != vec2<f32>(0.0))) { discard; }
+    let rib = select(1.0, mix(1.35, 0.9, smoothstep(0.0, 0.05, abs(in.leaf.y))), any(in.leaf != vec2<f32>(0.0)));
+    return vec4<f32>(in.light * rib, 1.0);
 }
