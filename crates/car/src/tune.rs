@@ -26,6 +26,11 @@ pub(crate) const PEAK_SLIP: f32 = 0.10;
 pub(crate) const PEAK_ANGLE_FRONT: f32 = 0.123;
 pub(crate) const PEAK_ANGLE_REAR: f32 = 0.095;
 pub(crate) const SLIDING_GRIP: f32 = 0.80;
+/// The share of its grip on the road that a tyre full of soil has lost.
+pub(crate) const SOIL_COSTS: f32 = 0.18;
+/// Metres off the road until most of what will stick does, and on it until most has come off.
+pub(crate) const SOILED_IN: f32 = 6.0;
+pub(crate) const CLEAN_IN: f32 = 20.0;
 pub(crate) const LOAD_SENSITIVITY: f32 = 0.10;
 pub(crate) const ROLLING: f32 = 0.012;
 /// Below this speed (m/s) slip is measured against this speed.
