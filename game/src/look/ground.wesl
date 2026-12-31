@@ -205,7 +205,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let through = pow(max(dot(-V, SUN), 0.0), 3.0);
     let blades = mix(nl, 0.40 + 0.85 * through, 0.62);
     let lit = mix(nl, blades, grassy);
-    var c = k.c * (sun_light() * sun * lit / PI + sky_light(n) * hollow * shade + lamps(in.world_position.xyz, n));
+    // Asphalt and its paint send a lamp's light back to where it came from, more than earth does.
+    var c = k.c * (sun_light() * sun * lit / PI + sky_light(n) * hollow * shade + lamps(in.world_position.xyz, n) * (1.0 + 1.4 * paved));
 
     // Shine: strongest looking along the road into the sun.
     let H = normalize(V + SUN);
