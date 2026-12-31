@@ -257,28 +257,31 @@ impl Hiker {
                 self.feet.yaw = yaw_of(you.turned * Vec3::NEG_Z);
             }
             Does::GetsOut(_) => self.arrive(road, you, s),
-            Does::Stays => {
-                let to = self.goal.map_or(self.home, |goal| goal.next(self.turns));
-                let there = self.feet.walk(road, &[*you], to, dt);
-                match self.goal {
-                    Some(goal) if !goal.last(self.turns) => {
-                        // On through the door without a stop.
-                        let near = (to - self.feet.at).with_y(0.0).length() < 0.3;
-                        self.turns += usize::from(there || near);
-                    }
-                    goal if there => {
-                        let to = goal.map_or(you.at, |goal| goal.faces);
-                        self.feet.turn(yaw_of(to - self.feet.at), 3.0 * dt);
-                    }
-                    _ => {}
-                }
-                let high = self
-                    .goal
-                    .filter(|_| self.sits())
-                    .map_or(0.0, |goal| goal.high);
-                self.up += (high - self.up) * (1.0 - (-7.0 * dt).exp());
-            }
+            Does::Stays => self.stay(road, you, dt),
         }
+    }
+
+    /// To where they'd like to be, and there they stay.
+    fn stay(&mut self, road: &Road, you: &Seen, dt: f32) {
+        let to = self.goal.map_or(self.home, |goal| goal.next(self.turns));
+        let there = self.feet.walk(road, &[*you], to, dt);
+        match self.goal {
+            Some(goal) if !goal.last(self.turns) => {
+                // On through the door without a stop.
+                let near = (to - self.feet.at).with_y(0.0).length() < 0.3;
+                self.turns += usize::from(there || near);
+            }
+            goal if there => {
+                let to = goal.map_or(you.at, |goal| goal.faces);
+                self.feet.turn(yaw_of(to - self.feet.at), 3.0 * dt);
+            }
+            _ => {}
+        }
+        let high = self
+            .goal
+            .filter(|_| self.sits())
+            .map_or(0.0, |goal| goal.high);
+        self.up += (high - self.up) * (1.0 - (-7.0 * dt).exp());
     }
 
     /// Out of the car, and off to a place to stand.

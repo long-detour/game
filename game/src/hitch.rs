@@ -230,7 +230,9 @@ fn hold(
         Some(feet) => feet + Vec3::Y * 1.6,
         None => you.at + Vec3::Y,
     };
-    let wanted = pose(hiker, &you, eyes, near.clock);
+    let mut wanted = pose(hiker, &you, eyes, near.clock);
+    // The rucksack stays on the floor.
+    wanted.pack.y -= hiker.up;
     let share = if *frames < 3 {
         1.0
     } else {
