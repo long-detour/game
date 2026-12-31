@@ -22,6 +22,8 @@ impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
             .add_systems(PostStartup, spawn)
+            // Here, as Bevy forgets what was in view early in `PostUpdate`.
+            .add_systems(PreUpdate, look_for_water)
             .add_systems(
                 PostUpdate,
                 (
@@ -121,37 +123,38 @@ type Below = (
     &'static mut EnvironmentMapLight,
 );
 
-fn follow(
+/// The nearest water that was in view in the last frame, unless one is under it.
+fn look_for_water(
     quality: Res<Quality>,
-    main: Single<Copied, (With<MainCamera>, Without<MirrorCamera>)>,
-    below: Single<Below, With<MirrorCamera>>,
+    main: Single<&GlobalTransform, With<MainCamera>>,
     waters: Query<
         (&GlobalTransform, &ViewVisibility),
         (
             With<MeshMaterial3d<Lit<WaterMaterial>>>,
-            Without<MirrorCamera>,
+            Without<MainCamera>,
         ),
     >,
     mut mirror: ResMut<Mirror>,
 ) {
+    let eye = main.translation();
+    let nearest = waters
+        .iter()
+        .filter(|(_, seen)| quality.has().mirror > 0.0 && seen.get())
+        .map(|(at, _)| at.translation())
+        .min_by(|a, b| (a.z - eye.z).abs().total_cmp(&(b.z - eye.z).abs()));
+    mirror.0 = nearest.map(|at| at.y).filter(|level| eye.y > level + 0.05);
+}
+
+fn follow(
+    mirror: Res<Mirror>,
+    main: Single<Copied, (With<MainCamera>, Without<MirrorCamera>)>,
+    below: Single<Below, With<MirrorCamera>>,
+) {
     let (eye, projection, fog, sky) = main.into_inner();
     let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
         below.into_inner();
-    let from = eye.translation();
-    let level = (quality.has().mirror > 0.0)
-        .then(|| {
-            waters
-                .iter()
-                .filter(|(_, seen)| seen.get())
-                .map(|(at, _)| at.translation())
-                .min_by(|a, b| (a.z - from.z).abs().total_cmp(&(b.z - from.z).abs()))
-        })
-        .flatten()
-        .map(|at| at.y)
-        .filter(|level| from.y > level + 0.05);
-    mirror.0 = level;
-    camera.is_active = level.is_some();
-    let (Some(level), Projection::Perspective(lens)) = (level, projection) else {
+    camera.is_active = mirror.0.is_some();
+    let (Some(level), Projection::Perspective(lens)) = (mirror.0, projection) else {
         return;
     };
     let world = mirrored(&eye.affine().into(), level);
