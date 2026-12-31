@@ -49,9 +49,11 @@ fn way(shell: Shell, i: f32) -> vec3<f32> {
         let flat_ = vec3<f32>(cos(a), 0.0, sin(a));
         return normalize(flat_ + vec3<f32>(0.0, flat_.x * sin(tip) * 0.7 + flat_.z * cos(tip) * 0.7, 0.0)) * (0.94 + 0.06 * one);
     }
+    // Every third one flies half as far: a ball inside the ball.
+    let inner = select(1.0, 0.5, u32(i) % 3u == 0u);
     let y = 1.0 - 2.0 * share;
     let r = sqrt(max(1.0 - y * y, 0.0));
-    return vec3<f32>(cos(a) * r, y, sin(a) * r) * (0.80 + 0.20 * one);
+    return vec3<f32>(cos(a) * r, y, sin(a) * r) * (0.86 + 0.14 * one) * inner;
 }
 
 fn place(shell: Shell, i: f32, t: f32) -> vec3<f32> {
@@ -97,22 +99,22 @@ fn vertex(packed: Vertex) -> Spark {
         head = climb(shell, back);
         tail = climb(shell, back - 0.06);
         colour = vec3<f32>(1.0, 0.55, 0.22);
-        bright = f32(i < TAIL && back > 0.0) * (1.0 - i / TAIL) * 0.35 * (0.3 + 0.7 * (1.0 - age / UP));
+        bright = f32(i < TAIL && back > 0.0) * (1.0 - i / TAIL) * 0.12 * (0.3 + 0.7 * (1.0 - age / UP));
     } else {
         let willow = f32(shell.colour.w > 0.5 && shell.colour.w < 1.5);
         head = place(shell, i, t);
-        tail = place(shell, i, max(t - mix(0.10, 0.42, willow), 0.0));
+        tail = place(shell, i, max(t - mix(0.34, 0.75, willow), 0.0));
         // Each goes out at its own time. It swells as gently as it fades.
         let life = LIFE * (0.72 + 0.28 * hash(vec2<f32>(i, 7.0)));
         let left = max(1.0 - t / life, 0.0);
-        bright = smoothstep(0.0, 0.22, t) * left * sqrt(left) * mix(1.5, 0.8, willow);
-        colour = mix(colour, vec3<f32>(1.0, 0.72, 0.40), 0.55 * smoothstep(0.35, 0.0, t) + 0.25 * (1.0 - left));
+        bright = smoothstep(0.0, 0.45, t) * left * sqrt(left) * mix(1.5, 0.8, willow);
+        colour = mix(colour, vec3<f32>(1.0, 0.72, 0.40), 0.5 * smoothstep(0.35, 0.0, t) + 0.12 * (1.0 - left));
         wide = 0.62;
     }
     bright *= shell.more.z * haze(head).a;
     let far = distance(head, eye);
     // Never thinner than about a pixel.
-    wide = max(wide, far * 0.0021);
+    wide = max(wide, far * 0.0026);
     var p: vec3<f32>;
     if (v.normal.z < 0.5) {
         let along = normalize(head - tail + vec3<f32>(0.0, 0.001, 0.0));
@@ -144,5 +146,5 @@ fn fragment(in: Spark) -> @location(0) vec4<f32> {
     // A thin one is also looked at just past its edge: never less than nothing.
     let across = max(1.0 - in.at.y * in.at.y, 0.0);
     let along = smoothstep(-0.02, 0.12, in.at.x) * clamp(1.0 - in.at.x, 0.0, 1.0);
-    return vec4<f32>(exposed(in.colour * across * along * 9.0), 0.0);
+    return vec4<f32>(exposed(in.colour * across * along * 26.0), 0.0);
 }
