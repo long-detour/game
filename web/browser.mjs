@@ -67,6 +67,17 @@ const SOFTWARE = [
 // the page, so this copies what the game drew at the end of a frame, before the browser takes it.
 const watchCanvas = () => {
   let context, device, drawn, wanted;
+  // Drawn by the processor, a frame takes seconds. Most needn't be drawn: the game still does all its
+  // own work, and only what it draws is left out.
+  let drawing = true;
+  /** Whether frames are drawn that nobody takes a picture of. */
+  window.draw_ = on => { drawing = on; };
+  for (const name of ['draw', 'drawIndexed', 'drawIndirect', 'drawIndexedIndirect']) {
+    const draw = GPURenderPassEncoder.prototype[name];
+    GPURenderPassEncoder.prototype[name] = function (...a) {
+      if (drawing || wanted) draw.apply(this, a);
+    };
+  }
   const { configure, getCurrentTexture } = GPUCanvasContext.prototype;
   GPUCanvasContext.prototype.configure = function (how) {
     [context, device] = [this, how.device];
@@ -109,13 +120,14 @@ const watchCanvas = () => {
   window.requestAnimationFrame = callback => next.call(window, time => {
     drawn = null;
     callback(time);
-    if (!drawn || !wanted) return;
-    const [ready, failed] = wanted;
+    // The second one: a frame may still use something from the one before.
+    if (!drawn || !wanted || wanted.frames-- > 0) return;
+    const [ready, failed] = wanted.both;
     wanted = null;
     copy(drawn).then(ready, failed);
   });
   /** The next frame, as a PNG in base64. */
-  window.picture_ = () => new Promise((...both) => { wanted = both; });
+  window.picture_ = () => new Promise((...both) => { wanted = { both, frames: 1 }; });
 };
 
 /** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it. */
@@ -154,6 +166,8 @@ export async function open(width, height, { webgpu = true } = {}) {
     evaluate,
     /** What the game draws next, as a PNG. The page's own words, over it, aren't in it. */
     picture: async () => Buffer.from(await evaluate('window.picture_()') ?? '', 'base64'),
+    /** Whether to draw the frames in between, too: that takes seconds each. */
+    draw: on => evaluate(`draw_(${on})`),
     /** The whole page, words and all, as a PNG; the game itself may be missing. */
     async page() {
       return Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64');
