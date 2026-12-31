@@ -45,16 +45,24 @@ fn no_gap_or_step() {
         s += 0.25;
         let f = road.at(s);
         let moved = f.pos.distance(before.pos);
-        assert!((moved - 0.25).abs() < 0.01, "a gap at {s}: {moved} m");
-        assert!(f.fwd.distance(before.fwd) < 0.01, "a corner at {s}");
+        assert!(
+            (moved - 0.25).abs() < 0.01,
+            "the road is as steep as a ramp: {}. `grades` are percent; 10 is a lot",
+            road.name_of(s)
+        );
+        assert!(
+            f.fwd.distance(before.fwd) < 0.01,
+            "a corner instead of a bend: {}. Give that bend a larger `radius`, or a smaller `angle`",
+            road.name_of(s)
+        );
         for lateral in [-4.5, -3.0, 0.0, 3.0, 4.5] {
             let p = f.pos + f.right * lateral;
             let g = road.ground(p.x, p.z);
             assert!(
                 (g.height - p.y).abs() < 0.03,
-                "a step at {s}, {lateral} m across: {} {}",
-                g.height,
-                p.y
+                "the land is {:.2} m off the road's edge, {lateral} m to the side: {}. If another test failed too, begin with that one",
+                g.height - p.y,
+                road.name_of(s)
             );
         }
         before = f;
@@ -89,14 +97,15 @@ fn land_has_no_cliffs_and_no_cracks() {
             let g = road.ground(p.x, p.z);
             assert!(
                 g.normal.y > 0.6,
-                "too steep at {s} m, {lateral} m across: {}",
-                g.normal
+                "a cliff {lateral} m to the side: {}. Make `land` gentler there",
+                road.name_of(s)
             );
             for step in [Vec3::X * 0.1, Vec3::Z * 0.1] {
                 let there = road.height(p.x + step.x, p.z + step.z);
                 assert!(
                     (there - p.y).abs() < 0.2,
-                    "a crack at {s} m, {lateral} m across"
+                    "a crack in the land {lateral} m to the side: {}. `land` jumps there",
+                    road.name_of(s)
                 );
             }
         }
@@ -113,7 +122,8 @@ fn nothing_stands_on_the_road() {
         road.solids_near(p.x, p.z, HALF_WIDTH + SHOULDER, &mut solids);
         assert!(
             solids.is_empty(),
-            "something in the way at {s} m: {solids:?}"
+            "something stands on the road: {}. {solids:?}",
+            road.name_of(s)
         );
         assert_eq!(road.ground(p.x, p.z).surface, Surface::Asphalt);
         s += 1.0;
