@@ -60,7 +60,7 @@ const STYLE = `
     #thumbs > div:not(.turn) { display: none !important; }
     #thumbs > .turn { display: block; }
   }
-  #thumbs button.down { background: #fff6e666; }`;
+  #thumbs button.down { background: #fff6e6b0; color: #1a1210; }`;
 
 const canvas = document.getElementById('game');
 const thumbs = document.createElement('div');
