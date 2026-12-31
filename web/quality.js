@@ -18,5 +18,6 @@ export const quality = () => now;
 export function choose(name) {
   if (!known(name)) throw new Error(`No such setting: ${name}`);
   now = name;
+  dispatchEvent(new Event('long-detour-quality'));
   try { localStorage.setItem(KEPT, name); } catch { /* Then it's normal again the next time. */ }
 }

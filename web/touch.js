@@ -7,7 +7,7 @@ const BUTTONS = [
   ['View', 'KeyC'], ['Horn', 'KeyH'], ['Radio', 'KeyE'], ['Road', 'KeyR'], ['Again', 'KeyT'],
 ];
 /** Only there after a tap on MORE, as they'd be in the way. */
-const RARE = [['Night', 'KeyN'], ['Ghost', 'KeyG'], ['Photo', 'KeyP']];
+const RARE = [['Night', 'KeyN'], ['Ghost', 'KeyG'], ['Photo', 'KeyP'], ['Settings', 'KeyO']];
 const MORE = 'More';
 /** In photo mode, where a thumb anywhere else moves round the car. */
 const SHOOT = [
