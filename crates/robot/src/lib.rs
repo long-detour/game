@@ -134,18 +134,29 @@ pub struct Report {
     pub fastest: f32,
     /// Not counting the first seconds, when it sets off.
     pub slowest: f32,
+    pub slowest_at: f32,
     /// The farthest the car's middle got from the lane it aims for.
     pub astray: f32,
+    pub astray_at: f32,
     /// The least room between the car's middle and the asphalt's edge.
     pub room: f32,
+    pub room_at: f32,
     /// The hardest hit, and where it was.
     pub thump: f32,
     pub thump_at: f32,
     /// The longest time with no wheel on the ground.
     pub flying: f32,
+    pub flying_at: f32,
     /// The hardest push up or down, in g, apart from the 1 g of standing still.
     pub heave: f32,
     pub steering_changes: u32,
+}
+
+/// Keeps the worst, and where it was.
+fn keep(worst: (&mut f32, &mut f32), now: f32, s: f32, worse: impl Fn(f32, f32) -> bool) {
+    if worse(now, *worst.0) {
+        (*worst.0, *worst.1) = (now, s);
+    }
 }
 
 /// Drives from `from` to `to`, metres along the road, or says where it gave up.
@@ -169,7 +180,7 @@ pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report,
         report.seconds += STEP;
 
         if !car.pos.is_finite() {
-            return Err(format!("the physics blew up after {best:.0} m"));
+            return Err(format!("the physics blew up: {}", track.0.name_of(best)));
         }
         let (s, lateral) = track.0.nearest(car.pos.x, car.pos.z);
         if s > best + 0.5 {
@@ -178,25 +189,31 @@ pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report,
             since += STEP;
         }
         if since > 6.0 {
-            return Err(format!("stuck at {s:.0} m, {lateral:.1} m from the middle"));
+            return Err(format!(
+                "stuck: {}, {lateral:.1} m from the middle",
+                track.0.name_of(s)
+            ));
         }
         report.distance = best - from;
         report.fastest = report.fastest.max(car.speed());
-        report.astray = report.astray.max((lateral - style.lane).abs());
-        report.room = report.room.min(HALF_WIDTH - lateral.abs());
-        if car.thump > report.thump {
-            (report.thump, report.thump_at) = (car.thump, s);
-        }
+        let r = &mut report;
+        let astray = (lateral - style.lane).abs();
+        keep((&mut r.astray, &mut r.astray_at), astray, s, |a, b| a > b);
+        let room = HALF_WIDTH - lateral.abs();
+        keep((&mut r.room, &mut r.room_at), room, s, |a, b| a < b);
+        let thump = (&mut r.thump, &mut r.thump_at);
+        keep(thump, car.thump, s, |a, b| a > b);
         air = if car.wheels.iter().all(|w| w.load <= 0.0) {
             air + STEP
         } else {
             0.0
         };
-        report.flying = report.flying.max(air);
-        if report.seconds > 8.0 {
-            report.slowest = report.slowest.min(car.speed());
+        keep((&mut r.flying, &mut r.flying_at), air, s, |a, b| a > b);
+        if r.seconds > 8.0 {
+            let slowest = (&mut r.slowest, &mut r.slowest_at);
+            keep(slowest, car.speed(), s, |a, b| a < b);
             let push = (car.vel.y - before.y) / STEP / 9.81;
-            report.heave = report.heave.max(push.abs());
+            r.heave = r.heave.max(push.abs());
         }
         if s >= to {
             return Ok(report);

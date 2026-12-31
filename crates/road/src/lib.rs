@@ -127,6 +127,13 @@ impl Road {
         (s / MILE).floor() as i64
     }
 
+    /// A place for people to read: "Mile 2, 255 m from its start".
+    pub fn name_of(&self, s: f32) -> String {
+        let index = self.index_at(s);
+        let name = &self.placed(index).mile.name;
+        format!("{name}, {:.0} m from its start", s - index as f32 * MILE)
+    }
+
     /// Which mile this place is in: each has the whole strip of land from its start to its end.
     pub fn index_of(&self, z: f32) -> i64 {
         let lap_z = self.starts[self.miles.len()].z;
