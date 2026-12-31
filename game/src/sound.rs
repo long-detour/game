@@ -74,7 +74,7 @@ fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
 }
 
 /// What the car's state sounds like. `felt_before` is last frame's push up from the road.
-fn heard(car: &car::Car, felt_before: f32) -> Heard {
+pub fn heard(car: &car::Car, felt_before: f32) -> Heard {
     // Rubber starts to sing just before it lets go.
     let sliding = |a: usize, b: usize| {
         let worst = [a, b]
