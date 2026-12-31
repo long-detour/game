@@ -102,7 +102,7 @@ It hangs over the pass in Mile 3. It belongs to the place and not to a clock, so
 
 ## Sound, and the browser
 
-`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
+`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what, and in a crash how much energy goes into the metal. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
 
 The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`).
 
