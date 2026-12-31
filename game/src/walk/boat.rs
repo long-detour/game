@@ -22,10 +22,12 @@ pub struct Boat {
 }
 
 /// How far from its middle you can get in, and where dry enough land may be to get out, metres.
-const REACH: f32 = 3.2;
+const REACH: f32 = 5.0;
 const STEP: f32 = 4.5;
 /// You get out where it's no deeper than this.
 const WADES: f32 = 0.6;
+/// It lies where the water is this deep, metres: afloat, and as near to dry land as that goes.
+const LIES: f32 = 0.24;
 /// Your eyes, when you sit.
 const EYES: Vec3 = Vec3::new(0.0, 1.0, 0.5);
 /// Farther away nobody sees it.
@@ -54,7 +56,7 @@ fn home(road: &Road, mile: i64) -> Option<Float> {
                     // Too steep.
                     break;
                 }
-                if high < water - 0.45 {
+                if high < water - LIES {
                     let away = road.at(s).right * side;
                     let float = Float::new(
                         (p + away * 0.5).with_y(water),
@@ -279,7 +281,15 @@ mod tests {
             let s = road.nearest(float.at.x, float.at.z).0;
             println!("mile {}: {away:.0} m from {s:.0}, {}", mile + 1, float.at);
             assert!((10.0..200.0).contains(&away));
-            assert!(depth(&road, float.at) > 0.3);
+            assert!(depth(&road, float.at) > 0.2);
+            let dry = (0..60).map(|r| r as f32 * 0.25).find(|r| {
+                (0..24).any(|k| {
+                    let out = Quat::from_rotation_y(k as f32 * 0.262) * Vec3::X * *r;
+                    depth(&road, float.at + out) < 0.0
+                })
+            });
+            println!("  dry land {dry:?} m from its middle");
+            assert!(dry.is_some_and(|dry| dry < REACH + 3.5), "one wades too far to it");
             let boat = Boat {
                 float,
                 lies: true,
