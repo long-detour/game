@@ -4,7 +4,7 @@
 
 A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-So far there are a car and three miles of road: one along a lake, a plain second one that shows how to add more, and a pass with a storm on it.
+So far there are a car and four miles of road: one along a lake, a plain second one that shows how to add more, a pass with a storm on it, and tight bends down to a fjord at night.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 

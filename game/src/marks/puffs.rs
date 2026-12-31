@@ -1,4 +1,4 @@
-//! Smoke, dust and spray: soft balls that the wheels throw up.
+//! Smoke and dust: soft balls that the wheels throw up.
 
 use crate::{camera::MainCamera, drive::Drive, world::TheRoad};
 use bevy::prelude::*;
@@ -19,8 +19,6 @@ struct Puff {
     /// 0 to 1; 1 and over is gone.
     age: f32,
     life: f32,
-    /// Metres it grows to, from its middle.
-    grows: f32,
 }
 
 #[derive(Resource)]
@@ -60,7 +58,6 @@ impl Puffs {
             strength: dirt.strength,
             age: 0.0,
             life: dirt.life * (1.0 + self.random() * 0.5),
-            grows: dirt.grows,
         };
         self.next = (self.next + 1) % PUFFS;
     }
@@ -82,19 +79,12 @@ struct Dirt {
     colour: Vec3,
     strength: f32,
     life: f32,
-    grows: f32,
 }
 
 impl Dirt {
-    /// Of a wheel that `skid`s at this `speed`. `wet` and `deep`: rain and puddles, 0 to 1.
-    fn new(surface: Surface, skid: f32, speed: f32, wet: f32, deep: f32) -> Self {
+    /// Of a wheel that `skid`s at this `speed`.
+    fn new(surface: Surface, skid: f32, speed: f32) -> Self {
         let (rate, colour, strength, life) = match surface {
-            Surface::Asphalt if wet > 0.1 => (
-                (speed - 6.0) * (0.6 * wet + 1.0 * deep),
-                Vec3::new(0.62, 0.66, 0.72),
-                0.42 + 0.4 * deep,
-                0.5,
-            ),
             Surface::Asphalt => ((skid - 3.0) * 5.0, Vec3::new(0.75, 0.73, 0.72), 0.22, 1.3),
             Surface::Gravel => (
                 (speed - 4.0) * 1.2 + skid * 3.0,
@@ -104,44 +94,28 @@ impl Dirt {
             ),
             Surface::Grass => (skid * 2.5, Vec3::new(0.40, 0.34, 0.24), 0.22, 0.9),
         };
-        // Spray stays small: big soft balls right behind the car cover the picture many times over.
-        let grows = if surface == Surface::Asphalt && wet > 0.1 {
-            0.5 + 0.3 * deep
-        } else {
-            1.5
-        };
         Self {
             rate,
             colour,
             strength,
             life,
-            grows,
         }
     }
 }
 
-pub fn throw(
-    drive: Res<Drive>,
-    road: Res<TheRoad>,
-    time: Res<Time>,
-    mut puffs: ResMut<Puffs>,
-    mut without: Local<Option<bool>>,
-) {
+pub fn throw(drive: Res<Drive>, road: Res<TheRoad>, time: Res<Time>, mut puffs: ResMut<Puffs>) {
     let dt = time.delta_secs().min(0.1);
     let car = &drive.car;
-    // Off a wet road the wheels throw up spray.
-    let wet = if *without.get_or_insert_with(|| crate::look::leaves_out("nospray")) {
-        0.0
-    } else {
-        road.0.storm(drive.s)
-    };
     for (i, wheel) in car.wheels.iter().enumerate() {
         if wheel.load < 100.0 {
             continue;
         }
         let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
-        let deep = wet * (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
-        let dirt = Dirt::new(ground.surface, wheel.skid, car.vel.length(), wet, deep);
+        // Rain keeps rubber from smoking; what comes up there is water, see storm/water.rs.
+        if ground.surface == Surface::Asphalt && road.0.storm(drive.s) > 0.1 {
+            continue;
+        }
+        let dirt = Dirt::new(ground.surface, wheel.skid, car.vel.length());
         puffs.due[i] += dirt.rate.clamp(0.0, 30.0) * dt;
         while puffs.due[i] >= 1.0 {
             puffs.due[i] -= 1.0;
@@ -171,7 +145,7 @@ pub fn show(
         any = true;
         puff.at += puff.going * dt;
         puff.going *= 1.0 - (1.8 * dt).min(1.0);
-        let size = 0.25 + puff.grows * puff.age.sqrt();
+        let size = 0.25 + 1.5 * puff.age.sqrt();
         let (right, up) = (camera.right() * size, camera.up() * size);
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
