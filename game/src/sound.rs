@@ -39,7 +39,8 @@ fn tell_around(
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
     (view, elsewhere): (Res<View>, Query<(), (With<MainCamera>, With<Fixed>)>),
-    mut last: Local<Smash>,
+    drive: Res<Drive>,
+    (mut last, mut was_empty): (Local<Smash>, Local<bool>),
 ) {
     let horn =
         keys.pressed(KeyCode::KeyH) || pads.iter().any(|pad| pad.pressed(GamepadButton::LeftThumb));
@@ -47,6 +48,10 @@ fn tell_around(
     // Photo mode and the replay take the camera out of the car.
     let inside = *view == View::Seat && elsewhere.is_empty();
     around.now.inside = f32::from(u8::from(inside));
+    // You got out, or in.
+    if std::mem::replace(&mut *was_empty, drive.empty) != drive.empty {
+        around.now.door = 1.0;
+    }
     play_around(&around.now, &around.strikes);
     around.strikes.clear();
     around.now.door = 0.0;
