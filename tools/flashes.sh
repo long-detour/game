@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Drives the whole road, day, storm and night, and looks at every frame for flashes that could give
+# somebody a seizure. What counts as one is in crates/flashes. Needs no graphics card, only a
+# Vulkan driver such as Mesa's (mesa-vulkan-drivers).
+#   tools/flashes.sh [the game, target/debug/long-road if left out]
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 1
+game=${1:-target/debug/long-road}
+
+miles=$(grep -c '::mile()' crates/road/src/miles/mod.rs)
+# Metres in one go, and the frames that takes: 24 metres and 30 frames a second.
+piece=600
+frames=$((piece * 30 / 24 + 40))
+
+drives() {
+    # The first lap, and the morning after it.
+    for ((at = 6; at < miles * 1610 + 700; at += piece)); do
+        echo "road-$at --at $at --speed 24 --frames $frames"
+    done
+    # What the road alone doesn't show. If yours flashes when something happens, add a line.
+    echo "crash --at 760 --speed 24 --slide yes --frames 150"
+    echo "bonnet --at 3700 --speed 24 --bonnet yes --frames 300"
+}
+
+one() {
+    timeout 900 "$0" --screenshot "$@" --flashes yes --size 96x54 2>&1 | grep -E '^[a-z0-9-]+: at most|panicked' || echo "$1: nothing came out"
+}
+export -f one
+
+out=$(drives | xargs -P "${JOBS:-$(nproc)}" -L1 bash -c 'one "$@"' "$game")
+sort -V <<<"$out"
+# Three or more fail, and so does a drive that ended without an answer.
+! grep -qvE ': at most [0-2] in a second' <<<"$out"

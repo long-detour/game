@@ -21,7 +21,8 @@ use std::time::Duration;
 
 #[derive(Resource, Clone)]
 pub struct Shot {
-    path: String,
+    /// Where the picture goes, or the name of what's watched for flashes.
+    pub path: String,
     /// Metres along the road where the car starts.
     pub at: f32,
     /// Its speed there, m/s.
@@ -38,6 +39,9 @@ pub struct Shot {
     pub knock: Option<car::Knock>,
     /// What the light is like, if not what the game would make of it.
     pub weather: Option<Weather>,
+    /// Instead of taking a picture at the end, looks at every one of them for flashes, with the
+    /// road's own time of day.
+    pub watch: bool,
     /// P is pressed on the third frame.
     photo: bool,
     /// With the speed and the key hints.
@@ -47,8 +51,8 @@ pub struct Shot {
     camera: Option<Transform>,
     /// A camera that looks at the car: degrees round it (0 is behind), degrees up, metres away.
     orbit: Option<Vec3>,
-    size: UVec2,
-    frames: u32,
+    pub size: UVec2,
+    pub frames: u32,
 }
 
 impl Shot {
@@ -67,6 +71,7 @@ impl Shot {
             whom: 0,
             knock: None,
             weather: None,
+            watch: false,
             photo: false,
             hud: false,
             bonnet: false,
@@ -84,6 +89,7 @@ impl Shot {
                 "--bonnet" => shot.bonnet = value == "yes",
                 "--hud" => shot.hud = value == "yes",
                 "--photo" => shot.photo = value == "yes",
+                "--flashes" => shot.watch = value == "yes",
                 "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
                 "--knock" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -159,6 +165,7 @@ fn usage() -> ! {
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
+         \x20   --flashes yes               no picture, but looks for flashes: see tools/flashes.sh\n\
          \x20   --size WxH                  1280x720 if left out\n\
          \x20   --frames N                  frames of 1/30 s to run first, 30 if left out"
     );
@@ -169,6 +176,10 @@ pub struct ShotPlugin(pub Shot);
 
 impl Plugin for ShotPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.0.watch {
+            app.add_plugins(crate::flashes::FlashesPlugin);
+        }
         app.insert_resource(self.0.clone())
             // The same time passes every run, so the same command gives the same picture.
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
@@ -176,7 +187,7 @@ impl Plugin for ShotPlugin {
             )))
             .add_systems(Startup, aim)
             .add_systems(Update, orbit.after(DriveSet))
-            .add_systems(Update, capture)
+            .add_systems(Update, capture.run_if(|shot: Res<Shot>| !shot.watch))
             .add_systems(PreUpdate, press.after(bevy::input::InputSystems))
             // Last, over whatever the game has set.
             .add_systems(PostUpdate, weather.before(WeatherSet));
@@ -230,7 +241,7 @@ fn orbit(
 }
 
 #[derive(Resource)]
-struct Target(Handle<Image>);
+pub struct Target(pub Handle<Image>);
 
 fn aim(
     mut commands: Commands,
