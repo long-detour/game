@@ -11,6 +11,7 @@ use crate::{
     car_body::Parts,
     drive::{Drive, DriveSet},
     hud,
+    look::leaves_out,
     replay::Tape,
     shot::Shot,
     traffic::Others,
@@ -201,7 +202,7 @@ fn haunt(
     mut commands: Commands,
     (drive, tape, road): (Res<Drive>, Res<Tape>, Res<TheRoad>),
     bests: Res<Bests>,
-    shot: Option<Res<Shot>>,
+    (shot, mut always): (Option<Res<Shot>>, Local<Option<Option<f32>>>),
     parts: Res<Parts>,
     mut plain: ResMut<Assets<StandardMaterial>>,
     (ghost, camera): (
@@ -213,7 +214,9 @@ fn haunt(
     if !dressed {
         commands.entity(entity).insert(parts.ghost());
     }
-    let place = match shot.and_then(|shot| shot.ghost) {
+    // For measuring: `?try=ghost` has one right ahead all the time, whoever drives.
+    let always = *always.get_or_insert_with(|| leaves_out("ghost").then_some(14.0));
+    let place = match shot.and_then(|shot| shot.ghost).or(always) {
         Some(ahead) => {
             let f = road.0.at(drive.s + ahead);
             let place = Transform::from_translation(f.pos + f.right * f.half_width * 0.5);
