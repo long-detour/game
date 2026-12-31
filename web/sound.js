@@ -18,6 +18,7 @@ window.longDetourAround = (...around) => send('around', ...around);
 window.longDetourSmash = (...smash) => send('smash', ...smash);
 // Lightning, this many metres away.
 window.longDetourThunder = metres => send('thunder', metres);
+window.longDetourBang = metres => send('bang', metres);
 // The radio: 0 is off, 1.. the stations.
 window.longDetourRadio = number => {
   station = number;

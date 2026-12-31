@@ -1,6 +1,7 @@
 //! Long Detour: one car and a road. Each file is one plugin; `world.rs` and `drive.rs` hold
 //! what they share. `--screenshot out.png` takes a picture instead of opening a window.
 
+mod beside;
 mod birds;
 mod bushes;
 mod cafe;
@@ -12,6 +13,7 @@ mod dirt;
 mod dog;
 mod drive;
 mod drivers;
+mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
@@ -28,6 +30,7 @@ mod marks;
 mod night;
 mod person;
 mod photo_mode;
+mod quality;
 mod radio;
 mod replay;
 mod roadside;
@@ -40,6 +43,7 @@ mod sparks;
 mod storm;
 mod touch;
 mod traffic;
+mod train;
 mod tumble;
 mod visit;
 mod walk;
@@ -100,7 +104,7 @@ fn main() {
 /// Everything there is in the world, each a plugin of its own. A group holds 15 at most.
 fn game(app: &mut App) {
     app.add_plugins((
-        world::WorldPlugin,
+        (world::WorldPlugin, quality::QualityPlugin),
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,
@@ -127,13 +131,15 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
+    .add_plugins((hitch::HitchPlugin,))
     .add_plugins((
-        hitch::HitchPlugin,
         walk::WalkPlugin,
         camp::CampPlugin,
         cafe::CafePlugin,
         dog::DogPlugin,
+        train::TrainPlugin,
         lighthouse::LighthousePlugin,
         shore::ShorePlugin,
+        fireworks::FireworksPlugin,
     ));
 }

@@ -48,6 +48,9 @@ pub struct Hit {
     pub drag: f32,
 }
 
+/// What grass adds to the rolling drag. Nothing here is softer.
+const GRASS_DRAG: f32 = 0.08;
+
 impl Hit {
     pub fn asphalt(height: f32, normal: Vec3) -> Self {
         Self {
@@ -73,7 +76,7 @@ impl Hit {
             normal,
             grip: 0.62,
             rough: 0.014,
-            drag: 0.08,
+            drag: GRASS_DRAG,
         }
     }
 }
@@ -113,6 +116,8 @@ pub struct Wheel {
     /// Where it touches, in the world.
     pub contact: Vec3,
     pub rough: f32,
+    /// How much of the verge sticks to the tyre, 0 to 1. It costs grip until it has come off.
+    pub soil: f32,
     compression: f32,
 }
 
@@ -258,6 +263,7 @@ impl Car {
         });
         for (wheel, hit) in self.wheels.iter_mut().zip(&hits) {
             wheel.rough = hit.rough;
+            wheel.pick_up(hit);
             wheel.skid = 0.0;
             wheel.slip = 0.0;
         }

@@ -3,6 +3,7 @@
 //! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
 
 mod around;
+mod bang;
 mod bark;
 mod cabin;
 mod crash;
@@ -17,7 +18,9 @@ mod limp;
 mod radio;
 mod road_noise;
 mod splash;
+mod thunder;
 mod ting;
+mod train;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -112,6 +115,7 @@ pub struct Synth {
     limp: Limp,
     cabin: Cabin,
     feet: Feet,
+    bangs: bang::Bangs,
     door: Door,
     ting: Ting,
     bark: Bark,
@@ -138,6 +142,7 @@ impl Synth {
             limp: Limp::new(sample_rate),
             cabin: Cabin::new(sample_rate),
             feet: Feet::new(sample_rate),
+            bangs: bang::Bangs::new(sample_rate),
             door: Door::new(sample_rate),
             ting: Ting::new(sample_rate),
             bark: Bark::new(sample_rate),
@@ -176,6 +181,11 @@ impl Synth {
         self.surroundings.thunder(metres);
     }
 
+    /// Fireworks burst this many metres away: the sound comes later, like thunder.
+    pub fn bang(&mut self, metres: f32) {
+        self.bangs.bang(metres);
+    }
+
     /// Chooses one of `STATIONS`, counted from 1. 0 turns the radio off.
     pub fn tune(&mut self, station: usize) {
         self.radio.tune(station);
@@ -191,7 +201,8 @@ impl Synth {
             let far = self.near.away / 5.0;
             let left = self.radio_left.next(1.0 / (1.0 + far * far));
             let radio = self.radio.next().map(|s| s * left);
-            let around = self.surroundings.next(&self.near);
+            let bangs = self.bangs.next();
+            let around = self.surroundings.next(&self.near).map(|s| s + bangs);
             let thump = (self.thump.next() + self.limp.next(&self.now)) * self.mix.tyres;
             let crash = self.crash.next();
             let near = (self.feet.next() + self.door.next() + self.ting.next() + self.bark.next())

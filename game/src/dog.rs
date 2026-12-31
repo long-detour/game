@@ -1,7 +1,8 @@
 //! A dog at the roadside. Say hello, and it comes along: beside you on foot, and on the back seat
-//! with its head out of the window. Its body is in `dog/body.rs`, how it moves in `dog/pose.rs`,
+//! with its head out of the window, and at the bow of the rowing boat (`dog/aboard.rs`). Its body is in `dog/body.rs`, how it moves in `dog/pose.rs`,
 //! and what it does in `dog/does.rs`. The car doesn't feel it, so a replay is the same with it.
 
+mod aboard;
 mod body;
 mod does;
 mod head;
@@ -12,6 +13,7 @@ mod seat;
 use crate::{
     car_body::Quarter,
     drive::{Drive, DriveSet},
+    lake::Stirred,
     look::Weather,
     person::{
         Skin,
@@ -22,8 +24,10 @@ use crate::{
     shot::Shot,
     sound::Around,
     traffic::Others,
+    walk::{Boat, WalkSet},
     world::TheRoad,
 };
+use aboard::{Afloat, Shore};
 use bevy::{
     camera::{primitives::Aabb, visibility::NoAutoAabb},
     light::NotShadowCaster,
@@ -45,6 +49,7 @@ impl Plugin for DogPlugin {
                 (live, speak, hold)
                     .chain()
                     .after(DriveSet)
+                    .after(WalkSet)
                     .before(talk::speak),
             );
     }
@@ -127,6 +132,8 @@ fn begin(shot: Res<Shot>, road: Res<TheRoad>, drive: Res<Drive>, mut moss: ResMu
     } else if does == 2 {
         dog.does = Does::Follows;
         dog.feet.at = road.0.beside(drive.s, -2.5);
+    } else if does == 3 {
+        dog.does = Does::Rows;
     }
 }
 
@@ -137,6 +144,7 @@ fn seen(at: Vec3, turned: Quat, going: Vec3) -> Seen {
 fn live(
     (drive, others, road): (Res<Drive>, Res<Others>, Res<TheRoad>),
     (time, tape, weather): (Res<Time>, Res<Tape>, Res<Weather>),
+    (boat, lake): (Res<Boat>, Res<Stirred>),
     mut moss: ResMut<Moss>,
 ) {
     // Seeing a crash again, it sits as it sat.
@@ -148,6 +156,14 @@ fn live(
     let pose = drive.pose();
     let car = seen(pose.translation, pose.rotation, drive.car.vel);
     let dog = &mut moss.dog;
+    dog.shore = Shore {
+        boat: boat.pose(&lake).map(|(at, turned)| Afloat {
+            at,
+            turned,
+            yours: boat.aboard,
+        }),
+        jetty: boat.jetty,
+    };
     dog.live(&road.0, &car, others.0.afoot, drive.s, dt);
     dog.mind(&road.0, &car, dt);
     for other in &others.0.others {
@@ -208,7 +224,17 @@ fn pose(moss: &Moss, car: &Seen, you: Vec3) -> Pose {
             .pants(clock, 0.4 + 0.6 * out)
             .ears(clock, 0.9 * wind * out, wind * out);
     }
-    if dog.seated() > 0.0 {
+    if dog.does == Does::Rows {
+        // Out over the water, and now and then round at you.
+        let round = ((clock * 0.45).sin() * 6.0 - 4.6).clamp(0.0, 1.0);
+        let glance = 0.5 * (clock * 0.31).sin() + 0.2 * (clock * 0.83).sin();
+        return Pose::sits()
+            .look(glance.lerp(1.3, round), 0.05)
+            .wags(clock, dog.glad.max(0.4 * round), 0.1)
+            .pants(clock, 0.35)
+            .ears(clock, 0.2, 0.1);
+    }
+    if dog.seated() + dog.afloat() > 0.0 {
         return Pose::moves(0.05, 6.0).wags(clock, 1.0, 0.4);
     }
     if dog.feet.fast > 0.1 {

@@ -77,6 +77,8 @@ extern "C" fn around(
     fire: f32,
     shore: f32,
     night: f32,
+    train: f32,
+    whistle: f32,
     cafe: f32,
     ting: f32,
 ) {
@@ -100,6 +102,8 @@ extern "C" fn around(
                 fire,
                 shore,
                 night,
+                train,
+                whistle,
                 cafe,
                 ting,
             });
@@ -137,6 +141,15 @@ extern "C" fn thunder(metres: f32) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
             player.synth.thunder(metres);
+        }
+    });
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn bang(metres: f32) {
+    PLAYER.with_borrow_mut(|player| {
+        if let Some(player) = player {
+            player.synth.bang(metres);
         }
     });
 }

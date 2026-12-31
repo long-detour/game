@@ -24,8 +24,15 @@ addEventListener('resize', fit);
 // Called once the first pictures are up: shaders still compile in the first seconds.
 export function watch() {
   if (fixed) return;
-  const next = pacer();
-  const settled = performance.now() + 4000;
+  let next = pacer();
+  let settled = performance.now() + 4000;
+  // Another graphics setting: all of the picture again, and see how that goes.
+  addEventListener('long-detour-quality', () => {
+    next = pacer();
+    settled = performance.now() + 2000;
+    wanted = 1;
+    fit();
+  });
   let last = 0;
   requestAnimationFrame(function tick(now) {
     if (now > settled && !document.hidden) {
@@ -43,6 +50,8 @@ export function watch() {
 // Where to begin, for looking at one place: `?at=790`. NaN is the start.
 window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
+// Fireworks over the fjord from 30 December to 6 January, by the player's own clock.
+window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
 window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
 // `?crash=tree`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the
