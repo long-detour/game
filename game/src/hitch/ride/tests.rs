@@ -83,6 +83,46 @@ fn they_get_in_and_out_again() {
 }
 
 #[test]
+fn wherever_you_stop_they_find_a_place_to_stand() {
+    let road = Road::default();
+    // On either side, the wrong way round, across the road, and far out in the fields.
+    for (lateral, turn) in [
+        (1.8, 0.0),
+        (-1.8, 0.0),
+        (1.8, PI),
+        (-1.8, PI),
+        (0.0, 1.5),
+        (0.0, -1.5),
+        (45.0, 2.0),
+    ] {
+        let mut one = someone(&road);
+        let s = one.s;
+        let mut you = car(&road, s, lateral, 0.0);
+        you.turned *= Quat::from_rotation_y(turn);
+        one.does = Does::GetsOut(0.0);
+        let mut seconds = 0.0;
+        while one.does != Does::Stays || one.fast > 0.0 || seconds < 2.0 {
+            one.live(&road, &you, (s, 0.0), DT);
+            let before = one.at;
+            one.mind(&road, &you, DT);
+            assert!(
+                one.at.distance(before) < 0.01,
+                "pushed out of the car: {}",
+                you.within(before)
+            );
+            seconds += DT;
+            assert!(
+                seconds < 15.0,
+                "{lateral} m, {turn}: still walks, {}",
+                you.within(one.at)
+            );
+        }
+        println!("{lateral} m, {turn}: stands after {seconds:.1} s");
+        assert!(road.nearest(one.at.x, one.at.z).1.abs() > HALF_WIDTH);
+    }
+}
+
+#[test]
 fn after_a_crash_they_would_rather_walk() {
     let road = Road::default();
     let mut one = someone(&road);

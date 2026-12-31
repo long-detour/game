@@ -1,9 +1,14 @@
 //! What a hitchhiker does: waits, comes to the car, rides along, gets out, and keeps out of the way
 //! of every car. Nothing here draws.
 
+mod seen;
+
+pub use seen::Seen;
+
 use crate::storm::chance;
 use bevy::math::{EulerRot, Quat, Vec3};
 use road::{HALF_WIDTH, MILE, Road};
+use seen::{LONG, WIDE};
 use std::f32::consts::{PI, TAU};
 
 /// Metres of road for each of them.
@@ -23,24 +28,6 @@ pub const SEAT: Vec3 = Vec3::new(0.33, -0.51, 0.02);
 const WARY: f32 = 1.2;
 /// Seconds to get in or out.
 const CLIMB: f32 = 0.9;
-/// A car, with a hand's breadth round it: half as wide, its front and its back.
-const WIDE: f32 = 1.12;
-const LONG: (f32, f32) = (-2.35, 2.45);
-
-/// A car, as somebody on foot sees it.
-#[derive(Clone, Copy)]
-pub struct Seen {
-    pub at: Vec3,
-    pub turned: Quat,
-    pub going: Vec3,
-}
-
-impl Seen {
-    fn within(&self, p: Vec3) -> Vec3 {
-        self.turned.inverse() * (p - self.at)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Does {
     Waits,
@@ -105,10 +92,10 @@ pub fn place(k: i32) -> f32 {
     (k as f32 + 0.15 + 0.5 * chance(k as u32, 71)) * APART
 }
 
-/// The next one from `s` on.
-pub fn next(s: f32) -> i32 {
+/// The next one that is at least `room` metres past `s`.
+pub fn next(s: f32, room: f32) -> i32 {
     let k = (s / APART).floor() as i32;
-    (k..k + 3).find(|&k| place(k) > s + 120.0).unwrap_or(k + 2)
+    (k..k + 3).find(|&k| place(k) > s + room).unwrap_or(k + 2)
 }
 
 /// Whether there's room for somebody there, and for a car beside them, seen from far enough.
@@ -205,7 +192,7 @@ impl Hiker {
                 }
             }
             Does::Waits => {
-                self.walk(road, self.home, dt);
+                self.walk(road, you, self.home, dt);
                 if self.fast == 0.0 {
                     let to = you.at - self.at;
                     let back = yaw_of(-road.at(self.s).fwd);
@@ -220,7 +207,7 @@ impl Hiker {
                 if speed > 1.5 || you.at.distance(self.at) > NEAR + 8.0 {
                     self.does = Does::Waits;
                     self.say(Says::Hey);
-                } else if self.reach_door(road, you, dt) {
+                } else if self.walk(road, you, you.at + you.turned * DOOR, dt) {
                     self.does = Does::GetsIn(0.0);
                 }
             }
@@ -239,12 +226,16 @@ impl Hiker {
             Does::GetsOut(_) => {
                 self.does = Does::Stays;
                 self.s = s;
-                // At the edge, on whichever side the door is.
+                // At the edge, on whichever side the door is; out in the fields, a few steps off.
                 let (_, side) = road.nearest(self.at.x, self.at.z);
-                self.home = road.beside(s, side.signum() * side.abs().max(ASIDE + 0.5));
+                self.home = if side.abs() < 9.0 {
+                    road.beside(s, side.signum() * side.abs().max(ASIDE + 0.5))
+                } else {
+                    self.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
+                };
             }
             Does::Stays => {
-                self.walk(road, self.home, dt);
+                self.walk(road, you, self.home, dt);
                 if self.fast == 0.0 {
                     self.yaw = turn_to(self.yaw, yaw_of(you.at - self.at), 3.0 * dt);
                 }
@@ -280,17 +271,18 @@ impl Hiker {
         }
     }
 
-    /// Straight there, on the ground. True on arrival.
-    fn walk(&mut self, road: &Road, to: Vec3, dt: f32) -> bool {
-        let way = (to - self.at).with_y(0.0);
-        let far = way.length();
+    /// There, on the ground, and round your car. True on arrival.
+    fn walk(&mut self, road: &Road, you: &Seen, to: Vec3, dt: f32) -> bool {
+        let far = (to - self.at).with_y(0.0).length();
         if far < 0.06 {
             self.fast = 0.0;
             return true;
         }
+        let way = (you.round(self.at, to) - self.at).with_y(0.0);
+        let next = way.length().max(0.01);
         let wanted = if far > 4.0 { 2.6 } else { 1.5 };
         self.fast += (wanted - self.fast) * (dt * 5.0).min(1.0);
-        self.go(road, way / far * (self.fast * dt).min(far), dt);
+        self.go(road, way / next * (self.fast * dt).min(next), dt);
         false
     }
 
@@ -299,27 +291,6 @@ impl Hiker {
         self.at.y = road.height(self.at.x, self.at.z);
         self.step += by.length() / (1.1 + 0.25 * self.fast);
         self.yaw = turn_to(self.yaw, yaw_of(by), 9.0 * dt);
-    }
-
-    /// Round the car to the passenger's door. True on arrival.
-    fn reach_door(&mut self, road: &Road, you: &Seen, dt: f32) -> bool {
-        let p = you.within(self.at);
-        let clear = 0.35;
-        let end = if p.z < 0.0 {
-            LONG.0 - clear
-        } else {
-            LONG.1 + clear
-        };
-        let past = p.z < LONG.0 - 0.1 || p.z > LONG.1 + 0.1;
-        let next = if p.x > WIDE - 0.05 {
-            DOOR
-        } else if past {
-            Vec3::new(DOOR.x + 0.2, 0.0, end)
-        } else {
-            Vec3::new(p.x.min(-WIDE - 0.1), 0.0, end)
-        };
-        let arrived = self.walk(road, you.at + you.turned * next, dt);
-        arrived && next == DOOR
     }
 
     /// Out of the way of a car, in good time. Nobody is ever run over.

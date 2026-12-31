@@ -50,6 +50,8 @@ const READS: f32 = 6.0;
 /// Metres: they're gone when you're this far past, and there when you're this far off.
 const GONE: f32 = 220.0;
 const COMING: f32 = 900.0;
+/// Nobody turns up nearer than this, metres.
+const AHEAD: f32 = 250.0;
 
 fn who(hiker: &Hiker) -> &'static Somebody {
     &PEOPLE[hiker.who as usize % PEOPLE.len()]
@@ -99,7 +101,8 @@ fn settle(
         return;
     }
     near.hiker = None;
-    let k = ride::next(drive.s);
+    // Where you begin, somebody may be there already; later nobody appears before your eyes.
+    let k = ride::next(drive.s, if last.is_none() { 3.0 } else { AHEAD });
     let asked = shot.and_then(|shot| shot.hitch);
     if let Some([n, does]) = asked {
         near.hiker = Hiker::for_picture(&road.0, drive.s + 5.0, n as u32, does as u32);
@@ -240,6 +243,7 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
 fn speak(
     (near, road, time): (Res<Near>, Res<TheRoad>, Res<Time<Virtual>>),
     speech: Single<(&mut Visibility, &Children), With<Speech>>,
+    mut keys: Query<&mut Visibility, (With<hud::Help>, Without<Speech>)>,
     mut texts: Query<&mut Text>,
     mut left: Local<f32>,
 ) {
@@ -253,6 +257,9 @@ fn speak(
         && let Some(says) = hiker.says
     {
         *left = READS;
+        for mut keys in &mut keys {
+            *keys = Visibility::Hidden;
+        }
         if let Ok(mut text) = texts.get_mut(children[0]) {
             text.0 = words(hiker, says, &road);
         }

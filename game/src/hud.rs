@@ -19,8 +19,9 @@ impl Plugin for HudPlugin {
 struct Speed;
 #[derive(Component)]
 struct Gear;
+/// The keys. They go when you've driven off, or when somebody speaks.
 #[derive(Component)]
-struct Help;
+pub struct Help;
 
 /// The same part of the picture whatever the window: on a small one, and when the page draws fewer
 /// pixels to keep its pace (`web/pace.js`).
