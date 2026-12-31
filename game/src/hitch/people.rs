@@ -20,7 +20,7 @@ pub struct Somebody {
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 5] = [
+pub const PEOPLE: [Somebody; 6] = [
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",
@@ -145,5 +145,30 @@ pub const PEOPLE: [Somebody; 5] = [
         fast: "At this speed every bend is a tight one.",
         crash: "Remarkable. The car folds exactly where it was hit. I'll take notes outside.",
         bye: "Exactly here. Splendid. Safe travels!",
+    },
+    Somebody {
+        name: "Marta",
+        by: "mighty-raven-66",
+        tall: 1.72,
+        clothes: Clothes {
+            skin: 0xc89274,
+            hair: 0x6b625a,
+            long: 0.08,
+            hat: Hat::Beanie(0x23405e),
+            jacket: 0xb8482c,
+            trousers: 0x3d4a52,
+            shoes: 0x4b3526,
+            pack: 0xc9b58a,
+        },
+        hello: "Ahoy! {}, please. I look after the rowing boats, and I never leave them where I need them.",
+        chat: &[
+            "There's one below the bench. Anybody may take it. Just bring it back, or don't.",
+            "Get out at the lake sometime. It's a different place without the engine.",
+            "A boat only wants two things: paint, and somebody to sit in it.",
+            "Row out on the fjord at night, and you've got the green lights twice.",
+        ],
+        fast: "Easy! In my trade, this is called sinking.",
+        crash: "No leak, at any rate. I'll go on by foot, and you'd better bail out, too.",
+        bye: "Here's my mooring. Fair winds to you!",
     },
 ];
