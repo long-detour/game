@@ -20,6 +20,7 @@ On foot and in the boat, the keys you drive with walk and row. On foot the mouse
 | Horn | H | press the left stick |
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
+| Settings: how good the picture is | O | Start |
 
 ## Phone and tablet
 

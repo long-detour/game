@@ -140,7 +140,9 @@ export async function open(width, height, { webgpu = true } = {}) {
     ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Also when the check gives up on it.
-  process.on('exit', () => browser.kill('SIGKILL'));
+  const end = () => browser.kill('SIGKILL');
+  process.on('exit', end);
+  browser.once('exit', () => process.off('exit', end));
   const port = await new Promise((found, failed) => {
     let text = '';
     browser.on('error', failed);
