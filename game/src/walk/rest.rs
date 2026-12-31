@@ -1,7 +1,7 @@
-//! Sitting down on a log by the fire: stand still beside a free one and you do; walk and you're up.
+//! Sitting down, on a log by the fire or at the counter of a café: stand still beside a free one and you do; walk and you're up.
 
 use super::{Walk, boat::Boat};
-use crate::{camp::Camp, hitch::Near};
+use crate::{cafe::Cafe, camp::Camp, hitch::Near};
 use bevy::prelude::*;
 
 /// So near to a log, metres, and for so many seconds.
@@ -36,6 +36,11 @@ impl Rest {
         }
     }
 
+    /// Where you sit, if you do.
+    pub fn at(&self) -> Option<Vec3> {
+        (self.low > 0.5).then_some(self.seat)
+    }
+
     /// Your eyes, if they'd be at `standing` otherwise.
     pub fn eyes(&self, standing: Vec3) -> Vec3 {
         standing.lerp(self.seat + Vec3::Y * EYES, self.low)
@@ -44,7 +49,8 @@ impl Rest {
 
 pub fn rest(
     mut walk: ResMut<Walk>,
-    (camp, near, boat): (Res<Camp>, Res<Near>, Res<Boat>),
+    (camp, cafe): (Res<Camp>, Res<Cafe>),
+    (near, boat): (Res<Near>, Res<Boat>),
     time: Res<Time<Virtual>>,
 ) {
     let at = walk.legs.at;
@@ -52,7 +58,7 @@ pub fn rest(
         let who = near.hiker.as_ref();
         who.is_some_and(|who| who.feet.at.distance(*seat) < 1.0)
     };
-    let mut seats = camp.seats.iter().copied();
+    let mut seats = camp.seats.iter().chain(&cafe.seats).copied();
     let seat =
         seats.find(|seat| walk.out && !boat.aboard && at.distance(*seat) < NEAR && !taken(seat));
     let moves = walk.legs.going.with_y(0.0).length() > 0.1;

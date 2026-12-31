@@ -141,6 +141,7 @@ impl Parts {
         car.spawn((
             OtherDriver,
             Metal,
+            NotShadowCaster,
             Mesh3d(self.drivers[kind(looks)][who(looks)].clone()),
             MeshMaterial3d(self.paints.matte.clone()),
         ));

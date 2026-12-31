@@ -50,6 +50,8 @@ pub enum Kind {
     Detour,
     /// A traffic cone. It flies when a car hits it, and the car doesn't feel it.
     Cone,
+    /// A house to go into, with a counter: `cafe.rs`. It needs a lay-by with room for it.
+    Cafe,
 }
 
 impl Kind {
@@ -64,6 +66,7 @@ impl Kind {
             | Kind::Post
             | Kind::Detour
             | Kind::Cone
+            | Kind::Cafe
             | Kind::BendLeft
             | Kind::BendRight
             | Kind::ChevronLeft
@@ -91,6 +94,8 @@ pub struct Solid {
     pub a: Vec3,
     pub b: Vec3,
     pub radius: f32,
+    /// Too high to climb over.
+    pub wall: bool,
 }
 
 impl Solid {
