@@ -108,7 +108,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
     let mut drive = Drive::at(&road, at);
     drive.autopilot = auto;
-    if let Some(shot) = shot {
+    if let Some(shot) = &shot {
         // Pictures show the car on the move.
         drive.autopilot = true;
         drive.slide_in = shot.slide.then_some(0.1);
@@ -120,7 +120,13 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
         drive.before = drive.car;
         drive.car.knock = shot.knock;
     }
-    commands.insert_resource(Others(Traffic::new(&road.0, at, first, 11)));
+    let mut traffic = Traffic::new(&road.0, at, first, 11);
+    if let Some(looks) = shot.as_ref().and_then(|shot| shot.looks) {
+        for other in &mut traffic.others[..2] {
+            other.looks = looks;
+        }
+    }
+    commands.insert_resource(Others(traffic));
     commands.insert_resource(drive);
 }
 

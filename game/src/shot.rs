@@ -6,6 +6,7 @@ use crate::{
     camera::{Fixed, MainCamera},
     drive::{Drive, DriveSet},
     look::{Weather, WeatherSet},
+    traffic::Others,
 };
 use bevy::{
     camera::RenderTarget,
@@ -29,6 +30,10 @@ pub struct Shot {
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
     pub others: f32,
+    /// What the first two look like, see `traffic::Other::looks`.
+    pub looks: Option<u32>,
+    /// `orbit` goes round this one of the others: 1 is the first.
+    whom: usize,
     /// Something hits the car: where across and along it, and how fast.
     pub knock: Option<car::Knock>,
     /// What the light is like, if not what the game would make of it.
@@ -58,6 +63,8 @@ impl Shot {
             speed: 22.0,
             slide: false,
             others: 150.0,
+            looks: None,
+            whom: 0,
             knock: None,
             weather: None,
             photo: false,
@@ -89,6 +96,8 @@ impl Shot {
                     let at = Vec3::new(x, 0.5, z);
                     shot.knock = Some(car::Knock { at, push, speed });
                 }
+                "--looks" => shot.looks = value.parse().ok(),
+                "--whom" => shot.whom = value.parse().unwrap_or_else(|_| usage()),
                 "--slide" => shot.slide = value == "yes",
                 "--weather" => {
                     let n: Vec<f32> = value.split(',').filter_map(|n| n.parse().ok()).collect();
@@ -144,6 +153,8 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --knock x,z,V               dents it there as a knock at V m/s would\n\
+         \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
+         \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
@@ -189,6 +200,7 @@ fn weather(shot: Res<Shot>, mut now: ResMut<Weather>) {
 
 fn orbit(
     shot: Res<Shot>,
+    others: Res<Others>,
     drive: Res<Drive>,
     mut camera: Single<(&mut Transform, &mut Projection), With<MainCamera>>,
 ) {
@@ -201,7 +213,14 @@ fn orbit(
         return;
     };
     let turn = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-pitch);
-    let car = drive.pose();
+    let car = match shot
+        .whom
+        .checked_sub(1)
+        .and_then(|i| others.0.others.get(i))
+    {
+        Some(other) => drive.between(&other.before, &other.car),
+        None => drive.pose(),
+    };
     let from = car.transform_point(Vec3::Y * 0.62 + turn * Vec3::Z * far);
     *camera.0 =
         Transform::from_translation(from).looking_at(car.transform_point(Vec3::Y * 0.62), Vec3::Y);
