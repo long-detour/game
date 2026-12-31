@@ -151,9 +151,11 @@ const door = single(DOOR);
 door.classList.add('door');
 door.hidden = true;
 window.longDetourAfoot = (out, which) => {
-  thumbs.classList.toggle('foot', out);
   door.hidden = !which;
   door.textContent = which === 1 ? 'Get in' : 'Get out';
+  // The door also comes and goes while you walk: the thumb stays where it is then.
+  if (thumbs.classList.contains('foot') === out) return;
+  thumbs.classList.toggle('foot', out);
   turn(0);
 };
 const pedals = add(thumbs, 'div', 'pedals car-only');
