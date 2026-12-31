@@ -13,6 +13,7 @@ mod drivers;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
+mod greet;
 mod hitch;
 mod hud;
 mod lake;

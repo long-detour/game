@@ -3,7 +3,7 @@
 
 use crate::{
     car_body::{Shape, rim},
-    person::{self, Clothes, Hat, Pose},
+    person::{self, Clothes, FINGERS, Hat, Pose},
 };
 use bevy::prelude::*;
 
@@ -67,6 +67,8 @@ pub struct Place {
     pub seat: Vec3,
     /// The steering wheel's rim, 1 long from its middle.
     pub rim: Transform,
+    /// How far the knees are bent, radians.
+    knees: f32,
 }
 
 /// How far round the rim a hand goes with the wheel before it takes hold again, radians.
@@ -78,6 +80,7 @@ impl Place {
         Self {
             seat: Vec3::new(-0.33, -0.51, 0.04),
             rim: rim(steer, REACH),
+            knees: 0.35,
         }
     }
 
@@ -88,7 +91,30 @@ impl Place {
             rim: Transform::from_xyz(-0.40, 1.21, -1.36)
                 .with_rotation(Quat::from_rotation_x(-0.75))
                 .with_scale(Vec3::splat(0.185)),
+            // The front is close.
+            knees: 1.7,
         }
+    }
+
+    /// In the car of whoever looks like that.
+    pub fn of(looks: u32) -> Self {
+        if ::traffic::camper(looks) {
+            Self::camper()
+        } else {
+            Self::coupe(0.0)
+        }
+    }
+
+    /// The same with the right hand `up` from the wheel, 0 to 1. `sway`, -1 to 1, is to wave.
+    pub fn greets(&self, pose: Pose, up: f32, sway: f32) -> Pose {
+        if up < 0.001 {
+            return pose;
+        }
+        let mut lifted = pose;
+        let hand = self.rim.translation - self.seat + Vec3::new(0.25 + 0.07 * sway, 0.19, -0.08);
+        lifted.reach(1, hand, Vec3::NEG_Z);
+        lifted.turns[FINGERS[1]] = Quat::from_rotation_z(-0.1);
+        pose.towards(&lifted, up)
     }
 
     /// Sits there with both hands on the rim.
@@ -96,6 +122,7 @@ impl Place {
         let mut pose = Pose::sit();
         pose.turns[person::HIPS] *= lean;
         for i in 0..2 {
+            pose.turns[person::SHIN[i]] = Quat::from_rotation_x(-self.knees);
             // At ten to two; far round, they let the rim slide through. The palm outside it, and
             // the knuckles beyond, so that the fingers close behind it.
             let side = [-1.0, 1.0][i];
@@ -149,8 +176,9 @@ mod tests {
                 assert!(top < roof, "through the roof: {top}");
             }
         }
-        let yours = Place::coupe(0.0);
-        let heel = yours.sits(Quat::IDENTITY).heel() + yours.seat.y;
-        assert!((0.15..0.35).contains(&heel), "not on the floor: {heel}");
+        for place in [Place::coupe(0.0), Place::camper()] {
+            let heel = place.sits(Quat::IDENTITY).heel() + place.seat.y;
+            assert!((0.15..0.45).contains(&heel), "not on the floor: {heel}");
+        }
     }
 }
