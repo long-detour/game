@@ -9,6 +9,7 @@ description = "The others on the road: who drives where, and what they do when y
 glam.workspace = true
 road.workspace = true
 car.workspace = true
+wreck.workspace = true
 
 [dev-dependencies]
 robot.workspace = true

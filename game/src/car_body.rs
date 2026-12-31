@@ -11,12 +11,15 @@ mod shape;
 mod simple;
 mod skin;
 
+pub use coupe::BUMPERS;
 pub use parts::{OtherLamp, OtherWheel, Parts};
 pub use skin::headlight;
 
+use self::paint::Paints;
 use crate::{
     dents::{Battered, Metal},
     drive::{Drive, DriveSet},
+    look::{Bends, CarMaterial},
 };
 use bevy::prelude::*;
 
@@ -85,7 +88,7 @@ fn shade(drive: Res<Drive>, mut shade: Single<(&mut Transform, &mut Visibility),
 fn light_up(
     drive: Res<Drive>,
     parts: Res<Parts>,
-    mut lamps: Query<(&TailLamp, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut lamps: Query<(&TailLamp, &mut MeshMaterial3d<CarMaterial>)>,
     mut lit: Local<Option<bool>>,
 ) {
     let braking = drive.car.brake > 0.05;
@@ -105,9 +108,12 @@ struct TailLamp(usize);
 fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<CarMaterial>>,
+    mut plain: ResMut<Assets<StandardMaterial>>,
+    bends: Res<Bends>,
 ) {
-    let parts = Parts::new(&mut meshes, &mut materials);
+    let paints = Paints::new(&mut materials, &bends);
+    let parts = Parts::new(paints, &mut meshes, &mut materials, &mut plain, &bends);
     commands
         .spawn((
             Body,
@@ -121,7 +127,7 @@ fn spawn(
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),
-                    Metal::new(parts.yours.tail[i].clone()),
+                    Metal,
                     Mesh3d(parts.yours.tail[i].clone()),
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));

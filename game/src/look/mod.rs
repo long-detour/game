@@ -1,6 +1,7 @@
 //! How everything looks: `sky.rs` the light, `ground.rs` the road, the land and the water,
 //! `plants.rs` what grows. They share `light.wesl`, so near and far agree on sun and haze.
 
+mod bend;
 mod fireflies;
 mod ground;
 mod lie;
@@ -10,6 +11,7 @@ mod sky;
 mod slab;
 mod weather;
 
+pub use bend::{Bends, CarMaterial, tag as bent_tag};
 pub use sky::sun_direction;
 pub use weather::{Lit, Live, Weather, WeatherSet};
 
@@ -26,6 +28,7 @@ impl Plugin for LookPlugin {
             ground::GroundPlugin,
             plants::PlantsPlugin,
             fireflies::FirefliesPlugin,
+            bend::BendPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);

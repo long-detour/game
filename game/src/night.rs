@@ -8,7 +8,7 @@ use crate::{
     camera::MainCamera,
     car_body::{Parts, headlight},
     drive::{Drive, DriveSet},
-    look::Weather,
+    look::{CarMaterial, Weather},
     shot::Shot,
     world::TheRoad,
 };
@@ -182,7 +182,7 @@ fn switch(
     parts: Option<Res<Parts>>,
     mut lamps: ResMut<Lamps>,
     mut beams: Query<&mut SpotLight, With<Beam>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<CarMaterial>>,
     shot: Option<Res<Shot>>,
 ) {
     let Some(parts) = parts else { return };
@@ -206,7 +206,7 @@ fn switch(
         beam.intensity = now * BRIGHT;
     }
     if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
-        lens.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
+        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
     }
 }
 
