@@ -6,7 +6,7 @@ use bevy::{
     prelude::*,
     render::view::screenshot::{Screenshot, ScreenshotCaptured},
 };
-use flashes::{TOO_MANY, Watch, squares};
+use flashes::{Watch, squares};
 
 pub struct FlashesPlugin;
 
@@ -57,9 +57,6 @@ fn judge(shot: Res<Shot>, mut seen: ResMut<Seen>, mut exit: MessageWriter<AppExi
         worst.at,
         shot.at
     );
-    exit.write(if worst.flashes < TOO_MANY {
-        AppExit::Success
-    } else {
-        AppExit::error()
-    });
+    // Whether that's too many, tools/flashes.sh says, for all drives together.
+    exit.write(AppExit::Success);
 }
