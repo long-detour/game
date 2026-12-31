@@ -87,7 +87,8 @@ fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
         y = eye.y + (at.y - eye.y) * nearer;
     }
     var out: Point;
-    out.colour = textureSampleLevel(photo, photo_sampler, uv, lod);
+    // A little sharper than it should be: needles and gaps are worth some unrest.
+    out.colour = textureSampleLevel(photo, photo_sampler, uv, max(lod - 0.6, 0.0));
     if (any(spot < vec2<f32>(0.0)) || any(spot > vec2<f32>(1.0))) { out.colour.a = 0.0; }
     out.deep = textureSampleLevel(deep, photo_sampler, uv, max(lod - 1.0, 0.0)).rgb;
     out.towards = z * c + x * s;
