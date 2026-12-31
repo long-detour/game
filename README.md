@@ -110,7 +110,7 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
-**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash.
+**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` for a row of traffic cones.
 
 **Did it get slower?** With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights and three crashes by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count below catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 
@@ -135,6 +135,7 @@ What's in the file:
 | `land` | The height of the land at a place, given how far that is to the side (`across`) and the road's own height there (`level`). It meets the road by itself, and the next mile. |
 | `trees` | How thick the woods are, 0 to 1. The road stays clear. |
 | `water`, `lay_by`, `rail`, `place` | If you want them: a lake, a place to stop, a guard rail, and single things such as a bench or a bend sign. |
+| `roadworks` | `.roadworks(110.0, 215.0, Side::Right)`: a detour board, then cones along the edge between those metres. They fly when somebody hits them. |
 | `storm`, `puddle` | `.storm(120.0, 1260.0)` between those metres: dark cloud, rain, lightning, and wet asphalt with a quarter less grip. It has to be over at both ends of the mile. A `puddle` in it takes a little more grip. |
 
 The mile's sign, roadside posts, and arrows on tight bends come by themselves. `cargo run -p road --example map -- 1 > mile.ppm` draws the second mile from above and prints its bends and slopes.

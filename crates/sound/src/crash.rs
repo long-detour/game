@@ -13,6 +13,8 @@ pub struct Smash {
     pub scrape: f32,
     /// Lamps and windows that broke.
     pub glass: f32,
+    /// 0..1: how hard a car hit a traffic cone, which is hollow.
+    pub plastic: f32,
     /// Where most of it is: -1 left, 1 right.
     pub right: f32,
 }
@@ -43,6 +45,7 @@ pub struct Crash {
     boom: Boom,
     scrape: Scrape,
     glass: Glass,
+    plastic: Plastic,
     right: f32,
     side: Glide,
 }
@@ -59,6 +62,7 @@ impl Crash {
             boom: Boom::default(),
             scrape: Scrape::new(rate),
             glass: Glass::new(rate),
+            plastic: Plastic::new(rate),
             right: 0.0,
             side: Glide::new(rate, 0.05),
         }
@@ -73,13 +77,17 @@ impl Crash {
         self.settle = self.settle.max(hit * 0.5);
         self.scrape.wanted = now.scrape.clamp(0.0, 1.0);
         self.glass.shatter(now.glass);
+        self.plastic.strike(now.plastic);
         if now != Smash::default() {
             self.right = now.right.clamp(-1.0, 1.0);
         }
     }
 
     pub fn next(&mut self) -> [f32; 2] {
-        let sum = self.metal() + self.scrape.next(&mut self.noise) + self.glass.next();
+        let sum = self.metal()
+            + self.scrape.next(&mut self.noise)
+            + self.glass.next()
+            + self.plastic.next(&mut self.noise);
         if sum == 0.0 {
             return [0.0; 2];
         }
@@ -163,6 +171,53 @@ impl Scrape {
         let low = self.bands[0].next(hoarse, 1150.0 * (1.0 + 0.2 * drift), 5.0);
         let high = self.bands[1].next(hoarse, 3100.0 * (1.0 + 0.12 * drift), 8.0);
         (low.band + 0.7 * high.band) * loud * (0.6 + 0.4 * drift).clamp(0.1, 1.2) * 1.1
+    }
+}
+
+/// A hollow thump: soft walls round air, which ring low and not for long.
+struct Plastic {
+    rate: f32,
+    size: f32,
+    age: f32,
+    soft: LowPass,
+    walls: [Svf; 3],
+}
+
+impl Plastic {
+    /// Hz, how sharp, how loud.
+    const RINGS: [(f32, f32, f32); 3] = [(196.0, 6.0, 1.0), (437.0, 7.0, 0.6), (905.0, 5.0, 0.3)];
+
+    fn new(rate: f32) -> Self {
+        Self {
+            rate,
+            size: 0.0,
+            age: 0.0,
+            soft: LowPass::new(rate),
+            walls: std::array::from_fn(|_| Svf::new(rate)),
+        }
+    }
+
+    fn strike(&mut self, size: f32) {
+        // A car that pushes one along hits it every frame.
+        if size > 0.02 && (self.size == 0.0 || self.age > 0.06) {
+            (self.size, self.age) = (size.min(1.0), 0.0);
+        }
+    }
+
+    fn next(&mut self, noise: &mut Noise) -> f32 {
+        if self.size == 0.0 {
+            return 0.0;
+        }
+        self.age += 1.0 / self.rate;
+        if self.age > 0.4 {
+            self.size = 0.0;
+        }
+        let struck = self.soft.next(noise.next(), 500.0) * (-self.age / 0.012).exp() * self.size;
+        let rings = self.walls.iter_mut().zip(Self::RINGS);
+        rings
+            .map(|(wall, (hz, q, loud))| wall.next(struck, hz, q).band * loud)
+            .sum::<f32>()
+            * 40.0
     }
 }
 

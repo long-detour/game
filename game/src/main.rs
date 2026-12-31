@@ -23,6 +23,7 @@ mod sound;
 mod sparks;
 mod storm;
 mod traffic;
+mod tumble;
 mod world;
 
 use bevy::{

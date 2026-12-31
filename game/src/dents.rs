@@ -8,13 +8,11 @@ mod heard;
 mod lamps;
 mod shards;
 
+use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
-    lamps::broken,
-};
-use self::{
-    bumpers::{Fallen, hang, rewind, tumble},
     heard::Ears,
+    lamps::broken,
 };
 use crate::{
     drive::{Drive, DriveSet},

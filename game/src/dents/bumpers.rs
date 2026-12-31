@@ -7,6 +7,7 @@ use crate::{
     replay::Tape,
     sparks::Sparks,
     traffic::Others,
+    tumble::{Body, Shape},
     world::TheRoad,
 };
 use bevy::{ecs::system::SystemParam, prelude::*, render::renderer::RenderQueue};
@@ -62,9 +63,7 @@ impl Leaving<'_, '_> {
 pub struct Loose {
     /// How far back its ends reach from its middle: the front one's is positive.
     back: f32,
-    vel: Vec3,
-    ang: Vec3,
-    still: f32,
+    body: Body,
 }
 
 impl Loose {
@@ -74,9 +73,11 @@ impl Loose {
         let arm = from.translation - car.pos;
         Self {
             back: if end == 0 { 0.35 } else { -0.35 },
-            vel: (car.vel + car.ang.cross(arm)) * 0.8 + out * 1.5 + Vec3::Y * 2.2,
-            ang: car.ang + pose.rotation * Vec3::new(3.0, 1.5 * side, 2.5),
-            still: 0.0,
+            body: Body {
+                vel: (car.vel + car.ang.cross(arm)) * 0.8 + out * 1.5 + Vec3::Y * 2.2,
+                ang: car.ang + pose.rotation * Vec3::new(3.0, 1.5 * side, 2.5),
+                still: 0.0,
+            },
         }
     }
 }
@@ -169,60 +170,18 @@ pub fn hang(
 }
 
 /// Where a loose bumper touches the road, around its middle: it wraps round the car's corners.
-fn corners(back: f32) -> [Vec3; 5] {
-    [
-        Vec3::new(-0.87, 0.0, back),
-        Vec3::new(0.87, 0.0, back),
-        Vec3::new(-0.6, 0.0, 0.0),
-        Vec3::new(0.6, 0.0, 0.0),
-        Vec3::new(0.0, 0.0, 0.0),
-    ]
-}
-
-/// One step of a bumper on its own, for a mass of 1.
-fn fall(loose: &mut Loose, at: &mut Transform, ground: &impl Ground, dt: f32) {
-    const INERTIA: f32 = 0.22;
-    loose.vel.y -= 9.81 * dt;
-    let mut touches = false;
-    for local in corners(loose.back) {
-        let arm = at.rotation * local;
-        let point = at.translation + arm;
-        let under = ground.at(point.x, point.z);
-        let depth = under.height + 0.045 - point.y;
-        if depth <= 0.0 {
-            continue;
-        }
-        touches = true;
-        let out = under.normal;
-        at.translation += out * depth * 0.4;
-        let v = loose.vel + loose.ang.cross(arm);
-        let into = -v.dot(out);
-        if into <= 0.0 {
-            continue;
-        }
-        let yields = |axis: Vec3| 1.0 + arm.cross(axis).length_squared() / INERTIA;
-        let bounce = if into > 1.0 { 1.3 } else { 1.0 };
-        let hit = into * bounce / yields(out);
-        let along = v + out * into;
-        let slide = along.length();
-        let mut push = out * hit;
-        if slide > 0.01 {
-            let axis = -along / slide;
-            push += axis * (hit * 0.45).min(slide / yields(axis));
-        }
-        loose.vel += push;
-        loose.ang += arm.cross(push) / INERTIA;
-    }
-    if touches {
-        loose.ang *= 1.0 - 1.5 * dt;
-    }
-    loose.ang = loose.ang.clamp_length_max(25.0);
-    at.translation += loose.vel * dt;
-    at.rotation = (Quat::from_scaled_axis(loose.ang * dt) * at.rotation).normalize();
-    if touches && loose.vel.length_squared() < 0.09 && loose.ang.length_squared() < 0.25 {
-        loose.still += dt;
-    } else {
-        loose.still = 0.0;
+fn shape(back: f32) -> Shape<5> {
+    Shape {
+        corners: [
+            Vec3::new(-0.87, 0.0, back),
+            Vec3::new(0.87, 0.0, back),
+            Vec3::new(-0.6, 0.0, 0.0),
+            Vec3::new(0.6, 0.0, 0.0),
+            Vec3::ZERO,
+        ],
+        thick: 0.045,
+        inertia: 0.22,
+        air: 0.0,
     }
 }
 
@@ -246,24 +205,22 @@ pub fn tumble(
         }
         // Drive into one and it flies.
         let local = drive.car.rot.inverse() * from;
-        let v = drive.car.vel - loose.vel;
+        let shape = shape(loose.back);
+        let body = &mut loose.body;
+        let v = drive.car.vel - body.vel;
         if local.x.abs() < 1.3 && local.z.abs() < 2.3 && v.dot(from) > 6.0 {
-            loose.still = 0.0;
-            loose.vel += v * 0.9 + Vec3::Y * 2.0;
-            loose.ang += v.cross(Vec3::Y) * -0.4;
+            body.still = 0.0;
+            body.vel += v * 0.9 + Vec3::Y * 2.0;
+            body.ang += v.cross(Vec3::Y) * -0.4;
         }
-        if loose.still > 0.5 {
+        if body.rests() {
             continue;
         }
-        let steps = (time.delta_secs().min(0.1) * 120.0).ceil().max(1.0);
-        let dt = time.delta_secs().min(0.1) / steps;
-        for _ in 0..steps as usize {
-            fall(&mut loose, &mut at, &*road, dt);
-        }
+        body.pass(&mut at, &shape, &*road, time.delta_secs());
         let floor = road.at(at.translation.x, at.translation.z).height;
-        if at.translation.y < floor + 0.25 && loose.vel.length() > 4.0 {
-            let count = loose.vel.length() * 4.0 * time.delta_secs();
-            sparks.throw(at.translation.with_y(floor + 0.03), loose.vel, floor, count);
+        if at.translation.y < floor + 0.25 && body.vel.length() > 4.0 {
+            let count = body.vel.length() * 4.0 * time.delta_secs();
+            sparks.throw(at.translation.with_y(floor + 0.03), body.vel, floor, count);
         }
     }
 }
@@ -271,29 +228,22 @@ pub fn tumble(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    struct Flat;
-    impl Ground for Flat {
-        fn at(&self, _: f32, _: f32) -> car::Hit {
-            car::Hit::asphalt(0.0, Vec3::Y)
-        }
-    }
+    use crate::tumble::Flat;
 
     #[test]
     fn a_bumper_tumbles_and_comes_to_rest() {
-        let mut loose = Loose {
-            back: 0.35,
+        let mut body = Body {
             vel: Vec3::new(2.0, 2.2, -20.0),
             ang: Vec3::new(3.0, 1.5, 2.5),
             still: 0.0,
         };
         let mut at = Transform::from_xyz(0.0, 0.43, 0.0);
         let (mut time, mut highest) = (0.0, 0.0f32);
-        while loose.still < 0.5 {
-            fall(&mut loose, &mut at, &Flat, 1.0 / 120.0);
+        while !body.rests() {
+            body.pass(&mut at, &shape(0.35), &Flat, 1.0 / 120.0);
             time += 1.0 / 120.0;
             highest = highest.max(at.translation.y);
-            assert!(time < 15.0, "still moving: {} {}", loose.vel, loose.ang);
+            assert!(time < 15.0, "still moving: {} {}", body.vel, body.ang);
         }
         println!(
             "at rest after {time:.1} s, {:.0} m on, highest {highest:.1} m",

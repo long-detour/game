@@ -45,7 +45,7 @@ window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).g
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
 window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
-// `?crash=tree`, `rail` or `car`: starts a few seconds before that crash, always the same one, in the
+// `?crash=tree`, `rail`, `car` or `cones`: starts a few seconds before that crash, always the same one, in the
 // first place for it after `at`.
 window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 
