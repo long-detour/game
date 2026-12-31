@@ -3,6 +3,7 @@
 
 mod boat;
 mod legs;
+mod rest;
 mod words;
 
 use crate::{
@@ -45,6 +46,7 @@ impl Plugin for WalkPlugin {
                     boat::lie,
                     door,
                     walk,
+                    rest::rest,
                     boat::row,
                     boat::show,
                     see,
@@ -64,6 +66,8 @@ pub struct Walk {
     /// Whether F would do something now: get out of a car that stands, or into one that's near.
     pub door: bool,
     legs: Legs,
+    /// On a log by the fire.
+    rest: rest::Rest,
     /// Where your eyes are in the boat.
     sits: Vec3,
     /// Seconds since you got out, or into the boat.
@@ -292,7 +296,11 @@ fn see(
         commands.entity(camera).insert(Fixed);
     }
     let legs = &walk.legs;
-    let eyes = if boat.aboard { walk.sits } else { legs.eyes() };
+    let eyes = if boat.aboard {
+        walk.sits
+    } else {
+        walk.rest.eyes(legs.eyes())
+    };
     let yours = Transform::from_translation(eyes).with_rotation(Quat::from_euler(
         EulerRot::YXZ,
         legs.yaw,

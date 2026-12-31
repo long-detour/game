@@ -72,6 +72,14 @@ impl Hiker {
         {
             self.say(hello);
         }
+        // By the fire there's time to talk.
+        if far < 4.0 && self.by_the_fire() {
+            self.quiet += dt;
+            if self.quiet > 14.0 {
+                self.chats += 1;
+                self.say(Says::Chat(self.chats - 1));
+            }
+        }
         // A step back from whoever comes too near.
         if far < 0.75 && !self.by_the_fire() {
             self.at += way.normalize_or(Vec3::X) * (0.75 - far).min(2.0 * dt);
