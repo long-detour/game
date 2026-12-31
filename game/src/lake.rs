@@ -1,6 +1,10 @@
 //! The car in a lake: water flies, foam lies round it, air comes up where it went down. What the
 //! water does to the car is in `crates/car/src/water.rs`.
 
+mod waves;
+
+pub use waves::Stirred;
+
 use crate::{
     dents::Shards,
     drive::{Drive, DriveSet},
@@ -15,14 +19,10 @@ pub struct LakePlugin;
 
 impl Plugin for LakePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Foam>()
+        app.init_resource::<Stirred>()
             .add_systems(Update, splash.after(DriveSet));
     }
 }
-
-/// How white the water round the car is, 0 to 1: `water.wesl` draws it.
-#[derive(Resource, Default)]
-pub struct Foam(pub f32);
 
 /// Slower than this it slips in quietly, m/s.
 const SLOW: f32 = 1.5;
@@ -54,19 +54,18 @@ fn hard(car: &Car) -> f32 {
 fn splash(
     time: Res<Time>,
     (drive, tape): (Res<Drive>, Res<Tape>),
-    (mut around, mut foam): (ResMut<Around>, ResMut<Foam>),
+    (mut around, mut lake): (ResMut<Around>, ResMut<Stirred>),
     (mut shards, mut puffs): (Shards, ResMut<Puffs>),
     mut since: Local<Since>,
 ) {
     let dt = time.delta_secs().min(0.1);
+    lake.pass(dt);
     let car = &drive.car;
     let water = &car.water;
     if water.under == 0.0 {
         // Nearly always.
         since.under = 0.0;
-        if foam.0 > 0.0 {
-            foam.0 = 0.0;
-        }
+        lake.foam = 0.0;
         return;
     }
     if tape.rewound || tape.restarted {
@@ -79,8 +78,11 @@ fn splash(
     since.waited += dt;
     let sinks = water.under > 0.97;
     let wanted = if sinks { 0.45 } else { 0.35 + 0.65 * hard };
-    foam.0 += (wanted - foam.0) * (dt / if wanted > foam.0 { 0.15 } else { 1.5 }).min(1.0);
+    lake.foam += (wanted - lake.foam) * (dt / if wanted > lake.foam { 0.15 } else { 1.5 }).min(1.0);
 
+    if enters {
+        lake.splash(car.pos, hard);
+    }
     if enters || (since.moved > APART && hard > 0.05 && !sinks) {
         since.moved = 0.0;
         around.smash.water = around

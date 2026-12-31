@@ -23,6 +23,15 @@ fn sky(d: vec3<f32>) -> vec3<f32> {
     return mix(fair, horizon(d), exp(-d.y * 9.0) * 0.6);
 }
 
+/// How the waves that run out from a splash slope here, the same as in lake/waves.rs.
+fn ring(p: vec2<f32>) -> vec2<f32> {
+    let away = p - weather.ring.xy;
+    let far = length(away);
+    let behind = far - weather.ring.z;
+    let group = exp(-pow((behind + 3.0) / 3.0, 2.0)) * weather.ring.w / sqrt(1.0 + far * 0.2);
+    return away / max(far, 0.01) * group * 1.96 * cos(behind * 1.96);
+}
+
 /// How white the lake is here: round a car that's in it, and a little behind.
 fn foam(p: vec2<f32>, t: f32) -> f32 {
     let ahead = normalize(weather.ahead.xz + vec2<f32>(0.0, 0.0001));
@@ -48,9 +57,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let V = to_eye / dist;
     // Gusts darken some of it; the rest lies nearly still.
     let gust = 0.35 + 0.65 * smoothstep(-0.4, 0.8, sin(p.x * 0.013 + p.y * 0.007 + t * 0.05) + sin(p.y * 0.021 - p.x * 0.009));
-    let w = slope(p * 0.35 + vec2<f32>(t * 0.25, t * 0.16)) * 0.05
+    var w = slope(p * 0.35 + vec2<f32>(t * 0.25, t * 0.16)) * 0.05
         + slope(vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 1.1 - vec2<f32>(t * 0.5, t * 0.3)) * 0.05
         + slope(p * 3.1 + vec2<f32>(t * 0.9, t * -0.7)) * 0.04 / (1.0 + dist * 0.01);
+    if (weather.ring.w > 0.0) { w += ring(p) / gust; }
     let n = normalize(vec3<f32>(-w.x * gust, 1.0, -w.y * gust));
     var R = reflect(-V, n);
     R.y = abs(R.y) + 0.004;
