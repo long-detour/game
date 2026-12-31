@@ -29,7 +29,7 @@ pub struct Around {
     /// 0..1: how loud the wings of birds are that fly up.
     pub wings: f32,
     /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water,
-    /// 4 tiles.
+    /// 4 tiles, 5 planks.
     pub step: f32,
     pub soft: f32,
     /// Your car's door is opened this frame, and falls shut behind somebody: how loud, 0..1.

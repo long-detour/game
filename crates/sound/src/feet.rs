@@ -6,14 +6,15 @@ use crate::{
 };
 use std::f32::consts::TAU;
 
-/// Asphalt, gravel, grass, water, a tiled floor: how high it sounds, how long it lasts in seconds, how grainy it
+/// Asphalt, gravel, grass, water, a tiled floor, planks over water: how high it sounds, how long it lasts in seconds, how grainy it
 /// is, how much the ground thuds, and how loud it is.
-const GROUNDS: [[f32; 5]; 5] = [
+const GROUNDS: [[f32; 5]; 6] = [
     [1500.0, 0.022, 0.0, 0.50, 0.9],
     [2300.0, 0.060, 0.9, 0.30, 1.0],
     [800.0, 0.080, 0.3, 0.25, 0.7],
     [560.0, 0.140, 0.6, 0.10, 1.3],
     [1900.0, 0.013, 0.0, 0.75, 0.9],
+    [420.0, 0.045, 0.0, 1.10, 0.9],
 ];
 
 pub struct Feet {
