@@ -2,6 +2,9 @@
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
 mod glance;
+mod view;
+
+pub use view::View;
 
 use crate::{
     car_body::EYE,
@@ -33,20 +36,12 @@ impl Plugin for CameraPlugin {
             .add_systems(PreStartup, spawn)
             .add_systems(
                 Update,
-                (change, glance::glance, follow)
+                (view::change, glance::glance, follow)
                     .chain()
                     .in_set(CameraSet)
                     .after(DriveSet),
             );
     }
-}
-
-#[derive(Resource, Default, Clone, Copy, PartialEq, Eq)]
-pub enum View {
-    #[default]
-    Chase,
-    Bonnet,
-    Seat,
 }
 
 /// What the camera remembers from frame to frame.
@@ -84,23 +79,6 @@ fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view:
         }),
         Transform::default(),
     ));
-}
-
-fn change(
-    keys: Res<ButtonInput<KeyCode>>,
-    pads: Query<&bevy::input::gamepad::Gamepad>,
-    mut view: ResMut<View>,
-) {
-    let pad = pads
-        .iter()
-        .any(|pad| pad.just_pressed(GamepadButton::North));
-    if keys.just_pressed(KeyCode::KeyC) || pad {
-        *view = match *view {
-            View::Chase => View::Bonnet,
-            View::Bonnet => View::Seat,
-            View::Seat => View::Chase,
-        };
-    }
 }
 
 fn follow(
@@ -203,6 +181,9 @@ impl Rig {
                 let up = 2.0 - 0.15 * fast - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(road.0.height(eye.x, eye.z) + 0.6);
+                if car.water.under > 0.0 {
+                    eye.y = eye.y.max(car.water.level + 1.2);
+                }
                 let look = car_at + now * 6.0 + Vec3::Y * (1.05 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
                 place.rotate_y(-self.lead);

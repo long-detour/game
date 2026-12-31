@@ -185,7 +185,7 @@ fn usage() -> ! {
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --others M                  metres to the first car in front\n\
-         \x20   --crash tree|rail|car|cones|bush  starts a few seconds before that\n\
+         \x20   --crash tree|rail|car|cones|bush|lake  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\
          \x20   --again T                   then watches the crash once more, from T seconds on\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\

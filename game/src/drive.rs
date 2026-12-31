@@ -285,15 +285,17 @@ fn drive(
         return;
     }
 
-    // On its roof, in the lake or far out in the woods: back on the road after a moment.
-    let place = road.0.placed(road.0.index_at(drive.s));
-    let wet = place
-        .water()
-        .is_some_and(|water| drive.car.pos.y < water + 0.3);
+    // On its roof, at the bottom of the lake or far out in the woods: back on the road after a
+    // moment. With a drowned engine it still floats for a while.
+    let water = &drive.car.water;
+    let wet = water.under > 0.95;
+    let stuck = water.drowned() && drive.car.vel.length() < 0.3;
     let over = (drive.car.rot * Vec3::Y).y < 0.35 && drive.car.vel.length() < 3.0;
     let far = road.0.nearest(drive.car.pos.x, drive.car.pos.z).1.abs() > 250.0;
     drive.lost = if wet || over || far {
         drive.lost + time.delta_secs()
+    } else if stuck {
+        drive.lost + time.delta_secs() * 0.4
     } else {
         0.0
     };
