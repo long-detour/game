@@ -2,6 +2,7 @@
 //! of the car, and keeps out of the way of every other. Nothing here draws.
 
 use super::{
+    aboard::Shore,
     home::home,
     seat::{DOOR, JUMP},
 };
@@ -22,6 +23,10 @@ pub enum Does {
     GetsIn(f32),
     Rides,
     GetsOut(f32),
+    /// Into the rowing boat, along in it, and out again.
+    HopsIn(f32),
+    Rows,
+    HopsOut(f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,7 +48,7 @@ const HEARS: f32 = 26.0;
 const LOST: f32 = 130.0;
 const PAST: f32 = 450.0;
 /// As deep as it goes into water, metres.
-const DEEP: f32 = 0.25;
+pub const DEEP: f32 = 0.25;
 /// At a gallop, metres a second.
 const FAST: f32 = 8.5;
 
@@ -61,6 +66,9 @@ pub struct Dog {
     pub puffs: f32,
     /// Seconds it has stood still.
     pub still: f32,
+    /// What's at the shore, and from where or to where it hops.
+    pub shore: Shore,
+    pub hop: Vec3,
     /// Where you've walked lately, for where there's no straight way.
     trail: VecDeque<Vec3>,
     /// Where you were, and which way you went last.
@@ -87,6 +95,8 @@ impl Dog {
             glad: 0.0,
             puffs: 0.0,
             still: 9.0,
+            shore: Shore::default(),
+            hop: at,
             trail: VecDeque::new(),
             before: None,
             way: Vec3::NEG_Z,
@@ -99,6 +109,9 @@ impl Dog {
     /// `walker` is where you are, if you're out of the car. `s` is where that stands on the road.
     pub fn live(&mut self, road: &Road, car: &Seen, walker: Option<Vec3>, s: f32, dt: f32) {
         self.says = None;
+        if self.boats(road, car, walker, dt) {
+            return self.rests(dt);
+        }
         let was = self.feet.at;
         let watches = self.feet.watches(dt);
         let speed = car.going.length();
@@ -130,35 +143,45 @@ impl Dog {
             Does::GetsIn(t) => self.does = Does::GetsIn(t + dt),
             Does::Rides if walker.is_some() && speed < 1.0 => self.does = Does::GetsOut(0.0),
             Does::Rides => {}
-            Does::GetsOut(t) if t >= JUMP => {
-                self.does = Does::Follows;
-                self.trail.clear();
-                (self.before, self.stuck) = (None, 0.0);
-            }
+            Does::GetsOut(t) if t >= JUMP => self.goes_along(),
             Does::GetsOut(t) => self.does = Does::GetsOut(t + dt),
+            Does::HopsIn(_) | Does::Rows | Does::HopsOut(_) => {}
         }
         if self.seated() > 0.0 {
             let (at, _) = self.stance(car);
             self.feet.at = at.with_y(road.height(at.x, at.z));
             self.feet.yaw = yaw_of(car.turned * Vec3::NEG_X);
             self.feet.fast = 0.0;
-        } else if self.wet(road) && !matches!(self.does, Does::Waits) {
-            // It would rather not.
-            self.feet.at = was;
-            self.feet.fast = 0.0;
+        } else {
+            let deep = self.shore.deep(road, self.feet.at);
+            if deep > DEEP && deep > self.shore.deep(road, was) && self.does != Does::Waits {
+                // It would rather not.
+                self.feet.at = was;
+                self.feet.fast = 0.0;
+            }
+            if self.shore.jetty.is_some() {
+                let high = self.shore.footing(road, self.feet.at);
+                self.feet.at.y = self.feet.at.y.max(high);
+            }
         }
+        self.rests(dt);
+    }
+
+    /// On its own feet again, after you.
+    pub(super) fn goes_along(&mut self) {
+        self.does = Does::Follows;
+        self.trail.clear();
+        (self.before, self.stuck) = (None, 0.0);
+    }
+
+    /// How it feels after `dt` seconds more.
+    fn rests(&mut self, dt: f32) {
         let fast = self.feet.fast;
         self.stride += fast * dt / (0.62 + 0.17 * fast);
         self.still = if fast > 0.1 { 0.0 } else { self.still + dt };
         let puffs = if fast > 3.5 { dt / 6.0 } else { -dt / 25.0 };
         self.puffs = (self.puffs + puffs).clamp(0.0, 1.0);
         self.glad = (self.glad - dt / 9.0).max(0.0);
-    }
-
-    fn wet(&self, road: &Road) -> bool {
-        let at = self.feet.at;
-        let water = road.placed(road.index_of(at.z)).water();
-        water.is_some_and(|water| road.height(at.x, at.z) < water - DEEP)
     }
 
     fn wait(&mut self, walker: Option<Vec3>, far: f32, speed: f32) {
@@ -205,7 +228,7 @@ impl Dog {
             self.glad = self.glad.max(0.35);
         }
         let side = Vec3::new(-self.way.z, 0.0, self.way.x);
-        let before_you = you + self.way * 1.7 + side * 0.7;
+        let before_you = self.shore.leads(you, you + self.way * 1.7 + side * 0.7);
         self.sat = !walks
             && (self.sat && near < 3.0
                 || (before_you - self.feet.at).with_y(0.0).length() < 0.4
@@ -220,7 +243,7 @@ impl Dog {
         }
         let to = match self.trail.front() {
             Some(&crumb) if self.stuck > 0.6 => crumb,
-            _ if walks => you + self.way * 2.6 + side * 1.1,
+            _ if walks => self.shore.leads(you, you + self.way * 2.6 + side * 1.1),
             _ => before_you,
         };
         let before = self.feet.at;
@@ -276,7 +299,7 @@ impl Dog {
     }
 
     pub fn mind(&mut self, road: &Road, car: &Seen, dt: f32) {
-        if self.seated() == 0.0 {
+        if self.seated() + self.afloat() == 0.0 {
             self.feet.mind(road, car, dt);
         }
     }
@@ -367,7 +390,7 @@ mod tests {
         for i in 0..3000 {
             let you = at(&road, 890.0, -12.0 - (i as f32 * 2.6 * DT).min(130.0));
             dog.live(&road, &car, Some(you), 890.0, DT);
-            assert!(!dog.wet(&road), "{i}");
+            assert!(dog.shore.deep(&road, dog.feet.at) < DEEP, "{i}");
         }
     }
 }
