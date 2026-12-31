@@ -36,6 +36,7 @@ mod tumble;
 mod visit;
 mod walk;
 mod world;
+mod you;
 
 use bevy::{
     app::ScheduleRunnerPlugin,

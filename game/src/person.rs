@@ -65,6 +65,8 @@ pub struct Pose {
     pub turns: [Quat; JOINTS],
     /// Where the rucksack is from where it is on the back.
     pub pack: Vec3,
+    /// Without a head, for whoever looks out of it.
+    pub headless: bool,
 }
 
 impl Default for Pose {
@@ -74,6 +76,7 @@ impl Default for Pose {
             lift: 0.0,
             turns: [Quat::IDENTITY; JOINTS],
             pack: Vec3::ZERO,
+            headless: false,
         };
         for (i, out) in [-1.0, 1.0].into_iter().enumerate() {
             pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out);
@@ -91,6 +94,7 @@ impl Pose {
             lift: self.lift.lerp(to.lift, share),
             turns: std::array::from_fn(|i| self.turns[i].slerp(to.turns[i], share)),
             pack: self.pack.lerp(to.pack, share),
+            headless: to.headless,
         }
     }
 
@@ -193,8 +197,65 @@ impl Pose {
             PACK => at - REST[on].1 + self.pack,
             _ => at - REST[on].1,
         };
-        Transform::from_translation(at).with_rotation(self.turns[i])
+        let size = if i == HEAD && self.headless {
+            0.001
+        } else {
+            1.0
+        };
+        Transform::from_translation(at)
+            .with_rotation(self.turns[i])
+            .with_scale(Vec3::splat(size))
     }
+
+    /// Where a joint is in the whole body.
+    fn whole(&self, i: usize) -> Transform {
+        let here = self.joint(i);
+        if i == HIPS {
+            here
+        } else {
+            self.whole(REST[i].0) * here
+        }
+    }
+
+    /// The knuckles of the left or right hand.
+    #[cfg(test)]
+    pub fn hand(&self, side: usize) -> Vec3 {
+        let palm = REST[FINGERS[side]].1 - REST[FOREARM[side]].1;
+        self.whole(FOREARM[side]).transform_point(palm)
+    }
+
+    /// Puts the left or right hand there, the elbow low and outside, and closes it: the palm
+    /// looks to `palm`.
+    pub fn reach(&mut self, side: usize, to: Vec3, palm: Vec3) {
+        let out = [-1.0, 1.0][side];
+        let (arm, forearm) = (ARM[side], FOREARM[side]);
+        let shoulder = self.whole(arm).translation;
+        let upper = REST[forearm].1 - REST[arm].1;
+        let lower = REST[FINGERS[side]].1 - REST[forearm].1;
+        let (a, b) = (upper.length(), lower.length());
+        let way = to - shoulder;
+        let far = way.length().clamp((a - b).abs() + 0.01, a + b - 0.005);
+        let way = way.normalize_or(Vec3::NEG_Z);
+        // The triangle of shoulder, elbow and hand.
+        let along = (a * a - b * b + far * far) / (2.0 * far);
+        let aside = (a * a - along * along).max(0.0).sqrt();
+        let low = Vec3::new(0.55 * out, -1.0, 0.1);
+        let low = (low - way * low.dot(way)).normalize();
+        let elbow = way * along + low * aside;
+        let chest = self.whole(CHEST).rotation;
+        let turned = Quat::from_rotation_arc(upper.normalize(), elbow.normalize());
+        let hand = frame(way * far - elbow, palm) * frame(lower, Vec3::X * -out).inverse();
+        self.turns[arm] = chest.inverse() * turned;
+        self.turns[forearm] = turned.inverse() * hand;
+        self.turns[FINGERS[side]] = Quat::from_rotation_z(-1.6 * out);
+    }
+}
+
+/// Turned so that x points along `ahead`, and y to `side` as nearly as it can.
+fn frame(ahead: Vec3, side: Vec3) -> Quat {
+    let x = ahead.normalize();
+    let y = side.reject_from_normalized(x).normalize();
+    Quat::from_mat3(&Mat3::from_cols(x, y, x.cross(y)))
 }
 
 /// On the entity that is the whole person: how they hold themselves now.

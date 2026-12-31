@@ -36,9 +36,6 @@ const SWEEP: f32 = 1.5 * PI;
 /// Seen from this seat only.
 #[derive(Component)]
 pub struct Within;
-/// Whoever drives. From their own eyes their head isn't there.
-#[derive(Component)]
-pub struct Driver;
 #[derive(Component)]
 pub struct SteeringWheel;
 #[derive(Component)]
@@ -157,7 +154,6 @@ pub fn glowing() -> StandardMaterial {
 pub fn furnish(
     car: &mut ChildSpawnerCommands,
     parts: &Parts,
-    driver: Shape,
     glow: Material,
     meshes: &mut Assets<Mesh>,
 ) {
@@ -170,7 +166,6 @@ pub fn furnish(
         ))
         .id()
     };
-    let driver = part(driver, matte, Transform::IDENTITY);
     let wheel = part(wheel(), matte, turned(0.0));
     let mut within = vec![
         part(cabin(), matte, Transform::IDENTITY),
@@ -185,7 +180,6 @@ pub fn furnish(
     });
     within.extend(needles);
     let mut commands = car.commands();
-    commands.entity(driver).insert(Driver);
     commands.entity(wheel).insert(SteeringWheel);
     for (i, needle) in needles.into_iter().enumerate() {
         commands.entity(needle).insert(Needle(i));
@@ -195,6 +189,12 @@ pub fn furnish(
             .entity(one)
             .insert((Within, NotShadowCaster, Visibility::Hidden));
     }
+}
+
+/// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
+pub fn rim(steer: f32, most: f32) -> Transform {
+    let turn = (steer * GEARING).clamp(-most, most);
+    turned(turn / GEARING).with_scale(Vec3::splat(RIM))
 }
 
 /// The steering wheel, when the front wheels point `steer` radians to the right.
@@ -207,8 +207,7 @@ pub fn sit(
     view: Res<View>,
     // Photo mode and the like take the camera out of the car.
     away: Query<(), (With<MainCamera>, With<Fixed>)>,
-    mut within: Query<&mut Visibility, (With<Within>, Without<Driver>)>,
-    mut driver: Single<&mut Visibility, With<Driver>>,
+    mut within: Query<&mut Visibility, With<Within>>,
 ) {
     let inside = *view == View::Seat && away.is_empty();
     let shown = |yes: bool| {
@@ -221,7 +220,6 @@ pub fn sit(
     for mut part in &mut within {
         part.set_if_neq(shown(inside));
     }
-    driver.set_if_neq(shown(!inside));
 }
 
 pub fn handle(
