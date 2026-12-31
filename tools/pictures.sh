@@ -52,7 +52,8 @@ if [ ! -x "$before" ]; then
     git worktree remove --force "$all/source"
 fi
 build . "$all/yours"
-take "$before" "$all/before"
+# What only your game can picture is new, not wrong.
+take "$before" "$all/before" || echo "The game before yours can't take those; yours has to."
 take "$all/yours" "$all/after"
 rm -rf "$all/changed"
 cargo run --locked -q -p pictures -- "$all/before" "$all/after" "$all/changed" | tee "$all/table.md"
