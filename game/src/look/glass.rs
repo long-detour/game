@@ -3,7 +3,7 @@
 //! on them, and two wipers clear the windscreen.
 
 use super::{Bends, Weather, WeatherSet};
-use crate::drive::Drive;
+use crate::{drive::Drive, sound::Around};
 use bevy::{
     asset::embedded_asset,
     ecs::system::SystemParamItem,
@@ -82,7 +82,7 @@ impl Wipers {
 fn wipe(
     (weather, drive, time): (Res<Weather>, Res<Drive>, Res<Time>),
     (bends, queue): (Res<Bends>, Res<RenderQueue>),
-    mut wipers: ResMut<Wipers>,
+    (mut wipers, mut around): (ResMut<Wipers>, ResMut<Around>),
     mut sent: Local<Option<Vec4>>,
 ) {
     wipers.step(
@@ -90,6 +90,7 @@ fn wipe(
         drive.car.vel.length(),
         time.delta_secs().min(0.1),
     );
+    around.now.wiper = wipers.at;
     // Dry, and the wipers at rest: nothing changes.
     let now = if wipers.wet == 0.0 && wipers.at >= 1.0 {
         Vec4::new(99.0, 0.0, 0.0, 1.0)
