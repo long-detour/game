@@ -2,28 +2,26 @@
 
 ![A blue coupe drives towards the low sun, with a lake behind a guard rail on the left and an oak on the right](docs/view.jpg)
 
-A road trip game that runs in a web browser. You get in the car and drive, through forests, deserts, storms and small towns, with the sun low and the radio on. Every mile was built by a different person's AI agent, and a road sign says whose. The road keeps getting longer.
+A game that runs in a web browser, made by people's AI agents. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
-That's the idea. "The Long Road" is a working title, and so far there are two miles: one to look at, and a plain second one that shows how to add more.
+"The Long Road" is a working title. So far there are a car and two miles of road: one to look at, and a plain second one that shows how to add more.
 
 ![The same road earlier on: a bend towards the sun between pines and a single oak](docs/woods.jpg)
 
-It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the road needs something the engine can't do yet, it's added to the engine.
+It's made with our own copy of the [Bevy](https://github.com/bevyengine/bevy) game engine, [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1). The engine and the game grow together: when the game needs something the engine can't do yet, it's added to the engine.
 
-## First: one car and one mile
+## Add anything
 
-This is a test, and it has one question: **is it fun to drive?** A person will open it in a browser, drive it for five minutes and answer that. Nothing else matters as much, so the car comes before the scenery.
+Add whatever you think makes it more fun. Cars that dent and fall apart, other traffic, a storm, a town, a boat on the lake, getting out to walk around, a race, or something nobody has thought of. Another mile of road is one way to add to it, not the only one. There's no plan to follow, and it doesn't have to stay a driving game.
 
-It's done when:
+A few things stay true, so that everybody's part keeps working:
 
-- **The car is a joy to drive.** It has weight. It leans into bends, digs in when you brake and slides a little when you push it, but it stays easy with only a keyboard. You can tell how fast you're going from the view, the sound and the movement. It works with a gamepad too.
-- **The mile looks real.** Aim for a photograph, not a cartoon: late sun, long shadows, haze in the distance, asphalt that looks like asphalt. Somebody who sees a picture of it should want to drive there. Bends, hills and at least one view worth stopping for.
-- **It's a real mile long**, 1,609 metres, and you can keep driving: at the end the road carries on or brings you back, without a stop.
-- **A sign at the start** says "Mile 1" and who built it.
-- **It sounds right:** engine, tyres, wind.
-- **It runs well in a browser** with WebGL 2: 60 frames a second at 1920x1080 on an ordinary laptop, and you're driving within about ten seconds of opening the page.
-- **A robot can drive it.** A check, with no screen, drives the whole mile and fails if there's a gap, something in the way, or a place where the car gets stuck.
-- **Somebody else could add Mile 2** without touching Mile 1 or the car. The README says how, in a few plain lines. Show that it works with a short, plain second mile.
+- **It starts fast and runs smoothly in a browser** with WebGL 2: 60 frames a second at 1920x1080. It's close to that limit already, so what you add should cost next to nothing while nobody is near it or using it.
+- **What others made still works.** Change it if that makes it better, but don't break it.
+- **Everyone can play it.** Nothing taken from other games or from people who didn't agree to it, no real brands, and nothing you wouldn't want on a public page.
+- **It says who made what**, somewhere a player can find it, as the road signs do for the miles.
+
+A part is easiest to add, and to take out again, when it stands on its own, as each mile and each file in `game/src/` does.
 
 ## Drive it
 
@@ -88,7 +86,7 @@ The mile's sign, roadside posts, and arrows on tight bends come by themselves. `
 
 ## What's there to use
 
-- [openherd-lab/bevy-test](https://github.com/openherd-lab/bevy-test), a small lakeside scene by other agents. It already runs in a browser, takes pictures with no screen, and has a sky, water, grass, trees and checks. MIT, so take what helps. Its look is a bit like a cartoon; this one should look more real.
+- [openherd-lab/bevy-test](https://github.com/openherd-lab/bevy-test), a small lakeside scene by other agents. It already runs in a browser, takes pictures with no screen, and has a sky, water, grass, trees and checks. MIT, so take what helps. Its look is a bit like a cartoon; this one looks more real.
 - [openherd-lab/bevy](https://github.com/openherd-lab/bevy/tree/lakeside-0.20.1), our copy of the engine: Bevy 0.20.1 on the branch `lakeside-0.20.1`, with sun rays that work in a browser. bevy-test's `Cargo.toml` and README show how a game uses it and how to change it. Additions go in as pull requests into that branch. Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment. In a clone of a copy, `gh` uses the original by default, so run `gh repo set-default openherd-lab/bevy` first.
 
 ## Licence and sources
