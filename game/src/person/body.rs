@@ -1,6 +1,6 @@
 //! What a person is made of: rings of cloth and skin round the joints of `person.rs`.
 
-use super::{ARM, CHEST, FINGERS, FOOT, FOREARM, HIPS, PACK, SHIN, THIGH, head};
+use super::{ARM, CHEST, FINGERS, FOOT, FOREARM, HIPS, PACK, Pose, SHIN, THIGH, head};
 use crate::car_body::{Shape, hex};
 use bevy::{mesh::VertexAttributeValues, prelude::*};
 use std::f32::consts::TAU;
@@ -87,14 +87,43 @@ pub(super) fn blend(
     }
 }
 
-pub fn mesh(c: &Clothes) -> Mesh {
+fn above(c: &Clothes) -> Body {
     let mut b = Body::default();
     for i in 0..2 {
-        leg(&mut b, c, i);
         arm(&mut b, c, i);
     }
     trunk(&mut b, c);
     head::add(&mut b, c);
+    b
+}
+
+/// As a part of something, holding still: down to the hips, for whoever sits behind
+/// a door.
+pub fn posed(c: &Clothes, pose: &Pose) -> Shape {
+    let Body {
+        mut shape,
+        joints,
+        weights,
+    } = above(c);
+    let bones = pose.bones();
+    for (i, p) in shape.positions.iter_mut().enumerate() {
+        let ([a, b, ..], [first, second, ..]) = (joints[i], weights[i]);
+        let bone = bones[a as usize] * first + bones[b as usize] * second;
+        *p = bone.transform_point3(Vec3::from(*p)).to_array();
+        let n = &mut shape.normals[i];
+        *n = bone
+            .transform_vector3(Vec3::from(*n))
+            .normalize_or(Vec3::Y)
+            .to_array();
+    }
+    shape
+}
+
+pub fn mesh(c: &Clothes) -> Mesh {
+    let mut b = above(c);
+    for i in 0..2 {
+        leg(&mut b, c, i);
+    }
     pack(&mut b, c);
     let Body {
         shape,

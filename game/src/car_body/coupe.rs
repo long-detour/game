@@ -33,7 +33,6 @@ pub struct Shapes {
     pub lens: Shape,
     /// The second colour of a camper.
     pub cream: Shape,
-    pub driver: Shape,
     /// The steering wheel, of those that nobody looks out of.
     pub wheel: Shape,
     /// Front and rear, each around its own middle, [`BUMPERS`].
@@ -255,18 +254,6 @@ fn inside(s: &mut Shapes) {
     }
     s.matte
         .ellipsoid(Vec3::new(0.0, 0.88, 0.98), Vec3::new(0.52, 0.11, 0.09));
-    // Whoever drives: a head and shoulders, enough for a shape behind the glass.
-    s.driver.colour = hex(0x2b3138);
-    s.driver
-        .ellipsoid(Vec3::new(-0.33, 0.86, 0.20), Vec3::new(0.21, 0.13, 0.10));
-    s.driver.colour = hex(0x6b4836);
-    s.driver
-        .ellipsoid(Vec3::new(-0.33, 1.05, 0.17), Vec3::new(0.075, 0.105, 0.09));
-    s.driver.colour = hex(0x1c1410);
-    s.driver.ellipsoid(
-        Vec3::new(-0.33, 1.085, 0.19),
-        Vec3::new(0.082, 0.082, 0.092),
-    );
     s.matte.colour = hex(BLACK);
     s.matte
         .ellipsoid(Vec3::new(0.0, 0.89, -0.42), Vec3::new(0.60, 0.05, 0.14));

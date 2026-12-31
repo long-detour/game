@@ -9,6 +9,7 @@ mod car_body;
 mod dents;
 mod dirt;
 mod drive;
+mod drivers;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
