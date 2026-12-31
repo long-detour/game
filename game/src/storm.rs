@@ -3,7 +3,7 @@
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
-    look::Weather,
+    look::{Weather, leaves_out},
     sound::Around,
     world::TheRoad,
 };
@@ -279,9 +279,10 @@ fn splash(
     mut meshes: ResMut<Assets<Mesh>>,
     mut all: Local<Vec<Splash>>,
     mut n: Local<u32>,
+    mut without: Local<Option<bool>>,
 ) {
     let (shape, mut visible) = drawn.into_inner();
-    let raining = storm.rain > 0.02;
+    let raining = storm.rain > 0.02 && !*without.get_or_insert_with(|| leaves_out("nosplash"));
     // As with the rain, the shader is made ready at the start.
     visible.set_if_neq(if raining || *n < 120 {
         Visibility::Visible
@@ -347,11 +348,14 @@ fn rain(
     drawn: Single<(&MeshMaterial3d<Rain>, &mut Visibility), With<RainMesh>>,
     mut rains: ResMut<Assets<Rain>>,
     weather: Res<Weather>,
+    mut without: Local<Option<bool>>,
 ) {
     // Drawn, empty, for the first moments, so that its shader is ready before the first drop.
     *frames = frames.saturating_add(1);
     let (material, mut visible) = drawn.into_inner();
-    let wanted = if storm.rain > 0.0 || *frames < 120 {
+    let wanted = if (storm.rain > 0.0 && !*without.get_or_insert_with(|| leaves_out("norain")))
+        || *frames < 120
+    {
         Visibility::Visible
     } else {
         Visibility::Hidden
