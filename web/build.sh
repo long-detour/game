@@ -52,8 +52,13 @@ mkdir dist/beside
     file=${file#./}
     hash=$(shasum <"game/assets/$file" | cut -c1-12)
     beside=$hash-$(basename "$file")
-    cp "game/assets/$file" "dist/beside/$beside"
-    echo "  '$file': ['$beside', $(wc -c <"game/assets/$file" | tr -d ' '), '$hash'],"
+    case $file in
+      # Packed already.
+      *.webp) cp "game/assets/$file" "dist/beside/$beside" ;;
+      # Servers pack only what they know. No name and no date in it: the same file every time.
+      *) beside=$beside.gz && gzip -9nc "game/assets/$file" >"dist/beside/$beside" ;;
+    esac
+    echo "  '$file': ['$beside', $(wc -c <"dist/beside/$beside" | tr -d ' '), '$hash'],"
   done
   echo "};"
 } >dist/beside-list.js

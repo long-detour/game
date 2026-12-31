@@ -41,8 +41,9 @@ export async function fetchGame(progress) {
   };
   const response = load(game);
   await Promise.all(Object.entries(others).map(async ([name, what]) => {
-    const { body } = await load(what);
-    there.set(name, new Uint8Array(await new Response(body.pipeThrough(count())).arrayBuffer()));
+    let body = (await load(what)).body.pipeThrough(count());
+    if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
+    there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
   }));
   const { body } = await response;
   return {

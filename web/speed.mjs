@@ -83,11 +83,12 @@ async function inTurn(job) {
 /** Says what was counted, and how: a count is only as good as before if none of that has changed. */
 const print = place => createHash('sha256').update([counter, asks(place), first(place), FRAMES, EVERY].join()).digest('hex');
 
-/** Bytes of the pictures and models beside a build; they're packed already. */
-async function besideOf(folder) {
-  const files = await readdir(join(folder, 'beside')).catch(() => []);
-  const sizes = await Promise.all(files.map(async name => (await stat(join(folder, 'beside', name))).size));
-  return sizes.reduce((sum, size) => sum + size, 0);
+/** What a build loads before it starts, by what's in it, and the bytes of each as they're sent. */
+async function filesOf(folder) {
+  const wasm = await readFile(join(folder, 'game_bg.wasm'));
+  const names = await readdir(join(folder, 'beside')).catch(() => []);
+  const beside = names.map(async name => [name, (await stat(join(folder, 'beside', name))).size]);
+  return new Map([[createHash('sha256').update(wasm).digest('hex'), gzipSync(wasm).length], ...await Promise.all(beside)]);
 }
 
 /**
@@ -96,6 +97,7 @@ async function besideOf(folder) {
  */
 async function measure(folder, places) {
   const wasm = await readFile(join(folder, 'game_bg.wasm'));
+  const sizes = [...(await filesOf(folder)).values()];
   const build = createHash('sha256').update(wasm).digest('hex');
   const kept = await readJson(join(folder, KEPT)).catch(() => ({}));
   const known = kept.build === build ? kept.counts : {};
@@ -104,7 +106,7 @@ async function measure(folder, places) {
     [place.name, known[print(place)] ??= await inTurn(() => count(address, place))]));
   stop();
   await writeFile(join(folder, KEPT), JSON.stringify({ build, counts: known }));
-  return new Map([...counts, ['download', { download: (gzipSync(wasm).length + await besideOf(folder)) / 2 ** 20 }]]);
+  return new Map([...counts, ['download', { download: sizes.reduce((sum, size) => sum + size, 0) / 2 ** 20 }]]);
 }
 
 /** How many miles the road of a build has: build.sh writes it into scenes.js. */
@@ -140,6 +142,11 @@ const [mine, main] = await Promise.all([measure(dist, places), hasMain && measur
 const mainLimits = existsSync(join(mainDist, 'speed.json')) && await readJson(join(mainDist, 'speed.json'));
 
 const report = table(mine, main || undefined, limits);
+if (hasMain) {
+  const [here, before] = await Promise.all([filesOf(dist), filesOf(mainDist)]);
+  const anew = [...here].filter(([file]) => !before.has(file)).reduce((sum, [, size]) => sum + size, 0);
+  console.log(`Whoever played main's build loads ${show(anew / 2 ** 20)} MB again after this, of ${show(mine.get('download').download)}.`);
+}
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY) {
   await appendFile(process.env.GITHUB_STEP_SUMMARY, `### What a frame asks for\n\n${report}\n`);
