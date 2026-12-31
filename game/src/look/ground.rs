@@ -430,6 +430,9 @@ fn slab(
                     lie.woods(p.x, p.y + 0.2, p.z, 2.0),
                     if stony {
                         -1.0
+                    } else if side < 4.0 {
+                        // No trees on the asphalt: there it says how deep water stands in the wet.
+                        road.puddle(s, lateral).min(0.5) * 2.0
                     } else {
                         lie.wooded(p.x, p.z) * ((lateral.abs() - 5.0) / 6.0).clamp(0.0, 1.0)
                     },
