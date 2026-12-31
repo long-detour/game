@@ -3,12 +3,12 @@
 
 mod boat;
 mod legs;
+mod words;
 
 use crate::{
     camera::{CameraSet, Fixed, MainCamera},
     car_body::EYE,
     drive::{Drive, Driver},
-    hud,
     replay::Tape,
     shot::Shot,
     sound::Around,
@@ -33,7 +33,7 @@ impl Plugin for WalkPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Walk>()
             .init_resource::<Boat>()
-            .add_systems(Startup, (spawn, boat::build))
+            .add_systems(Startup, (words::spawn, boat::build))
             .add_systems(
                 PostStartup,
                 (begin, boat::begin).chain().run_if(resource_exists::<Shot>),
@@ -48,7 +48,8 @@ impl Plugin for WalkPlugin {
                     boat::show,
                     see,
                     hold,
-                    words,
+                    words::words,
+                    words::tell,
                 )
                     .chain()
                     .after(CameraSet),
@@ -204,10 +205,10 @@ impl Controls<'_, '_> {
         use KeyCode::*;
         let mut to = Vec2::new(
             self.held(&[KeyD]) - self.held(&[KeyA]) + touch::steer(),
-            self.held(&[KeyW, ArrowUp]) - self.held(&[KeyS, ArrowDown]),
+            self.held(&[KeyW, ArrowUp]) - self.held(&[KeyS, ArrowDown]) + touch::ahead().min(1.0),
         );
         let mut turn = Vec2::X * (self.held(&[ArrowLeft]) - self.held(&[ArrowRight])) * 2.0;
-        let mut run = self.keys.any_pressed([ShiftLeft, ShiftRight]);
+        let mut run = self.keys.any_pressed([ShiftLeft, ShiftRight]) || touch::ahead() > 1.0;
         let mut jump = self.keys.just_pressed(Space);
         for pad in &self.pads {
             to += pad.left_stick();
@@ -217,7 +218,8 @@ impl Controls<'_, '_> {
         }
         // The first move after the pointer is caught can be a leap.
         let moved = self.mouse.delta.clamp_length_max(250.0) * -0.0022;
-        (Wish { to, run, jump }, turn * dt + moved)
+        let looked = Vec2::new(touch::look_left(), touch::look_up());
+        (Wish { to, run, jump }, turn * dt + moved + looked)
     }
 }
 
@@ -327,72 +329,5 @@ fn hold(
     };
     if cursor.grab_mode != mode {
         (cursor.grab_mode, cursor.visible) = (mode, !wants);
-    }
-}
-
-#[derive(Component)]
-struct Words;
-#[derive(Component)]
-struct Said;
-
-fn spawn(mut commands: Commands) {
-    commands
-        .spawn((
-            Words,
-            Visibility::Hidden,
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(0),
-                right: px(0),
-                bottom: px(92),
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-        ))
-        .with_child((Said, hud::note("")));
-}
-
-const HOW: &str = "W A S D to walk    mouse to look    Shift to run    Space to jump";
-const ROW: &str = "W A S D to row    F at the shore to get out";
-const IN: &str = "F  get in";
-const LAND: &str = "F  get out";
-const OUT: &str = "F  get out and walk";
-
-fn words(
-    drive: Res<Drive>,
-    time: Res<Time<Virtual>>,
-    mut walk: ResMut<Walk>,
-    boat: Res<Boat>,
-    mut shown: Single<&mut Visibility, With<Words>>,
-    mut said: Single<&mut Text, With<Said>>,
-) {
-    let stands = drive.car.vel.length() < 0.3 && !drive.driver.drives();
-    walk.stood = if stands {
-        walk.stood + time.delta_secs()
-    } else {
-        0.0
-    };
-    let words = if walk.out {
-        if walk.since < 7.0 {
-            Some(if boat.aboard { ROW } else { HOW })
-        } else if boat.aboard {
-            walk.door.then_some(LAND)
-        } else {
-            walk.door.then_some(IN)
-        }
-    } else {
-        // Where you stopped on the way, until you've done it once; the start has words of its own.
-        let stopped = drive.s > 60.0 && walk.stood > 1.5 && !walk.knows;
-        (stopped && !touch::here()).then_some(OUT)
-    };
-    shown.set_if_neq(if words.is_some() {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    });
-    if let Some(words) = words
-        && said.0 != words
-    {
-        said.0 = words.into();
     }
 }
