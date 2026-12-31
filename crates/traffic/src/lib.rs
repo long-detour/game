@@ -16,6 +16,11 @@ const REAL: f32 = 170.0;
 const HIDDEN: f32 = 330.0;
 const LANE: f32 = 1.8;
 
+/// Whether somebody who looks like that drives a camper van: about one in four.
+pub fn camper(looks: u32) -> bool {
+    (looks / 6).is_multiple_of(4)
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Other {
     pub car: Car,
@@ -120,8 +125,12 @@ impl Traffic {
     }
 
     fn somebody(&mut self, road: &Road, s: f32, way: f32) -> Other {
-        let likes = 17.0 + 7.0 * self.random();
+        let mut likes = 17.0 + 7.0 * self.random();
         let looks = (self.random() * 65_536.0) as u32;
+        if camper(looks) {
+            // In no hurry.
+            likes *= 0.78;
+        }
         let mut other = Other {
             car: Car::new(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y),
             before: Car::new(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y),

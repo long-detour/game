@@ -2,6 +2,8 @@
 //!
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
+mod camper;
+
 use crate::{
     dents::{Battered, Bumper, Metal},
     drive::{Drive, DriveSet},
@@ -179,14 +181,15 @@ struct Set {
 #[derive(Resource)]
 pub struct Parts {
     yours: Set,
-    theirs: Set,
+    /// Coupe and camper.
+    theirs: [Set; 2],
     /// Glass and bulbs, each dark and braking.
     tail: [[Material; 2]; 2],
     shade: (Handle<Mesh>, Material),
     /// The light of the others' headlamps on the road.
     beam: (Handle<Mesh>, Material),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
-    far: Vec<Handle<Mesh>>,
+    far: [Vec<Handle<Mesh>>; 2],
     far_material: Material,
     far_lens: Handle<Mesh>,
     far_bulbs: Handle<Mesh>,
@@ -208,6 +211,13 @@ const PAINTS: [(f32, f32, f32); 7] = [
     (0.05, 0.06, 0.13),
 ];
 
+const PAINT_CREAM: Color = Color::srgb(0.80, 0.76, 0.66);
+
+/// Which of `theirs` it is.
+fn kind(looks: u32) -> usize {
+    usize::from(::traffic::camper(looks))
+}
+
 /// Another car on the road, near enough to have wheels that turn.
 #[derive(Component)]
 pub struct OtherWheel(pub usize);
@@ -220,24 +230,26 @@ impl Parts {
     /// Fills an empty entity with all of a car, `looks` choosing its paint.
     pub fn near(&self, car: &mut ChildSpawnerCommands, looks: u32) {
         let paint = &self.paints[1 + looks as usize % (self.paints.len() - 1)];
-        self.theirs.body(car, paint);
+        let theirs = &self.theirs[kind(looks)];
+        theirs.body(car, paint);
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),
-                Metal::new(self.theirs.tail[i].clone()),
-                Mesh3d(self.theirs.tail[i].clone()),
+                Metal::new(theirs.tail[i].clone()),
+                Mesh3d(theirs.tail[i].clone()),
                 MeshMaterial3d(self.tail[i][0].clone()),
             ));
         }
         for i in 0..4 {
             car.spawn((OtherWheel(i), Transform::default(), Visibility::default()))
-                .with_children(|wheel| self.theirs.wheel(wheel, i));
+                .with_children(|wheel| theirs.wheel(wheel, i));
         }
     }
 
     /// The same in three pieces, without moving parts.
     pub fn far(&self, car: &mut ChildSpawnerCommands, looks: u32) {
-        let mesh = &self.far[looks as usize % self.far.len()];
+        let far = &self.far[kind(looks)];
+        let mesh = &far[looks as usize % far.len()];
         car.spawn((
             Mesh3d(mesh.clone()),
             MeshMaterial3d(self.far_material.clone()),
@@ -396,34 +408,48 @@ fn spawn(
     });
 
     let shapes = build();
+    let camper = camper::build();
     let (tyre, rim) = wheel();
-    let far = PAINTS[1..]
-        .iter()
-        .map(|&(r, g, b)| meshes.add(whole(&shapes, &tyre, &rim, Color::srgb(r, g, b))))
-        .collect();
+    let far = [&shapes, &camper].map(|shapes| {
+        let paints = PAINTS[1..].iter();
+        paints
+            .map(|&(r, g, b)| meshes.add(whole(shapes, &tyre, &rim, Color::srgb(r, g, b))))
+            .collect()
+    });
     let your_lens = {
         let same = materials.get(&lens).unwrap().clone();
         materials.add(same)
     };
-    let mut set = |simpler: Option<f32>, lens: &Material| {
+    let cream = {
+        let mut same = materials.get(&paints[0]).unwrap().clone();
+        same.base_color = PAINT_CREAM;
+        same.metallic = 0.0;
+        materials.add(same)
+    };
+    let mut set = |shapes: &Shapes, simpler: Option<f32>, lens: &Material| {
         let mut add = |shape: &Shape| {
             let shape = simpler.map_or_else(|| shape.clone(), |size| shape.simpler(size));
             meshes.add(shape.mesh())
         };
+        let mut fixed = vec![
+            (add(&shapes.chrome), chrome.clone()),
+            (add(&shapes.matte), matte.clone()),
+            (add(&shapes.lens), lens.clone()),
+        ];
+        if !shapes.cream.positions.is_empty() {
+            fixed.push((add(&shapes.cream), cream.clone()));
+        }
         Set {
             paint: add(&shapes.paint),
-            fixed: vec![
-                (add(&shapes.chrome), chrome.clone()),
-                (add(&shapes.matte), matte.clone()),
-                (add(&shapes.lens), lens.clone()),
-            ],
+            fixed,
             glass: (add(&shapes.glass), glass.clone()),
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
             wheel: [(add(&tyre), matte.clone()), (add(&rim), chrome.clone())],
             bumpers: [0, 1].map(|i| (add(&shapes.bumpers[i]), chrome.clone())),
         }
     };
-    let (yours, theirs) = (set(None, &your_lens), set(Some(CLOSE_BY), &lens));
+    let yours = set(&shapes, None, &your_lens);
+    let theirs = [&shapes, &camper].map(|shapes| set(shapes, Some(CLOSE_BY), &lens));
     let far_bulbs = meshes.add(shapes.bulbs.simpler(0.03).mesh());
     let far_lens = meshes.add(shapes.lens.simpler(0.05).mesh());
     let parts = Parts {
@@ -518,6 +544,7 @@ fn whole(shapes: &Shapes, tyre: &Shape, rim: &Shape, paint: Color) -> Mesh {
         join(bumper, grey(0.35), Transform::from_translation(at));
     }
     join(&shapes.matte, grey(1.0), here);
+    join(&shapes.cream, PAINT_CREAM.to_linear(), here);
     join(&shapes.glass, grey(0.02), here);
     join(&shapes.tail, LinearRgba::rgb(0.35, 0.01, 0.01), here);
     for i in 0..4 {
@@ -752,6 +779,8 @@ struct Shapes {
     tail: Shape,
     bulbs: Shape,
     lens: Shape,
+    /// The second colour of a camper.
+    cream: Shape,
     /// Front and rear, each around its own middle, [`BUMPERS`].
     bumpers: [Shape; 2],
 }
@@ -1040,19 +1069,7 @@ fn ends(s: &mut Shapes) {
         }
     }
 
-    for (end, middle) in BUMPERS.into_iter().enumerate() {
-        let front = end == 0;
-        // A bar round the end, and a little way along the flanks.
-        let path: Vec<Vec3> = (0..=40)
-            .map(|i| {
-                let a = -1.16 + 2.32 * i as f32 / 40.0;
-                let p = if front { a } else { 4.0 - a };
-                let at = ring(p, FRONT - 0.045, REAR + 0.045, HALF_WIDTH + 0.028, 6.0);
-                Vec3::new(at.x, middle.y, at.y) - middle
-            })
-            .collect();
-        s.bumpers[end].ribbon(&path, 0.05, 0.022);
-    }
+    s.bumpers = coupe_bumpers();
     s.chrome.colour = LinearRgba::WHITE;
     for x in [-0.52, -0.44] {
         s.chrome.tube(
@@ -1064,6 +1081,24 @@ fn ends(s: &mut Shapes) {
         s.matte
             .ellipsoid(Vec3::new(x, 0.280, 2.146), Vec3::new(0.019, 0.019, 0.008));
     }
+}
+
+fn coupe_bumpers() -> [Shape; 2] {
+    let mut bumpers = [Shape::default(), Shape::default()];
+    for (end, middle) in BUMPERS.into_iter().enumerate() {
+        let front = end == 0;
+        // A bar round the end, and a little way along the flanks.
+        let path: Vec<Vec3> = (0..=40)
+            .map(|i| {
+                let a = -1.16 + 2.32 * i as f32 / 40.0;
+                let p = if front { a } else { 4.0 - a };
+                let at = ring(p, FRONT - 0.045, REAR + 0.045, HALF_WIDTH + 0.028, 6.0);
+                Vec3::new(at.x, middle.y, at.y) - middle
+            })
+            .collect();
+        bumpers[end].ribbon(&path, 0.05, 0.022);
+    }
+    bumpers
 }
 
 /// A ring that faces backward.
