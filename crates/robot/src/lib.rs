@@ -26,6 +26,10 @@ impl car::Ground for Track {
     fn solid(&self, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
         solid(&self.0, centre, radius)
     }
+
+    fn water(&self, _x: f32, z: f32) -> Option<f32> {
+        water(&self.0, z)
+    }
 }
 
 /// How much of its grip the asphalt loses in a storm, and how much more in a puddle.
@@ -53,6 +57,11 @@ pub fn ground(road: &Road, x: f32, z: f32) -> Hit {
         hit.drag += 0.10 * puddle;
     }
     hit
+}
+
+/// How high the lake stands there, if this mile has one. Far above it nobody needs to ask.
+pub fn water(road: &Road, z: f32) -> Option<f32> {
+    road.placed(road.index_of(z)).water()
 }
 
 /// The deepest that a ball is in something solid: the way out, and how far.

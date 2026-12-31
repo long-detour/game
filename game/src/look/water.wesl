@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_detour::look::light::{SUN, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash};
+import long_detour::look::light::{SUN, PI, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash, noise, sky_light, weather};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -21,6 +21,22 @@ fn sky(d: vec3<f32>) -> vec3<f32> {
     let v = min(textureSampleLevel(photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / 6.2831853 + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.93));
     let fair = v / (1.0 - v) * left() * (1.0 - cloud()) + horizon(vec3<f32>(-d.x, d.y, -d.z)) * cloud();
     return mix(fair, horizon(d), exp(-d.y * 9.0) * 0.6);
+}
+
+/// How white the lake is here: round a car that's in it, and a little behind.
+fn foam(p: vec2<f32>, t: f32) -> f32 {
+    let ahead = normalize(weather.ahead.xz + vec2<f32>(0.0, 0.0001));
+    let away = p - weather.car.xz;
+    let long = dot(away, ahead);
+    let off = vec2<f32>(max(abs(long + 0.5) - 2.2, 0.0), max(abs(dot(away, vec2<f32>(-ahead.y, ahead.x))) - 0.7, 0.0));
+    let near = 1.0 - length(off) / (0.8 + 2.4 * weather.ahead.w);
+    if (near <= 0.0) { return 0.0; }
+    // Lace: thin white threads round dark holes, that close up beside the car.
+    let drift = p + vec2<f32>(sin(p.y * 1.3 + t * 0.8), sin(p.x * 1.1 - t * 0.7)) * 0.12;
+    let thread = min(abs(noise(drift * 3.1) - 0.5), abs(noise(drift * 6.7 + 9.0) - 0.5) + 0.05);
+    let fine = 0.55 + 0.45 * noise(p * 23.0 + t);
+    let wide = 0.24 * near * near;
+    return smoothstep(wide, wide * 0.35, thread) * fine * min(weather.ahead.w * 1.6, 1.0) * smoothstep(0.0, 0.75, near) * 0.85;
 }
 
 @fragment
@@ -52,5 +68,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let tilt = length(H.xz / H.y - vec2<f32>(-w.x, -w.y) * -0.5 * gust);
     let sparkle = 0.35 + 1.5 * step(0.72, hash(floor(p * 2.2) + floor(t * 7.0)));
     c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(sparkle, 1.0, smoothstep(60.0, 260.0, dist));
+    if (weather.ahead.w > 0.0) {
+        c = mix(c, (sky_light(vec3<f32>(0.0, 1.0, 0.0)) + sun_light() / PI * SUN.y) * 0.8, foam(p, t));
+    }
     return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), 1.0);
 }

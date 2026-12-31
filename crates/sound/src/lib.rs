@@ -14,6 +14,7 @@ mod fire;
 mod limp;
 mod radio;
 mod road_noise;
+mod splash;
 #[cfg(target_arch = "wasm32")]
 mod web;
 

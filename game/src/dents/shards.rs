@@ -1,4 +1,5 @@
-//! Broken glass that flies off, falls and stays on the road, and leaves that a car tears off a bush. Where each bit is follows from its
+//! Broken glass that flies off, falls and stays on the road, and leaves that a car tears off a
+//! bush, and drops out of a lake. Where each bit is follows from its
 //! number and the time since it broke, in `shards.wesl`: after the throw it costs the processor
 //! nothing.
 
@@ -34,6 +35,7 @@ impl Plugin for ShardsPlugin {
 /// So many lie on the road at once; the oldest goes when another breaks. Then the same for leaves.
 const THROWS: usize = 8;
 const LEAVES: usize = 8;
+const DROPS: usize = 8;
 const BITS: u32 = 45;
 
 /// What the shader hears; it's described there.
@@ -81,6 +83,7 @@ struct Lying {
     all: Vec<(Handle<Lit<Glass>>, Entity)>,
     next: usize,
     leaf: usize,
+    drop: usize,
 }
 
 fn spawn(
@@ -90,7 +93,7 @@ fn spawn(
     mut glasses: ResMut<Assets<Lit<Glass>>>,
 ) {
     let mesh = meshes.add(bits());
-    let all = (0..THROWS + LEAVES)
+    let all = (0..THROWS + LEAVES + DROPS)
         .map(|i| {
             let glass = glasses.add(live.lit(Glass {
                 thrown: Thrown::default(),
@@ -115,6 +118,7 @@ fn spawn(
         all,
         next: 0,
         leaf: 0,
+        drop: 0,
     });
 }
 
@@ -171,15 +175,29 @@ impl Shards<'_, '_> {
         self.send(THROWS + place, from, going.extend(2.0), lands);
     }
 
+    /// Water flies up from `from` and falls back into the lake, which stands at `level`.
+    pub fn drops(&mut self, from: Vec3, going: Vec3, level: f32) {
+        let place = self.lying.drop;
+        self.lying.drop = (place + 1) % DROPS;
+        let onto = (from.with_y(level), Vec3::Y);
+        self.fly(THROWS + LEAVES + place, from, going.extend(3.0), onto);
+    }
+
     fn send(&mut self, place: usize, from: Vec3, going: Vec4, lands: Vec3) {
         let ground = self.road.at(lands.x, lands.z);
+        let onto = (lands.with_y(ground.height), ground.normal);
+        self.fly(place, from, going, onto);
+    }
+
+    /// `onto`: a point of the ground it comes down on, and that ground's normal.
+    fn fly(&mut self, place: usize, from: Vec3, going: Vec4, onto: (Vec3, Vec3)) {
         let (glass, entity) = &self.lying.all[place];
         if let Some(mut glass) = self.glasses.get_mut(glass) {
             glass.base.thrown = Thrown {
                 from: from.extend(self.time.elapsed_secs_wrapped()),
                 going,
-                up: ground.normal.extend(1.0),
-                floor: Vec3::new(lands.x, ground.height, lands.z).extend(place as f32),
+                up: onto.1.extend(1.0),
+                floor: onto.0.extend(place as f32),
             };
         }
         if let Ok(mut seen) = self.seen.get_mut(*entity) {

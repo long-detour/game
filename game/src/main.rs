@@ -13,6 +13,7 @@ mod flashes;
 mod ghost;
 mod hitch;
 mod hud;
+mod lake;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
 mod lettering;
@@ -96,6 +97,7 @@ fn main() {
     ))
     .add_plugins((
         bushes::BushesPlugin,
+        lake::LakePlugin,
         rumble::RumblePlugin,
         sparks::SparksPlugin,
         replay::ReplayPlugin,

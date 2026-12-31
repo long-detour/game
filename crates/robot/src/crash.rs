@@ -17,6 +17,8 @@ pub enum Kind {
     Cones,
     /// Through a bush, at 50 km/h, and then the brakes.
     Bush,
+    /// Down the bank and into a lake, at 50 km/h.
+    Lake,
 }
 
 impl Kind {
@@ -27,6 +29,7 @@ impl Kind {
             "car" => Some(Self::Car),
             "cones" => Some(Self::Cones),
             "bush" => Some(Self::Bush),
+            "lake" => Some(Self::Lake),
             _ => None,
         }
     }
@@ -34,7 +37,7 @@ impl Kind {
     /// M/s, and how many metres before it one starts: three to four seconds.
     fn run_up(self) -> (f32, f32) {
         match self {
-            Self::Tree | Self::Bush => (50.0 / 3.6, 45.0),
+            Self::Tree | Self::Bush | Self::Lake => (50.0 / 3.6, 45.0),
             Self::Rail => (80.0 / 3.6, 70.0),
             Self::Car | Self::Cones => (60.0 / 3.6, 55.0),
         }
@@ -66,6 +69,9 @@ impl Crash {
     }
 
     fn at(kind: Kind, road: &Road, from: f32) -> Option<Self> {
+        if kind == Kind::Lake {
+            return Self::shore(road, from);
+        }
         let (speed, far) = kind.run_up();
         let to = from + far;
         let lane = HALF_WIDTH * 0.5;
@@ -76,14 +82,14 @@ impl Crash {
             let start = match kind {
                 Kind::Rail => -lane * side,
                 Kind::Cones => ROW * side,
-                Kind::Tree | Kind::Car | Kind::Bush => lane,
+                Kind::Tree | Kind::Car | Kind::Bush | Kind::Lake => lane,
             };
             let start = road.beside(from, start);
             let target = match kind {
                 Kind::Car => road.beside(to, lane),
                 Kind::Cones => stands(road::Kind::Cone, road, to, ROW * side, 0.5)?,
                 Kind::Bush => stands(road::Kind::Bush, road, to, (HALF_WIDTH + 5.0) * side, 1.5)?,
-                Kind::Tree | Kind::Rail => middle(&beside(kind, road, to, side)?),
+                Kind::Tree | Kind::Rail | Kind::Lake => middle(&beside(kind, road, to, side)?),
             };
             let way = target - start;
             let fits = match kind {
@@ -112,6 +118,38 @@ impl Crash {
         })
     }
 
+    /// Straight down to the water from beside the road, where nothing stands in the way.
+    fn shore(road: &Road, s: f32) -> Option<Self> {
+        let level = ground_water(road, s)?;
+        let (speed, far) = Kind::Lake.run_up();
+        [-1.0, 1.0].into_iter().find_map(|side| {
+            let dry = |out: &i32| {
+                let p = road.beside(s, *out as f32 * side);
+                p.y > level
+            };
+            let shore = (8..240).find(|out| !dry(out))? as f32;
+            let start = road.beside(s, (shore - far).max(HALF_WIDTH + 2.0) * side);
+            let target = road.beside(s, shore * side);
+            let mut near = vec![];
+            let open = (0..60).all(|i| {
+                let p = start.lerp(target, i as f32 / 40.0);
+                road.solids_near(p.x, p.z, 1.6, &mut near);
+                near.is_empty()
+            });
+            // Deep enough to go down in.
+            let deep = road.beside(s, (shore + 25.0) * side).y < level - 3.0;
+            (open && deep).then_some(Self {
+                kind: Kind::Lake,
+                from: s,
+                to: s,
+                start,
+                target,
+                speed,
+                over: false,
+            })
+        })
+    }
+
     /// The car as it sets out, already at speed.
     pub fn car(&self, road: &Road) -> Car {
         let up = ground(road, self.start.x, self.start.z).normal;
@@ -127,14 +165,14 @@ impl Crash {
 
     /// What the driver does.
     pub fn drive(&mut self, car: &Car) -> Input {
-        self.over |= car.thump > 1.0;
+        self.over |= car.thump > 1.0 && self.kind != Kind::Lake || car.water.under > 0.05;
         let way = (self.target - self.start).normalize();
         let done = (car.pos - self.start).dot(way);
         // Neither cones nor a bush stop it.
         let after = match self.kind {
             Kind::Cones => 50.0,
             Kind::Bush => 1.0,
-            Kind::Tree | Kind::Rail | Kind::Car => f32::MAX,
+            Kind::Tree | Kind::Rail | Kind::Car | Kind::Lake => f32::MAX,
         };
         self.over |= done > self.start.distance(self.target) + after;
         if self.over {
@@ -146,13 +184,18 @@ impl Crash {
                 ..Input::default()
             };
         }
-        if matches!(self.kind, Kind::Cones | Kind::Bush) {
+        if matches!(self.kind, Kind::Cones | Kind::Bush | Kind::Lake) {
             // The ground slopes away: keeps to the line.
             return car::follow(car, self.start + way * (done + 10.0), self.speed);
         }
         // Aims past it, so that the wheel stays still when it's near.
         car::follow(car, self.target + way * 30.0, self.speed)
     }
+}
+
+/// How high the water stands in the mile at `s`.
+fn ground_water(road: &Road, s: f32) -> Option<f32> {
+    road.placed(road.index_at(s)).water()
 }
 
 /// A tree or a piece of rail on that side of the road.
