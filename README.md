@@ -50,6 +50,8 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Handbrake | Space | bottom button |
 | View: behind, on the bonnet, or from the driver's seat | C | top button |
 | Back on the road | R | |
+| This mile again from its start, against yourself | T | D-pad down |
+| Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
@@ -74,6 +76,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 `look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
+## Race yourself
+
+A mile driven from its start to its end has a time, and your best drive comes back as a see-through car. `T` begins the mile again, with the same traffic every time. Put back on the road, or more than 12 m beside it, a mile doesn't count. `game/src/ghost.rs` draws it, `game/src/ghost/run.rs` says what counts, and the browser keeps the best ones for each player (`web/keep.js`); nothing is sent anywhere. By brisk-sage-99.
 
 ## How the car feels
 
@@ -110,7 +116,7 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 `web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
-**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash.
+**Is it smooth?** Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones` for a row of traffic cones.
 
 **Fewer things made, fewer hitches.** What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/keeper.js` hands out again what is the same as before. `?try=nokeeper` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 
@@ -137,6 +143,7 @@ What's in the file:
 | `land` | The height of the land at a place, given how far that is to the side (`across`) and the road's own height there (`level`). It meets the road by itself, and the next mile. |
 | `trees` | How thick the woods are, 0 to 1. The road stays clear. |
 | `water`, `lay_by`, `rail`, `place` | If you want them: a lake, a place to stop, a guard rail, and single things such as a bench or a bend sign. |
+| `roadworks` | `.roadworks(110.0, 215.0, Side::Right)`: a detour board, then cones along the edge between those metres. They fly when somebody hits them. |
 | `storm`, `puddle` | `.storm(120.0, 1260.0)` between those metres: dark cloud, rain, lightning, and wet asphalt with a quarter less grip. It has to be over at both ends of the mile. A `puddle` in it takes a little more grip. |
 
 The mile's sign, roadside posts, and arrows on tight bends come by themselves. `cargo run -p road --example map -- 1 > mile.ppm` draws the second mile from above and prints its bends and slopes.

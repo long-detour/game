@@ -7,6 +7,7 @@ mod dents;
 mod drive;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
+mod ghost;
 mod hud;
 #[cfg(not(target_arch = "wasm32"))]
 mod laps;
@@ -23,6 +24,7 @@ mod sound;
 mod sparks;
 mod storm;
 mod traffic;
+mod tumble;
 mod world;
 
 use bevy::{
@@ -84,6 +86,10 @@ fn main() {
         traffic::TrafficPlugin,
         dents::DentsPlugin,
     ))
-    .add_plugins((sparks::SparksPlugin, replay::ReplayPlugin))
+    .add_plugins((
+        sparks::SparksPlugin,
+        replay::ReplayPlugin,
+        ghost::GhostPlugin,
+    ))
     .run();
 }

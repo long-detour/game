@@ -1,6 +1,7 @@
-//! What stands at the roadside: the mile's sign, bend signs, posts, guard rails and the bench.
+//! What stands at the roadside: the mile's sign, bend signs, posts, cones, guard rails and the bench.
 //! `crates/road` says where; here is how they look. Each mile's things are two meshes.
 
+mod cones;
 mod parts;
 mod sheet;
 mod things;
@@ -47,6 +48,9 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
                 let left = mile.lateral(at.x, at.z) < 0.0;
                 things::bench(solid, place, if left { 1.0 } else { -1.0 });
             }
+            Kind::Detour => things::detour(solid, faces, place),
+            // They can be knocked over: cones.rs.
+            Kind::Cone => {}
             // Plants and rocks are drawn in plants.rs.
             Kind::Pine | Kind::Broadleaf | Kind::Bush | Kind::Rock => {}
         }
@@ -143,7 +147,8 @@ pub struct RoadsidePlugin;
 
 impl Plugin for RoadsidePlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, keep_near.after(DriveSet));
+        app.add_plugins(cones::ConesPlugin)
+            .add_systems(Update, keep_near.after(DriveSet));
     }
 }
 

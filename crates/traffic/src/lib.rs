@@ -59,6 +59,8 @@ pub struct Other {
     answers: f32,
     /// Stops for you after a crash.
     help: Option<Help>,
+    /// What its metal has taken, following a second or two behind.
+    taken: f32,
 }
 
 #[derive(Clone)]
@@ -175,6 +177,7 @@ impl Traffic {
             lets_by: 0.0,
             answers: 0.0,
             help: None,
+            taken: 0.0,
         };
         other.glide(road, 0.0);
         other.before = other.car;
@@ -252,7 +255,8 @@ impl Traffic {
             }
         }
         self.meet();
-        for other in &mut self.others {
+        for (other, wreck) in self.others.iter_mut().zip(&self.wrecks) {
+            other.stay(wreck);
             if other.car.thump > 2.0 {
                 other.shaken = other.shaken.max(other.car.thump.min(8.0) * 0.4 + 0.8);
             }

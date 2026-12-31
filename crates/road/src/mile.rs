@@ -3,7 +3,7 @@
 //! A mile has its own coordinates. It starts at 0,0,0 going towards -Z, and ends going towards -Z,
 //! level and straight at both ends. So any mile fits after any other.
 
-use crate::MILE;
+use crate::{HALF_WIDTH, MILE, SHOULDER};
 use glam::{Vec2, Vec3};
 
 /// One piece of the route. Angles in degrees, lengths and radii in metres.
@@ -44,6 +44,10 @@ pub enum Kind {
     /// A white post with a reflector.
     Post,
     Bench,
+    /// The orange board before roadworks.
+    Detour,
+    /// A traffic cone. It flies when a car hits it, and the car doesn't feel it.
+    Cone,
 }
 
 impl Kind {
@@ -55,6 +59,8 @@ impl Kind {
             Kind::MileSign | Kind::Bench => Some(0.6),
             Kind::Bush
             | Kind::Post
+            | Kind::Detour
+            | Kind::Cone
             | Kind::BendLeft
             | Kind::BendRight
             | Kind::ChevronLeft
@@ -234,6 +240,20 @@ impl Mile {
     /// Standing water, where there's a storm: a distance along, metres to the right, half its width.
     pub fn puddle(mut self, s: f32, lateral: f32, half: f32) -> Self {
         self.puddles.push(Puddle { s, lateral, half });
+        self
+    }
+
+    /// A detour board at `from`, and cones from there to `to`, on the gravel: the road stays clear.
+    pub fn roadworks(mut self, from: f32, to: f32, side: Side) -> Self {
+        const APART: f32 = 6.0;
+        let outer = HALF_WIDTH + SHOULDER;
+        let lateral = side.sign() * (outer + 1.0);
+        self = self.place(Kind::Detour, from, lateral);
+        for i in 0..((to - from - 20.0) / APART) as i32 {
+            // The first few come in from the edge.
+            let lateral = side.sign() * (outer - 0.25 * (i as f32).min(3.0));
+            self = self.place(Kind::Cone, from + 20.0 + i as f32 * APART, lateral);
+        }
         self
     }
 
