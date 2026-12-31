@@ -48,7 +48,12 @@ const radios = NAMES.map(name => {
 const speed = make(menu, 'p');
 make(menu, 'button', { textContent: 'Drive on' }).addEventListener('click', () => menu.close());
 
-const mark = () => { for (const radio of radios) radio.checked = radio.value === quality(); };
+/** The chosen one is marked, and has the keys. */
+const mark = () => {
+  const radio = radios[NAMES.indexOf(quality())];
+  radio.checked = true;
+  if (menu.open) radio.focus();
+};
 let since = 0;
 let frames = 0;
 const recount = () => { [since, frames] = [performance.now(), 0]; speed.textContent = 'Counting frames…'; };
@@ -74,15 +79,16 @@ function count(now) {
 function open() {
   if (menu.open || !document.getElementById('loading').classList.contains('done')) return;
   document.exitPointerLock?.();
-  mark();
   menu.showModal();
-  radios[NAMES.indexOf(quality())].focus();
+  mark();
   recount();
   requestAnimationFrame(count);
 }
 menu.addEventListener('close', () => canvas.focus());
-// Beside it is out of it.
-menu.addEventListener('pointerdown', event => {
+// Beside it is out of it. Only once it's a whole click: the press alone would take the keys from the
+// game again.
+menu.addEventListener('click', event => {
+  if (event.target !== menu) return;
   const { left, right, top, bottom } = menu.getBoundingClientRect();
   const { clientX: x, clientY: y } = event;
   if (x < left || x > right || y < top || y > bottom) menu.close();

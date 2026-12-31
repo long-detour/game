@@ -53,7 +53,7 @@ const STYLE = `
   #thumbs.foot .wheel { left: 40px; bottom: 40px; width: 130px; height: 130px; border-radius: 65px; }
   #thumbs.foot .knob { left: 36px; top: 36px; }
   #thumbs .wheel, #thumbs button { background: #0d0a0a70; border: 1px solid #fff6e640; }
-  #thumbs button { pointer-events: auto; color: inherit; font: inherit; padding: 0; border-radius: 10px; min-width: 50px; height: 44px; }
+  #thumbs button { pointer-events: auto; color: inherit; font: inherit; padding: 0 6px; border-radius: 10px; min-width: 50px; height: 44px; }
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
   #thumbs .turn { display: none; inset: auto 0 30% 0; text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000; }
   @media (orientation: portrait) and (max-width: 600px) {
