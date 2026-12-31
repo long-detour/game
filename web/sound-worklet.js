@@ -5,7 +5,10 @@ registerProcessor('car', class extends AudioWorkletProcessor {
     this.car = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports;
     this.car._initialize?.();
     this.car.start(sampleRate);
-    this.port.onmessage = ({ data }) => this.car.set(...data);
+    this.port.onmessage = ({ data: { drive, station } }) => {
+      if (drive) this.car.set(...drive);
+      else this.car.tune(station);
+    };
   }
 
   process(_, [[left, right]]) {
