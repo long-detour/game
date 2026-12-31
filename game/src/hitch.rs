@@ -134,6 +134,8 @@ fn live(
     let you = yours(&drive);
     let on_foot = others.0.afoot;
     hiker.meet(&road.0, on_foot, dt);
+    let water = &drive.car.water;
+    hiker.float(water.under > 0.05, water.drowned());
     let before = hiker.aboard();
     hiker.live(&road.0, &you, (drive.s, drive.wreck.taken), dt);
     if hiker.at_door(before) {
@@ -261,6 +263,7 @@ fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
         Says::Chat(n) => person.chat[n % person.chat.len()].into(),
         Says::Fast => person.fast.into(),
         Says::Crash => person.crash.into(),
+        Says::Wet => person.wet.into(),
         Says::Soon if hiker.camp.is_some() => {
             "The camp is down there by the water. Stop anywhere, I'll walk down.".into()
         }
@@ -313,7 +316,7 @@ mod tests {
             for words in one
                 .chat
                 .iter()
-                .chain([&one.hello, &one.fast, &one.crash, &one.bye])
+                .chain([&one.hello, &one.fast, &one.crash, &one.wet, &one.bye])
             {
                 assert!(words.len() < 120, "{} says too much: {words}", one.name);
             }

@@ -240,3 +240,29 @@ fn they_walk_down_to_the_fire_and_sit() {
     }
     assert!(seen > 1);
 }
+
+#[test]
+fn when_it_sinks_they_stay_until_dry_land() {
+    let road = Road::default();
+    let mut one = someone(&road);
+    let s = one.s;
+    one.does = Does::Rides;
+    let mut said = vec![];
+    let there = car(&road, s, 30.0, 0.0);
+    for i in 0..300 {
+        one.meet(&road, None, DT);
+        one.float(true, i > 100);
+        said.extend(one.says);
+        one.live(&road, &there, (s, 0.0), DT);
+        assert_eq!(one.does, Does::Rides, "gets out into the lake");
+    }
+    assert_eq!(said, [Says::Wet]);
+    // Put back on the road.
+    let there = car(&road, s, 1.8, 0.0);
+    for _ in 0..30 {
+        one.meet(&road, None, DT);
+        one.float(false, false);
+        one.live(&road, &there, (s, 0.0), DT);
+    }
+    assert!(matches!(one.does, Does::GetsOut(_)));
+}

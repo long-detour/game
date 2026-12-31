@@ -17,6 +17,8 @@ pub struct Somebody {
     pub fast: &'static str,
     /// After a crash that hurt the car.
     pub crash: &'static str,
+    /// When the car sinks.
+    pub wet: &'static str,
     pub bye: &'static str,
 }
 
@@ -44,6 +46,7 @@ pub const PEOPLE: [Somebody; 5] = [
         ],
         fast: "You can't count anything at this speed!",
         crash: "Well. We've stopped, at least. I think I'll walk from here!",
+        wet: "Oh! There's a duck. Hello, duck. I think I'd like to get out on land, please.",
         bye: "Here's perfect. Thank you, and mind the birds!",
     },
     Somebody {
@@ -69,6 +72,7 @@ pub const PEOPLE: [Somebody; 5] = [
         ],
         fast: "I'm in no hurry, you know. I'm eighty-one.",
         crash: "I've seen worse. Not from this seat, though. I'll walk the rest.",
+        wet: "I told you there used to be a road here. I didn't say it went this way.",
         bye: "This will do nicely. Drive carefully, dear.",
     },
     Somebody {
@@ -94,6 +98,7 @@ pub const PEOPLE: [Somebody; 5] = [
         ],
         fast: "Now THAT is a tempo.",
         crash: "That was a very big drum. I'd better get out and breathe.",
+        wet: "My song needed a bridge. So did you.",
         bye: "This is me. Thanks for the ride!",
     },
     Somebody {
@@ -119,6 +124,7 @@ pub const PEOPLE: [Somebody; 5] = [
         ],
         fast: "Was that my tent?",
         crash: "I'm fine! Are you fine? I'll go on foot, I think.",
+        wet: "Good thing my tent is waterproof. Is the car?",
         bye: "There! Well, near enough. Thank you!",
     },
     Somebody {
@@ -144,6 +150,7 @@ pub const PEOPLE: [Somebody; 5] = [
         ],
         fast: "At this speed every bend is a tight one.",
         crash: "Remarkable. The car folds exactly where it was hit. I'll take notes outside.",
+        wet: "Water level: at my knees, and rising steadily. I'd like to continue on dry land.",
         bye: "Exactly here. Splendid. Safe travels!",
     },
 ];

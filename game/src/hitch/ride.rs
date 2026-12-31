@@ -54,6 +54,8 @@ pub enum Says {
     Chat(usize),
     Fast,
     Crash,
+    /// The engine has drowned, and the lake comes in.
+    Wet,
     /// It's just up there.
     Soon,
     /// It was back there.
@@ -109,6 +111,8 @@ pub struct Hiker {
     quiet: f32,
     chats: usize,
     said: [bool; 3],
+    /// The car is in the lake.
+    afloat: bool,
     /// Where you walk, if you're out of your car, and whether they've greeted you.
     walker: Option<Vec3>,
     met: bool,
@@ -176,6 +180,7 @@ impl Hiker {
             quiet: 0.0,
             chats: 0,
             said: [false; 3],
+            afloat: false,
             walker: None,
             met: false,
             done: false,
@@ -234,7 +239,7 @@ impl Hiker {
         self.wary -= dt;
         let speed = you.going.length();
         self.stood = if speed < 0.4 { self.stood + dt } else { 0.0 };
-        let stands = self.stood > STANDS && (you.turned * Vec3::Y).y > 0.7;
+        let stands = self.stood > STANDS && !self.afloat && (you.turned * Vec3::Y).y > 0.7;
         match self.does {
             Does::Waits | Does::Comes | Does::Stays if self.wary > 0.0 => {
                 // Watches it go by.
@@ -308,6 +313,16 @@ impl Hiker {
         } else {
             self.at + (you.turned * Vec3::X).with_y(0.0) * 1.8
         };
+    }
+
+    /// Your car is in the water, and maybe its engine is off for good. After `meet`, each time.
+    pub fn float(&mut self, afloat: bool, drowned: bool) {
+        self.afloat = afloat;
+        let news = drowned && self.aboard() && !self.done;
+        if news {
+            self.done = true;
+            self.say(Says::Wet);
+        }
     }
 
     fn ride(&mut self, s: f32, speed: f32, taken: f32, stands: bool, dt: f32) {
