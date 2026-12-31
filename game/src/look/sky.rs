@@ -4,7 +4,7 @@ use super::{
     photo,
     weather::{Lit, Live},
 };
-use crate::{beside::asset, camera::MainCamera};
+use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::{
     asset::embedded_asset,
     camera::{Hdr, visibility::NoFrustumCulling},
@@ -43,21 +43,24 @@ impl Plugin for SkyPlugin {
             .insert_resource(ClearColor(Color::srgb(0.80, 0.66, 0.54)))
             // Everything that isn't the sun's comes from the sky's cube maps.
             .insert_resource(GlobalAmbientLight::NONE)
-            .insert_resource(DirectionalLightShadowMap {
-                size: if super::leaves_out("map512") {
-                    512
-                } else if super::leaves_out("map2048") {
-                    2048
-                } else {
-                    4096
-                },
-            })
             .add_systems(Startup, (spawn_sun, spawn_dome, dress_camera))
+            .add_systems(Update, sharpen.run_if(resource_changed::<Quality>))
             .add_systems(
                 PostUpdate,
                 follow_camera.before(TransformSystems::Propagate),
             );
     }
+}
+
+/// How fine the sun's shadows are.
+fn sharpen(quality: Res<Quality>, mut map: ResMut<DirectionalLightShadowMap>) {
+    map.size = if super::leaves_out("map512") {
+        512
+    } else if super::leaves_out("map2048") {
+        2048
+    } else {
+        quality.has().shadows
+    };
 }
 
 fn spawn_sun(mut commands: Commands) {
