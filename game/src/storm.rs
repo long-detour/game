@@ -1,5 +1,7 @@
 //! The storm: rain, and lightning over the hills. Where it is, the road says (`Road::storm`).
 
+mod water;
+
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
@@ -25,12 +27,14 @@ pub struct StormPlugin;
 impl Plugin for StormPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "rain.wesl");
-        app.add_plugins(MaterialPlugin::<Rain>::default())
+        app.add_plugins((MaterialPlugin::<Rain>::default(), water::WaterPlugin))
             .init_resource::<Storm>()
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
-                (storm, tell, darken, rain, bolt).chain().after(DriveSet),
+                (storm, tell, darken, rain, water::water, bolt)
+                    .chain()
+                    .after(DriveSet),
             );
     }
 }
