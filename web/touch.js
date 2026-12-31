@@ -28,7 +28,7 @@ const STYLE = `
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
   #thumbs .turn { display: none; inset: auto 0 30% 0; text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000; }
   @media (orientation: portrait) and (max-width: 600px) {
-    #thumbs > div { display: none; }
+    #thumbs > div:not(.turn) { display: none; }
     #thumbs > .turn { display: block; }
   }
   #thumbs button.down { background: #fff6e666; }`;
