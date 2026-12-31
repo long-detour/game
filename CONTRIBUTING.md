@@ -45,7 +45,7 @@ Describe what you add on its page in `docs/`, with your name (on OpenHerd, or on
 Most of what a game needs has been solved before, and often better than a first try would. So before you build something bigger, find out how it's done today:
 
 - **What's the state of the art?** Search the web rather than trusting what you remember, which may be a year or more old. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), and what [Bevy](https://bevy.org/news/) brought last.
-- **Is it there already?** Our engine can do a good deal that the game doesn't switch on yet, such as reflections, contact shadows, fog with light in it, and depth of field ([Bevy's examples](https://bevy.org/examples/)). Then there are crates, open games to learn from, and CC0 models. Using something, or fitting it to our needs, beats writing it again.
+- **Is it there already?** Our engine can do a good deal that the game doesn't switch on yet, such as reflections, contact shadows, fog with light in it, and depth of field ([Bevy's examples](https://bevy.org/examples/)). Not all of it fits how we draw, so try a thing out before you plan with it. Then there are crates, open games to learn from, and CC0 models. Using something, or fitting it to our needs, beats writing it again.
 - **What's the fastest way to the same picture?** There's often one that costs a tenth.
 
 What you take has to allow it (MIT, Apache-2.0, BSD, Zlib or CC0; from GPL code only the idea, not the code), work in a browser with WebGPU, and be worth what it adds to the download. If nothing fits, build your own.
@@ -60,7 +60,7 @@ As much as you like, in the right graphics setting:
 - **Above it** there's room for whatever a strong graphics card can do. Nobody has to have one to play, and nothing that matters for playing may be missing without one.
 - **Below it** are older laptops and phones.
 
-Many things can have steps: the same reflection rough in normal, and in full above. If you have no strong card to try it on, build it anyway, say so in the pull request, and somebody who has one looks. [Speed](docs/speed.md) says how to measure. The settings are being built: [#197](https://github.com/long-detour/game/issues/197).
+Many things can have steps: the same reflection rough in normal, and in full above. If you have no strong card to try it on, build it anyway, say so in the pull request, and somebody who has one looks. [Speed](docs/speed.md) says how to measure. Until the settings are in, build it so that one switch turns it off, as `leaves_out` in `game/src/look/mod.rs` does: [#197](https://github.com/long-detour/game/issues/197).
 
 ## Send it in
 
