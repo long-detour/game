@@ -158,15 +158,17 @@ fn switch(
     mut lamps: ResMut<Lamps>,
     mut beams: Query<&mut SpotLight, With<Beam>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    shot: Option<Res<Shot>>,
 ) {
     let Some(parts) = parts else { return };
     let was = lamps.0;
     let dark = weather.night.max(0.8 * weather.cloud);
     let on = dark > if was.unwrap_or(0.0) > 0.5 { 0.22 } else { 0.30 };
     let wanted = f32::from(u8::from(on));
-    // In a picture they're already warm.
+    // In a picture they're already warm: how fast the computer is mustn't show in it.
     let now = match was {
         None => wanted,
+        _ if shot.is_some() => wanted,
         Some(was) if (wanted - was).abs() < 0.01 => wanted,
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
