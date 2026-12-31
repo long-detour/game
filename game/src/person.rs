@@ -1,0 +1,266 @@
+//! Somebody on two legs: 16 joints, and how they're held when standing, walking or sitting. What the
+//! body looks like is in `person/body.rs`. It faces -Z, as the cars do, and its feet are at 0.
+
+mod body;
+mod head;
+
+pub use body::{Clothes, Hat, mesh};
+
+use bevy::{
+    camera::visibility::NoFrustumCulling,
+    mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
+    prelude::*,
+};
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+pub const JOINTS: usize = 16;
+
+pub const HIPS: usize = 0;
+pub const CHEST: usize = 1;
+pub const HEAD: usize = 2;
+/// Left, right.
+pub const ARM: [usize; 2] = [3, 5];
+pub const FOREARM: [usize; 2] = [4, 6];
+pub const THIGH: [usize; 2] = [7, 10];
+pub const SHIN: [usize; 2] = [8, 11];
+pub const FOOT: [usize; 2] = [9, 12];
+pub const FINGERS: [usize; 2] = [13, 14];
+/// The rucksack. It belongs to nobody's back: a pose says where it is.
+pub const PACK: usize = 15;
+
+/// Metres: how tall somebody is, and how high their hips are.
+pub const TALL: f32 = 1.76;
+pub const HIP: f32 = 0.95;
+
+/// Which joint each hangs on, and where it is when they stand with their arms down.
+const REST: [(usize, Vec3); JOINTS] = [
+    (HIPS, Vec3::new(0.0, 0.95, 0.0)),
+    (HIPS, Vec3::new(0.0, 1.12, 0.01)),
+    (CHEST, Vec3::new(0.0, 1.49, 0.01)),
+    (CHEST, Vec3::new(-0.185, 1.395, 0.01)),
+    (ARM[0], Vec3::new(-0.205, 1.115, 0.015)),
+    (CHEST, Vec3::new(0.185, 1.395, 0.01)),
+    (ARM[1], Vec3::new(0.205, 1.115, 0.015)),
+    (HIPS, Vec3::new(-0.09, 0.90, 0.0)),
+    (THIGH[0], Vec3::new(-0.095, 0.49, -0.005)),
+    (SHIN[0], Vec3::new(-0.095, 0.085, 0.015)),
+    (HIPS, Vec3::new(0.09, 0.90, 0.0)),
+    (THIGH[1], Vec3::new(0.095, 0.49, -0.005)),
+    (SHIN[1], Vec3::new(0.095, 0.085, 0.015)),
+    (FOREARM[0], Vec3::new(-0.212, 0.80, 0.0)),
+    (FOREARM[1], Vec3::new(0.212, 0.80, 0.0)),
+    (HIPS, Vec3::new(0.0, 1.22, 0.20)),
+];
+
+/// How somebody holds themselves.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pose {
+    /// Metres the hips are lower or higher than when standing.
+    pub lift: f32,
+    /// Each joint's turn, from standing with the arms down.
+    pub turns: [Quat; JOINTS],
+    /// Where the rucksack is from where it is on the back.
+    pub pack: Vec3,
+}
+
+impl Default for Pose {
+    /// Stands, at ease.
+    fn default() -> Self {
+        let mut pose = Self {
+            lift: 0.0,
+            turns: [Quat::IDENTITY; JOINTS],
+            pack: Vec3::ZERO,
+        };
+        for (i, out) in [-1.0, 1.0].into_iter().enumerate() {
+            pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out);
+            pose.turns[FOREARM[i]] = Quat::from_rotation_x(0.22);
+            pose.turns[FINGERS[i]] = Quat::from_rotation_z(-0.45 * out);
+        }
+        pose
+    }
+}
+
+impl Pose {
+    /// `share` of the way to another one.
+    pub fn towards(&self, to: &Self, share: f32) -> Self {
+        Self {
+            lift: self.lift.lerp(to.lift, share),
+            turns: std::array::from_fn(|i| self.turns[i].slerp(to.turns[i], share)),
+            pack: self.pack.lerp(to.pack, share),
+        }
+    }
+
+    /// Walks. `step` goes up by one with every two steps; `fast` is metres a second.
+    pub fn walk(step: f32, fast: f32) -> Self {
+        let mut pose = Self::default();
+        let stride = (0.30 + 0.13 * fast).min(0.95);
+        let runs = ((fast - 2.0) / 2.0).clamp(0.0, 1.0);
+        for i in 0..2 {
+            let t = (step + 0.5 * i as f32) * TAU;
+            let swing = t.sin();
+            // The knee bends while the foot is on its way forward.
+            let bend = t.cos().max(0.0) * (0.75 + 0.7 * runs) + 0.08;
+            pose.turns[THIGH[i]] = Quat::from_rotation_x(swing * stride + 0.06 + 0.2 * runs);
+            pose.turns[SHIN[i]] = Quat::from_rotation_x(-bend);
+            pose.turns[FOOT[i]] = Quat::from_rotation_x(0.35 * bend - 0.15 * swing.min(0.0));
+            let out = [-1.0, 1.0][i];
+            pose.turns[ARM[i]] =
+                Quat::from_rotation_z(0.10 * out) * Quat::from_rotation_x(-swing * stride * 0.8);
+            pose.turns[FOREARM[i]] = Quat::from_rotation_x(0.30 + 1.1 * runs);
+        }
+        pose.lift = -0.012 - 0.022 * (2.0 * step * TAU).cos() - 0.03 * runs;
+        pose.turns[HIPS] = Quat::from_rotation_x(-0.04 - 0.10 * runs);
+        pose.turns[CHEST] = Quat::from_rotation_y(0.10 * (step * TAU).sin());
+        pose
+    }
+
+    /// The right arm out to the side, and its thumb up.
+    pub fn thumb(mut self, clock: f32) -> Self {
+        let sway = (clock * 1.3).sin() * 0.05;
+        self.turns[ARM[1]] = Quat::from_rotation_z(1.12 + sway) * Quat::from_rotation_x(0.35);
+        self.turns[FOREARM[1]] = Quat::from_rotation_z(0.30) * Quat::from_rotation_y(-FRAC_PI_2);
+        self.turns[FINGERS[1]] = Quat::from_rotation_z(-1.75);
+        self
+    }
+
+    /// The right hand up, and to and fro.
+    pub fn wave(mut self, clock: f32) -> Self {
+        let sway = (clock * 8.5).sin() * 0.30;
+        self.turns[ARM[1]] = Quat::from_rotation_z(1.75) * Quat::from_rotation_x(0.2);
+        self.turns[FOREARM[1]] =
+            Quat::from_rotation_z(0.95 + sway) * Quat::from_rotation_y(-FRAC_PI_2 * 2.0);
+        self.turns[FINGERS[1]] = Quat::IDENTITY;
+        self
+    }
+
+    /// In a car's seat, the hands in the lap.
+    pub fn sit() -> Self {
+        let mut pose = Self::default();
+        pose.turns[HIPS] = Quat::from_rotation_x(0.30);
+        for i in 0..2 {
+            let out = [-1.0, 1.0][i];
+            pose.turns[THIGH[i]] = Quat::from_rotation_x(1.12) * Quat::from_rotation_z(0.10 * out);
+            pose.turns[SHIN[i]] = Quat::from_rotation_x(-0.95);
+            pose.turns[ARM[i]] = Quat::from_rotation_z(0.10 * out) * Quat::from_rotation_x(0.25);
+            pose.turns[FOREARM[i]] = Quat::from_rotation_y(0.55 * out) * Quat::from_rotation_x(1.0);
+        }
+        pose.turns[HEAD] = Quat::from_rotation_x(-0.26);
+        // At their feet.
+        pose.pack = Vec3::new(0.0, -0.75, -0.85);
+        pose
+    }
+
+    /// Looks so far to the left, and up, radians.
+    pub fn look(mut self, left: f32, up: f32) -> Self {
+        let (left, up) = (left.clamp(-1.25, 1.25), up.clamp(-0.6, 0.5));
+        self.turns[CHEST] *= Quat::from_rotation_y(left * 0.25);
+        self.turns[HEAD] =
+            Quat::from_rotation_y(left * 0.75) * Quat::from_rotation_x(up) * self.turns[HEAD];
+        self
+    }
+
+    /// Where joint `i` is, from the one it hangs on.
+    fn joint(&self, i: usize) -> Transform {
+        let (on, at) = REST[i];
+        let at = match i {
+            HIPS => at + Vec3::Y * self.lift,
+            PACK => at - REST[on].1 + self.pack,
+            _ => at - REST[on].1,
+        };
+        Transform::from_translation(at).with_rotation(self.turns[i])
+    }
+}
+
+/// On the entity that is the whole person: how they hold themselves now.
+#[derive(Component, Default)]
+pub struct Held(pub Pose);
+
+#[derive(Component)]
+struct Joints(Vec<Entity>);
+
+/// What all people share.
+#[derive(Resource)]
+pub struct Skin {
+    material: Handle<StandardMaterial>,
+    rest: Handle<SkinnedMeshInverseBindposes>,
+}
+
+/// Somebody in the world.
+pub struct Person {
+    /// To move; it has [`Held`].
+    pub whole: Entity,
+    /// Has the mesh.
+    pub skin: Entity,
+}
+
+pub struct PersonPlugin;
+
+impl Plugin for PersonPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(PreStartup, prepare)
+            .add_systems(PostUpdate, hold.before(TransformSystems::Propagate));
+    }
+}
+
+fn prepare(
+    mut commands: Commands,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut rests: ResMut<Assets<SkinnedMeshInverseBindposes>>,
+) {
+    commands.insert_resource(Skin {
+        material: materials.add(StandardMaterial {
+            perceptual_roughness: 0.85,
+            reflectance: 0.3,
+            ..default()
+        }),
+        rest: rests.add(REST.map(|(_, at)| Mat4::from_translation(-at)).to_vec()),
+    });
+}
+
+impl Skin {
+    /// Puts somebody in the world, standing.
+    pub fn person(&self, commands: &mut Commands, body: Handle<Mesh>) -> Person {
+        let whole = commands
+            .spawn((Held::default(), Transform::default(), Visibility::default()))
+            .id();
+        let joints: Vec<Entity> = (0..JOINTS)
+            .map(|i| {
+                let at = Pose::default().joint(i);
+                commands.spawn((at, Visibility::default())).id()
+            })
+            .collect();
+        for (i, (on, _)) in REST.iter().enumerate() {
+            let on = if i == HIPS { whole } else { joints[*on] };
+            commands.entity(on).add_child(joints[i]);
+        }
+        let skin = commands
+            .spawn((
+                Mesh3d(body),
+                MeshMaterial3d(self.material.clone()),
+                SkinnedMesh {
+                    inverse_bindposes: self.rest.clone(),
+                    joints: joints.clone(),
+                },
+                NoFrustumCulling,
+            ))
+            .id();
+        commands
+            .entity(whole)
+            .insert(Joints(joints))
+            .add_child(skin);
+        Person { whole, skin }
+    }
+}
+
+fn hold(
+    people: Query<(&Held, &Joints), Changed<Held>>,
+    mut places: Query<&mut Transform, Without<Held>>,
+) {
+    for (held, joints) in &people {
+        for (i, joint) in joints.0.iter().enumerate() {
+            if let Ok(mut place) = places.get_mut(*joint) {
+                *place = held.0.joint(i);
+            }
+        }
+    }
+}

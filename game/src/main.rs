@@ -10,6 +10,7 @@ mod drive;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod ghost;
+mod hitch;
 mod hud;
 mod lake;
 #[cfg(not(target_arch = "wasm32"))]
@@ -18,6 +19,7 @@ mod lettering;
 mod look;
 mod marks;
 mod night;
+mod person;
 mod photo_mode;
 mod radio;
 mod replay;
@@ -100,6 +102,7 @@ fn main() {
         replay::ReplayPlugin,
         ghost::GhostPlugin,
         birds::BirdsPlugin,
+        hitch::HitchPlugin,
         walk::WalkPlugin,
     ))
     .run();
