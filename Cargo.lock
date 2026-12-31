@@ -6190,6 +6190,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wreck"
+version = "0.1.0"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
