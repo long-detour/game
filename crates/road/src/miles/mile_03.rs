@@ -17,12 +17,12 @@ pub fn mile() -> Mile {
             },
             Straight(30.0),
             Left {
-                radius: 160.0,
+                radius: 170.0,
                 angle: 70.0,
             },
             Straight(60.0),
             Right {
-                radius: 125.0,
+                radius: 170.0,
                 angle: 64.0,
             },
             // The pass.
@@ -71,8 +71,8 @@ pub fn mile() -> Mile {
         .puddle(1012.0, 2.3, 1.0)
         .puddle(1178.0, -1.0, 1.2)
         .puddle(1196.0, 2.4, 1.2)
-        .rail(560.0, 735.0, Side::Left)
-        .rail(940.0, 1110.0, Side::Right)
-        .place(Kind::BendRight, 520.0, 7.0)
+        .rail(585.0, 775.0, Side::Left)
+        .rail(835.0, 995.0, Side::Right)
+        .place(Kind::BendRight, 515.0, 7.0)
         .place(Kind::Pine, 805.0, 13.0)
 }
