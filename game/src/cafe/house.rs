@@ -314,8 +314,9 @@ pub fn cup() -> Mesh {
     parts.mesh()
 }
 
-/// The post of the sign at the road.
-pub const POLE: Vec3 = Vec3::new(9.0, 0.0, 6.3);
+/// The post of the sign at the road. Behind the house for whoever comes, so that the two signs are
+/// never one in front of the other.
+pub const POLE: Vec3 = Vec3::new(-9.0, 0.0, 6.3);
 
 pub fn pole() -> Mesh {
     let mut parts = Parts::default();
