@@ -8,20 +8,26 @@ use super::{
     shape::Shape,
     simple::{beam_mesh, shade_mesh, whole},
 };
-use crate::dents::{Bumper, Metal};
+use crate::{
+    dents::{Bumper, Lamp, Metal},
+    look::{Bends, CarMaterial},
+};
 use bevy::{light::NotShadowCaster, prelude::*};
 use std::f32::consts::PI;
 
 /// How coarse the others are near you, metres.
 const CLOSE_BY: f32 = 0.035;
 
-pub type Material = Handle<StandardMaterial>;
+pub type Material = Handle<CarMaterial>;
+/// On the road under it, and never bent.
+type Flat = Handle<StandardMaterial>;
 
 /// The meshes of one car, with what they're made of.
 pub struct Set {
     paint: Handle<Mesh>,
-    /// Chrome, seats and seams, lenses.
+    /// Chrome, seats and seams.
     fixed: Vec<(Handle<Mesh>, Material)>,
+    lens: (Handle<Mesh>, Material),
     glass: (Handle<Mesh>, Material),
     /// Glass and bulbs.
     pub tail: [Handle<Mesh>; 2],
@@ -37,9 +43,9 @@ pub struct Parts {
     /// Coupe and camper.
     theirs: [Set; 2],
     pub paints: Paints,
-    shade: (Handle<Mesh>, Material),
+    shade: (Handle<Mesh>, Flat),
     /// The light of the others' headlamps on the road.
-    beam: (Handle<Mesh>, Material),
+    beam: (Handle<Mesh>, Flat),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
     far: [Vec<Handle<Mesh>>; 2],
     far_material: Material,
@@ -61,8 +67,13 @@ pub struct OtherWheel(pub usize);
 pub struct OtherLamp(pub usize);
 
 impl Parts {
-    pub fn new(meshes: &mut Assets<Mesh>, materials: &mut Assets<StandardMaterial>) -> Self {
-        let paints = Paints::new(materials);
+    pub fn new(
+        paints: Paints,
+        meshes: &mut Assets<Mesh>,
+        materials: &mut Assets<CarMaterial>,
+        plain: &mut Assets<StandardMaterial>,
+        bends: &Bends,
+    ) -> Self {
         let (coupe, camper) = (coupe::build(), camper::build());
         let wheel = ends::wheel();
         let kinds = [&coupe, &camper];
@@ -82,14 +93,14 @@ impl Parts {
                     .map(|paint| meshes.add(whole(shapes, &wheel, colour(paint))))
                     .collect()
             }),
-            far_material: materials.add(StandardMaterial {
+            far_material: materials.add(bends.on(StandardMaterial {
                 perceptual_roughness: 0.4,
                 ..default()
-            }),
+            })),
             far_bulbs: meshes.add(coupe.bulbs.simpler(0.03).mesh()),
             far_lens: meshes.add(coupe.lens.simpler(0.05).mesh()),
-            beam: (meshes.add(beam_mesh()), materials.add(paint::beam())),
-            shade: (meshes.add(shade_mesh()), materials.add(paint::shade())),
+            beam: (meshes.add(beam_mesh()), plain.add(paint::beam())),
+            shade: (meshes.add(shade_mesh()), plain.add(paint::shade())),
             paints,
         }
     }
@@ -102,7 +113,8 @@ impl Parts {
         for i in 0..2 {
             car.spawn((
                 OtherLamp(i),
-                Metal::new(theirs.tail[i].clone()),
+                Lamp,
+                Metal,
                 Mesh3d(theirs.tail[i].clone()),
                 MeshMaterial3d(self.paints.tail[i][0].clone()),
             ));
@@ -118,6 +130,7 @@ impl Parts {
         let far = &self.far[kind(looks)];
         let mesh = &far[looks as usize % far.len()];
         car.spawn((
+            Metal,
             Mesh3d(mesh.clone()),
             MeshMaterial3d(self.far_material.clone()),
         ));
@@ -126,6 +139,8 @@ impl Parts {
             (&self.far_bulbs, &self.paints.tail[1][0]),
         ] {
             car.spawn((
+                Lamp,
+                Metal,
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
                 NotShadowCaster,
@@ -138,10 +153,15 @@ impl Parts {
     }
 
     /// Lights the others' lamps for the night, 0 to 1, and all tail lamps with them.
-    pub fn light(&self, materials: &mut Assets<StandardMaterial>, night: f32) {
+    pub fn light(
+        &self,
+        materials: &mut Assets<CarMaterial>,
+        plain: &mut Assets<StandardMaterial>,
+        night: f32,
+    ) {
         let mut glow = |material: &Material, glow: LinearRgba| {
             if let Some(mut material) = materials.get_mut(material) {
-                material.emissive = glow;
+                material.base.emissive = glow;
             }
         };
         let on = (night / 0.5).clamp(0.0, 1.0);
@@ -152,7 +172,7 @@ impl Parts {
                 TAIL_GLOW * (idle + (lit - idle) * on),
             );
         }
-        if let Some(mut beam) = materials.get_mut(&self.beam.1) {
+        if let Some(mut beam) = plain.get_mut(&self.beam.1) {
             beam.base_color = Color::linear_rgb(0.20 * on, 0.165 * on, 0.11 * on);
         }
     }
@@ -186,7 +206,6 @@ impl Set {
         let mut fixed = vec![
             (add(&shapes.chrome), chrome.clone()),
             (add(&shapes.matte), matte.clone()),
-            (add(&shapes.lens), lens.clone()),
         ];
         if !shapes.cream.positions.is_empty() {
             fixed.push((add(&shapes.cream), paints.cream.clone()));
@@ -194,6 +213,7 @@ impl Set {
         Self {
             paint: add(&shapes.paint),
             fixed,
+            lens: (add(&shapes.lens), lens.clone()),
             glass: (add(&shapes.glass), paints.glass.clone()),
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
             wheel: [(add(tyre), matte.clone()), (add(rim), chrome.clone())],
@@ -204,7 +224,7 @@ impl Set {
     pub fn body(&self, car: &mut ChildSpawnerCommands, paint: &Material) {
         let mut part = |mesh: &Handle<Mesh>, material: &Material, at: Vec3| {
             car.spawn((
-                Metal::new(mesh.clone()),
+                Metal,
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
                 Transform::from_translation(at),
@@ -225,7 +245,13 @@ impl Set {
                 .insert(Bumper(end, BUMPERS[end]));
         }
         car.spawn((
-            Metal::new(self.glass.0.clone()),
+            Lamp,
+            Metal,
+            Mesh3d(self.lens.0.clone()),
+            MeshMaterial3d(self.lens.1.clone()),
+        ));
+        car.spawn((
+            Metal,
             Mesh3d(self.glass.0.clone()),
             MeshMaterial3d(self.glass.1.clone()),
             NotShadowCaster,

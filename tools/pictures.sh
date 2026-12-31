@@ -16,7 +16,7 @@ PLACES=(
     "2-dusk: --at 2000 --weather 0.45,0,0,0 --others 14"
     "3-storm: --at 3860 --weather 0.5,1,1,0.3 --others 12"
     "3-night: --at 4850 --weather 1,0,0.2,0"
-    "car-dented: --at 100 --weather 0,0,0,0 --orbit 150,12,6 --knock 0.5,-2.05,12"
+    "car-dented: --at 100 --weather 0,0,0,0 --orbit 150,14,6 --crash tree --after 5"
     "car-other: --at 100 --weather 0,0,0,0 --orbit 30,10,7 --others 12 --whom 1 --looks 0"
 )
 SIZE=${SIZE:-480x270}
@@ -56,7 +56,8 @@ if [ "$base" = "$(git rev-parse HEAD)" ] && git diff --quiet HEAD; then
     exit
 fi
 build . "$all/yours"
-take "$before" "$all/before"
+# What only your game can picture is new, not wrong.
+take "$before" "$all/before" || echo "The game before yours can't take those; yours has to."
 take "$all/yours" "$all/after"
 rm -rf "$all/changed"
 cargo run --locked -q -p pictures -- "$all/before" "$all/after" "$all/changed" | tee "$all/table.md"

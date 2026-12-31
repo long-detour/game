@@ -6,8 +6,9 @@
 
 use crate::{
     car_body::{Parts, headlight},
+    dents::broken,
     drive::{Drive, DriveSet},
-    look::Weather,
+    look::{CarMaterial, Weather},
     shot::Shot,
     world::TheRoad,
 };
@@ -87,7 +88,7 @@ fn fall(
 }
 
 #[derive(Component)]
-struct Beam;
+struct Beam(f32);
 /// What's left of the sky's light on the car, so that you still see what you drive. Only Bevy's own
 /// materials take it: the cars.
 #[derive(Component)]
@@ -100,7 +101,7 @@ const BRIGHT: f32 = 3.6e7;
 
 /// How bright the headlights are now, 0..1.
 #[derive(Resource, Default)]
-struct Lamps(Option<f32>);
+struct Lamps(Option<(f32, [bool; 2])>);
 
 /// Where on the car something sits.
 #[derive(Component)]
@@ -127,7 +128,7 @@ fn spawn(mut commands: Commands) {
         // Down a little, and each a little outwards.
         let aim = Vec3::new(0.05 * side, -0.032, -1.0);
         commands.spawn((
-            Beam,
+            Beam(side),
             OnCar(Transform::from_translation(at).looking_to(aim, Vec3::Y)),
             SpotLight {
                 color: WARM.into(),
@@ -153,15 +154,16 @@ fn fill(weather: Res<Weather>, mut fill: Single<&mut PointLight, With<Fill>>) {
 fn switch(
     // The lamps go on warming up when photo mode has stopped the game's time.
     time: Res<Time<Real>>,
-    weather: Res<Weather>,
+    (drive, weather): (Res<Drive>, Res<Weather>),
     parts: Option<Res<Parts>>,
     mut lamps: ResMut<Lamps>,
-    mut beams: Query<&mut SpotLight, With<Beam>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut beams: Query<(&mut SpotLight, &Beam)>,
+    mut materials: ResMut<Assets<CarMaterial>>,
     shot: Option<Res<Shot>>,
 ) {
     let Some(parts) = parts else { return };
-    let was = lamps.0;
+    let was = lamps.0.map(|was| was.0);
+    let [left, right, ..] = broken(&drive.wreck);
     let dark = weather.night.max(0.8 * weather.cloud);
     let on = dark > if was.unwrap_or(0.0) > 0.5 { 0.22 } else { 0.30 };
     let wanted = f32::from(u8::from(on));
@@ -173,15 +175,17 @@ fn switch(
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
     // Only when it changes: touching a material sends it to the graphics card again.
-    if was == Some(now) {
+    let new = Some((now, [left, right]));
+    if lamps.0 == new {
         return;
     }
-    lamps.0 = Some(now);
-    for mut beam in &mut beams {
-        beam.intensity = now * BRIGHT;
+    lamps.0 = new;
+    for (mut beam, side) in &mut beams {
+        let gone = if side.0 < 0.0 { left } else { right };
+        beam.intensity = if gone { 0.0 } else { now * BRIGHT };
     }
     if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
-        lens.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
+        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
     }
 }
 
