@@ -40,7 +40,7 @@ pictures() {
         } >>"$GITHUB_STEP_SUMMARY"
     fi
 }
-web() { web/build.sh && node web/shot.mjs web 320x180; }
+web() { web/build.sh && node web/shot.mjs web 320x180 15 quick; }
 spelling() {
     local typos
     typos=$(command -v typos || fetch_typos) || return 1
@@ -55,7 +55,7 @@ advice() {
     size) echo "A file is too long to keep in one's head; above is which. Move a part that stands on its own into a file beside it, as game/src/dents.rs does with game/src/dents/. Shorter lines or fewer comments don't help anybody." ;;
     unused) echo "A crate is in a Cargo.toml and nothing uses it. Take that line out, and run 'cargo check' so that Cargo.lock follows." ;;
     robot) echo "A test failed; look above for 'panicked' and 'FAILED'. They need no screen: 'cargo test -p road -p robot' says at which metre of the road something is wrong, '-p car' how the car drives, '-p traffic' how the others get on." ;;
-    web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out'." ;;
+    web) echo "It doesn't build for the browser, or doesn't run there; the last lines above say which. On GitHub, the pictures it took are under 'Artifacts' on the run's page. Here: 'web/build.sh', then 'node web/shot.mjs out', which also slides, turns the radio on and saves a picture." ;;
     pictures) echo "The game couldn't take one of its pictures; above is what it said, often a shader's error with its line. Take that one alone: 'cargo run -p long-road -- --screenshot out.png --at 3860'. The places are listed in tools/pictures.sh." ;;
     spelling) echo "A word looks misspelt; above is where, and what it may be meant to be. Correct it, or if it's right, add it to typos.toml with what it means." ;;
     *) echo "Look above for the first error." ;;
