@@ -37,8 +37,16 @@ fn depth(road: &Road, p: Vec3) -> f32 {
     water.map_or(-1.0, |water| water - road.height(p.x, p.z))
 }
 
-/// Where the shore of a mile is nearest to the road, with a way down that can be walked.
+/// Where it lies in a mile, if there's water.
 fn home(road: &Road, mile: i64) -> Option<Float> {
+    let placed = road.placed(mile);
+    let look = || find(road, mile).map(|float| (float.at - placed.origin, float.yaw));
+    let (at, yaw) = (*placed.finds.boat.get_or_init(look))?;
+    Some(Float::new(at + placed.origin, yaw))
+}
+
+/// Where the shore of a mile is nearest to the road, with a way down that can be walked.
+fn find(road: &Road, mile: i64) -> Option<Float> {
     let water = road.placed(mile).water()?;
     let mut best: Option<(f32, Float)> = None;
     for k in 2..30 {

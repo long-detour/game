@@ -55,8 +55,17 @@ impl Spot {
     }
 }
 
-/// The most even ground near the boat, dry and not under a tree.
+/// The campsite of a mile, if it has one.
 pub fn spot(road: &Road, mile: i64) -> Option<Spot> {
+    let placed = road.placed(mile);
+    let look = || find(road, mile).map(|spot| (spot.fire - placed.origin, spot.view));
+    let (fire, view) = (*placed.finds.fire.get_or_init(look))?;
+    let fire = fire + placed.origin;
+    Some(Spot { fire, view })
+}
+
+/// The most even ground near the boat, dry and not under a tree.
+fn find(road: &Road, mile: i64) -> Option<Spot> {
     let water = road.placed(mile).water()?;
     let (boat, away) = walk::shore(road, mile)?;
     let mut near = vec![];
@@ -127,7 +136,12 @@ fn load(
     live: Res<Live>,
     mut flames: ResMut<Assets<Lit<Fire>>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    road: Res<TheRoad>,
 ) {
+    // Looked for now, all of them, and not in the frame in which a mile begins.
+    for mile in 0..road.0.len() as i64 {
+        spot(&road.0, mile);
+    }
     camp.flames = flames.add(live.lit(Fire {}));
     camp.cloth = materials.add(StandardMaterial {
         perceptual_roughness: 0.9,
@@ -245,6 +259,11 @@ mod tests {
                 spot.fire
             );
             assert!(uneven < 1.2 && far < 50.0);
+            // A lap later it's the same place of the same mile.
+            let lap = road.len() as i64;
+            let later = super::spot(&road, mile + lap).unwrap().fire;
+            let moved = road.placed(mile + lap).origin - road.placed(mile).origin;
+            assert!(later.distance(spot.fire + moved) < 0.01);
         }
     }
 }
