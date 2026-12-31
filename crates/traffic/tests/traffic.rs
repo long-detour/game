@@ -1,7 +1,11 @@
 //! The others, watched for minutes in a second. `cargo test -p traffic -- --nocapture`.
 
 use car::{Car, Input, STEP};
-use robot::{Style, Track, keys};
+use robot::{
+    Style, Track,
+    crash::{Crash, Kind},
+    keys,
+};
 use traffic::{COUNT, Traffic};
 
 fn you(track: &Track, s: f32) -> Car {
@@ -202,4 +206,33 @@ fn a_hoot_makes_room() {
     println!("in lane at {before:.1} m from the middle, after a hoot {widest:.1} m");
     assert!(widest > before + 0.5 && widest < 3.2);
     assert!(car.knock.is_none());
+}
+
+/// `?crash=car`: whoever stands in the way stays there until they're hit, and doesn't drive off
+/// backwards with their foot on the brake.
+#[test]
+fn somebody_shaken_stands_still() {
+    let track = Track::default();
+    let mut crash = Crash::find(Kind::Car, &track.0, 300.0).expect("nowhere to crash");
+    let mut you = crash.car(&track.0);
+    let mut traffic = Traffic::new(&track.0, crash.from, 300.0, 11);
+    traffic.stands(&track.0, crash.to);
+    let mut hardest = 0.0f32;
+    for _ in 0..(6.0 / STEP) as usize {
+        let input = crash.drive(&you);
+        you.step(&input, &track);
+        traffic.step(&mut you, &track.0, &track);
+        let other = &traffic.others[0];
+        if hardest < 1.0 {
+            assert!(
+                (other.s - crash.to).abs() < 0.5,
+                "drove off to {:.1}",
+                other.s
+            );
+        }
+        hardest = hardest.max(you.thump);
+    }
+    println!("hit it at {hardest:.1} m/s");
+    assert!(hardest > 5.0, "missed it");
+    assert!(traffic.others[0].car.vel.length() < 1.0 && you.vel.length() < 2.0);
 }

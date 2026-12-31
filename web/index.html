@@ -63,8 +63,10 @@ if (!window.isSecureContext) {
   message.replaceWith(document.getElementById('no-webgpu').content);
 } else {
   try {
-    const plain = new URLSearchParams(location.search).has('plain');
-    const pipelines = !plain && await import('./pipelines.js');
+    // Only when asked for, and before the game, to hear all it does.
+    const asked = new URLSearchParams(location.search);
+    const pipelines = !asked.has('plain') && await import('./pipelines.js');
+    const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const [{ default: init }, response] = await Promise.all([
       import('./game.js'), fetch('./game_bg.wasm'),
     ]);
@@ -96,6 +98,7 @@ if (!window.isSecureContext) {
       loading.classList.add('done');
       canvas.focus();
       watch();
+      if (watcher) watcher.watch();
     }));
   } catch (error) {
     console.error(error);
