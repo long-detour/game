@@ -1,7 +1,7 @@
 //! How a rowing boat goes: a pull at the oars, a long glide, and the shore stops it. Nothing here draws.
 
 use crate::walk::legs::Wish;
-use bevy::math::{Quat, Vec2, Vec3};
+use bevy::math::{Quat, Vec2, Vec3, Vec3Swizzles};
 
 /// Seconds for one stroke, and which part of it the blades are in the water.
 const STROKE: f32 = 2.1;
@@ -37,6 +37,8 @@ pub struct Float {
     /// What the left and the right oar do: 1 pulls ahead, -1 back.
     oars: [f32; 2],
     clock: f32,
+    /// How it's carried along by whatever ran into it, m/s.
+    drift: Vec2,
     /// How each oar lies: how far its blade is ahead, and how far down, in radians.
     pub lies: [Vec2; 2],
 }
@@ -83,6 +85,8 @@ impl Float {
         let mut next = *self;
         next.yaw += self.spin * dt;
         next.at += next.ahead() * self.speed * dt;
+        next.at += Vec3::new(self.drift.x, 0.0, self.drift.y) * dt;
+        next.drift *= 1.0 - (0.7 * dt).min(1.0);
         // Aground it only goes where it's deeper.
         let least = |boat: &Self| {
             let turn = Quat::from_rotation_y(boat.yaw);
@@ -97,6 +101,7 @@ impl Float {
         } else {
             self.speed *= 0.2;
             self.spin *= 0.2;
+            self.drift *= 0.2;
         }
         // From rest to the first stroke and back without a jump.
         for side in 0..2 {
@@ -106,16 +111,33 @@ impl Float {
         dips
     }
 
-    /// Where it's drawn: it rocks a little, more while somebody rows.
-    pub fn pose(&self) -> (Vec3, Quat) {
+    /// Something this fast runs into it from there: it's pushed away, and turns.
+    pub fn shoved(&mut self, by: Vec3, going: Vec3) {
+        let away = (self.at - by).with_y(0.0).normalize_or(Vec3::X);
+        let going = going.with_y(0.0);
+        // Faster than what hits it, or it would be hit again at once.
+        let to = going * 0.8 + away * (0.6 + 0.4 * going.length());
+        if to.xz().dot(away.xz()) > self.drift.dot(away.xz()) {
+            self.drift = to.xz();
+            self.spin += self.ahead().cross(to).y.clamp(-3.0, 3.0) * 0.25;
+        }
+    }
+
+    /// Where it's drawn: it rocks a little, more while somebody rows, and most when a wave comes
+    /// that `lifts` it so high and slopes like this.
+    pub fn pose(&self, (lifts, slope): (f32, Vec2)) -> (Vec3, Quat) {
         let t = self.clock;
         let up = 0.012 * (t * 1.3).sin() + 0.007 * (t * 2.1 + 1.0).sin();
-        let roll = 0.011 * (t * 1.1 + 2.0).sin() + 0.02 * self.spin;
-        let nose = 0.007 * (t * 0.9).sin() + 0.006 * (self.stroke * std::f32::consts::TAU).sin();
+        let roll = 0.011 * (t * 1.1 + 2.0).sin()
+            + 0.02 * self.spin
+            + slope.dot(self.ahead().cross(Vec3::Y).xz());
+        let nose = 0.007 * (t * 0.9).sin()
+            + 0.006 * (self.stroke * std::f32::consts::TAU).sin()
+            + slope.dot(self.ahead().xz());
         let turn = Quat::from_rotation_y(self.yaw)
             * Quat::from_rotation_x(nose)
             * Quat::from_rotation_z(roll);
-        (self.at + Vec3::Y * up, turn)
+        (self.at + Vec3::Y * (up + lifts), turn)
     }
 
     /// Where an oar is to be, 0 the left.
@@ -171,6 +193,21 @@ mod tests {
         row(&mut boat, 6.0, Vec2::X, |_| 5.0);
         let right = before - boat.yaw;
         assert!((0.8..4.0).contains(&right), "{right} rad to the right");
+    }
+
+    #[test]
+    fn a_wave_rocks_it_and_a_car_shoves_it() {
+        let mut boat = Float::default();
+        // Up ahead, and up on the right.
+        let (at, turned) = boat.pose((0.1, Vec2::new(0.2, -0.3)));
+        assert!(at.y > 0.07);
+        assert!((turned * Vec3::NEG_Z).y > 0.2 && (turned * Vec3::X).y > 0.1);
+        for _ in 0..3 {
+            boat.shoved(Vec3::new(-2.0, 0.0, 0.0), Vec3::X * 4.0);
+        }
+        row(&mut boat, 12.0, Vec2::ZERO, |_| 5.0);
+        assert!((3.0..12.0).contains(&boat.at.x), "{} m", boat.at.x);
+        assert!(boat.drift.length() < 0.1);
     }
 
     #[test]

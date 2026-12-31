@@ -4,15 +4,30 @@ import long_detour::look::light::{SUN, exposed, horizon, noise, hash, night, clo
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
 
+const TURN: f32 = 6.2831853;
+
+/// Straight behind, one full turn meets the next: how much of the other one to mix in, up to half,
+/// so that there's no edge. Ahead it's 0.
+fn meets(az: f32) -> f32 {
+    return 0.5 * smoothstep(2.5, 0.5 * TURN, abs(az));
+}
+
 /// Mountains on the horizon, as heights in radians by direction.
 fn ridge(az: f32, wide: f32, seed: f32) -> f32 {
+    let other = meets(az);
+    var high = one_ridge(az, wide, seed);
+    if (other > 0.0) { high = mix(high, one_ridge(az - sign(az) * TURN, wide, seed), other); }
+    return high;
+}
+
+fn one_ridge(az: f32, wide: f32, seed: f32) -> f32 {
     let x = az * wide;
     return noise(vec2<f32>(x, seed)) * 0.55 + noise(vec2<f32>(x * 2.3, seed + 7.0)) * 0.27
         + noise(vec2<f32>(x * 5.1, seed + 13.0)) * 0.12 + noise(vec2<f32>(x * 13.0, seed + 19.0)) * 0.05;
 }
 
 /// Curtains of light, high up: green at the hem, violet above. They come and go within minutes.
-fn northern_lights(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
+fn northern_lights(elev: f32, az: f32) -> vec3<f32> {
     if (elev < 0.02) { return vec3<f32>(0.0); }
     let t = globals.time;
     var sum = vec3<f32>(0.0);
@@ -80,7 +95,12 @@ fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
         c += (vec3<f32>(2.6, 2.7, 2.6) * smoothstep(0.0135, 0.0115, off) * (0.72 + 0.28 * noise(d.xy * 210.0))
             + vec3<f32>(0.10, 0.14, 0.22) * exp(-off * 9.0)) * rise;
     }
-    if (n > 0.8) { c += northern_lights(d, elev, az) * smoothstep(0.85, 1.0, n) * (1.0 - cloud()) + falling(d); }
+    if (n > 0.8) {
+        var lights = northern_lights(elev, az);
+        let other = meets(az);
+        if (other > 0.0) { lights = mix(lights, northern_lights(elev, az - sign(az) * TURN), other); }
+        c += lights * smoothstep(0.85, 1.0, n) * (1.0 - cloud()) + falling(d);
+    }
     c = mix(c, horizon(d), exp(-max(elev, 0.0) * 17.0) * 0.75);
     // The sun goes down behind the hills.
     let sunk = acos(clamp(dot(d, normalize(vec3<f32>(SUN.x, SUN.y - n * 0.42, SUN.z))), -1.0, 1.0));

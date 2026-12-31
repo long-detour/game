@@ -74,7 +74,7 @@ pub(super) fn add(b: &mut Body, c: &Clothes) {
     }
     b.colour(0x8a4a40);
     let mouth = [-0.022, -0.011, 0.0, 0.011, 0.022]
-        .map(|x: f32| Vec3::new(x, 1.583 + 6.0 * x * x, -0.0835 + 14.0 * x * x));
+        .map(|x: f32| Vec3::new(x, 1.583 + 6.0 * x * x, -0.0895 + 14.0 * x * x));
     b.shape.bar(&mouth, 6, |k| {
         Vec2::splat([0.001, 0.0035, 0.004, 0.0035, 0.001][k])
     });
@@ -106,9 +106,9 @@ fn hair(b: &mut Body, c: &Clothes) {
             let half = round((y.max(1.64) - 1.64) / 0.135, 2.3);
             let thick = 1.0 + 0.6 * (1.62 - y).max(0.0);
             Vec3::new(
-                sin * 0.083 * half * thick,
+                sin * 0.088 * half * thick,
                 y,
-                0.016 + cos * 0.106 * half * thick,
+                0.016 + cos * 0.113 * half * thick,
             )
         });
 }
