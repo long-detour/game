@@ -1,6 +1,7 @@
 //! What a hitchhiker does: waits, comes to the car, rides along, gets out, and keeps out of the way
 //! of every car. Nothing here draws.
 
+use super::people::turn;
 use crate::{
     camp,
     person::{
@@ -148,7 +149,7 @@ impl Hiker {
         let mile = road.index_at(s + RIDE) + 1;
         let camp = Camp::find(road, mile);
         Some(Self {
-            who: k as u32,
+            who: turn(k),
             s,
             to: camp.map_or(mile as f32 * MILE + 40.0, |camp| camp.s),
             does: Does::Waits,

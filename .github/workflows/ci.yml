@@ -138,3 +138,24 @@ jobs:
           name: browser-pictures
           path: web-*.png
           if-no-files-found: ignore
+      - if: github.ref == 'refs/heads/main'
+        run: web/site.sh
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  # What's on main and passed everything above is what people play: https://long-detour.github.io/game/
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [spelling, robot, check, native, flashes, web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

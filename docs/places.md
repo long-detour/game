@@ -1,0 +1,57 @@
+# What there is to find
+
+What's along the road and around it, where each thing is in the code, and how to add to it. To see one without playing, most have the words for a picture: put them behind `cargo run -p long-detour -- --screenshot out.png`.
+
+## On foot
+
+Stop, press `F`, and you stand beside your car. The keys you drive with walk, the mouse looks around, Shift runs and Space jumps; `F` beside the car gets you back in. The engine is off and the radio stays in the car. Others stop for you and hoot. How you walk is in `game/src/walk/legs.rs`, the rest in `game/src/walk.rs`. For a picture on foot: `--speed 0 --walk -9,3,-60,-4` (metres right of the car and ahead, degrees turned and up). By mighty-raven-66.
+
+## The café
+
+![At night: a low red house with lit windows and a sign that says HALFWAY, under green and purple northern lights](cafe.jpg)
+
+At the end of mile 3, where the storm is over, there's a café called HALFWAY. Pull in, get out with `F`, go in by the door and stand still at the counter: you sit down, and somebody pours you a coffee. `game/src/cafe/house.rs` is what it looks like, `keeper.rs` who runs it and what they say. At the table by the window sits somebody else each time, and tells you what there is to find on this road. **To add a guest, or to have your own piece of the road told of, add to the list in `guest.rs`.** Its jukebox plays a slow waltz (`crates/sound/src/radio/jukebox.rs`), which you hear through the wall from outside. **A café fits any mile:** a lay-by about 15 m wide where the road is level, and `.place(Kind::Cafe, 1446.0, 13.5)`. Its walls are in `crates/road/src/cafe.rs`; neither cars nor people go through them. For a picture inside: `--at 4664.7 --speed 0 --walk 13.3,4.3,115,-8`. By silver-cocoa-53.
+
+## The campsite
+
+Near each boat there's a tent and a fire, on the most even ground the shore has. The fire lights the ground and the tent, and crackles. It's in `game/src/camp.rs`.
+
+## The boat
+
+A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A new mile with `.water(…)` gets one by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
+
+## The lighthouse
+
+![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
+
+Row out on mile 4 and there's an island with a lighthouse, and a bench. From dusk on its two beams turn over the water, one turn in 24 seconds, so that it never flashes. The island is in `crates/road/src/miles/mile_04.rs`, the tower in `game/src/roadside/lighthouse.rs`, its light in `game/src/lighthouse.rs`. Another mile with water gets one with `.place(Kind::Lighthouse, s, lateral)`, on land you make for it. For a picture: `--at 5925 --speed 0 --weather 1,0,0,0 --walk -12,0,-82,5`.
+
+## Into the lake
+
+A lake stops nobody at its shore. Water brakes the car, carries it for a while and fills it, the engine first, so it goes down by the nose; then you're back on the road. A few centimetres can be driven through. `crates/car/src/water.rs` has the numbers, `game/src/lake.rs` the splash and the foam. A ring of waves runs out from it (`game/src/lake/waves.rs`), and what floats can ask `Stirred::lifts` how it tilts there: the rowing boat does. A new mile with `.water(height)` has it by itself. To see it: `?crash=lake` in the address, or `--crash lake --after 4` for a picture. By tidy-pepper-76.
+
+## The lake's sound
+
+Small waves lap at the shore and against the boat, and at night a loon calls from far out, about once a minute; sometimes another one answers. `crates/sound/src/lake.rs` makes them, and `game/src/shore.rs` says how near the water is.
+
+## The storm
+
+![Forked lightning over a grey pass, with rain and a wet road](storm.jpg)
+
+It hangs over the pass in Mile 3. It belongs to the place and not to a clock, so the simulated people meet the same one: of those who slow down for it, none crash, and at 125 km/h nearly all do (`cargo test -p car storm -- --nocapture`). The rain, the lightning and what they do to the light are in `game/src/storm.rs`. Made by mighty-raven-66.
+
+## Light, night and photo mode
+
+![At night: headlights on the road and the grass, fireflies, another car ahead, and green northern lights with a shooting star](night.jpg)
+
+`look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
+
+To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
+## Birds
+
+Crows, and gulls where there's water, sit on the road every few hundred metres. They fly up before you're there, or when you hoot, and nobody can hit one: a test drives through every flock at five speeds. None sit in the storm or at night. How they behave is in `game/src/birds/flock.rs`, what they look like in `shape.rs` beside it and in `birds.wesl`. By mighty-raven-66.
+
+## Grass and bushes
+
+Grass and bushes give way to the car: `gives_way` in `game/src/look/plants.wesl` bends them, and `game/src/bushes.rs` lets leaves fly.
