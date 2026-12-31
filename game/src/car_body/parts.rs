@@ -43,6 +43,8 @@ pub struct Set {
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
+    /// Its rear window on the left, which goes down.
+    quarter: Handle<Mesh>,
     /// Coupe and camper.
     theirs: [Set; 2],
     /// Everybody in `DRIVERS`, at the wheel of each.
@@ -88,6 +90,7 @@ impl Parts {
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let yours = coupe.clone();
         coupe.matte.join(&yours.wheel);
+        coupe.glass.join(&yours.quarter);
         let wheel = ends::wheel();
         let places = [Place::coupe(0.0), Place::camper()];
         let drivers = places.each_ref().map(|place| {
@@ -104,6 +107,7 @@ impl Parts {
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
         Self {
+            quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
             yours: Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
                 meshes.add(shape.clone().mesh())
@@ -182,6 +186,16 @@ impl Parts {
                 NotShadowCaster,
             ));
         }
+    }
+
+    /// The window of yours that goes down.
+    pub fn quarter(&self) -> impl Bundle {
+        (
+            Metal,
+            Mesh3d(self.quarter.clone()),
+            MeshMaterial3d(self.yours.glass.1.clone()),
+            NotShadowCaster,
+        )
     }
 
     pub fn lamp(&self, lamp: usize, braking: bool) -> Material {
