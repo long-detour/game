@@ -1,0 +1,8 @@
+# Spelling, as `tools/check.sh spelling` reads it. British and American are both fine.
+# A word it doesn't know but that's right goes here, with what it means.
+[default.extend-words]
+lod = "lod" # level of detail
+nd = "nd" # short for n-dimensional, as in numpy's ndarray
+
+[files]
+extend-exclude = ["*.lock", "game/assets/"]
