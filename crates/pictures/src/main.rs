@@ -16,8 +16,10 @@ fn read(path: &Path) -> Result<Picture, Box<dyn Error>> {
     let rgb = match (info.color_type, info.bit_depth) {
         (png::ColorType::Rgb, png::BitDepth::Eight) => bytes,
         (png::ColorType::Rgba, png::BitDepth::Eight) => bytes
-            .chunks_exact(4)
-            .flat_map(|p| [p[0], p[1], p[2]])
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|[r, g, b, _]| [*r, *g, *b])
             .collect(),
         other => return Err(format!("{}: can't read {other:?}", path.display()).into()),
     };

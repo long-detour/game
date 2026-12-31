@@ -36,8 +36,10 @@ impl Change {
         let sum: u64 = apart().map(u64::from).sum();
         let seen = before
             .rgb
-            .chunks_exact(3)
-            .zip(after.rgb.chunks_exact(3))
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .zip(after.rgb.as_chunks::<3>().0)
             .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > VISIBLE))
             .count();
         let pixels = (before.wide * before.high).max(1) as f64;
@@ -112,7 +114,7 @@ mod tests {
     fn a_small_thing_that_moved_is_found() {
         let mut after = grey(90);
         // Ten pixels of a thousand, in one colour only.
-        for pixel in after.rgb.chunks_exact_mut(3).take(10) {
+        for pixel in after.rgb.as_chunks_mut::<3>().0.iter_mut().take(10) {
             pixel[1] = 200;
         }
         let change = Change::between(&grey(90), &after).unwrap();
