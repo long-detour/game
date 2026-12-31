@@ -58,6 +58,8 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 
+On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
+
 To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
 
 ```sh

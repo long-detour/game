@@ -46,6 +46,8 @@ fn a_long_drive_with_anybody() {
                 );
                 assert!(s > 3000.0, "stuck behind somebody");
                 assert!(slow < 20.0 && hardest < 1.0);
+                // Not even gently: once it sat on somebody's bumper for a minute.
+                assert!(knocks < 5, "{knocks} times somebody's bumper");
             });
         }
     });

@@ -7,7 +7,7 @@
 use crate::{
     camera::{CameraSet, Fixed, MainCamera},
     drive::{Drive, DriveSet, Driver},
-    hud,
+    hud, touch,
     traffic::Others,
     world::TheRoad,
 };
@@ -286,11 +286,14 @@ fn spawn(mut commands: Commands) {
 fn words(tape: Res<Tape>, mut words: Single<&mut Visibility, With<Words>>) {
     // Once it's over, not in the middle of it.
     let asks = tape.crash.is_some_and(|crash| tape.now > crash + SECOND) && !tape.plays();
-    words.set_if_neq(if asks {
+    let changed = words.set_if_neq(if asks {
         Visibility::Inherited
     } else {
         Visibility::Hidden
     });
+    if changed {
+        touch::offer(asks);
+    }
 }
 
 #[cfg(test)]
