@@ -62,7 +62,7 @@ pub fn note(words: &str) -> impl Bundle {
 }
 
 const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost";
-const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals";
+const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals and the handbrake";
 
 fn spawn(mut commands: Commands) {
     commands
@@ -111,6 +111,8 @@ fn update(
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
     mut help: Single<&mut Visibility, With<Help>>,
+    window: Query<&Window>,
+    mut off: Local<bool>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -127,7 +129,13 @@ fn update(
             car.gear.to_string()
         },
     );
-    if car.speed().abs() > 8.0 {
-        **help = Visibility::Hidden;
-    }
+    // A phone held upright only asks to be turned: see `web/touch.js`.
+    let upright = touch::here() && window.single().is_ok_and(|w| w.width() < w.height());
+    let show = !upright && !*off;
+    *off |= car.speed().abs() > 8.0;
+    help.set_if_neq(if show {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
 }
