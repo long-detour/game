@@ -1,8 +1,9 @@
-//! What a gamepad's two motors do: gravel under the wheels, tyres that slide, a bump, a crash. The
-//! strong motor is the slow, heavy one, the weak one buzzes. Only in a browser, by `web/rumble.js`,
-//! which also has a phone buzz with it, for whoever drives with their thumbs.
+//! What a gamepad's two motors do: gravel under the wheels, tyres that slide, a bump, a bush, a crash.
+//! The strong motor is the slow, heavy one, the weak one buzzes. Only in a browser, by
+//! `web/rumble.js`, which also has a phone buzz with it, for whoever drives with their thumbs.
 
 use crate::{
+    bushes::Brushed,
     drive::{Drive, DriveSet},
     replay::Tape,
     sound::heard,
@@ -31,7 +32,7 @@ struct Motors {
 const EVERY: f32 = 0.08;
 
 impl Motors {
-    fn of(car: &Heard, thump: f32) -> Self {
+    fn of(car: &Heard, thump: f32, brushed: f32) -> Self {
         let fast = (car.speed / 14.0).min(1.0);
         // Smooth asphalt is left alone: what's always there isn't felt any more.
         let (heavy, fine) = match car.ground {
@@ -48,13 +49,14 @@ impl Motors {
         let weak = (fine * ground)
             .max(0.45 * slides)
             .max(0.3 * car.rub * fast)
-            .max(0.8 * hit);
+            .max(0.8 * hit)
+            .max(0.6 * brushed);
         Self { strong, weak }
     }
 
     /// So much harder than before that it can't wait.
     fn jolt(self, before: Self) -> bool {
-        self.strong > before.strong + 0.15
+        self.strong > before.strong + 0.15 || self.weak > before.weak + 0.25
     }
 }
 
@@ -69,7 +71,7 @@ fn held(was: bool, keys: &ButtonInput<KeyCode>, pads: &Query<&Gamepad>) -> bool 
 }
 
 fn rumble(
-    (drive, tape): (Res<Drive>, Res<Tape>),
+    (drive, tape, brushed): (Res<Drive>, Res<Tape>, Res<Brushed>),
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
     pads: Query<&Gamepad>,
@@ -79,7 +81,7 @@ fn rumble(
 ) {
     *in_hand = held(*in_hand, &keys, &pads);
     let car = &drive.car;
-    let now = Motors::of(&heard(car, *before), car.thump);
+    let now = Motors::of(&heard(car, *before), car.thump, brushed.0);
     *before = car.felt.y;
     *wait -= time.delta_secs();
     let yours = (*in_hand || touch::here()) && !tape.plays() && !drive.driver.autopilot;
@@ -124,7 +126,7 @@ mod tests {
 
     #[test]
     fn quiet_on_the_road_and_more_for_what_matters_more() {
-        assert_eq!(Motors::of(&cruise(), 0.0), Motors::default());
+        assert_eq!(Motors::of(&cruise(), 0.0, 0.0), Motors::default());
         let gravel = Heard {
             ground: Ground::Gravel,
             ..cruise()
@@ -133,8 +135,10 @@ mod tests {
             slip_front: 1.0,
             ..cruise()
         };
-        let (gravel, slides) = (Motors::of(&gravel, 0.0), Motors::of(&slides, 0.0));
-        let tree = Motors::of(&cruise(), 12.0);
+        let (gravel, slides) = (Motors::of(&gravel, 0.0, 0.0), Motors::of(&slides, 0.0, 0.0));
+        let tree = Motors::of(&cruise(), 12.0, 0.0);
+        let bush = Motors::of(&cruise(), 0.0, 1.0);
+        assert!(bush.weak > slides.weak && bush.jolt(gravel) && bush.strong == 0.0);
         println!("gravel {gravel:?}\nslides {slides:?}\ntree {tree:?}");
         assert!(slides.weak > gravel.weak && gravel.strong > 0.1);
         assert!(tree.strong == 1.0 && tree.jolt(gravel) && !gravel.jolt(gravel));
@@ -148,6 +152,6 @@ mod tests {
             slip_front: 1.0,
             ..cruise()
         };
-        assert_eq!(Motors::of(&flies, 0.0), Motors::default());
+        assert_eq!(Motors::of(&flies, 0.0, 0.0), Motors::default());
     }
 }

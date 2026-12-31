@@ -75,3 +75,17 @@ fn cones_cost_the_car_nothing() {
     println!("cones at {:.0} m, {far:.0} m on after 6 s", crash.to);
     assert!(far > crash.to - crash.from + 20.0);
 }
+
+#[test]
+fn a_bush_and_then_it_stops() {
+    let track = Track::default();
+    let mut crash = Crash::find(Kind::Bush, &track.0, 0.0).expect("no bush to drive through");
+    let mut car = crash.car(&track.0);
+    for _ in 0..(8.0 / STEP) as usize {
+        let input = crash.drive(&car);
+        car.step(&input, &track);
+        assert!(car.thump < 1.0, "it hit something hard");
+    }
+    println!("a bush at {:.0} m, then {:.1} m/s", crash.to, car.speed());
+    assert!(car.speed().abs() < 1.0);
+}

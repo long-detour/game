@@ -5,7 +5,7 @@ import long_detour::look::light::{SUN, sun_light, PI, exposed, sky_light, sunshi
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
-/// How much light comes through a leaf; the photograph's size in pixels; 1 for grass.
+/// How much light comes through a leaf; the photograph's size in pixels; 1 for grass, 0.25 for bushes.
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> leaf: vec4<f32>;
 
 /// Light and haze are worked out at the corners: these cover each other many times over, so each
@@ -18,6 +18,28 @@ struct Lit {
     @location(3) sky: vec3<f32>,
     /// The air's own light, and how much of what's behind it comes through.
     @location(4) air: vec4<f32>,
+}
+
+/// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
+fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
+    let arm = p - weather.car.xyz;
+    if (dot(arm, arm) > 80.0) { return p; }
+    let ahead = weather.ahead.xyz;
+    let right = normalize(vec3<f32>(-ahead.z, 0.0, ahead.x));
+    let along = dot(arm, ahead);
+    let aside = dot(arm, right);
+    let there = (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
+    let high = arm.y - ahead.y * along;
+    if (grass) {
+        let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
+        return p - vec3<f32>(0.0, max(high - 0.05, 0.0) * under, 0.0);
+    }
+    // One that stands in the car's way goes under it, one beside that leans out.
+    let stands = dot(root - weather.car.xyz, right);
+    let under = 1.0 - smoothstep(0.65, 0.95, abs(stands));
+    let side = sign(stands);
+    let out = max(1.0 + 0.12 * high - aside * side, 0.0) * (1.0 - smoothstep(1.5, 2.3, high));
+    return p + there * mix(right * side * out, vec3<f32>(0.0, -0.9 * max(high - 0.08, 0.0), 0.0), under);
 }
 
 @vertex
@@ -38,6 +60,7 @@ fn vertex(packed: Vertex) -> Lit {
         + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8));
     p.x += sway;
     p.z += sway * 0.5;
+    if (leaf.w > 0.1) { p = vec4<f32>(gives_way(p.xyz, world[3].xyz, grass), 1.0); }
 
     // The tag: sun past the hills, and a shade of its own.
     let tag = mesh_functions::get_tag(packed.instance_index);

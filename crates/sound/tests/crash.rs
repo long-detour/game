@@ -119,6 +119,24 @@ fn a_cone_is_a_dull_knock_that_ends() {
     assert!(db(&hard[..4800]) > cruise && db(&hard[24_000..]) < -80.0);
 }
 
+#[test]
+fn a_bush_rustles() {
+    let bush = hear(true, |i| Smash {
+        leaves: if i == 0 { 1.0 } else { 0.0 },
+        ..Smash::default()
+    });
+    let cruise = db(&hear(false, |_| Smash::default()));
+    let peak = bush.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    println!(
+        "a bush {:.0} Hz, {:.1} dB over a cruising car, peak {peak:.2}",
+        pitch(&bush[..9600]),
+        db(&bush[..9600]) - cruise
+    );
+    assert!(pitch(&bush[..9600]) > 1500.0 && peak < 1.0);
+    assert!((-6.0..6.0).contains(&(db(&bush[..9600]) - cruise)));
+    assert!(db(&bush[72_000..]) < -80.0);
+}
+
 /// A tree at 50 km/h with both headlights, then a rail.
 #[test]
 #[ignore = "writes a file to listen to"]

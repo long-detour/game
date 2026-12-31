@@ -194,10 +194,16 @@ fn load(
     };
     let species = kinds
         .into_iter()
-        .map(|((webp, bin), size, reach, through)| {
+        .enumerate()
+        .map(|(i, ((webp, bin), size, reach, through))| {
             let (image, pixels) = photo::atlas(webp);
             let photo = images.add(image);
-            let leaf = Vec4::new(through, pixels.x, pixels.y, 0.0);
+            let leaf = Vec4::new(
+                through,
+                pixels.x,
+                pixels.y,
+                if i < BUSH { 0.0 } else { 0.25 },
+            );
             let (mesh, half) = plant_mesh(bin, if through < 0.4 { 1.0 } else { 0.0 });
             Species {
                 mesh: meshes.add(mesh),

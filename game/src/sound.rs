@@ -196,9 +196,23 @@ fn play_smash(now: &Smash) {
     #[wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_name = longDetourSmash)]
-        fn long_detour_smash(metal: f32, scrape: f32, glass: f32, plastic: f32, right: f32);
+        fn long_detour_smash(
+            metal: f32,
+            scrape: f32,
+            glass: f32,
+            plastic: f32,
+            leaves: f32,
+            right: f32,
+        );
     }
-    long_detour_smash(now.metal, now.scrape, now.glass, now.plastic, now.right);
+    long_detour_smash(
+        now.metal,
+        now.scrape,
+        now.glass,
+        now.plastic,
+        now.leaves,
+        now.right,
+    );
 }
 
 #[cfg(not(target_arch = "wasm32"))]
