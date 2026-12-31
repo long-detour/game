@@ -8,7 +8,7 @@ The game has to draw a frame in 16 milliseconds, on other people's computers too
 
 ## With one: did it get slower?
 
-With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count below catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
+With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 
 ## Is it smooth?
 
@@ -18,6 +18,12 @@ Add `?smooth` to the address, on a computer with a real graphics card: `http://l
 
 What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 
+## A quick start
+
+Whoever opens the game waits until it's loaded, and every merge puts a new one online. So the pictures and models of `game/assets` aren't part of the game's file in the browser: `web/build.sh` puts them beside it, `web/beside.js` fetches all of it and keeps it in the browser, by what's in each file. After a merge a player loads only what changed, which is mostly the code.
+
+**To add a picture or a model,** put it into `game/assets` and write `asset!("plants/birch.webp")` where you need its bytes (`use crate::beside::asset`). It works in every build. Everybody loads it before their first metre, so keep it small: a WebP rather than a PNG. `node web/speed.mjs` says how large the first download is, and with a build of main in `target/main-dist`, how much a player loads again after your change. The limit is in `web/speed.json`.
+
 ## How fast it is now
 
-Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all eight places that `?bench` goes to, after a download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
+Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all ten places that `?bench` goes to, after a download of about 15 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
