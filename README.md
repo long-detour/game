@@ -58,7 +58,7 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 
-A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`).
+A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`). An Android phone buzzes when you leave the road or hit something.
 
 On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
 
