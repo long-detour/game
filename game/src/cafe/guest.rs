@@ -192,9 +192,11 @@ mod tests {
         table.next();
         stay(&mut table, beside, 3.0);
         assert_eq!(said.len(), 3, "{said:?}");
-        for (said, told) in
-            said.iter()
-                .zip([GUESTS[0].tells[0], GUESTS[0].tells[1], GUESTS[1].tells[0]])
+        // After the first of the list comes the last, who was added last.
+        let last = &GUESTS[GUESTS.len() - 1];
+        for (said, told) in said
+            .iter()
+            .zip([GUESTS[0].tells[0], GUESTS[0].tells[1], last.tells[0]])
         {
             assert!(said.contains(told));
         }
