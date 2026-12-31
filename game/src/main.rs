@@ -128,9 +128,7 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
-    .add_plugins((
-        hitch::HitchPlugin,
-    ))
+    .add_plugins((hitch::HitchPlugin,))
     .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,
