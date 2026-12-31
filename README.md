@@ -32,6 +32,7 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 | Handbrake | Space | bottom button |
 | View: behind, or on the bonnet | C | top button |
 | Back on the road | R | |
+| Radio: next station, off | E, Q | D-pad right, left |
 | Sound off and on | M | |
 
 To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
@@ -64,7 +65,7 @@ Cars dent where they're hit, yours and theirs. A bumper hangs after a knock and 
 
 ## Sound, and the browser
 
-`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. In the browser it runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
+`crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what. There are no recordings. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
 
 `web/build.sh` makes `dist/`, a plain static site. `node web/shot.mjs out` opens it in headless Chromium, drives, slides, takes pictures and fails if something is wrong. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 

@@ -1,38 +1,10 @@
 //! Somebody with a keyboard and human reactions drives the real road: can they keep in lane,
 //! and how busy are their fingers?
 
-use car::{Car, Ground, Hit, Input, STEP};
-use glam::{Vec2, Vec3};
-use road::{Road, Surface};
+use car::{Car, Input, STEP};
+use road::Road;
+use robot::Track;
 use std::collections::VecDeque;
-
-struct Real(Road);
-
-impl Ground for Real {
-    fn at(&self, x: f32, z: f32) -> Hit {
-        let g = self.0.ground(x, z);
-        match g.surface {
-            Surface::Asphalt => Hit::asphalt(g.height, g.normal),
-            Surface::Gravel => Hit::gravel(g.height, g.normal),
-            Surface::Grass => Hit::grass(g.height, g.normal),
-        }
-    }
-    fn solid(&self, c: Vec3, radius: f32) -> Option<(Vec3, f32)> {
-        let mut near = vec![];
-        let p = Vec2::new(c.x, c.z);
-        self.0.solids_near(c.x, c.z, radius, &mut near);
-        near.iter()
-            .map(|s| (p - s.nearest(p), s.radius))
-            .map(|(d, r)| {
-                (
-                    d.normalize_or(Vec2::Y).extend(0.0).xzy(),
-                    radius + r - d.length(),
-                )
-            })
-            .find(|s| s.1 > 0.0)
-    }
-}
-use glam::Vec3Swizzles;
 
 const LANE: f32 = 1.8;
 
@@ -51,8 +23,14 @@ struct Trip {
 
 /// `pace`: the sideways pull, in g, this person is happy with in bends.
 fn trip(pace: f32, limit: f32, reaction: f32) -> Trip {
-    let road = Real(Road::default());
-    let f = road.0.at(5.0);
+    trip_in(0, pace, limit, reaction)
+}
+
+/// The same in another mile, counted from 0.
+fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
+    let start = mile as f32 * road::MILE;
+    let road = Track(Road::default());
+    let f = road.0.at(start + 5.0);
     let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
     let mut seen: VecDeque<Input> =
         VecDeque::from(vec![Input::default(); (reaction / STEP) as usize]);
@@ -72,7 +50,7 @@ fn trip(pace: f32, limit: f32, reaction: f32) -> Trip {
     let trace = std::env::var("TRACE").is_ok();
     for i in 0..(240.0 / STEP) as usize {
         let (s, lateral) = road.0.nearest(car.pos.x, car.pos.z);
-        if s > 1609.0 {
+        if s > start + 1609.0 {
             break;
         }
         let v = car.speed();
@@ -229,7 +207,7 @@ fn many_people() {
 /// The same road with a stick and triggers, held as a thumb would.
 #[test]
 fn gamepad() {
-    let road = Real(Road::default());
+    let road = Track(Road::default());
     let f = road.0.at(5.0);
     let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
     let (mut worst, mut time, mut fidget, mut stick) = (0.0f32, 0.0, 0.0, 0.0f32);
@@ -261,4 +239,33 @@ fn gamepad() {
         (fidget / time).sqrt() / 9.81
     );
     assert!(time < 90.0 && worst < 1.9);
+}
+
+/// The storm in mile 3: whoever slows down for it gets through. Whoever doesn't mostly
+/// does too, but sliding; much faster than that ends in the grass.
+#[test]
+fn storm() {
+    for (name, pace, limit, may_crash) in [
+        ("careful", 0.28, 75.0, 0),
+        ("brisk", 0.42, 95.0, 0),
+        ("as if it were dry", 0.55, 110.0, 4),
+        ("far too fast", 0.62, 125.0, 9),
+    ] {
+        let trips: Vec<Trip> = (0..9)
+            .map(|i| trip_in(2, pace, limit / 3.6, 0.14 + 0.02 * i as f32))
+            .collect();
+        let crashed = trips
+            .iter()
+            .filter(|t| t.thump > 0.5 || t.time > 200.0)
+            .count();
+        let most = |f: fn(&Trip) -> f32| trips.iter().map(f).fold(0.0, f32::max);
+        println!(
+            "STORM {name}: {crashed} of 9 crashed, {:.1} m from the lane, {:.1} s off the asphalt, slide {:.1} degrees, {:.0} s",
+            most(|t| t.worst),
+            most(|t| t.off),
+            most(|t| t.slide),
+            most(|t| t.time)
+        );
+        assert!(crashed <= may_crash, "{crashed} crashed");
+    }
 }
