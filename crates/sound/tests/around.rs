@@ -365,3 +365,25 @@ fn fireworks_thud_later_from_far_off() {
     assert!(before < -60.0 && after < -50.0);
     assert!((-14.0..3.0).contains(&thud));
 }
+
+#[test]
+fn a_train_across_the_water_is_soft_and_has_a_horn() {
+    let train = |train: f32, whistle: f32| {
+        hear(4.0, |_, synth| {
+            synth.around(Around {
+                train,
+                whistle,
+                ..Around::default()
+            });
+        })
+    };
+    let (rolls, blows) = (train(0.35, 0.0), train(0.35, 0.35));
+    let (wheels, horn) = (
+        db(part(&rolls, 1.5, 4.0), 0) - cruise(),
+        db(part(&blows, 1.5, 4.0), 0) - cruise(),
+    );
+    println!("train {wheels:.0} dB beside a cruising car, with its horn {horn:.0}");
+    assert!((-32.0..-8.0).contains(&wheels), "{wheels}");
+    assert!(horn > wheels + 1.0 && horn < -4.0, "{horn}");
+    assert!(db(&train(0.0, 0.0), 0) < -100.0);
+}

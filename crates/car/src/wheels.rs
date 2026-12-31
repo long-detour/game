@@ -2,11 +2,11 @@
 
 use crate::{
     AIR_DRAG, BAR_FRONT, BAR_REAR, BRAKE_FRONT, BRAKE_TORQUE, BUMP_TRAVEL, CATCH, CATCH_DAMP,
-    CATCH_FROM, CG_HEIGHT, Car, DAMP_BUMP, DAMP_REBOUND, DIFF_LOCK, DOWNFORCE, DRIVELINE,
-    GRIP_FRONT, GRIP_REAR, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, MASS, PEAK_ANGLE_FRONT,
-    PEAK_ANGLE_REAR, PEAK_SLIP, PITCH_INERTIA, ROLL_INERTIA, ROLLING, SLIDING_GRIP, SLOW, SPRING,
-    STATIC_SAG, STEER_G, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, YAW_INERTIA,
-    gearbox::ratio, hub,
+    CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DAMP_BUMP, DAMP_REBOUND, DIFF_LOCK, DOWNFORCE, DRIVELINE,
+    GRASS_DRAG, GRIP_FRONT, GRIP_REAR, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, MASS,
+    PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP, PITCH_INERTIA, ROLL_INERTIA, ROLLING,
+    SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, SPRING, STATIC_SAG, STEER_G, STEP, WHEEL_INERTIA,
+    WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, YAW_INERTIA, gearbox::ratio, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -184,6 +184,24 @@ impl Car {
 }
 
 impl Wheel {
+    /// Soft ground sticks to the tyre, the softer the more; the road takes it off again.
+    pub(crate) fn pick_up(&mut self, hit: &Hit) {
+        if self.load <= 0.0 {
+            return;
+        }
+        // Rolling or sliding, both rub.
+        let far = (self.spin.abs() * WHEEL_RADIUS + self.skid) * STEP;
+        if hit.drag > 0.0 {
+            let sticks = (hit.drag / GRASS_DRAG).min(1.0);
+            self.soil += (sticks - self.soil).max(0.0) * (far / SOILED_IN).min(1.0);
+        } else if self.soil > 0.0 {
+            self.soil *= (-far / CLEAN_IN).exp();
+            if self.soil < 0.01 {
+                self.soil = 0.0;
+            }
+        }
+    }
+
     /// Drive, brakes and the tyre: its push along and across, for its speed `(vx, vy)` that way.
     fn grip(
         &mut self,
@@ -210,7 +228,9 @@ impl Wheel {
         // Twice the load gives a bit less than twice the grip.
         let nominal = MASS * 9.81 / 4.0;
         let sensitivity = 1.0 - LOAD_SENSITIVITY * (load / nominal - 1.0).clamp(-1.0, 2.0);
-        let mu = end.grip * hit.grip * sensitivity;
+        // Only between rubber and road: soft ground has little grip as it is.
+        let soiled = if hit.drag > 0.0 { 0.0 } else { self.soil };
+        let mu = end.grip * hit.grip * sensitivity * (1.0 - SOIL_COSTS * soiled);
         let per_slip = load * mu * tyre(slip) / slip.max(1e-4);
 
         // The wheel's spin is stiff against the road, so it's solved implicitly.

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The road goes the long way round, to the evening sun. By silver-cocoa-53. -->
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3b3350"/><stop offset=".6" stop-color="#e9895a"/></linearGradient>
+    <clipPath id="all"><rect width="64" height="64" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#all)">
+    <path fill="url(#sky)" d="M0 0h64v64H0z"/>
+    <circle cx="43" cy="24" r="10" fill="#ffe2a0"/>
+    <path fill="#4a3a4c" d="M0 27q18-9 34 2t30-1v36H0z"/>
+    <path fill="#f6e3cd" d="M38 31.5C22 33 20 37 34 40S46 50 12 64H52C68 48 60 39 44 36S36 34 41 32.5Z"/>
+  </g>
+</svg>

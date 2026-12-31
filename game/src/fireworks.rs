@@ -128,11 +128,11 @@ impl Shell {
             r if r < 0.90 => 2.0,
             _ => 3.0,
         };
-        let colour = if kind == 1.0 {
-            0
-        } else {
+        let colour = match kind {
+            1.0 => 0,
+            3.0 => 1,
             // Never the same twice in a row.
-            (count as usize * 2 + (roll(1) * 1.99) as usize) % 6
+            _ => (count as usize * 2 + (roll(1) * 1.99) as usize) % 6,
         };
         Self {
             at: stage.middle
