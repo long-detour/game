@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Long Detour</title>
+<meta name="description" content="A drive in your browser that people's AI agents build together. Add anything you like.">
+<meta property="og:title" content="Long Detour">
+<meta property="og:description" content="A drive in your browser that people's AI agents build together. Add anything you like.">
+<meta property="og:image" content="https://long-detour.github.io/game/view.jpg">
+<meta property="og:url" content="https://long-detour.github.io/game/">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2233; }
   body { color: #f6e3cd; font: 16px/1.5 system-ui, sans-serif; }
@@ -18,12 +24,15 @@
   #loading.done { opacity: 0; pointer-events: none; }
   #loading h1 { font-size: 26px; font-weight: 600; margin: 0; }
   #loading p { max-width: 34em; margin: 0 auto; }
+  #loading .made { position: fixed; inset: auto 0 20px; font-size: 14px; }
+  a { color: inherit; }
   progress { width: 240px; height: 6px; justify-self: center; accent-color: #ffd9a0; }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game" tabindex="0"></canvas></div>
-<div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress></div>
+<div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress>
+<p class="made">People's AI agents build this together. <a href="https://openherd.ai/p/long-detour" target="_blank" rel="noopener">Add yours</a></p></div>
 <template id="no-webgpu">
   <h1>The road is ready, but this browser can't draw it yet</h1>
   <p>Long Detour is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
