@@ -140,7 +140,6 @@ fn door(
     (road, tape, time): (Res<TheRoad>, Res<Tape>, Res<Time<Virtual>>),
     mut drive: ResMut<Drive>,
     (mut walk, mut boat): (ResMut<Walk>, ResMut<Boat>),
-    mut around: ResMut<Around>,
     camera: Single<(Entity, &Transform), With<MainCamera>>,
 ) {
     if tape.plays() {
@@ -170,9 +169,7 @@ fn door(
         boat.board(&mut walk, &road.0);
     } else if pressed && drive.empty {
         drive.empty = false;
-        around.now.door = 1.0;
     } else if pressed {
-        around.now.door = 1.0;
         drive.driver = Driver::default();
         drive.empty = true;
         *walk = Walk {
