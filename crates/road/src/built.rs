@@ -179,9 +179,8 @@ impl Built {
         let mut width = HALF_WIDTH + SHOULDER;
         for lay_by in &self.mile.lay_bys {
             if lay_by.side.sign() == side {
-                let open = smoothstep(lay_by.from, lay_by.from + 22.0, s)
-                    * (1.0 - smoothstep(lay_by.to - 22.0, lay_by.to, s));
-                width += lay_by.width * open;
+                let open = smoothstep(lay_by.from, lay_by.from + 22.0, s);
+                width += lay_by.width * open * (1.0 - closed(lay_by.to, s));
             }
         }
         width
@@ -292,6 +291,15 @@ impl Built {
             }
         }
     }
+}
+
+/// How far a lay-by that ends at `to` has closed again, 0 to 1. It takes its time: a rail along it
+/// swings in with it, and a car that leaves the road there should scrape along, not run into it.
+fn closed(to: f32, s: f32) -> f32 {
+    const LONG: f32 = 50.0;
+    let from = to - 22.0;
+    let t = ((s - from) / LONG).clamp(0.0, 1.0);
+    lerp(t, smoothstep(0.0, 1.0, t), 0.6)
 }
 
 /// The road's course by metres of -z, smoothed over ±90 m; past the ends it goes straight on.

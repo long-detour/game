@@ -181,3 +181,32 @@ fn storms() {
     }
     assert!(storms > 0);
 }
+
+/// Whoever leaves the road by a little should scrape along the rail, not run into it.
+#[test]
+fn rails_swing_in_slowly() {
+    let road = Road::default();
+    for (i, name) in each_mile(&road) {
+        let mile = road.placed(i);
+        for line in mile.rail_lines() {
+            // How far from the road's middle, a point a metre.
+            let far: Vec<(f32, f32)> = line
+                .iter()
+                .map(|p| {
+                    let p = *p + mile.origin;
+                    let (s, lateral) = road.nearest(p.x, p.z);
+                    (s, lateral.abs())
+                })
+                .collect();
+            for pair in far.windows(5) {
+                let (from, to) = (pair[0], pair[4]);
+                let angle = ((from.1 - to.1) / (to.0 - from.0)).atan().to_degrees();
+                assert!(
+                    angle < 14.0,
+                    "{name}: the rail at {:.0} m swings in by {angle:.0} degrees",
+                    from.0
+                );
+            }
+        }
+    }
+}
