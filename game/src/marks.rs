@@ -3,7 +3,8 @@
 mod puffs;
 mod steam;
 
-use self::puffs::{PUFFS, PuffMesh, Puffs, rewind, show, throw};
+pub use self::puffs::Puffs;
+use self::puffs::{PUFFS, PuffMesh, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
     world::TheRoad,

@@ -7,7 +7,7 @@ import long_detour::look::light::{PI, exposed, sky_light, sun_light, lamps, haze
 struct Thrown {
     /// Where the lamp was; when it broke, in seconds.
     began: vec4<f32>,
-    /// How it moved, m/s; 0 for clear glass, 1 for red, 2 for leaves.
+    /// How it moved, m/s; 0 for clear glass, 1 for red, 2 for leaves, 3 for drops of water.
     going: vec4<f32>,
     /// The ground's normal where it lands; 0 if nothing has broken yet.
     up: vec4<f32>,
@@ -19,7 +19,8 @@ struct Thrown {
 struct Bit {
     @builtin(position) position: vec4<f32>,
     @location(0) light: vec3<f32>,
-    /// Where in a leaf, in its own size: it's cut out of its triangle. 0 for glass.
+    /// Where in a leaf, in its own size: it's cut out of its triangle. 0 for glass, and
+    /// 10 more for a drop.
     @location(1) leaf: vec2<f32>,
 }
 
@@ -58,6 +59,26 @@ fn leaf(a: vec3<f32>, b: vec3<f32>, corner: vec2<f32>, age: f32) -> Bit {
     return Bit(position_world_to_clip(world), exposed(hazed(light * colour, world)), own);
 }
 
+/// Drops fly up and fall back; each is drawn as long as it's fast.
+fn drop(a: vec3<f32>, b: vec3<f32>, corner: vec2<f32>, age: f32) -> Bit {
+    let start = thrown.began.xyz + a * vec3<f32>(1.0, 0.2, 1.0);
+    let speed = thrown.going.xyz * (0.25 + 1.0 * b.x) + vec3<f32>(a.x * 3.5, b.y * 2.0, a.z * 3.5);
+    let at = start + speed * age - vec3<f32>(0.0, 4.905 * age * age, 0.0);
+    let falls = speed - vec3<f32>(0.0, 9.81 * age, 0.0);
+    let to = normalize(view.world_position - at);
+    let long = normalize(falls + vec3<f32>(0.0, 0.001, 0.0));
+    let wide = normalize(cross(long, to) + vec3<f32>(0.0001, 0.0, 0.0));
+    let near = smoothstep(0.9, 2.2, distance(at, view.world_position));
+    // Gone once it's back in the lake.
+    let size = (0.014 + 0.042 * b.z * b.z) * near * step(thrown.floor.y - 0.05, at.y);
+    let own = vec2<f32>(cos(corner.x * 2.0944), sin(corner.x * 2.0944));
+    let world = at + (long * own.x * (1.0 + 0.16 * length(falls)) + wide * own.y) * size;
+    // White against the light, and it glitters.
+    let glint = pow(max(dot(-to, vec3<f32>(-0.56651, 0.15643, -0.80907)), 0.0), 6.0);
+    let light = sky_light(vec3<f32>(0.0, 1.0, 0.0)) * 0.75 + sun_light() / PI * (0.35 + 1.6 * glint) + lamps(world, to);
+    return Bit(position_world_to_clip(world), exposed(hazed(light, world)), own + 10.0);
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Bit {
     var out: Bit;
@@ -69,6 +90,9 @@ fn vertex(packed: Vertex) -> Bit {
     if (thrown.up.w == 0.0 || age < 0.0) {
         out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
         return out;
+    }
+    if (thrown.going.w > 2.5) {
+        return drop(a, b, v.uv.xy, age);
     }
     if (thrown.going.w > 1.5) {
         return leaf(a, b, v.uv.xy, age);
@@ -110,6 +134,11 @@ fn vertex(packed: Vertex) -> Bit {
 
 @fragment
 fn fragment(in: Bit) -> @location(0) vec4<f32> {
+    if (in.leaf.x > 5.0) {
+        // Round, as long as its triangle is.
+        if (length(in.leaf - 10.0) > 0.5) { discard; }
+        return vec4<f32>(in.light, 1.0);
+    }
     // Pointed at both ends, with a paler rib down the middle.
     let along = (in.leaf.x - 0.15) / 0.65;
     let wide = 0.27 * (1.0 - along * along);

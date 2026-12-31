@@ -1,7 +1,10 @@
 //! Crashes: sheet metal that crumples, a scrape along a rail, glass. It lasts as long as the metal
 //! takes energy, so a long slow crash sounds long, and the game never has to say "a big one".
 
-use crate::dsp::{Glide, LowPass, Noise, Svf};
+use crate::{
+    dsp::{Glide, LowPass, Noise, Svf},
+    splash::Splash,
+};
 use std::f32::consts::TAU;
 
 /// What was smashed since the last frame, by you and by everybody you can hear.
@@ -17,6 +20,8 @@ pub struct Smash {
     pub plastic: f32,
     /// 0..1: how fast a car went into a bush.
     pub leaves: f32,
+    /// 0..1: how hard a car went into the lake; a little for each gulp of air that comes up.
+    pub water: f32,
     /// Where most of it is: -1 left, 1 right.
     pub right: f32,
 }
@@ -49,6 +54,7 @@ pub struct Crash {
     glass: Glass,
     plastic: Plastic,
     leaves: Leaves,
+    water: Splash,
     right: f32,
     side: Glide,
 }
@@ -67,6 +73,7 @@ impl Crash {
             glass: Glass::new(rate),
             plastic: Plastic::new(rate),
             leaves: Leaves::new(rate),
+            water: Splash::new(rate),
             right: 0.0,
             side: Glide::new(rate, 0.05),
         }
@@ -83,6 +90,7 @@ impl Crash {
         self.glass.shatter(now.glass);
         self.plastic.strike(now.plastic);
         self.leaves.left = self.leaves.left.max(now.leaves.clamp(0.0, 1.0));
+        self.water.strike(now.water);
         if now != Smash::default() {
             self.right = now.right.clamp(-1.0, 1.0);
         }
@@ -93,7 +101,8 @@ impl Crash {
             + self.scrape.next(&mut self.noise)
             + self.glass.next()
             + self.plastic.next(&mut self.noise)
-            + self.leaves.next(&mut self.noise);
+            + self.leaves.next(&mut self.noise)
+            + self.water.next(&mut self.noise);
         if sum == 0.0 {
             return [0.0; 2];
         }

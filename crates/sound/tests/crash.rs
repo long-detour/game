@@ -137,6 +137,25 @@ fn a_bush_rustles() {
     assert!(db(&bush[72_000..]) < -80.0);
 }
 
+#[test]
+fn a_lake_is_a_blow_and_then_spray() {
+    let lake = hear(true, |i| Smash {
+        water: if i == 0 { 1.0 } else { 0.0 },
+        ..Smash::default()
+    });
+    let cruise = db(&hear(false, |_| Smash::default()));
+    let peak = lake.iter().fold(0.0f32, |m, s| m.max(s.abs()));
+    println!(
+        "a splash {:.0} Hz, then {:.0} Hz, {:.1} dB over a cruising car, peak {peak:.2}",
+        pitch(&lake[..4800]),
+        pitch(&lake[12_000..24_000]),
+        db(&lake[..9600]) - cruise
+    );
+    assert!(pitch(&lake[..4800]) < pitch(&lake[12_000..24_000]) && peak < 1.0);
+    assert!((3.0..16.0).contains(&(db(&lake[..9600]) - cruise)));
+    assert!(db(&lake[..9600]) > db(&lake[24_000..33_600]) + 6.0);
+}
+
 /// A tree at 50 km/h with both headlights, then a rail.
 #[test]
 #[ignore = "writes a file to listen to"]

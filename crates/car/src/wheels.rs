@@ -51,15 +51,20 @@ impl Car {
             torque += self.calm(up) * grounded;
         }
 
+        self.moved_by(force, torque, dt);
+        self.ang *= 1.0 - 0.05 * dt;
+        self.pos += self.vel * dt;
+        self.rot = (Quat::from_scaled_axis(self.ang * dt) * self.rot).normalize();
+    }
+
+    /// What a force and a torque, both in the world's frame, do in a moment.
+    pub(crate) fn moved_by(&mut self, force: Vec3, torque: Vec3, dt: f32) {
         self.vel += force / MASS * dt;
         let local = self.rot.inverse() * torque;
         let spin = self.rot.inverse() * self.ang;
         let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
         let gyro = spin.cross(inertia * spin);
         self.ang += self.rot * ((local - gyro) / inertia) * dt;
-        self.ang *= 1.0 - 0.05 * dt;
-        self.pos += self.vel * dt;
-        self.rot = (Quat::from_scaled_axis(self.ang * dt) * self.rot).normalize();
     }
 
     /// Springs, dampers and anti-roll bars: how hard each wheel is pressed to the ground.

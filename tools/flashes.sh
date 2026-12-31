@@ -29,6 +29,7 @@ drives() {
     # Into a car in the storm: lamps break, glass cracks, sparks fly, and the car may spin.
     echo "storm-crash --at 3700 --crash car --view seat --frames 210"
     echo "rail --at 300 --crash rail --frames 210"
+    echo "lake --at 0 --crash lake --frames 240"
     # The same tree again in slow motion: the picture jumps to the roadside and back.
     echo "replay --at 300 --crash tree --after 5 --again 0 --frames 330"
     echo "photo --at 3700 --photo yes --frames 60"

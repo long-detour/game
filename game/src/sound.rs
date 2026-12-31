@@ -213,6 +213,7 @@ fn play_smash(now: &Smash) {
             glass: f32,
             plastic: f32,
             leaves: f32,
+            water: f32,
             right: f32,
         );
     }
@@ -222,6 +223,7 @@ fn play_smash(now: &Smash) {
         now.glass,
         now.plastic,
         now.leaves,
+        now.water,
         now.right,
     );
 }

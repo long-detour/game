@@ -76,6 +76,22 @@ impl Puffs {
         self.next = (self.next + 1) % PUFFS;
     }
 
+    /// Fine spray over a lake.
+    pub fn spray(&mut self, at: Vec3, going: Vec3, strength: f32) {
+        for part in [0.5, 0.9] {
+            let jitter = Vec3::new(self.random(), self.random() * 0.3, self.random());
+            self.all[self.next] = Puff {
+                at: at + jitter * 0.8 - Vec3::Y * 0.2,
+                going: going * part + jitter * 1.5,
+                colour: Vec3::splat(0.95),
+                strength: 0.25 + 0.4 * strength,
+                age: 0.0,
+                life: 0.8 + self.random() * 0.4,
+            };
+            self.next = (self.next + 1) % PUFFS;
+        }
+    }
+
     /// -0.5 to 0.5.
     fn random(&mut self) -> f32 {
         self.seed = self

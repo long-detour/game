@@ -132,6 +132,8 @@ pub(crate) const BODY_BALLS: [(f32, f32, f32); 9] = [
 ];
 
 /// Half the body, for cars that meet, and points round its edge as parts of that.
+/// The body's underside, above the ground.
+pub(crate) const BODY_FLOOR: f32 = 0.20;
 pub(crate) const HALF_WIDTH: f32 = 0.86;
 pub(crate) const HALF_LENGTH: f32 = 2.08;
 pub(crate) const EDGE: [(f32, f32); 12] = [
