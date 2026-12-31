@@ -5,7 +5,9 @@ mod float;
 mod hull;
 
 use super::{Controls, Walk, legs::Legs};
-use crate::{camera::MainCamera, drive::Drive, shot::Shot, sound::Around, world::TheRoad};
+use crate::{
+    camera::MainCamera, drive::Drive, lake::Stirred, shot::Shot, sound::Around, world::TheRoad,
+};
 use bevy::prelude::*;
 use float::Float;
 use road::Road;
@@ -67,6 +69,11 @@ fn home(road: &Road, mile: i64) -> Option<Float> {
         }
     }
     best.map(|best| best.1)
+}
+
+/// Where the boat of a mile lies, and which way the water is.
+pub fn shore(road: &Road, mile: i64) -> Option<(Vec3, Vec3)> {
+    home(road, mile).map(|float| (float.at, float.ahead()))
 }
 
 impl Boat {
@@ -174,10 +181,16 @@ pub fn lie(drive: Res<Drive>, road: Res<TheRoad>, mut boat: ResMut<Boat>) {
     boat.float = home.unwrap_or_default();
 }
 
+/// Whether a car runs into the boat, whose middle is this far from the car's.
+fn touches(car: &car::Car, by: Vec3) -> bool {
+    let local = (car.rot.inverse() * by).abs();
+    local.x < 1.5 && local.z < 3.0
+}
+
 pub fn row(
     controls: Controls,
     (road, time): (Res<TheRoad>, Res<Time<Virtual>>),
-    drive: Res<Drive>,
+    (drive, lake): (Res<Drive>, Res<Stirred>),
     mut around: ResMut<Around>,
     mut walk: ResMut<Walk>,
     mut boat: ResMut<Boat>,
@@ -185,6 +198,11 @@ pub fn row(
     let dt = time.delta_secs().min(0.05);
     if !boat.lies || dt == 0.0 {
         return;
+    }
+    let (by, car) = (boat.float.at - drive.car.pos, &drive.car);
+    if car.water.under > 0.0 && by.length_squared() < 16.0 && touches(car, by) {
+        around.smash.plastic = around.smash.plastic.max((car.vel.length() / 8.0).min(1.0));
+        boat.float.shoved(car.pos, car.vel);
     }
     // Put back on the road, in the car.
     boat.aboard &= drive.empty;
@@ -196,7 +214,7 @@ pub fn row(
         return;
     }
     walk.since += dt;
-    let (at, turned) = boat.float.pose();
+    let (at, turned) = boat.float.pose(lake.lifts(boat.float.at));
     let legs = &mut walk.legs;
     legs.yaw += turn.x + boat.float.yaw - before;
     legs.pitch = (legs.pitch + turn.y).clamp(-1.4, 1.4);
@@ -210,7 +228,7 @@ pub fn row(
 }
 
 pub fn show(
-    boat: Res<Boat>,
+    (boat, lake): (Res<Boat>, Res<Stirred>),
     camera: Single<&Transform, (With<MainCamera>, Without<Hull>, Without<Oar>)>,
     hull: Single<(&mut Transform, &mut Visibility), With<Hull>>,
     mut oars: Query<(&Oar, &mut Transform), Without<Hull>>,
@@ -225,7 +243,7 @@ pub fn show(
     if !near {
         return;
     }
-    let (at, turned) = boat.float.pose();
+    let (at, turned) = boat.float.pose(lake.lifts(boat.float.at));
     *place = Transform::from_translation(at).with_rotation(turned);
     for (oar, mut lies) in &mut oars {
         let Vec2 { x: ahead, y: down } = boat.float.lies[oar.0];

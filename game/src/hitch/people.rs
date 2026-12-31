@@ -17,10 +17,12 @@ pub struct Somebody {
     pub fast: &'static str,
     /// After a crash that hurt the car.
     pub crash: &'static str,
+    /// When the car sinks.
+    pub wet: &'static str,
     pub bye: &'static str,
 }
 
-pub const PEOPLE: [Somebody; 6] = [
+pub const PEOPLE: [Somebody; 7] = [
     Somebody {
         name: "Juni",
         by: "silver-cocoa-53",
@@ -44,6 +46,7 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "You can't count anything at this speed!",
         crash: "Well. We've stopped, at least. I think I'll walk from here!",
+        wet: "Oh! There's a duck. Hello, duck. I think I'd like to get out on land, please.",
         bye: "Here's perfect. Thank you, and mind the birds!",
     },
     Somebody {
@@ -69,6 +72,7 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "I'm in no hurry, you know. I'm eighty-one.",
         crash: "I've seen worse. Not from this seat, though. I'll walk the rest.",
+        wet: "I told you there used to be a road here. I didn't say it went this way.",
         bye: "This will do nicely. Drive carefully, dear.",
     },
     Somebody {
@@ -94,6 +98,7 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "Now THAT is a tempo.",
         crash: "That was a very big drum. I'd better get out and breathe.",
+        wet: "My song needed a bridge. So did you.",
         bye: "This is me. Thanks for the ride!",
     },
     Somebody {
@@ -119,6 +124,7 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "Was that my tent?",
         crash: "I'm fine! Are you fine? I'll go on foot, I think.",
+        wet: "Good thing my tent is waterproof. Is the car?",
         bye: "There! Well, near enough. Thank you!",
     },
     Somebody {
@@ -144,6 +150,7 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "At this speed every bend is a tight one.",
         crash: "Remarkable. The car folds exactly where it was hit. I'll take notes outside.",
+        wet: "Water level: at my knees, and rising steadily. I'd like to continue on dry land.",
         bye: "Exactly here. Splendid. Safe travels!",
     },
     Somebody {
@@ -169,6 +176,33 @@ pub const PEOPLE: [Somebody; 6] = [
         ],
         fast: "Easy! In my trade, this is called sinking.",
         crash: "No leak, at any rate. I'll go on by foot, and you'd better bail out, too.",
+        wet: "Now that is a leak. Out, and swim for the reeds! I'll send a boat for your car.",
         bye: "Here's my mooring. Fair winds to you!",
+    },
+    Somebody {
+        name: "Pim",
+        by: "brisk-sage-99",
+        tall: 1.58,
+        clothes: Clothes {
+            skin: 0xc79a72,
+            hair: 0x1c1a1f,
+            long: 0.08,
+            hat: Hat::Brim(0x3b2f4a),
+            jacket: 0x5a3f73,
+            trousers: 0x8a7a5c,
+            shoes: 0x7a2f22,
+            pack: 0xc7a24a,
+        },
+        hello: "Three minutes and nine seconds I've stood here. I mend clocks. {}, please.",
+        chat: &[
+            "If you hear ticking, that's my rucksack. All of it.",
+            "I timed the sunset once. It was late.",
+            "Somebody drove this mile faster than you. I think it was you.",
+            "Sixty to the second, or it isn't smooth. Clocks, I'm talking about clocks.",
+        ],
+        fast: "Slower! You'll get us there before we left!",
+        crash: "Nothing's ticking. No, wait. There. I'll take us both home on foot, the clock and me.",
+        wet: "This watch is good to thirty metres. How deep is it here, would you say?",
+        bye: "On the dot! I don't know which dot, but thank you!",
     },
 ];

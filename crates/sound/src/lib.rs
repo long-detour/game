@@ -10,6 +10,7 @@ mod dsp;
 mod engine;
 mod evening;
 mod feet;
+mod fire;
 mod limp;
 mod radio;
 mod road_noise;

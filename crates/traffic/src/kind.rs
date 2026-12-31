@@ -12,7 +12,9 @@ const WORRY: f32 = 1.5;
 /// Metres short of you where they stop.
 const SHORT: f32 = 11.0;
 /// Seconds they stay.
-const STAY: f32 = 12.0;
+const STAY: f32 = 19.0;
+/// The last of them, to walk back to the car.
+const BACK: f32 = 7.0;
 /// Seconds somebody stays where they were hit hard.
 const SHOCK: f32 = 15.0;
 /// They have to be this far off, to have seen it and to be able to stop.
@@ -77,6 +79,12 @@ impl Other {
         }
     }
 
+    /// It has stopped for you, and whoever drives has time to come over. False when it's time to
+    /// walk back.
+    pub fn visits(&self) -> bool {
+        self.speed.abs() < 0.4 && self.help.is_some_and(|help| help.stays > BACK)
+    }
+
     /// Its hazard lights are on: it has stopped for you, or somebody ran into it.
     pub fn hazard(&self) -> bool {
         self.shaken > 0.0 || self.help.is_some()
@@ -108,7 +116,9 @@ impl Traffic {
                 help.stays -= STEP;
             }
             if !needs {
-                help.stays = help.stays.min(1.5);
+                // Whoever has got out has to walk back first.
+                let out = help.stays < STAY - 0.5;
+                help.stays = help.stays.min(if out { BACK } else { 1.5 });
             }
             if help.stays <= 0.0 || other.shaken > 0.0 {
                 other.help = None;

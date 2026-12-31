@@ -19,7 +19,7 @@ mod page {
         #[wasm_bindgen(js_name = longDetourLookUp)]
         pub fn look_up() -> f32;
         #[wasm_bindgen(js_name = longDetourAfoot)]
-        pub fn afoot(out: bool, door: u32);
+        pub fn afoot(place: u32, door: u32);
     }
 }
 
@@ -41,10 +41,11 @@ mod page {
     pub fn look_up() -> f32 {
         0.0
     }
-    pub fn afoot(_: bool, _: u32) {}
+    pub fn afoot(_: u32, _: u32) {}
 }
 
-/// Whether you're out of the car, and what the button for F says: 0 there's none, 1 get in, 2 get out.
+/// Where you are: 0 in the car, 1 on foot, 2 in the boat. And what the button for F says: 0 there's
+/// none, 1 get in, 2 get out.
 pub use page::afoot;
 /// On foot: 1 is straight ahead, -1 back, more than 1 is running.
 pub use page::ahead;

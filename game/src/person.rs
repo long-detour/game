@@ -2,10 +2,14 @@
 //! body looks like is in `person/body.rs`. It faces -Z, as the cars do, and its feet are at 0.
 
 mod body;
+pub mod feet;
 mod head;
+pub mod seen;
+pub mod talk;
 
 pub use body::{Clothes, Hat, mesh};
 
+use crate::drive::DriveSet;
 use bevy::{
     camera::visibility::NoFrustumCulling,
     mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
@@ -150,6 +154,28 @@ impl Pose {
         pose
     }
 
+    /// On a log, the arms on the knees.
+    pub fn rest(clock: f32) -> Self {
+        let mut pose = Self {
+            lift: -0.53,
+            // Beside the log.
+            pack: Vec3::new(-0.85, -0.33, 0.05),
+            ..Self::default()
+        };
+        let lean = 0.16 + 0.01 * (clock * 1.7).sin();
+        pose.turns[HIPS] = Quat::from_rotation_x(-lean);
+        for i in 0..2 {
+            let out = [-1.0, 1.0][i];
+            pose.turns[THIGH[i]] =
+                Quat::from_rotation_y(-0.16 * out) * Quat::from_rotation_x(1.72 + lean);
+            pose.turns[SHIN[i]] = Quat::from_rotation_x(-1.72);
+            pose.turns[ARM[i]] = Quat::from_rotation_x(0.75) * Quat::from_rotation_z(0.10 * out);
+            pose.turns[FOREARM[i]] =
+                Quat::from_rotation_y(0.35 * out) * Quat::from_rotation_x(0.95);
+        }
+        pose
+    }
+
     /// Looks so far to the left, and up, radians.
     pub fn look(mut self, left: f32, up: f32) -> Self {
         let (left, up) = (left.clamp(-1.25, 1.25), up.clamp(-0.6, 0.5));
@@ -197,7 +223,10 @@ pub struct PersonPlugin;
 
 impl Plugin for PersonPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PreStartup, prepare)
+        app.init_resource::<talk::Talk>()
+            .add_systems(PreStartup, prepare)
+            .add_systems(Startup, talk::spawn)
+            .add_systems(Update, talk::speak.after(DriveSet))
             .add_systems(PostUpdate, hold.before(TransformSystems::Propagate));
     }
 }
