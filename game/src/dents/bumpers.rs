@@ -1,7 +1,7 @@
 //! Bumpers that hang, fall off and tumble down the road.
 
 use super::Battered;
-use crate::{drive::Drive, sparks::Sparks, traffic::Others, world::TheRoad};
+use crate::{drive::Drive, look::CarMaterial, sparks::Sparks, traffic::Others, world::TheRoad};
 use bevy::{ecs::system::SystemParam, prelude::*};
 use car::{Car, Ground};
 
@@ -60,7 +60,7 @@ type BumperParts<'a> = (
     &'a mut Transform,
     &'a mut Visibility,
     &'a Mesh3d,
-    &'a MeshMaterial3d<StandardMaterial>,
+    &'a MeshMaterial3d<CarMaterial>,
 );
 
 /// Lets the bumpers of battered cars hang and fall.

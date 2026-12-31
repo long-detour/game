@@ -1,7 +1,7 @@
 //! Dents, and bumpers that come off. A knock pushes the metal in where it landed, on your car and
 //! on the others. R puts you back on the road in a whole car.
 //!
-//! It costs nothing until something is hit, and then only once: the meshes are bent, not animated.
+//! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
 mod metal;
@@ -9,14 +9,15 @@ mod metal;
 pub use self::bumpers::Bumper;
 use self::{
     bumpers::{Fallen, hang, tumble},
-    metal::{Dent, bend_mesh},
+    metal::{Dent, moved},
 };
 use crate::{
     drive::{Drive, DriveSet},
+    look::{Bends, bent_tag},
     sparks::Sparks,
     traffic::Others,
 };
-use bevy::prelude::*;
+use bevy::{mesh::MeshTag, prelude::*, render::renderer::RenderQueue};
 use car::Car;
 
 pub struct DentsPlugin;
@@ -36,6 +37,8 @@ pub struct Battered {
     /// Changes when it's another car, or a whole one again.
     life: u32,
     dents: Vec<Dent>,
+    /// How many of them the graphics card knows.
+    sent: usize,
     /// How much the front and the rear have taken.
     ends: [f32; 2],
     /// The side that was hit last, -1 left, 1 right: there a bumper lets go first.
@@ -58,18 +61,7 @@ impl Battered {
 
 /// On a part of a car that bends with it.
 #[derive(Component)]
-pub struct Metal {
-    /// As it left the factory.
-    whole: Handle<Mesh>,
-    /// How many of the car's dents it has.
-    done: usize,
-}
-
-impl Metal {
-    pub fn new(whole: Handle<Mesh>) -> Self {
-        Self { whole, done: 0 }
-    }
-}
+pub struct Metal;
 
 /// Slower knocks than this leave nothing, m/s.
 const SCRATCH: f32 = 2.0;
@@ -138,32 +130,34 @@ fn knocks(
     }
 }
 
+/// The cars whose metal has moved go to the graphics card, and their parts learn that they're bent.
 fn bend(
-    cars: Query<(&Battered, &Children)>,
-    mut metal: Query<(&mut Metal, &mut Mesh3d, Option<&Bumper>)>,
-    mut meshes: ResMut<Assets<Mesh>>,
+    mut commands: Commands,
+    mut cars: Query<(&mut Battered, &Children)>,
+    metal: Query<(Option<&Bumper>, Option<&MeshTag>), With<Metal>>,
+    bends: Res<Bends>,
+    queue: Res<RenderQueue>,
 ) {
-    for (hurt, children) in &cars {
+    for (mut hurt, children) in &mut cars {
+        let slot = hurt.who.map_or(0, |who| who + 1);
+        let bent = !hurt.dents.is_empty();
+        if bent && hurt.sent != hurt.dents.len() {
+            bends.send(&queue, slot, &moved(&hurt.dents));
+        }
+        hurt.sent = hurt.dents.len();
         for &child in children {
-            let Ok((mut metal, mut shown, bumper)) = metal.get_mut(child) else {
+            let Ok((bumper, has)) = metal.get(child) else {
                 continue;
             };
-            if metal.done > hurt.dents.len() {
-                // A whole car again.
-                metal.done = 0;
-                shown.0 = metal.whole.clone();
-            }
-            if metal.done == hurt.dents.len() {
-                continue;
-            }
-            let Some(whole) = meshes.get(&metal.whole).cloned() else {
-                continue;
+            let wanted = if bent {
+                bent_tag(slot, bumper.map(|b| b.0))
+            } else {
+                MeshTag::new(0)
             };
-            let mut mesh = meshes.get(&shown.0).unwrap_or(&whole).clone();
-            let offset = bumper.map_or(Vec3::ZERO, |b| b.1);
-            bend_mesh(&mut mesh, &whole, &hurt.dents[metal.done..], offset);
-            shown.0 = meshes.add(mesh);
-            metal.done = hurt.dents.len();
+            // Most have none, which is the same as 0.
+            if has.map_or(0, |tag| tag.value()) != wanted.value() {
+                commands.entity(child).insert(wanted);
+            }
         }
     }
 }

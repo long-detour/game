@@ -4,7 +4,7 @@ use crate::{
     car_body::{OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
-    look::Weather,
+    look::{CarMaterial, Weather},
     sound::Around,
 };
 use ::traffic::{COUNT, Other, Traffic};
@@ -89,7 +89,7 @@ fn place(
     parts: Res<Parts>,
     mut seats: Query<(&Seat, &mut Transform, &mut Visibility, Option<&Children>)>,
     mut wheels: Query<(&OtherWheel, &mut Transform), Without<Seat>>,
-    mut lamps: Query<(&OtherLamp, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut lamps: Query<(&OtherLamp, &mut MeshMaterial3d<CarMaterial>)>,
 ) {
     for (seat, mut at, mut visible, children) in &mut seats {
         let other = &others.0.others[seat.who];
@@ -151,7 +151,8 @@ struct Beam;
 fn light(
     weather: Res<Weather>,
     parts: Res<Parts>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<CarMaterial>>,
+    mut plain: ResMut<Assets<StandardMaterial>>,
     mut beams: Query<&mut Visibility, With<Beam>>,
     mut lit: Local<f32>,
     mut frames: Local<u32>,
@@ -159,7 +160,7 @@ fn light(
     let dark = weather.night.max(0.4 * weather.cloud);
     if (dark - *lit).abs() > 0.01 {
         *lit = dark;
-        parts.light(&mut materials, dark);
+        parts.light(&mut materials, &mut plain, dark);
     }
     // Drawn, black, for the first moments, so that nothing has to be compiled at nightfall.
     *frames = (*frames + 1).min(120);
