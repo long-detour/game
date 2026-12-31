@@ -1,6 +1,6 @@
-//! Smoke and dust: soft balls that the wheels throw up.
+//! Smoke, dust and steam: soft balls that rise and spread.
 
-use crate::{camera::MainCamera, drive::Drive, world::TheRoad};
+use crate::{camera::MainCamera, drive::Drive, replay::Tape, world::TheRoad};
 use bevy::prelude::*;
 use car::Wheel;
 use road::Surface;
@@ -62,6 +62,20 @@ impl Puffs {
         self.next = (self.next + 1) % PUFFS;
     }
 
+    /// Steam from something hot here, that goes this fast.
+    pub fn rise(&mut self, at: Vec3, vel: Vec3) {
+        let jitter = Vec3::new(self.random(), self.random() * 0.3, self.random());
+        self.all[self.next] = Puff {
+            at: at + jitter * 0.5 - Vec3::Y * 0.2,
+            going: vel * 0.5 + jitter * 0.5 + Vec3::Y * 1.1,
+            colour: Vec3::splat(0.92),
+            strength: 0.75,
+            age: 0.0,
+            life: 2.0 + self.random(),
+        };
+        self.next = (self.next + 1) % PUFFS;
+    }
+
     /// -0.5 to 0.5.
     fn random(&mut self) -> f32 {
         self.seed = self
@@ -100,6 +114,13 @@ impl Dirt {
             strength,
             life,
         }
+    }
+}
+
+/// When a crash is watched again, its smoke and steam aren't there yet.
+pub fn rewind(tape: Res<Tape>, mut puffs: ResMut<Puffs>) {
+    if tape.rewound {
+        *puffs = Puffs::default();
     }
 }
 

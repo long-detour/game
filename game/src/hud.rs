@@ -32,13 +32,33 @@ fn fit(window: Query<&Window>, mut scale: ResMut<UiScale>) {
     }
 }
 
+const SHADOW: TextShadow = TextShadow {
+    offset: Vec2::splat(1.5),
+    color: Color::srgba(0.0, 0.0, 0.0, 0.5),
+};
 const PALE: Color = Color::srgba(1.0, 0.96, 0.90, 0.92);
 
+/// Words on a dark ground.
+pub fn note(words: &str) -> impl Bundle {
+    (
+        Node {
+            padding: UiRect::axes(px(18), px(8)),
+            border_radius: BorderRadius::all(px(8)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.05, 0.04, 0.04, 0.55)),
+        Text::new(words),
+        TextFont {
+            font_size: FontSize::Px(18.0),
+            ..default()
+        },
+        TextColor(PALE),
+        TextLayout::justify(Justify::Center),
+        SHADOW,
+    )
+}
+
 fn spawn(mut commands: Commands) {
-    let shadow = TextShadow {
-        offset: Vec2::splat(1.5),
-        color: Color::srgba(0.0, 0.0, 0.0, 0.5),
-    };
     commands
         .spawn(Node {
             position_type: PositionType::Absolute,
@@ -57,7 +77,7 @@ fn spawn(mut commands: Commands) {
                         ..default()
                     },
                     TextColor(PALE),
-                    shadow,
+                    SHADOW,
                 )
             };
             row.spawn((text(20.0, "1"), Gear));
@@ -77,23 +97,8 @@ fn spawn(mut commands: Commands) {
                 ..default()
             },
         ))
-        .with_child((
-            Node {
-                padding: UiRect::axes(px(18), px(8)),
-                border_radius: BorderRadius::all(px(8)),
-                ..default()
-            },
-            BackgroundColor(Color::srgba(0.05, 0.04, 0.04, 0.55)),
-            Text::new(
-                "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound",
-            ),
-            TextFont {
-                font_size: FontSize::Px(18.0),
-                ..default()
-            },
-            TextColor(PALE),
-            TextLayout::justify(Justify::Center),
-            shadow,
+        .with_child(note(
+            "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound",
         ));
 }
 

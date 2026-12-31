@@ -1,8 +1,9 @@
 //! What sliding tyres leave: dark marks on the asphalt, smoke, and dust off the road.
 
 mod puffs;
+mod steam;
 
-use self::puffs::{PUFFS, PuffMesh, Puffs, show, throw};
+use self::puffs::{PUFFS, PuffMesh, Puffs, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
     world::TheRoad,
@@ -24,7 +25,10 @@ impl Plugin for MarksPlugin {
         app.init_resource::<Marks>()
             .init_resource::<Puffs>()
             .add_systems(Startup, spawn)
-            .add_systems(Update, (mark, (throw, show).chain(), rest).after(DriveSet));
+            .add_systems(
+                Update,
+                (mark, (rewind, throw, steam::steam, show).chain(), rest).after(DriveSet),
+            );
     }
 }
 

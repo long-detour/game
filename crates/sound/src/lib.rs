@@ -3,6 +3,7 @@
 //! test can listen to it, and in the browser it runs on the sound card's own thread (`web.rs`).
 
 mod around;
+mod crash;
 mod dsp;
 mod engine;
 mod evening;
@@ -13,6 +14,8 @@ mod web;
 
 pub use around::Around;
 use around::Surroundings;
+use crash::Crash;
+pub use crash::Smash;
 use dsp::{Glide, Noise};
 use engine::Engine;
 use evening::Evening;
@@ -58,6 +61,7 @@ pub struct Mix {
     pub evening: f32,
     pub radio: f32,
     pub around: f32,
+    pub crash: f32,
 }
 
 impl Default for Mix {
@@ -69,6 +73,7 @@ impl Default for Mix {
             evening: 1.0,
             radio: 1.0,
             around: 1.0,
+            crash: 1.0,
         }
     }
 }
@@ -84,6 +89,7 @@ pub struct Synth {
     evening: Evening,
     radio: Radio,
     thump: Thump,
+    crash: Crash,
     fade: Glide,
 }
 
@@ -100,6 +106,7 @@ impl Synth {
             evening: Evening::new(sample_rate),
             radio: Radio::new(sample_rate),
             thump: Thump::new(sample_rate),
+            crash: Crash::new(sample_rate),
             fade: Glide::new(sample_rate, 0.4),
         }
     }
@@ -116,6 +123,11 @@ impl Synth {
 
     pub fn around(&mut self, around: Around) {
         self.near = around;
+    }
+
+    /// What was smashed since the last frame; every frame while there's anything.
+    pub fn smash(&mut self, now: Smash) {
+        self.crash.smash(now);
     }
 
     /// Lightning struck this many metres away: call it with the flash, the thunder comes later.
@@ -138,6 +150,7 @@ impl Synth {
             let radio = self.radio.next();
             let around = self.surroundings.next(&self.near);
             let thump = self.thump.next() * self.mix.tyres;
+            let crash = self.crash.next();
             let fade = self.fade.next(1.0);
             let side = |i: usize| {
                 let sum = engine[i]
@@ -146,6 +159,7 @@ impl Synth {
                     + evening[i] * self.mix.evening
                     + radio[i] * self.mix.radio
                     + around[i] * self.mix.around
+                    + crash[i] * self.mix.crash
                     + thump;
                 // Never clips, however much happens at once.
                 (sum * fade).tanh()

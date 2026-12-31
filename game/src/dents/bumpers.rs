@@ -4,6 +4,7 @@ use super::Battered;
 use crate::{
     drive::Drive,
     look::{Bends, CarMaterial, Part, bent_tag},
+    replay::Tape,
     sparks::Sparks,
     traffic::Others,
     world::TheRoad,
@@ -19,7 +20,7 @@ pub struct Bumper(pub usize, pub Vec3);
 /// A bumper hangs from one end when its end of the car is folded this far, and falls off at that,
 /// in metres.
 const HANGS: f32 = 0.10;
-const FALLS: f32 = 0.30;
+pub const FALLS: f32 = 0.30;
 /// Bumpers on the road, the newest over the oldest.
 #[derive(Resource, Default)]
 pub struct Fallen {
@@ -88,6 +89,10 @@ pub struct AllCars<'w> {
 }
 
 impl AllCars<'_> {
+    pub fn yours(&self) -> &Drive {
+        &self.drive
+    }
+
     /// See [`Battered::who`].
     pub fn car(&self, who: Option<usize>) -> (&Car, &Wreck) {
         let others = &self.others.0;
@@ -104,6 +109,15 @@ type BumperParts<'a> = (
     &'a Mesh3d,
     &'a MeshMaterial3d<CarMaterial>,
 );
+
+/// When a crash is watched again, what fell off in it is back on the car.
+pub fn rewind(mut commands: Commands, tape: Res<Tape>, mut fallen: ResMut<Fallen>) {
+    if tape.rewound {
+        for bumper in fallen.all.iter_mut().filter_map(Option::take) {
+            commands.entity(bumper).despawn();
+        }
+    }
+}
 
 /// Lets the bumpers of battered cars hang and fall.
 pub fn hang(
