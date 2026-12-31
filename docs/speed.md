@@ -1,0 +1,23 @@
+# Speed
+
+The game has to draw a frame in 16 milliseconds, on other people's computers too. This is how to tell whether a change made it slower.
+
+## Without a graphics card: count
+
+`node web/speed.mjs` counts what a frame asks of the graphics card at the lake, at dusk, in the storm, under the northern lights, in a crash and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a quarter above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
+
+## With one: did it get slower?
+
+With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count below catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
+
+## Is it smooth?
+
+Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
+
+## Fewer things made, fewer hitches
+
+What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
+
+## How fast it is now
+
+Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all eight places that `?bench` goes to, after a download of about 14 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.

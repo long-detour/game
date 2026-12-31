@@ -227,6 +227,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
         drive.car.gear = 3;
         for wheel in &mut drive.car.wheels {
             wheel.spin = shot.speed / car::WHEEL_RADIUS;
+            wheel.soil = shot.dirt.map_or(0.0, |[_, mud]| mud);
         }
         drive.before = drive.car;
     }

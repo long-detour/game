@@ -77,6 +77,8 @@ extern "C" fn around(
     fire: f32,
     shore: f32,
     night: f32,
+    train: f32,
+    whistle: f32,
     cafe: f32,
     ting: f32,
 ) {
@@ -100,6 +102,8 @@ extern "C" fn around(
                 fire,
                 shore,
                 night,
+                train,
+                whistle,
                 cafe,
                 ting,
             });

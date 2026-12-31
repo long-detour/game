@@ -80,6 +80,11 @@ fn find(road: &Road, mile: i64) -> Option<Spot> {
             if p.y < water + 0.7 || !near.is_empty() || lateral.abs() < 14.0 {
                 continue;
             }
+            // Not on the way to the boat.
+            let by = p - boat;
+            if by.dot(away) < 0.0 && by.cross(away).y.abs() < 6.0 {
+                continue;
+            }
             // Rather a little less even than far from the boat.
             let bad = things::uneven(road, p) + 0.012 * r as f32;
             if best.is_none_or(|best| bad < best.0) {

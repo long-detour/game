@@ -11,7 +11,8 @@ const asked = new URLSearchParams(location.search);
 // `?bench=3` for three seconds each.
 const seconds = Number(asked.get('bench')) || 10;
 const step = asked.get('step');
-const go = next => location.replace(`?bench=${seconds}&step=${next}&smooth=${seconds}&${address(PLACES[next])}`);
+// With the path, as online the page's <base> is the folder with its files: see site.sh.
+const go = next => location.replace(`${location.pathname}?bench=${seconds}&step=${next}&smooth=${seconds}&${address(PLACES[next])}`);
 // Each scene in a page of its own, so that none is slowed down by what the last one left behind.
 const waits = step === null && new Promise(() => {
   sessionStorage.setItem(KEPT, '{}');

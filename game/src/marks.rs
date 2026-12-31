@@ -1,4 +1,4 @@
-//! What sliding tyres leave: dark marks on the asphalt, smoke, and dust off the road.
+//! What tyres leave: dark marks where they slide, soil from the verge, smoke, and dust off the road.
 
 mod puffs;
 mod steam;
@@ -17,6 +17,7 @@ use bevy::{
     prelude::*,
     render::render_resource::{Extent3d, TextureDimension, TextureFormat},
 };
+use car::Wheel;
 use road::Surface;
 
 pub struct MarksPlugin;
@@ -44,8 +45,38 @@ struct Marks {
     positions: Vec<[f32; 3]>,
     colours: Vec<[f32; 4]>,
     next: usize,
-    /// Each wheel's last edge while it's sliding: left, right, darkness.
-    last: [Option<(Vec3, Vec3, f32)>; 4],
+    /// Each wheel's last edge while it leaves something.
+    last: [Option<Edge>; 4],
+}
+
+/// Across the tyre: left, right, and what it leaves there, with how much of it as the fourth.
+#[derive(Clone, Copy)]
+struct Edge {
+    left: Vec3,
+    right: Vec3,
+    colour: [f32; 4],
+}
+
+const RUBBER: [f32; 3] = [0.012, 0.011, 0.010];
+const SOIL: [f32; 3] = [0.036, 0.021, 0.011];
+
+/// What wheel `i` leaves on the road now, how much, and how long a piece of it is at least.
+fn leaves(i: usize, wheel: &Wheel, surface: Surface) -> Option<([f32; 4], f32)> {
+    if wheel.load < 200.0 || surface == Surface::Grass {
+        return None;
+    }
+    let dark = ((wheel.skid - 1.2) * 0.25).clamp(0.0, 0.75);
+    if dark > 0.0 {
+        let [r, g, b] = RUBBER;
+        return Some(([r, g, b, dark], 0.25));
+    }
+    // The rear wheels roll in the tracks of the front ones.
+    let soil = wheel.soil * 0.9;
+    if i < 2 || soil < 0.02 || surface != Surface::Asphalt {
+        return None;
+    }
+    let [r, g, b] = SOIL;
+    Some(([r, g, b, soil], 0.6))
 }
 
 impl Default for Marks {
@@ -56,6 +87,16 @@ impl Default for Marks {
             next: 0,
             last: [None; 4],
         }
+    }
+}
+
+impl Marks {
+    fn add(&mut self, from: Edge, to: Edge) {
+        let k = self.next * 4;
+        self.next = (self.next + 1) % PIECES;
+        self.positions[k..k + 4]
+            .copy_from_slice(&[from.left, from.right, to.left, to.right].map(|p| p.to_array()));
+        self.colours[k..k + 4].copy_from_slice(&[from.colour, from.colour, to.colour, to.colour]);
     }
 }
 
@@ -115,7 +156,8 @@ fn spawn(
     let bare = (
         NoFrustumCulling,
         NotShadowCaster,
-        Visibility::Hidden,
+        // Until `rest` hides it.
+        Visibility::Visible,
         Transform::default(),
     );
     commands.spawn((
@@ -182,40 +224,33 @@ fn mark(
     let mut changed = false;
     let side = drive.car.vel.cross(Vec3::Y).normalize_or(Vec3::X) * 0.09;
     for (i, wheel) in drive.car.wheels.iter().enumerate() {
-        let dark = ((wheel.skid - 1.2) * 0.25).clamp(0.0, 0.75);
         let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
-        if dark == 0.0 || wheel.load < 200.0 || ground.surface == Surface::Grass {
+        let Some((colour, long)) = leaves(i, wheel, ground.surface) else {
             marks.last[i] = None;
             continue;
-        }
+        };
         let at = wheel.contact.with_y(ground.height + 0.012);
-        let now = (at - side, at + side, dark);
+        let now = Edge {
+            left: at - side,
+            right: at + side,
+            colour,
+        };
         let Some(last) = marks.last[i] else {
-            marks.last[i] = Some((now.0, now.1, 0.0));
+            let [r, g, b, _] = colour;
+            let colour = [r, g, b, 0.0];
+            marks.last[i] = Some(Edge { colour, ..now });
             continue;
         };
-        if last.0.distance_squared(now.0) < 0.25 * 0.25 {
+        let far = last.left.distance_squared(now.left);
+        if far < long * long {
             continue;
         }
         marks.last[i] = Some(now);
         // A jump (put back on the road) isn't a mark.
-        if last.0.distance_squared(now.0) > 9.0 {
+        if far > 9.0 {
             continue;
         }
-        let k = marks.next * 4;
-        marks.next = (marks.next + 1) % PIECES;
-        for (j, (p, a)) in [
-            (last.0, last.2),
-            (last.1, last.2),
-            (now.0, dark),
-            (now.1, dark),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            marks.positions[k + j] = p.to_array();
-            marks.colours[k + j] = [0.012, 0.011, 0.010, a];
-        }
+        marks.add(last, now);
         changed = true;
     }
     if changed {

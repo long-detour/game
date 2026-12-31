@@ -1,9 +1,11 @@
 //! What isn't the car: rain on its roof, thunder, another car going by, and horns.
 
 use crate::{
-    dsp::{Glide, LowPass, Noise, Svf},
+    dsp::{Glide, Noise, Svf},
     fire::Fire,
     lake::Lake,
+    thunder::Thunder,
+    train::Train,
 };
 use std::f32::consts::TAU;
 
@@ -29,7 +31,7 @@ pub struct Around {
     /// 0..1: how loud the wings of birds are that fly up.
     pub wings: f32,
     /// Your foot came down this frame: how hard, 0..1, and on what: 0 asphalt, 1 gravel, 2 grass, 3 water,
-    /// 4 tiles.
+    /// 4 tiles, 5 planks.
     pub step: f32,
     pub soft: f32,
     /// Your car's door is opened this frame, and falls shut behind somebody: how loud, 0..1.
@@ -41,6 +43,9 @@ pub struct Around {
     /// How near the water is: 1 at its edge, 0 out of earshot. And how far the night has come, 0..1.
     pub shore: f32,
     pub night: f32,
+    /// How near a train is, 0..1, and how loud its horn.
+    pub train: f32,
+    pub whistle: f32,
     /// How near the café's music is: 0 out of earshot, up to 0.5 outside its walls, 1 inside.
     pub cafe: f32,
     /// Once: 1 is the bell over a door, 2 a cup put down, and from 3 on a dog barks, at 4 loudest.
@@ -68,13 +73,15 @@ impl Default for Around {
             fire: 0.0,
             shore: 0.0,
             night: 0.0,
+            train: 0.0,
+            whistle: 0.0,
             cafe: 0.0,
             ting: 0.0,
         }
     }
 }
 
-const SOUND: f32 = 343.0;
+pub(crate) const SOUND: f32 = 343.0;
 /// Metres: farther than this another car is silent.
 const EARSHOT: f32 = 80.0;
 
@@ -87,6 +94,7 @@ pub struct Surroundings {
     wings: Wings,
     fire: Fire,
     lake: Lake,
+    train: Train,
 }
 
 impl Surroundings {
@@ -100,6 +108,7 @@ impl Surroundings {
             wings: Wings::new(rate),
             fire: Fire::new(rate),
             lake: Lake::new(rate),
+            train: Train::new(rate),
         }
     }
 
@@ -131,7 +140,8 @@ impl Surroundings {
         let [l, r] = self.other.next(now);
         let middle = self.horn.next(now.horn, 1.0) * 0.16
             + self.wings.next(now.wings)
-            + self.fire.next(now.fire);
+            + self.fire.next(now.fire)
+            + self.train.next(now.train, now.whistle);
         let lake = self.lake.next(now.shore, now.night);
         [out[0] + l + middle + lake[0], out[1] + r + middle + lake[1]]
     }
@@ -204,79 +214,6 @@ impl Wings {
         }
         let air = self.air.next(self.noise.next(), 1100.0, 0.7);
         (air.band + 0.4 * air.low) * claps * loud * 0.35
-    }
-}
-
-/// A crack if it's close, then the rest of the long flash arriving, rolling.
-struct Thunder {
-    rate: f32,
-    /// Seconds since it reached you; before that, negative.
-    age: f32,
-    metres: f32,
-    noise: Noise,
-    /// The rolls: when each peaks and how loud it is.
-    rolls: [(f32, f32); 6],
-    low: [[LowPass; 2]; 2],
-    crack: Svf,
-}
-
-impl Thunder {
-    fn new(rate: f32, seed: u32) -> Self {
-        Self {
-            rate,
-            age: 99.0,
-            metres: 1000.0,
-            noise: Noise::new(seed),
-            rolls: [(0.0, 0.0); 6],
-            low: std::array::from_fn(|_| std::array::from_fn(|_| LowPass::new(rate))),
-            crack: Svf::new(rate),
-        }
-    }
-
-    fn strike(&mut self, metres: f32) {
-        (self.age, self.metres) = (-metres / SOUND, metres);
-        let mut at = 0.0;
-        for (i, roll) in self.rolls.iter_mut().enumerate() {
-            let chance = self.noise.next().abs();
-            *roll = (at, (0.5 + 0.5 * chance) * 0.82f32.powi(i as i32));
-            at += 0.25 + 1.1 * self.noise.next().abs();
-        }
-    }
-
-    fn next(&mut self) -> [f32; 2] {
-        if self.age > 12.0 {
-            return [0.0; 2];
-        }
-        self.age += 1.0 / self.rate;
-        let t = self.age;
-        if t < 0.0 {
-            return [0.0; 2];
-        }
-        let near = (300.0 / self.metres).min(1.0);
-        let swell: f32 = self
-            .rolls
-            .iter()
-            .filter(|(at, _)| t > *at)
-            .map(|(at, loud)| {
-                let t = t - at;
-                // It comes suddenly from close by, and softly from far off.
-                (t / (0.02 + 0.25 * (1.0 - near))).min(1.0) * (-t * 1.1).exp() * loud
-            })
-            .sum();
-        // The air keeps the high part of what comes from far away.
-        let hz = 90.0 + 420.0 * near;
-        let loud = 5.5 * (400.0 / (self.metres + 250.0)).powf(0.35);
-        let crack = self.crack.next(self.noise.next(), 1900.0, 0.5).band
-            * (-t * 9.0).exp()
-            * (t * 300.0).min(1.0)
-            * near
-            * near
-            * 0.6;
-        let noise = &mut self.noise;
-        self.low.each_mut().map(|[a, b]| {
-            let x = a.next(noise.next(), hz);
-            b.next(x, hz * 1.5) * swell * loud + crack
-        })
     }
 }
 

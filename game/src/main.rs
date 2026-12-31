@@ -40,6 +40,7 @@ mod sparks;
 mod storm;
 mod touch;
 mod traffic;
+mod train;
 mod tumble;
 mod visit;
 mod walk;
@@ -97,7 +98,7 @@ fn main() {
     app.add_plugins(game).run();
 }
 
-/// Everything there is in the world, each a plugin of its own.
+/// Everything there is in the world, each a plugin of its own. A group holds 15 at most.
 fn game(app: &mut App) {
     app.add_plugins((
         world::WorldPlugin,
@@ -126,11 +127,14 @@ fn game(app: &mut App) {
         replay::ReplayPlugin,
         ghost::GhostPlugin,
         birds::BirdsPlugin,
-        hitch::HitchPlugin,
+    ))
+    .add_plugins((hitch::HitchPlugin,))
+    .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,
         cafe::CafePlugin,
         dog::DogPlugin,
+        train::TrainPlugin,
         lighthouse::LighthousePlugin,
         shore::ShorePlugin,
     ));

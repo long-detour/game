@@ -196,7 +196,7 @@ fn wings_clap_softly_and_are_gone() {
 /// On every ground a step is heard, and over before the next one.
 #[test]
 fn steps_are_heard_one_by_one() {
-    for soft in [0.0, 1.0, 2.0, 3.0] {
+    for soft in [0.0, 1.0, 2.0, 3.0, 4.0, 5.0] {
         let heard = hear(1.5, |t, synth| {
             let lands = (0.5..0.51).contains(&t);
             synth.around(Around {
@@ -347,4 +347,26 @@ fn a_bell_and_a_cup_ring_once_and_are_over() {
             "{what}"
         );
     }
+}
+
+#[test]
+fn a_train_across_the_water_is_soft_and_has_a_horn() {
+    let train = |train: f32, whistle: f32| {
+        hear(4.0, |_, synth| {
+            synth.around(Around {
+                train,
+                whistle,
+                ..Around::default()
+            });
+        })
+    };
+    let (rolls, blows) = (train(0.35, 0.0), train(0.35, 0.35));
+    let (wheels, horn) = (
+        db(part(&rolls, 1.5, 4.0), 0) - cruise(),
+        db(part(&blows, 1.5, 4.0), 0) - cruise(),
+    );
+    println!("train {wheels:.0} dB beside a cruising car, with its horn {horn:.0}");
+    assert!((-32.0..-8.0).contains(&wheels), "{wheels}");
+    assert!(horn > wheels + 1.0 && horn < -4.0, "{horn}");
+    assert!(db(&train(0.0, 0.0), 0) < -100.0);
 }

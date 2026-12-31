@@ -1,6 +1,7 @@
 //! How you walk: over the ground, not through trees, rails and cars, and into water only so far.
 //! Nothing here draws.
 
+use super::jetty::Jetty;
 use crate::world::TheRoad;
 use bevy::math::{Quat, Vec2, Vec3};
 use car::Ground;
@@ -67,6 +68,16 @@ pub struct Place<'a> {
     /// How high the water stands, if there's any.
     pub water: Option<f32>,
     pub cars: &'a [Body],
+    pub jetty: Option<Jetty>,
+}
+
+impl Place<'_> {
+    /// What your soles are on at `p`.
+    fn height(&self, p: Vec3) -> f32 {
+        let ground = self.ground.at(p.x, p.z).height;
+        let planks = self.jetty.and_then(|jetty| jetty.top(p, 0.0));
+        planks.map_or(ground, |planks| planks.max(ground))
+    }
 }
 
 #[derive(Clone, Copy, Default, Debug)]
@@ -104,7 +115,7 @@ impl Legs {
         }
         self.walk(dt, place);
         self.at.y += self.going.y * dt;
-        let floor = place.ground.at(self.at.x, self.at.z).height;
+        let floor = place.height(self.at);
         // Downhill the feet stay on the ground.
         let sticks = self.stands && self.at.y - floor < 0.3;
         if self.at.y <= floor || sticks {
@@ -137,7 +148,7 @@ impl Legs {
         let from = self.at;
         for way in [Vec3::X, Vec3::Z] {
             let next = self.at + way * self.going.dot(way) * dt;
-            let height = |p: Vec3| place.ground.at(p.x, p.z).height;
+            let height = |p: Vec3| place.height(p);
             let far = next.distance(self.at);
             let climbs = height(next) - self.at.y.max(height(self.at));
             let drowns = place.water.is_some_and(|w| height(next) < w - DEEP)
@@ -210,6 +221,7 @@ mod tests {
                 ground: road,
                 water,
                 cars,
+                jetty: None,
             };
             feet += u32::from(legs.step(DT, wish, &place).is_some());
             let floor = road.0.height(legs.at.x, legs.at.z);
@@ -272,6 +284,7 @@ mod tests {
             ground: &road,
             water: None,
             cars: &[],
+            jetty: None,
         };
         let mut high = 0.0f32;
         for i in 0..90 {

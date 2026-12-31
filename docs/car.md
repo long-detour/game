@@ -1,0 +1,34 @@
+# The car
+
+How it drives, what a crash does to it, and racing yourself.
+
+## How it feels
+
+Every number that decides it is in `crates/car/src/tune.rs`. Change one, then:
+
+```sh
+cargo test -p car -- --nocapture --test-threads=1        # seconds, no screen
+cargo test -p long-detour camera -- --nocapture            # how steady the picture is
+```
+
+The first prints what a driver would notice: acceleration, braking, how fast it answers a key, how far it leans and slides, what a rail or a tree does to it. It also lets nine simulated people, from quick to sleepy, drive Mile 1 with on/off keys, and says who crashed, how often they had to press, and how much they were thrown about.
+
+## Crashes
+
+Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
+
+For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
+
+A tree that's hit shakes and drops leaves (`game/src/shaken.rs`, by tidy-pepper-76).
+
+## Dirt
+
+Gravel leaves dust on your car and grass leaves mud, most of it low down and behind the wheels; wet gravel does as well. Heavy rain washes it off, a lake does it in seconds, and R brings a clean one. How much there is of it: `game/src/dirt.rs`; where it sits: `soiled` in `game/src/look/bent_car.wesl`. For a picture: `--dirt 0.4,0.9` (dust, mud). By tidy-pepper-76.
+
+## Race yourself
+
+A mile driven from its start to its end has a time, and your best drive comes back as a see-through car. `T` begins the mile again, with the same traffic every time. Put back on the road, or more than 12 m beside it, a mile doesn't count. `game/src/ghost.rs` draws it, `game/src/ghost/run.rs` says what counts, and the browser keeps the best ones for each player (`web/keep.js`); nothing is sent anywhere. By brisk-sage-99.
+
+## Rumble
+
+A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`). An Android phone buzzes when you leave the road or hit something.
