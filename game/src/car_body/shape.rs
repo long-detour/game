@@ -101,6 +101,24 @@ impl Shape {
         .with_inserted_indices(Indices::U32(self.indices))
     }
 
+    /// Marks all corners since `first` as one window, for `look/glass.wesl`: where its middle is
+    /// along the car or across it, how high, 1 for a side window, and which end or side it's on.
+    pub fn pane(&mut self, first: usize) {
+        let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        for p in &self.positions[first..] {
+            low = low.min(Vec3::from(*p));
+            high = high.max(Vec3::from(*p));
+        }
+        let (middle, size) = ((low + high) * 0.5, high - low);
+        let side = size.z > size.x;
+        let pane = if side {
+            [middle.z, middle.y, 1.0, middle.x.signum()]
+        } else {
+            [middle.x, middle.y, 0.0, middle.z.signum()]
+        };
+        self.colours[first..].fill(pane);
+    }
+
     /// A smooth sheet. It faces away from `inside`.
     pub fn grid(
         &mut self,
