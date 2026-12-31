@@ -2,11 +2,16 @@
 //! It stands wherever a mile has a `Kind::Cafe`. The floor plan is in `crates/road/src/cafe.rs`,
 //! what it looks like in `cafe/house.rs`, and whoever runs it in `cafe/keeper.rs`.
 
+mod guest;
 mod house;
 mod keeper;
 mod sign;
 
-use self::{house::BAR, keeper::Keeper};
+use self::{
+    guest::{GUESTS, Table},
+    house::BAR,
+    keeper::Keeper,
+};
 use crate::{
     drive::{Drive, DriveSet},
     look::Weather,
@@ -24,7 +29,7 @@ use crate::{
 use bevy::{camera::visibility::NoFrustumCulling, light::NotShadowCaster, prelude::*};
 use road::{
     Kind, Road,
-    cafe::{DEEP, HALF, STOOLS},
+    cafe::{DEEP, HALF, STOOLS, TABLES},
 };
 
 pub struct CafePlugin;
@@ -45,13 +50,16 @@ impl Plugin for CafePlugin {
 
 /// How much higher one sits on a stool than on a log, metres.
 const STOOL: f32 = 0.27;
+/// On a bench at a table.
+const BENCH: f32 = 0.17;
 
 #[derive(Resource, Default)]
 pub struct Cafe {
-    /// Below each stool, as high as a log would have to stand there.
+    /// Below each stool, and then each free bench, as high as a log would have to stand there.
     pub seats: Vec<Vec3>,
     mile: Option<i64>,
     keeper: Keeper,
+    table: Table,
 }
 
 /// All of it, moved to where it's needed.
@@ -59,6 +67,9 @@ pub struct Cafe {
 struct House {
     whole: Entity,
     keeper: Person,
+    guest: Person,
+    /// Everybody in `GUESTS`.
+    guests: Vec<Handle<Mesh>>,
     cup: Entity,
     lit: [Handle<StandardMaterial>; 2],
 }
@@ -144,9 +155,10 @@ fn build(
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let stuff = Stuff::new(&mut images, &mut materials);
+    let cup_mesh = meshes.add(house::cup());
     let cup = commands
         .spawn((
-            Mesh3d(meshes.add(house::cup())),
+            Mesh3d(cup_mesh.clone()),
             MeshMaterial3d(stuff.plain.clone()),
             Visibility::Hidden,
         ))
@@ -174,15 +186,28 @@ fn build(
                 ));
             }
             lamps(house_);
+            house_.spawn((
+                Mesh3d(cup_mesh),
+                MeshMaterial3d(stuff.plain.clone()),
+                Transform::from_translation(guest::cup()),
+            ));
         })
         .add_child(cup)
         .id();
     let body = meshes.add(person::mesh(&keeper::CLOTHES));
     let keeper = skin.person(&mut commands, body);
-    commands.entity(whole).add_child(keeper.whole);
+    let guests: Vec<_> = (GUESTS.iter())
+        .map(|guest| meshes.add(person::mesh(&guest.clothes)))
+        .collect();
+    let guest = skin.person(&mut commands, guests[0].clone());
+    commands
+        .entity(whole)
+        .add_children(&[keeper.whole, guest.whole]);
     commands.insert_resource(House {
         whole,
         keeper,
+        guest,
+        guests,
         cup,
         lit: [stuff.lamp, stuff.sign],
     });
@@ -190,6 +215,7 @@ fn build(
 
 /// Puts it into the mile you come to, if it has one.
 fn open(
+    mut commands: Commands,
     (drive, road, house): (Res<Drive>, Res<TheRoad>, Res<House>),
     mut cafe: ResMut<Cafe>,
     mut places: Query<(&mut Transform, &mut Visibility)>,
@@ -208,9 +234,17 @@ fn open(
         return;
     };
     (*at, *seen) = (there, Visibility::Visible);
-    cafe.seats = STOOLS
-        .map(|stool| there.transform_point(Vec3::new(stool.x, STOOL, stool.y)))
-        .into();
+    cafe.table.next();
+    let body = house.guests[cafe.table.who].clone();
+    commands.entity(house.guest.skin).insert(Mesh3d(body));
+    let stools = STOOLS.map(|at| Vec3::new(at.x, STOOL, at.y));
+    // Opposite the guest, and both at the other table.
+    let benches = [(0, -1.0), (1, -1.0), (1, 1.0)].map(|(table, side)| {
+        Vec3::new(TABLES[table].x + 0.82 * side, BENCH, TABLES[table].y - 0.2)
+    });
+    cafe.seats = (stools.into_iter().chain(benches))
+        .map(|seat| there.transform_point(seat))
+        .collect();
 }
 
 /// The cup before a stool, in the café's own coordinates.
@@ -248,12 +282,15 @@ fn serve(
     let home = |p: Vec3| there.compute_affine().inverse().transform_point3(p);
     let you = others.0.afoot;
     let sits = walk.sits_at();
-    let stool = sits.and_then(|at| cafe.seats.iter().position(|seat| seat.distance(at) < 0.1));
+    let seat = sits.and_then(|at| cafe.seats.iter().position(|seat| seat.distance(at) < 0.1));
+    let stool = seat.filter(|seat| *seat < STOOLS.len());
     let dt = time.delta_secs().min(0.05);
     around.now.cafe = heard(home(you.unwrap_or(drive.car.pos)));
     if let Some((words, ting)) = cafe.keeper.live(you.map(home), stool, dt) {
         talk.say(words.into());
         around.now.ting = ting;
+    } else if let Some(words) = cafe.table.live(you.map(home), dt) {
+        talk.say(words);
     }
     // For a picture it has been poured already.
     if shot.is_some() && stool.is_some() && cafe.keeper.cup.is_none() {
@@ -261,20 +298,40 @@ fn serve(
             cafe.keeper.live(you.map(home), stool, 0.02);
         }
     }
-    let eyes = you.unwrap_or(drive.car.pos) + Vec3::Y * if stool.is_some() { 1.3 } else { 1.6 };
+    let eyes = you.unwrap_or(drive.car.pos) + Vec3::Y * if seat.is_some() { 1.3 } else { 1.6 };
     // They face the room: turned round from -Z.
     let turned = Quat::from_rotation_y(std::f32::consts::PI);
     let own = there * Transform::from_translation(keeper::STANDS).with_rotation(turned);
     let look = (eyes.distance(own.translation) < 13.0)
         .then(|| looks(own.rotation, own.translation + Vec3::Y * 1.6, eyes));
+    let at_table = there * guest::place();
+    let sees = (eyes.distance(at_table.translation) < 4.5).then(|| {
+        looks(
+            at_table.rotation,
+            at_table.translation + Vec3::Y * 1.1,
+            eyes,
+        )
+    });
+    if let Ok(mut held) = people.get_mut(house.guest.whole) {
+        let wanted = cafe.table.pose(sees);
+        held.0 = held.0.towards(&wanted, 1.0 - (-dt * 5.0).exp());
+    }
     let cup_at = stool.or(cafe.keeper.cup).map_or(Vec3::Y, before);
     let from_them = turned.inverse() * (cup_at - keeper::STANDS + Vec3::Y * 0.08);
     if let Ok(mut held) = people.get_mut(house.keeper.whole) {
         let wanted = cafe.keeper.pose(look, from_them);
         held.0 = held.0.towards(&wanted, 1.0 - (-dt * 9.0).exp());
     }
-    if let Ok((mut at, _)) = places.get_mut(house.keeper.whole) {
-        *at = Transform::from_translation(keeper::STANDS).with_rotation(turned);
+    for (who, stands) in [
+        (
+            &house.keeper,
+            Transform::from_translation(keeper::STANDS).with_rotation(turned),
+        ),
+        (&house.guest, guest::place()),
+    ] {
+        if let Ok((mut at, _)) = places.get_mut(who.whole) {
+            at.set_if_neq(stands);
+        }
     }
     if let Ok((mut at, mut seen)) = places.get_mut(house.cup) {
         at.translation = cup_at;
