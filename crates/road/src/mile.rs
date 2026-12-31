@@ -44,6 +44,8 @@ pub enum Kind {
     /// A white post with a reflector.
     Post,
     Bench,
+    /// White, with a lamp that turns at night.
+    Lighthouse,
     /// The orange board before roadworks.
     Detour,
     /// A traffic cone. It flies when a car hits it, and the car doesn't feel it.
@@ -59,6 +61,7 @@ impl Kind {
             Kind::Pine | Kind::Broadleaf => Some(0.35),
             Kind::Rock => Some(0.8),
             Kind::MileSign | Kind::Bench => Some(0.6),
+            Kind::Lighthouse => Some(2.5),
             Kind::Bush
             | Kind::Post
             | Kind::Detour
