@@ -2,7 +2,7 @@
 //! What grows with every lap is a leak, and makes a long drive slow. The clock
 //! goes by frames, so the counts are the same every time, on every computer.
 
-use crate::{drive::Drive, shot::Shot, world::TheRoad};
+use crate::{dents::Battered, drive::Drive, shot::Shot, world::TheRoad};
 use bevy::prelude::*;
 use road::MILE;
 
@@ -44,6 +44,23 @@ impl Laps {
     }
 }
 
+/// What the other cars near you are made of. How many are near is chance, and a lap with more of them
+/// than the one before isn't a leak; their own number is fixed.
+fn parts_of_others(world: &mut World) -> usize {
+    let mut cars = world.query::<(Entity, &Battered)>();
+    let others: Vec<_> = cars
+        .iter(world)
+        .filter(|(_, car)| car.who.is_some())
+        .map(|(car, _)| car)
+        .collect();
+    let mut children = world.query::<&Children>();
+    let children = children.query(world);
+    others
+        .into_iter()
+        .map(|car| children.iter_descendants(car).count())
+        .sum()
+}
+
 fn count(world: &mut World, mut laps: Local<Laps>) {
     let shot = world.resource::<Shot>();
     let (from, wanted) = (shot.at, shot.laps as usize);
@@ -51,7 +68,7 @@ fn count(world: &mut World, mut laps: Local<Laps>) {
     let lap = world.resource::<TheRoad>().0.len() as f32 * MILE;
     let time = world.resource::<Time>().elapsed_secs();
     let now = [
-        world.query::<Entity>().iter(world).count(),
+        world.query::<Entity>().iter(world).count() - parts_of_others(world),
         world.resource::<Assets<Mesh>>().len(),
         world.resource::<Assets<Image>>().len(),
         world.resource::<Assets<StandardMaterial>>().len(),
