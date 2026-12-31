@@ -3459,6 +3459,7 @@ dependencies = [
  "road",
  "robot",
  "sound",
+ "traffic",
  "wasm-bindgen",
 ]
 
@@ -5198,6 +5199,16 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "traffic"
+version = "0.1.0"
+dependencies = [
+ "car",
+ "glam",
+ "road",
+ "robot",
 ]
 
 [[package]]

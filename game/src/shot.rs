@@ -26,6 +26,8 @@ pub struct Shot {
     pub speed: f32,
     /// The car is thrown into a slide.
     pub slide: bool,
+    /// Metres to the first car in front; the first that comes towards you is twice as far.
+    pub others: f32,
     /// With the speed and the key hints.
     hud: bool,
     /// Seen from the bonnet.
@@ -48,6 +50,7 @@ impl Shot {
             at: 100.0,
             speed: 22.0,
             slide: false,
+            others: 150.0,
             hud: false,
             bonnet: false,
             camera: None,
@@ -63,6 +66,7 @@ impl Shot {
                 "--at" => shot.at = value.parse().unwrap_or_else(|_| usage()),
                 "--bonnet" => shot.bonnet = value == "yes",
                 "--hud" => shot.hud = value == "yes",
+                "--others" => shot.others = value.parse().unwrap_or_else(|_| usage()),
                 "--slide" => shot.slide = value == "yes",
                 "--speed" => shot.speed = value.parse().unwrap_or_else(|_| usage()),
                 "--cam" => {
@@ -103,6 +107,7 @@ fn usage() -> ! {
          \x20   --speed V                   at V m/s, 22 if left out\n\
          \x20   --bonnet yes                 seen from the bonnet\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
+         \x20   --others M                  metres to the first car in front\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\

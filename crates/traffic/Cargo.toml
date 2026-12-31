@@ -1,0 +1,17 @@
+[package]
+name = "traffic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The others on the road: who drives where, and what they do when you get in the way"
+
+[dependencies]
+glam.workspace = true
+road.workspace = true
+car.workspace = true
+
+[dev-dependencies]
+robot.workspace = true
+
+[lints]
+workspace = true

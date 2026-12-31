@@ -11,6 +11,7 @@ mod marks;
 mod roadside;
 mod shot;
 mod sound;
+mod traffic;
 mod world;
 
 use bevy::{
@@ -65,6 +66,7 @@ fn main() {
         sound::SoundPlugin,
         roadside::RoadsidePlugin,
         car_body::CarBodyPlugin,
+        traffic::TrafficPlugin,
     ))
     .run();
 }

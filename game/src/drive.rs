@@ -3,7 +3,8 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
-use crate::{shot::Shot, world::TheRoad};
+use crate::{shot::Shot, traffic::Others, world::TheRoad};
+use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
 
@@ -55,8 +56,13 @@ impl Drive {
 
     /// Between the last two steps, so it moves evenly at any frame rate.
     pub fn pose(&self) -> Transform {
+        self.between(&self.before, &self.car)
+    }
+
+    /// The same for any car that moves in these steps: where to draw it now.
+    pub fn between(&self, before: &Car, now: &Car) -> Transform {
         let t = self.left / STEP;
-        let (a, b) = (self.before.model(), self.car.model());
+        let (a, b) = (before.model(), now.model());
         Transform::from_translation(a.0.lerp(b.0, t)).with_rotation(a.1.slerp(b.1, t))
     }
 }
@@ -87,6 +93,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let (at, auto) = asked();
     // Just before the sign, if nobody says.
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(6.0);
+    let first = shot.as_ref().map_or(150.0, |shot| shot.others);
     let mut drive = Drive::at(&road, at);
     drive.autopilot = auto;
     if let Some(shot) = shot {
@@ -100,11 +107,13 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
         }
         drive.before = drive.car;
     }
+    commands.insert_resource(Others(Traffic::new(&road.0, at, first, 11)));
     commands.insert_resource(drive);
 }
 
 fn drive(
     mut drive: ResMut<Drive>,
+    mut others: ResMut<Others>,
     road: Res<TheRoad>,
     time: Res<Time>,
     keys: Res<ButtonInput<KeyCode>>,
@@ -127,7 +136,8 @@ fn drive(
             let v = drive.car.speed();
             let ahead = road.0.at(drive.s + 5.0 + v * 0.5);
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
-            drive.input = car::follow(&drive.car, target, 24.0);
+            let pace = others.0.pace(drive.s, v).min(24.0);
+            drive.input = car::follow(&drive.car, target, pace);
         }
         if let Some(left) = &mut drive.slide_in {
             *left -= STEP;
@@ -141,6 +151,7 @@ fn drive(
             }
         }
         drive.car.step(&drive.input, &*road);
+        others.0.step(&mut drive.car, &road.0, &*road);
     }
 
     // On its roof, in the lake or far out in the woods: back on the road after a moment.
