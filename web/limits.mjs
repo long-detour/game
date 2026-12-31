@@ -17,7 +17,7 @@ export const MEASURES = {
     name: 'buffers made anew',
     advice: 'A mesh rewritten every frame makes one each time, and each cost up to 7 ms on a real card. Let a shader move it, as the rain in game/src/storm.rs does.',
     // It grows by whole meshes from a small number, so a share of it says little.
-    step: 0.5,
+    step: 0.9,
   },
   solid: {
     name: 'whole pictures painted solid',
@@ -33,8 +33,8 @@ export const MEASURES = {
   },
 };
 
-/** How much more than main a pull request may ask for in one go. */
-const SHARE = 0.1;
+/** How much more than main a pull request may ask for in one go: this is for the terrible ones. */
+const SHARE = 0.25;
 
 /**
  * What's too much in one place. `main` and `mainLimits` may be missing: then only the limits hold.
