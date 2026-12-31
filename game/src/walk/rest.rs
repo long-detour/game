@@ -50,7 +50,7 @@ pub fn rest(
     let at = walk.legs.at;
     let taken = |seat: &Vec3| {
         let who = near.hiker.as_ref();
-        who.is_some_and(|who| who.at.distance(*seat) < 1.0)
+        who.is_some_and(|who| who.feet.at.distance(*seat) < 1.0)
     };
     let mut seats = camp.seats.iter().copied();
     let seat =
