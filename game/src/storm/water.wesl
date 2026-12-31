@@ -2,7 +2,7 @@
 // Nothing is kept from frame to frame: where each one is follows from its number and the time.
 // position: its own random numbers, 0 to 1. uv: which corner. uv.x beyond 2 is spray.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_road::look::light::{exposed, sky_light, hazed, hash, night};
+import long_detour::look::light::{exposed, sky_light, hazed, hash, night};
 
 struct Water {
     /// How the car moves, m/s; how much rain, 0 to 1.

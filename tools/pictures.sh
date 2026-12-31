@@ -30,8 +30,11 @@ mkdir -p "$all" "$games"
 # Builds the game in the folder $1 and copies it to $2. Both share target/, so that the engine is
 # built once.
 build() {
-    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -q -p long-road)
-    cp target/debug/long-road "$2"
+    local name
+    # It was called something else once.
+    name=$(sed -n 's/^name = "\(.*\)"/\1/p' "$1/game/Cargo.toml" | head -1)
+    (cd "$1" && CARGO_TARGET_DIR="$all/../" cargo build --locked -q -p "$name")
+    cp "target/debug/$name" "$2"
 }
 # All pictures by the game $1, into the folder $2, two at a time.
 take() {

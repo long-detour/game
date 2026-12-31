@@ -135,10 +135,10 @@ fn with_strain(moved: &[Vec3; POINTS]) -> [Vec4; POINTS] {
 
 impl MaterialExtension for Bends {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/bent_car.wesl".into()
+        "embedded://long_detour/look/bent_car.wesl".into()
     }
     fn prepass_vertex_shader() -> ShaderRef {
-        "embedded://long_road/look/bent_shadow.wesl".into()
+        "embedded://long_detour/look/bent_shadow.wesl".into()
     }
 }
 

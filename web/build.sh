@@ -27,12 +27,12 @@ if [ ! -x "$wasm_opt" ]; then
   curl -fsSL --retry 5 "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-$binaryen_host.tar.gz" | tar xz -C "$tools"
 fi
 
-cargo build --profile web --target wasm32-unknown-unknown -p long-road -p sound
+cargo build --profile web --target wasm32-unknown-unknown -p long-detour -p sound
 out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web
 rm -rf dist
 mkdir dist
 "$bindgen" --target web --no-typescript --out-dir dist --out-name game \
-  "$out/long-road.wasm"
+  "$out/long-detour.wasm"
 # Only what Rust emits by default: --all-features also turns on what browsers don't have yet.
 "$wasm_opt" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-nontrapping-float-to-int \
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \

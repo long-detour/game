@@ -2,7 +2,7 @@
 // width, which way the tree is turned, where it gives way to the near one. uv: corner.
 // uv_b: sun on it, sun on its top. colour: tint; which picture to start from.
 import bevy_pbr::render::{forward_io::{Vertex, VertexOutput, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_road::look::light::{SUN, sun_light, PI, exposed, sky_light, hazed};
+import long_detour::look::light::{SUN, sun_light, PI, exposed, sky_light, hazed};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;

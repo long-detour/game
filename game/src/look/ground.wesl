@@ -1,7 +1,7 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
 // colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel; on the asphalt, how deep a puddle), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
-import long_road::look::light::{SUN, sun_light, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
+import long_detour::look::light::{SUN, sun_light, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;

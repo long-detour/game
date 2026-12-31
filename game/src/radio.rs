@@ -109,10 +109,10 @@ fn play(station: u32) {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        #[wasm_bindgen(js_name = longRoadRadio)]
-        fn long_road_radio(station: u32);
+        #[wasm_bindgen(js_name = longDetourRadio)]
+        fn long_detour_radio(station: u32);
     }
-    long_road_radio(station);
+    long_detour_radio(station);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

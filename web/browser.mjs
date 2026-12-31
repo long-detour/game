@@ -134,7 +134,7 @@ const watchCanvas = () => {
 export async function open(width, height, { webgpu = true } = {}) {
   // The page gets its size further down. The window is larger, because Chrome counts one of 320x180
   // as hidden and gives it no frames.
-  const profile = await mkdtemp(join(tmpdir(), 'long-road-'));
+  const profile = await mkdtemp(join(tmpdir(), 'long-detour-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',

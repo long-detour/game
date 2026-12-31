@@ -158,10 +158,10 @@ struct Rain {
 
 impl Material for Rain {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/rain.wesl".into()
+        "embedded://long_detour/rain.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/rain.wesl".into()
+        "embedded://long_detour/rain.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Blend

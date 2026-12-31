@@ -52,10 +52,10 @@ pub struct Glass {
 
 impl Material for Glass {
     fn vertex_shader() -> ShaderRef {
-        "embedded://long_road/dents/shards.wesl".into()
+        "embedded://long_detour/dents/shards.wesl".into()
     }
     fn fragment_shader() -> ShaderRef {
-        "embedded://long_road/dents/shards.wesl".into()
+        "embedded://long_detour/dents/shards.wesl".into()
     }
     fn enable_prepass() -> bool {
         false

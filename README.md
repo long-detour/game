@@ -59,13 +59,13 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 To build it you need [Rust](https://rustup.rs), and for a window on Linux `sudo apt install build-essential pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-0`.
 
 ```sh
-cargo run -p long-road                       # in a window
+cargo run -p long-detour                       # in a window
 rustup target add wasm32-unknown-unknown
 web/build.sh                                 # for the browser, into dist/
 python3 -m http.server -d dist               # then open http://localhost:8000
 ```
 
-A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -p long-road -- --screenshot out.png --at 785`. `--help` lists the rest.
+A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -p long-detour -- --screenshot out.png --at 785`. `--help` lists the rest.
 
 ## Light, night and photo mode
 
@@ -73,7 +73,7 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 
 `look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
 
-To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_ROAD_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
 
 ## How the car feels
 
@@ -81,7 +81,7 @@ Every number that decides it is in `crates/car/src/tune.rs`. Change one, then:
 
 ```sh
 cargo test -p car -- --nocapture --test-threads=1        # seconds, no screen
-cargo test -p long-road camera -- --nocapture            # how steady the picture is
+cargo test -p long-detour camera -- --nocapture            # how steady the picture is
 ```
 
 The first prints what a driver would notice: acceleration, braking, how fast it answers a key, how far it leans and slides, what a rail or a tree does to it. It also lets nine simulated people, from quick to sleepy, drive Mile 1 with on/off keys, and says who crashed, how often they had to press, and how much they were thrown about.

@@ -4,7 +4,7 @@ import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, decompress_vertex},
     view_transformations::position_world_to_clip,
 };
-import long_road::look::bent::bend;
+import long_detour::look::bent::bend;
 
 @vertex
 fn vertex(packed: Vertex) -> VertexOutput {

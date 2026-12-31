@@ -2,15 +2,15 @@
 # Drives the whole road, day, storm and night, and looks at every frame for flashes that could give
 # somebody a seizure. What counts as one is in crates/flashes. Needs no graphics card, only a
 # Vulkan driver such as Mesa's (mesa-vulkan-drivers).
-#   tools/flashes.sh [the game, target/debug/long-road if left out]
+#   tools/flashes.sh [the game, target/debug/long-detour if left out]
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-game=${1:-target/debug/long-road}
+game=${1:-target/debug/long-detour}
 
 miles=$(grep -c '::mile()' crates/road/src/miles/mod.rs)
 # What can't flash by itself is left out: it takes most of the time. Shadows only get coarser: without
 # them GitHub's software driver (Mesa 26.2.4) crashes after some seconds.
-export LONG_ROAD_TRY=map512,nomsaa,nograss,near35,noshafts,nobloom
+export LONG_DETOUR_TRY=map512,nomsaa,nograss,near35,noshafts,nobloom
 
 # Metres in one go, and the frames that takes: 24 metres and 30 frames a second.
 piece=600
