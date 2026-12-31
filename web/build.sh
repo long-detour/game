@@ -38,7 +38,7 @@ mkdir dist
   --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue \
   --enable-call-indirect-overlong ${NAMES:+-g} -o dist/game.wasm dist/game_bg.wasm
 mv dist/game.wasm dist/game_bg.wasm
-cp web/index.html web/pace.js web/pacer.js web/smooth.js web/frames.js web/sound.js web/sound-worklet.js "$out/sound.wasm" dist/
+cp web/index.html web/pace.js web/pacer.js web/smooth.js web/frames.js web/card.js web/bench.js web/scenes.js web/sound.js web/sound-worklet.js "$out/sound.wasm" dist/
 size=$(wc -c < dist/game_bg.wasm)
 sed -i.bak "s/__WASM_BYTES__/$size/" dist/index.html && rm dist/index.html.bak
 echo "dist/: $((size / 1024 / 1024)) MB of wasm, $(gzip -c dist/game_bg.wasm | wc -c | awk '{ printf "%.1f", $1 / 1048576 }') MB gzipped"

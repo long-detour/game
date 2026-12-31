@@ -3,13 +3,14 @@
 //
 // A frame is `{ at, gap, own, where, shaders, buffers, textures, memory }`: seconds since the start, ms
 // since the frame before, ms the game's own code ran in between, metres along the road, how many
-// of each were made, and megabytes in use.
+// of each were made, and megabytes in use; and `card`, ms the graphics card worked, if it says so.
 
 // 60 frames a second is 16.7 ms. A screen shows a late frame one whole beat later: 33 ms.
 export const LATE = 25;
 export const STUTTER = 50;
 
 const mean = values => values.reduce((sum, value) => sum + value, 0) / (values.length || 1);
+const middle = values => values.sort((a, b) => a - b)[values.length >> 1];
 const rate = gap => 1000 / gap;
 
 /** Frames a second on average, and of the slowest hundredth, and how many were late. */
@@ -23,6 +24,8 @@ export function sum(frames) {
     stutters: gaps.filter(gap => gap > STUTTER).length,
     longest: gaps[0] ?? 0,
     own: mean(frames.map(frame => frame.own)),
+    // The middle one, as one stutter has many reasons.
+    card: middle(frames.map(frame => frame.card).filter(card => card !== undefined)),
     memory: frames.at(-1)?.memory,
   };
 }
@@ -61,9 +64,9 @@ export function report(frames, about) {
       `${late} of ${frames.length} frames came late (over ${LATE} ms), ${stutters} of them over ${STUTTER} ms; the longest took ${longest.toFixed(0)} ms.`,
     about,
     '',
-    '| from, s | average | slowest 1 % | late | our own code, ms | memory, MB |',
-    '|---:|---:|---:|---:|---:|---:|',
-    ...parts(frames).map(part => `| ${part.from.toFixed(0)} | ${part.average.toFixed(1)} | ${part.slowest.toFixed(1)} | ${part.late} | ${part.own.toFixed(1)} | ${size(part.memory)} |`),
+    '| from, s | average | slowest 1 % | late | our own code, ms | graphics card, ms | memory, MB |',
+    '|---:|---:|---:|---:|---:|---:|---:|',
+    ...parts(frames).map(part => `| ${part.from.toFixed(0)} | ${part.average.toFixed(1)} | ${part.slowest.toFixed(1)} | ${part.late} | ${part.own.toFixed(1)} | ${part.card?.toFixed(1) ?? '?'} | ${size(part.memory)} |`),
   ];
   const bad = worst(frames);
   if (bad.length) {

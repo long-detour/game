@@ -9,20 +9,12 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
 import { MEASURES, show, tooMuch } from './limits.mjs';
+import { SCENES, address as asks } from './scenes.js';
 
 const [dist = 'dist', mainDist = 'target/main-dist'] = process.argv.slice(2);
 const MILE = 1609.344;
-// Metres along the road, and which frames to count: the car drives itself from the first.
-const PLACES = [
-  { name: 'lake', at: 790 },
-  { name: 'other cars', at: 790, from: 540 },
-  { name: 'dusk, headlights', at: 2950 },
-  { name: 'storm', at: 3860 },
-  { name: 'northern lights', at: 4600 },
-  // From before the blow until all has come to rest.
-  { name: 'crash into a tree', at: 300, crash: 'tree' },
-  { name: 'crash into a car, in the storm', at: 3700, crash: 'car' },
-];
+// `scenes.js` has them for `?bench` too. Which frames to count: the car drives from the first.
+const PLACES = [...SCENES, { name: 'other cars', at: 790, from: 540 }];
 const FROM = 180;
 const FRAMES = 120;
 const EVERY = 30;
@@ -48,7 +40,7 @@ async function count(address, { name, at, crash, from = FROM }) {
   try {
     const source = `${counter}(${JSON.stringify({ from, every: EVERY })})`;
     await browser.call('Page.addScriptToEvaluateOnNewDocument', { source });
-    await browser.call('Page.navigate', { url: `${address}?scale=1&at=${at}&${crash ? `crash=${crash}` : 'auto'}` });
+    await browser.call('Page.navigate', { url: `${address}?${asks({ at, crash })}` });
     await wait(0.5);
     if (!await browser.started()) throw new Error('The game did not start');
     const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${from + FRAMES})`));

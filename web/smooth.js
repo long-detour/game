@@ -1,6 +1,7 @@
 // `?smooth` in the address: watches every frame for a minute (`?smooth=600` for ten) and then shows
 // what the drive was like, to copy. Goes with `auto`, `at` and `crash`, and is only loaded when
 // asked for. What it counts is in `frames.js`.
+import { time } from './card.js';
 import { report } from './frames.js';
 
 const address = new URLSearchParams(location.search);
@@ -32,6 +33,7 @@ window.requestAnimationFrame = callback => next(time => {
     callback(time);
   } finally {
     now.own += performance.now() - before;
+    time(now);
   }
 });
 // The game's, and the sound's.
@@ -45,7 +47,8 @@ WebAssembly.instantiateStreaming = async (...a) => {
 const megabytes = () =>
   memories.reduce((sum, memory) => sum + memory.buffer.byteLength, performance.memory?.usedJSHeapSize ?? 0) / 2 ** 20;
 
-function show(text) {
+/** Over the picture, with a button. */
+export function show(text) {
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:5% auto auto 5%;max-width:90%;max-height:85%;overflow:auto;'
     + 'padding:16px;background:#111d;color:#eee;font:13px/1.5 monospace;white-space:pre-wrap;z-index:9';
@@ -59,30 +62,37 @@ function show(text) {
   document.body.append(box);
 }
 
-/** Called once the game is up. For scripts, `window.longRoadSmooth` is the report when it's done. */
-export function watch() {
+/** Every frame from now on, until the time is up. */
+export function record() {
   const frames = [];
   const began = performance.now();
   let last = 0;
-  window.longRoadSmooth = new Promise(done => {
+  return new Promise(done => {
     next(function tick(time) {
-      next(tick);
       const at = (time - began) / 1000;
       // A hidden page gets no frames; that's no stutter.
       if (last && at > SKIP && at < SKIP + seconds) {
-        frames.push({ at, gap: time - last, where, memory: megabytes(), ...now });
+        // The card's time comes later, into the same frame.
+        frames.push(Object.assign(now, { at, gap: time - last, where, memory: megabytes() }));
       }
       last = document.hidden ? 0 : time;
       now = fresh();
-      if (at >= SKIP + seconds && done) {
-        const { scale } = window.longRoadPace();
-        const canvas = document.getElementById('game');
-        const about = `${location.search}, drawn at ${canvas.width}x${canvas.height} (scale ${scale.toFixed(2)}), ${navigator.userAgent}`;
-        const text = report(frames, about);
-        show(text);
-        done(text);
-        done = null;
-      }
+      if (at < SKIP + seconds) next(tick);
+      else setTimeout(() => done(frames), 200);
     });
+  });
+}
+
+export function about() {
+  const canvas = document.getElementById('game');
+  return `drawn at ${canvas.width}x${canvas.height}, scale ${window.longRoadPace().scale.toFixed(2)}, ${navigator.userAgent}`;
+}
+
+/** Called once the game is up. For scripts, `window.longRoadSmooth` is the report when it's done. */
+export function watch() {
+  window.longRoadSmooth = record().then(frames => {
+    const text = report(frames, `${location.search}, ${about()}`);
+    show(text);
+    return text;
   });
 }
