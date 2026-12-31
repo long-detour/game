@@ -23,10 +23,7 @@ pub struct ConesPlugin;
 
 impl Plugin for ConesPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
-            Update,
-            (keep_near, stand_again, knock).chain().after(DriveSet),
-        );
+        app.add_systems(Update, (keep_near, put_back, knock).chain().after(DriveSet));
     }
 }
 
@@ -52,11 +49,48 @@ const SHAPE: Shape<5> = Shape {
 #[derive(Component)]
 struct Cone {
     mile: i64,
-    home: Transform,
     /// 0 to 1, for telling one from the next.
     variety: f32,
-    /// Since it was hit.
-    body: Option<Body>,
+    body: Body,
+    /// When it was hit, in the game's seconds, and where it was until then.
+    hit: f32,
+    from: Transform,
+}
+
+/// Seconds. A crash can be watched again for eight, and from about two before it.
+const LONG_AGO: f32 = 11.0;
+
+impl Cone {
+    fn new(mile: i64, variety: f32, from: Transform) -> Self {
+        let body = Body {
+            still: f32::MAX,
+            ..default()
+        };
+        Self {
+            mile,
+            variety,
+            body,
+            hit: f32::MIN,
+            from,
+        }
+    }
+
+    fn strike(&mut self, now: f32, at: Transform, body: Body) {
+        // The first of several hits is where it was before all of them.
+        if now - self.hit > LONG_AGO {
+            (self.hit, self.from) = (now, at);
+        }
+        self.body = body;
+    }
+
+    /// Where it was before the crash that's watched again, if it has moved since.
+    fn back(&mut self, now: f32) -> Option<Transform> {
+        if now - self.hit > LONG_AGO {
+            return None;
+        }
+        *self = Self::new(self.mile, self.variety, self.from);
+        Some(self.from)
+    }
 }
 
 fn mesh() -> Mesh {
@@ -133,12 +167,7 @@ fn keep_near(
         });
         for (home, variety) in stand(&road.0.placed(mile)) {
             commands.spawn((
-                Cone {
-                    mile,
-                    home,
-                    variety,
-                    body: None,
-                },
+                Cone::new(mile, variety, home),
                 home,
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
@@ -147,12 +176,12 @@ fn keep_near(
     }
 }
 
-/// When a crash is watched again, they stand where they stood.
-fn stand_again(tape: Res<Tape>, mut cones: Query<(&mut Cone, &mut Transform)>) {
+/// When a crash is watched again, they're back where they were before it, standing or lying.
+fn put_back(time: Res<Time>, tape: Res<Tape>, mut cones: Query<(&mut Cone, &mut Transform)>) {
     if tape.rewound {
         for (mut cone, mut at) in &mut cones {
-            if cone.body.take().is_some() {
-                *at = cone.home;
+            if let Some(from) = cone.back(time.elapsed_secs()) {
+                *at = from;
             }
         }
     }
@@ -208,21 +237,17 @@ fn knock(
     for (mut cone, mut at) in &mut cones {
         let cars = others.0.others.iter().map(|other| &other.car);
         for car in cars.chain([&drive.car]) {
-            let before = cone.body.unwrap_or_default();
-            let Some((body, hard)) = hit(car, at.translation, before, cone.variety) else {
+            let Some((body, hard)) = hit(car, at.translation, cone.body, cone.variety) else {
                 continue;
             };
-            cone.body = Some(body);
+            cone.strike(time.elapsed_secs(), *at, body);
             let (near, right) = Ears::of(&drive).hear(at.translation);
             let smash = &mut around.smash;
             smash.plastic = smash.plastic.max((hard / 15.0).min(1.0) * near);
             smash.right = right;
         }
-        if cone.body.is_none_or(|body| body.rests()) {
-            continue;
-        }
-        if let Some(body) = &mut cone.body {
-            body.pass(&mut at, &SHAPE, &*road, dt);
+        if !cone.body.rests() {
+            cone.body.pass(&mut at, &SHAPE, &*road, dt);
         }
     }
 }
@@ -260,5 +285,19 @@ mod tests {
         car.vel = Vec3::NEG_Z * 20.0;
         let beside = Vec3::new(1.2, MIDDLE, 0.0);
         assert!(hit(&car, beside, Body::default(), 0.5).is_none());
+    }
+
+    /// One is knocked over, lies there for a while, and is hit again right before a crash.
+    #[test]
+    fn a_replay_puts_it_back_where_it_lay() {
+        let place = |x| Transform::from_xyz(x, 0.0, 0.0);
+        let mut cone = Cone::new(0, 0.5, place(0.0));
+        assert_eq!(cone.back(50.0), None, "nobody has touched it");
+        cone.strike(100.0, place(0.0), Body::default());
+        assert_eq!(cone.back(130.0), None, "it was lying there already");
+        cone.strike(130.0, place(9.0), Body::default());
+        cone.strike(131.0, place(12.0), Body::default());
+        assert_eq!(cone.back(135.0), Some(place(9.0)));
+        assert!(cone.body.rests() && cone.back(136.0).is_none());
     }
 }
