@@ -42,8 +42,11 @@ impl Plugin for StormPlugin {
 pub struct Storm {
     /// 0 to 1.
     pub rain: f32,
-    /// The lightning's light, 0 to 1.
+    /// The lightning's light on everything, 0 to 1. It comes once and fades: a whole picture that
+    /// flickers in the dark can give some people a seizure.
     pub flash: f32,
+    /// The bolt's own light, which flickers.
+    bolt: f32,
     /// Metres to a flash that began in this frame.
     pub thunder: Option<f32>,
     /// Seconds since the last flash began, and until the next.
@@ -59,6 +62,7 @@ impl Default for Storm {
         Self {
             rain: 0.0,
             flash: 0.0,
+            bolt: 0.0,
             thunder: None,
             since: 99.0,
             next: 0.1,
@@ -116,8 +120,9 @@ fn storm(
             (-(t - from) / fade).exp()
         }
     };
-    let flash = strike(0.0, 0.05) + 0.7 * strike(0.11, 0.05) + 0.5 * strike(0.24, 0.12);
-    storm.flash = if flash < 0.004 { 0.0 } else { flash.min(1.0) };
+    let seen = |light: f32| if light < 0.004 { 0.0 } else { light.min(1.0) };
+    storm.bolt = seen(strike(0.0, 0.05) + 0.7 * strike(0.11, 0.05) + 0.5 * strike(0.24, 0.12));
+    storm.flash = seen(0.8 * strike(0.0, 0.22));
 }
 
 /// The storm's part of what's heard.
@@ -412,13 +417,13 @@ fn bolt(
         let uvs = vec![[0.0; 2]; points.len()];
         *shape = mesh(points, uvs);
     }
-    let lit = storm.flash > 0.0;
+    let lit = storm.bolt > 0.0;
     visible.set_if_neq(if lit || *frames < 120 {
         Visibility::Visible
     } else {
         Visibility::Hidden
     });
     if lit && let Some(mut material) = materials.get_mut(&material.0) {
-        material.base_color = (LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.flash)).into();
+        material.base_color = (LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.bolt)).into();
     }
 }
