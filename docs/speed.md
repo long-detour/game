@@ -1,6 +1,6 @@
 # Speed
 
-The game has to draw a frame in 16 milliseconds, on other people's computers too. This is how to tell whether a change made it slower.
+In the normal graphics setting the game has to draw a frame in 16 milliseconds on an ordinary laptop. This is how to tell whether a change made it slower. What needs more than that goes into a [higher setting](../CONTRIBUTING.md#how-much-may-it-cost).
 
 ## Without a graphics card: count
 
