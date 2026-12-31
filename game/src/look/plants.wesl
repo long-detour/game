@@ -88,5 +88,8 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     let sun = sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0);
     // At a triangle's edge a light can come out below zero, and that's a black dot.
     let light = max(in.sunlit, vec3<f32>(0.0)) * sun + max(in.sky, vec3<f32>(0.0));
-    return vec4<f32>(base * light + in.air.rgb, alpha);
+    // A lamp lights the blades' ends; between their feet it's dark.
+    var foot = 1.0;
+    if (leaf.w > 0.5) { foot = mix(1.0, 0.22 + 0.78 * smoothstep(0.08, 0.62, (0.585 - in.uv.y) / 0.58), smoothstep(0.3, 0.6, weather.night)); }
+    return vec4<f32>(base * light * foot + in.air.rgb, alpha);
 }

@@ -103,6 +103,8 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
 
 /// How much sun gets here, 0 to 1. `far` is the answer worked out beforehand, for beyond the shadow map.
 fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
+    // Under closed clouds there's no sun to be shaded from.
+    if (cloud() >= 0.999) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
     let t = smoothstep(SHADOWS_END * 0.72, SHADOWS_END * 0.97, -z);
@@ -113,6 +115,8 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
 /// The same with a soft edge, for the ground: four looks, spread the way a low sun stretches shadows.
 /// `end` is where the baked shade takes over.
 fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32) -> f32 {
+    // Under closed clouds there's no sun to be shaded from.
+    if (cloud() >= 0.999) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
     let t = smoothstep(end * 0.72, end * 0.97, -z);
