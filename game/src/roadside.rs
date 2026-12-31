@@ -201,8 +201,8 @@ fn build_rail(parts: &mut Parts, line: &[Vec3], outward: f32) {
         for (k, &(out, up)) in SECTION.iter().enumerate() {
             let before = SECTION[k.max(1) - 1];
             let after = SECTION[(k + 1).min(SECTION.len() - 1)];
-            let (dout, dup) = (after.0 - before.0, after.1 - before.1);
-            let normal = (Vec3::Y * dout - away * dup).normalize();
+            let (wider, higher) = (after.0 - before.0, after.1 - before.1);
+            let normal = (Vec3::Y * wider - away * higher).normalize();
             parts
                 .positions
                 .push((at + away * out + Vec3::Y * (up - sunk)).into());

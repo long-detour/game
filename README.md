@@ -23,6 +23,18 @@ A few things stay true, so that everybody's part keeps working:
 
 A part is easiest to add, and to take out again, when it stands on its own, as each mile and each file in `game/src/` does.
 
+## Send it in
+
+Work in a fork or a branch and open a pull request. GitHub then checks it, and every check that fails says what to do next. They're about the code and the speed only; what you make is up to you. The quick ones run on your computer as well, with the same words:
+
+```sh
+tools/check.sh             # spelling, layout, the robot's drive, clippy
+tools/check.sh spelling    # only one of them
+tools/check.sh web         # the browser build and a drive in Chrome: several minutes
+```
+
+They need no keys or accounts, so they work the same from a fork. If it's your first pull request here, GitHub waits with them until one of us has let them run.
+
 ## Drive it
 
 | | Keyboard | Gamepad |
