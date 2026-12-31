@@ -1,6 +1,6 @@
 //! How the others drive: what each sees, and what their feet and hands do about it.
 
-use crate::{LANE, Other, Seen};
+use crate::{LANE, Other, Seen, behind};
 use car::{Car, Input, STEP, WHEEL_RADIUS};
 use road::Road;
 
@@ -122,10 +122,9 @@ impl Other {
         }
         // Room to steer round whoever stands still.
         let keep = if theirs < 1.0 { 12.0 } else { 7.5 };
-        let room = (gap - keep - 0.5 * v).max(0.0);
         // Slow enough to stop behind them, or to fall in with them.
-        let behind = (theirs.max(0.0).powi(2) + 2.0 * 3.5 * room).sqrt();
-        plan.pace = plan.pace.min(behind);
+        let pace = behind(theirs.max(0.0), gap - keep - 0.5 * v);
+        plan.pace = plan.pace.min(pace);
         let meet = gap / (v - theirs).max(0.1);
         if theirs < -2.0 && meet < 3.2 {
             // Coming at me, in my lane: over to the edge, brakes and horn.
