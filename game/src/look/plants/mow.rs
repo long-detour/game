@@ -36,7 +36,6 @@ pub fn mow(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let here = (reaches(&road.0, camera.translation.z) / STRETCH).floor() as i32;
-    let first = garden.mown.is_empty();
     garden.mown.retain(|&i, entities| {
         let stays = i >= here - 3 && i <= here + GRASS_AHEAD + 1;
         if !stays {
@@ -44,6 +43,7 @@ pub fn mow(
         }
         stays
     });
+    let first = garden.mown.is_empty();
     for stretch in here - 2..=here + GRASS_AHEAD {
         if garden.mown.contains_key(&stretch) {
             continue;
@@ -64,7 +64,7 @@ pub fn mow(
             })
             .collect();
         garden.mown.insert(stretch, entities);
-        // All at once before the first picture; after that one a frame.
+        // All at once before the first picture and after a jump; after that one a frame.
         if !first {
             break;
         }

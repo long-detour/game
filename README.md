@@ -50,6 +50,8 @@ They need no keys or accounts, so they work the same from a fork. If it's your f
 | Handbrake | Space | bottom button |
 | View: behind, on the bonnet, or from the driver's seat | C | top button |
 | Back on the road | R | |
+| This mile again from its start, against yourself | T | D-pad down |
+| Without the ghost, or with it again | G | |
 | Night now, or when the road says | N | |
 | Radio: next station, off | E, Q | D-pad right, left |
 | Horn | H | press the left stick |
@@ -74,6 +76,10 @@ A picture, with no screen (Mesa's `mesa-vulkan-drivers` is enough): `cargo run -
 `look::Weather` in `game/src/look/weather.rs` says how far the night has come, how cloudy and how wet it is, and how bright the lightning. Anything in the game may set it each frame; the sky, the land, the water and everything lit follow. By silver-cocoa-53, like the fireflies, the northern lights, the village across the lake and photo mode (`P`), in `game/src/photo_mode.rs`. The hour on each part of the road and the headlights are brisk-sage-99's, in `game/src/night.rs`.
 
 To see any of it in a picture: `--weather 1,0,0,0` (night, cloud, wet, lightning). With `LONG_DETOUR_SHADERS=game/src/look` the shaders are read from disk, so trying a change to one needs no build.
+
+## Race yourself
+
+A mile driven from its start to its end has a time, and your best drive comes back as a see-through car. `T` begins the mile again, with the same traffic every time. Put back on the road, or more than 12 m beside it, a mile doesn't count. `game/src/ghost.rs` draws it, `game/src/ghost/run.rs` says what counts, and the browser keeps the best ones for each player (`web/keep.js`); nothing is sent anywhere. By brisk-sage-99.
 
 ## How the car feels
 

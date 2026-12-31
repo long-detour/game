@@ -98,7 +98,7 @@ fn spawn(mut commands: Commands) {
             },
         ))
         .with_child(note(
-            "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound",
+            "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost",
         ));
 }
 

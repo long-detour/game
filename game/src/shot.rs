@@ -51,6 +51,8 @@ pub struct Shot {
     pub laps: u32,
     /// P is pressed on the third frame.
     photo: bool,
+    /// A ghost drives so many metres ahead, see `ghost.rs`.
+    pub ghost: Option<f32>,
     /// With the speed and the key hints.
     hud: bool,
     /// Where it's seen from.
@@ -83,6 +85,7 @@ impl Shot {
             watch: false,
             laps: 0,
             photo: false,
+            ghost: None,
             hud: false,
             view: View::Chase,
             camera: None,
@@ -114,6 +117,7 @@ impl Shot {
                 }
             }
             "--hud" => self.hud = value == "yes",
+            "--ghost" => self.ghost = Some(number(value)),
             "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
             "--laps" => {
@@ -179,6 +183,7 @@ fn usage() -> ! {
          \x20   --view chase|bonnet|seat     where it's seen from\n\
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
+         \x20   --ghost M                   with a ghost M metres ahead\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car       starts a few seconds before that crash\n\
          \x20   --after T                   T seconds later than that\n\

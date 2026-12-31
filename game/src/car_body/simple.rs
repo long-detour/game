@@ -15,11 +15,25 @@ use std::f32::consts::{PI, TAU};
 const FAR: f32 = 0.15;
 
 /// A car as one mesh, for far away: its colours are in the mesh.
-pub fn whole(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color) -> Mesh {
+pub fn whole(shapes: &Shapes, wheel: &(Shape, Shape), paint: Color) -> Mesh {
+    joined(shapes, wheel, paint, FAR).mesh()
+}
+
+/// You, some time ago: only a pale shape, lighter where it faces the sky and clearer at its sides.
+pub fn ghost_mesh(shapes: &Shapes, wheel: &(Shape, Shape)) -> Mesh {
+    let mut shape = joined(shapes, wheel, Color::WHITE, 0.05);
+    for (colour, [_, up, _]) in shape.colours.iter_mut().zip(&shape.normals) {
+        let light = 0.65 + 0.35 * up;
+        *colour = [light, light, light, 0.75 - 0.35 * up.abs()];
+    }
+    shape.mesh()
+}
+
+fn joined(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color, coarse: f32) -> Shape {
     let mut all = Shape::default();
     let grey = |g: f32| LinearRgba::rgb(g, g, g);
     let mut join = |shape: &Shape, tint: LinearRgba, at: Transform| {
-        let shape = &shape.simpler(FAR);
+        let shape = &shape.simpler(coarse);
         let first = all.positions.len() as u32;
         for (p, n) in shape.positions.iter().zip(&shape.normals) {
             all.positions
@@ -55,7 +69,7 @@ pub fn whole(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color) -> Mes
         join(tyre, grey(1.0), at);
         join(rim, grey(0.3), at);
     }
-    all.mesh()
+    all
 }
 
 pub fn shade_mesh() -> Mesh {

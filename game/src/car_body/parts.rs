@@ -7,7 +7,7 @@ use super::{
     hazard::blinker,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     shape::Shape,
-    simple::{beam_mesh, shade_mesh, whole},
+    simple::{beam_mesh, ghost_mesh, shade_mesh, whole},
 };
 use crate::{
     dents::{Bumper, Lamp, Metal},
@@ -50,6 +50,7 @@ pub struct Parts {
     shade: (Handle<Mesh>, Flat),
     /// The light of the others' headlamps on the road.
     beam: (Handle<Mesh>, Flat),
+    ghost: (Handle<Mesh>, Flat),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
     far: [Vec<Handle<Mesh>>; 2],
     far_material: Material,
@@ -109,6 +110,11 @@ impl Parts {
             far_bulbs: meshes.add(coupe.bulbs.simpler(0.03).mesh()),
             far_lens: meshes.add(coupe.lens.simpler(0.05).mesh()),
             beam: (meshes.add(beam_mesh()), plain.add(paint::beam())),
+            // Of the same kind as the shade, so there is no other shader to get ready.
+            ghost: (
+                meshes.add(ghost_mesh(&coupe, &wheel)),
+                plain.add(paint::shade()),
+            ),
             shade: (meshes.add(shade_mesh()), plain.add(paint::shade())),
             paints,
         }
@@ -193,6 +199,28 @@ impl Parts {
             MeshMaterial3d(self.beam.1.clone()),
             NotShadowCaster,
         )
+    }
+
+    pub fn ghost(&self) -> impl Bundle {
+        (
+            Mesh3d(self.ghost.0.clone()),
+            MeshMaterial3d(self.ghost.1.clone()),
+            NotShadowCaster,
+        )
+    }
+
+    /// Fades the ghost near you, and says whether anything of it is left at this many metres.
+    pub fn fade_ghost(&self, plain: &mut Assets<StandardMaterial>, far: f32) -> bool {
+        // In steps, so that it's sent to the graphics card a few times and not in every frame.
+        let clear = (((far - 3.0) / 9.0).clamp(0.0, 1.0) * 24.0).round() / 24.0 * 0.6;
+        let colour = Color::srgba(0.70, 0.88, 1.0, clear);
+        let same = |material: &StandardMaterial| material.base_color == colour;
+        if !plain.get(&self.ghost.1).is_some_and(same)
+            && let Some(mut material) = plain.get_mut(&self.ghost.1)
+        {
+            material.base_color = colour;
+        }
+        clear > 0.0
     }
 
     pub fn shade(&self) -> impl Bundle {

@@ -32,6 +32,13 @@ pub struct Driver {
     crash: Option<Crash>,
 }
 
+impl Driver {
+    /// Not you.
+    pub fn drives(&self) -> bool {
+        self.autopilot || self.crash.is_some()
+    }
+}
+
 #[derive(Resource, Clone)]
 pub struct Drive {
     pub car: Car,
@@ -103,6 +110,12 @@ impl Drive {
         };
     }
 
+    /// The same somewhere else.
+    pub fn back_to(&mut self, s: f32, road: &TheRoad) {
+        self.s = s;
+        self.again(road);
+    }
+
     /// What's done with the pedals and the wheel in the next step, by whoever drives.
     pub fn decide(&mut self, others: &Traffic, road: &TheRoad) {
         self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
@@ -142,6 +155,11 @@ impl Drive {
     /// Between the last two steps, so it moves evenly at any frame rate.
     pub fn pose(&self) -> Transform {
         self.between(&self.before, &self.car)
+    }
+
+    /// When it is that [`Self::pose`] shows, if the newest step was at `clock`.
+    pub fn drawn(&self, clock: f64) -> f64 {
+        clock - f64::from(STEP - self.left)
     }
 
     /// The same for any car that moves in these steps: where to draw it now.
