@@ -11,7 +11,7 @@ pub use body::{Clothes, Hat, mesh, posed};
 
 use crate::drive::DriveSet;
 use bevy::{
-    camera::visibility::NoFrustumCulling,
+    camera::{primitives::Aabb, visibility::NoAutoAabb},
     mesh::skinning::{SkinnedMesh, SkinnedMeshInverseBindposes},
     prelude::*,
 };
@@ -297,7 +297,7 @@ pub struct Skin {
 pub struct Person {
     /// To move; it has [`Held`].
     pub whole: Entity,
-    /// Has the mesh.
+    /// Has the mesh. In a car or a house, give it `NotShadowCaster`: that saves half its triangles.
     pub skin: Entity,
 }
 
@@ -352,7 +352,12 @@ impl Skin {
                     inverse_bindposes: self.rest.clone(),
                     joints: joints.clone(),
                 },
-                NoFrustumCulling,
+                // However they hold themselves, they're in here: behind your back they aren't drawn.
+                Aabb {
+                    center: Vec3::new(0.0, 0.9, 0.0).into(),
+                    half_extents: Vec3::splat(1.3).into(),
+                },
+                NoAutoAabb,
             ))
             .id();
         commands
