@@ -8,7 +8,10 @@ mod heard;
 mod lamps;
 mod shards;
 
-pub use self::{bumpers::Bumper, lamps::broken};
+pub use self::{
+    bumpers::{Bumper, MOST_FALLEN},
+    lamps::broken,
+};
 use self::{
     bumpers::{Fallen, hang, tumble},
     heard::Ears,
