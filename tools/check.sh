@@ -51,7 +51,7 @@ trees() {
     cargo build --locked -p long-detour && mkdir -p "$out" && rm -f "$out"/*.png || return 1
     for time in 0 1; do
         for kind in 0 2; do
-            LONG_DETOUR_TRY=branches$kind,noshadow timeout 300 "$game" --screenshot "$PWD/$out/$time-$kind.png" --size 640x360 \
+            LONG_DETOUR_TRY=branches$kind timeout 300 "$game" --screenshot "$PWD/$out/$time-$kind.png" --size 640x360 \
                 --frames 8 --at 1500 --weather $time,0,0,0 >"$out/$time-$kind.txt" 2>&1 &
         done
         wait

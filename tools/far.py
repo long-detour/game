@@ -56,7 +56,7 @@ def make(name,out,bleed):
     atlas=np.asarray(Image.open(f'{out}/{name}.webp').convert('RGBA')).astype('f4')/255
     A,B,wide=sheet(*parts,atlas,wide,tall,bleed,ROWS[name])
     u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
-    u1(A).save(f'{out}/{name}-far.webp',quality=70,alpha_quality=70,method=6,exact=True)
+    u1(A).save(f'{out}/{name}-far.webp',quality=60,alpha_quality=60,method=6,exact=True)
     u1(B).save(f'{out}/{name}-deep.webp',quality=80,method=6)
     head[1:3]=wide,tall;b[:28]=struct.pack('<7f',*head);open(f'{out}/{name}.bin','wb').write(b);return A,wide,tall
 if __name__=='__main__':

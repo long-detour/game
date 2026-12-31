@@ -7,8 +7,8 @@ import far
 from scipy.spatial import cKDTree
 from scipy.cluster.vq import kmeans2
 from PIL import Image
-S=dict(oak=('jacaranda_tree','',95,2200,1.0,.7),leafy=('tree_small_02','',70,1500,1.0,.62),
- pine=('pine_tree_01','_a_LOD0',150,1000,1.0,.9),pine2=('pine_tree_01','_c_LOD0',130,950,1.0,.9),
+S=dict(oak=('jacaranda_tree','',95,1500,1.0,.7),leafy=('tree_small_02','',70,1100,1.0,.62),
+ pine=('pine_tree_01','_a_LOD0',150,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',130,560,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 ms=[m for m in load(src) if part in m['node'] and 'dead' not in m['mat']['name']]
@@ -49,8 +49,8 @@ for j,i in enumerate(pick):
 for y in range(2):
     for x in range(2): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
 im=Image.fromarray((np.clip(atlas,0,1)*255+.5).astype('u1'))
-im=im.resize((512,512) if name in('shrub','scrub') else (768,768),Image.LANCZOS)
-im.save(f'{out}/{name}.webp',quality=72,alpha_quality=80,method=6,exact=True)
+im=im.resize((512,512) if name in('shrub','scrub') else (640,640),Image.LANCZOS)
+im.save(f'{out}/{name}.webp',quality=66,alpha_quality=70,method=6,exact=True)
 # leaf cards: for each cluster two that stand, across each other, and one that lies
 V=[];I=[]
 for i in range(K):

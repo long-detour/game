@@ -74,12 +74,14 @@ fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
     var z = 0.0;
     var uv = vec2<f32>(0.0);
     var spot = vec2<f32>(0.0);
-    // How deep it is there says where to look, and there it may be deeper or less: from coarse to fine.
-    for (var i = 0; i < 4; i++) {
+    // How deep it is there says where to look, and there it may be deeper or less. A blurred depth
+    // (about 14 pixels to a side) moves branches as a whole; a sharp one tears them.
+    let blurred = max(lod, log2(form.far.z / 8.0 / 14.0));
+    for (var i = 0; i < 3; i++) {
         spot = vec2<f32>(x / half_ * 0.5 + 0.5, 1.0 - y / form.crown.w);
         uv = (place + clamp(spot, vec2<f32>(0.01, 0.004), vec2<f32>(0.99, 0.996))) * 0.25;
-        if (i == 3) { break; }
-        z = (textureSampleLevel(deep, photo_sampler, uv, lod + 2.0 - f32(i)).r * 2.0 - 1.0) * half_;
+        if (i == 2) { break; }
+        z = (textureSampleLevel(deep, photo_sampler, uv, blurred).r * 2.0 - 1.0) * half_;
         let nearer = 1.0 - (z * c + x * s) / eye.x;
         x = (at.x * nearer + z * s) / c;
         y = eye.y + (at.y - eye.y) * nearer;
