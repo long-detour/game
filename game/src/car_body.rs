@@ -192,7 +192,6 @@ pub struct Parts {
     far_bulbs: Handle<Mesh>,
     lens: Material,
     /// The headlamps of your own car, so that they can be switched on.
-    #[expect(dead_code, reason = "for the headlights, which come next")]
     pub your_lens: Material,
     paints: Vec<Material>,
 }
@@ -670,6 +669,11 @@ fn deck_at(z: f32, x: f32) -> Vec3 {
     let (low, high) = (shoulder(z), top(z));
     let k = round(x / flank_x(z, low).max(0.01), SECTION);
     Vec3::new(x, low + (high - low) * k + bulge(z, x), z)
+}
+
+/// The middle of the right headlight's glass.
+pub fn headlight() -> Vec3 {
+    Vec3::new(0.59, 0.605, skin_z(true, 0.52, 0.605) - 0.008)
 }
 
 /// Where a line along the car at `x` and `y` leaves it.
