@@ -58,7 +58,7 @@ pub struct Shot {
     photo: bool,
     /// A ghost drives so many metres ahead, see `ghost.rs`.
     pub ghost: Option<f32>,
-    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello. `orbit` goes round them.
+    /// A hitchhiker 5 m ahead: which one, and 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp. `orbit` goes round them.
     pub hitch: Option<[f32; 2]>,
     /// With the speed and the key hints.
     hud: bool,
@@ -199,7 +199,7 @@ fn usage() -> ! {
          \x20   --hud yes                   with the speed and the keys on it\n\
          \x20   --photo yes                 in photo mode\n\
          \x20   --ghost M                   with a ghost M metres ahead\n\
-         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello\n\
+         \x20   --hitch N,D                 hitchhiker N: D is 0 waits, 1 rides, 2 has arrived, 3 says hello, 4 at the camp\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car|cones|bush  starts a few seconds before that\n\
          \x20   --after T                   T seconds later than that\n\

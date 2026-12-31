@@ -207,3 +207,36 @@ fn they_greet_who_walks_up_and_wait_for_the_driver() {
     }
     assert_eq!((one.does, doors), (Does::Stays, 2));
 }
+
+#[test]
+fn they_walk_down_to_the_fire_and_sit() {
+    let road = Road::default();
+    let lap = 2 * (road.len() as f32 * MILE / APART) as i32;
+    let camps = (0..lap).filter_map(|k| Hiker::waits(&road, k));
+    let mut seen = 0;
+    for mut one in camps.filter(|one| one.camp.is_some()) {
+        let camp = one.camp.unwrap();
+        let you = car(&road, camp.s, 1.8, 0.0);
+        (one.does, seen) = (Does::GetsOut(0.0), seen + 1);
+        let (mut seconds, mut high) = (0.0, 0.0f32);
+        while !one.by_the_fire() || seconds < 2.0 {
+            one.meet(&road, None, DT);
+            let before = one.at;
+            one.live(&road, &you, (camp.s, 0.0), DT);
+            if seconds > 2.0 {
+                assert!(one.at.distance(before) < 0.2, "jumps at {}", one.at);
+            }
+            high = high.max(one.at.y - road.height(one.at.x, one.at.z));
+            seconds += DT;
+            assert!(seconds < 90.0, "{:.0} m short", one.at.distance(camp.seat));
+        }
+        println!(
+            "{:.0} m along: by the fire after {seconds:.0} s, {high:.1} m up on the way",
+            camp.s
+        );
+        assert!(one.at.distance(camp.seat) < 0.1);
+        one.meet(&road, Some(one.at + Vec3::X * 2.0), DT);
+        assert_eq!(one.says, Some(Says::Fire));
+    }
+    assert!(seen > 1);
+}

@@ -156,9 +156,9 @@ And you're not alone out there: if you stand still after a hard crash, somebody 
 
 ![A person in a yellow jacket and a red hat at the roadside, thumb out, with a green rucksack beside them](docs/thumb.jpg)
 
-Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
+Every mile or so somebody stands at the roadside. Stop beside them and they get in, tell you where they'd like to go, and talk a little on the way; stop there and they get out and wave. If there's a campsite in the mile they're going to, they walk down to it and sit by the fire. After a crash they'd rather walk. Nobody can be run over: they jump aside, and a test drives at them at six speeds.
 
-**To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
+**To add a person, add one to the list in `game/src/hitch/people.rs`**: a name, how tall, colours, a hat, a few lines to say, and your name. They turn up by themselves. In a picture: `--at 100 --speed 0 --hitch 0,0 --orbit 15,4,3.2` is the first of them, waiting; `--at 5840 --speed 0 --hitch 3,4 --orbit 150,10,5` is the fourth, by the fire. What they do is in `hitch/ride.rs`, and `game/src/person.rs` has a body for anybody who needs one. Made by silver-cocoa-53.
 
 ## The storm
 

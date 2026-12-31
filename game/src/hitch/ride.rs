@@ -6,7 +6,7 @@ mod seen;
 
 pub use seen::Seen;
 
-use crate::storm::chance;
+use crate::{camp, storm::chance};
 use bevy::math::{EulerRot, Quat, Vec3};
 use road::{HALF_WIDTH, MILE, Road};
 use std::f32::consts::{PI, TAU};
@@ -47,6 +47,8 @@ pub enum Says {
     Hello,
     /// You came up to them on foot.
     Meet,
+    /// You came to the fire they sit at.
+    Fire,
     /// You drove off without them.
     Hey,
     Chat(usize),
@@ -57,6 +59,30 @@ pub enum Says {
     /// It was back there.
     Past,
     Bye,
+}
+
+/// A log by the fire.
+#[derive(Clone, Copy, Debug)]
+pub struct Camp {
+    /// Where one stops for it, along the road.
+    s: f32,
+    /// The ground below the log, and the fire.
+    seat: Vec3,
+    fire: Vec3,
+}
+
+/// They walk to the camp from so far along the road, metres.
+const CAMP_NEAR: f32 = 150.0;
+
+impl Camp {
+    fn find(road: &Road, mile: i64) -> Option<Self> {
+        let spot = camp::spot(road, mile)?;
+        Some(Self {
+            s: road.nearest(spot.fire.x, spot.fire.z).0,
+            seat: spot.seat(road, 0),
+            fire: spot.fire,
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -75,6 +101,8 @@ pub struct Hiker {
     /// What they say now, if anything.
     pub says: Option<Says>,
     home: Vec3,
+    /// The campsite, if that's where they want to go.
+    pub camp: Option<Camp>,
     /// Seconds you've stood still.
     stood: f32,
     /// Seconds since they last said something, on the ride.
@@ -131,10 +159,11 @@ impl Hiker {
         let at = road.beside(s, ASIDE);
         // Just after the sign of a mile that's far enough.
         let mile = road.index_at(s + RIDE) + 1;
+        let camp = Camp::find(road, mile);
         Some(Self {
             who: k as u32,
             s,
-            to: mile as f32 * MILE + 40.0,
+            to: camp.map_or(mile as f32 * MILE + 40.0, |camp| camp.s),
             does: Does::Waits,
             at,
             yaw: yaw_of(-road.at(s).fwd),
@@ -142,6 +171,7 @@ impl Hiker {
             step: 0.0,
             says: None,
             home: at,
+            camp,
             stood: 0.0,
             quiet: 0.0,
             chats: 0,
@@ -162,6 +192,11 @@ impl Hiker {
         one.yaw = yaw_of(-road.at(s).fwd);
         one.does =
             [Does::Waits, Does::Rides, Does::Stays, Does::GetsIn(CLIMB)][does.min(3) as usize];
+        one.camp = Camp::find(road, road.index_at(s)).filter(|_| does == 4);
+        if let Some(camp) = one.camp {
+            (one.does, one.at, one.home) = (Does::Stays, camp.seat, camp.seat);
+            one.yaw = yaw_of(camp.fire - camp.seat);
+        }
         Some(one)
     }
 
@@ -172,6 +207,11 @@ impl Hiker {
     /// Whether they've just opened the door, from outside or from within.
     pub fn at_door(&self, was_aboard: bool) -> bool {
         self.aboard() && !was_aboard || self.does == Does::GetsOut(0.0)
+    }
+
+    /// Whether they sit by the fire.
+    pub fn by_the_fire(&self) -> bool {
+        self.does == Does::Stays && self.camp.is_some() && self.fast == 0.0
     }
 
     /// How far into the seat they are, 0 to 1.
@@ -244,7 +284,8 @@ impl Hiker {
             Does::Stays => {
                 self.walk(road, you, self.home, dt);
                 if self.fast == 0.0 {
-                    self.yaw = turn_to(self.yaw, yaw_of(you.at - self.at), 3.0 * dt);
+                    let to = self.camp.map_or(you.at, |camp| camp.fire);
+                    self.yaw = turn_to(self.yaw, yaw_of(to - self.at), 3.0 * dt);
                 }
             }
         }
@@ -254,6 +295,12 @@ impl Hiker {
     fn arrive(&mut self, road: &Road, you: &Seen, s: f32) {
         self.does = Does::Stays;
         self.s = s;
+        self.met = false;
+        if let Some(camp) = self.camp.filter(|camp| (camp.s - s).abs() < CAMP_NEAR) {
+            self.home = camp.seat;
+            return;
+        }
+        self.camp = None;
         // At the edge, on whichever side the door is; out in the fields, a few steps off.
         let (_, side) = road.nearest(self.at.x, self.at.z);
         self.home = if side.abs() < 9.0 {

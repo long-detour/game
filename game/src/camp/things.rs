@@ -1,6 +1,6 @@
 //! The tent, the stones and the logs, and what the fire and its light are drawn on.
 
-use super::Spot;
+use super::{LOG_OUT, LOGS, Spot};
 use crate::roadside::Parts;
 use bevy::{
     asset::RenderAssetUsages,
@@ -52,9 +52,9 @@ pub fn stands(road: &Road, spot: &Spot) -> Mesh {
         parts.block(place, Vec3::X * -0.33 - half, Vec3::X * 0.12 + half, SOOT);
     }
     // Two logs to sit on.
-    for turn in [0.9f32, -0.9] {
+    for turn in LOGS {
         let out = Quat::from_rotation_y(turn) * spot.view;
-        let at = on(out * 1.55) + Vec3::Y * 0.14;
+        let at = on(out * LOG_OUT) + Vec3::Y * 0.14;
         let place = Transform::from_translation(at).looking_to(out, Vec3::Y);
         round_log(&mut parts, place);
     }

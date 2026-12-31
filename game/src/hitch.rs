@@ -170,6 +170,11 @@ fn pose(hiker: &Hiker, you: &Seen, eyes_at: Vec3, clock: f32) -> Pose {
                 sits.look(-0.35 + 0.3 * (clock * 0.31).sin(), 0.0)
             }
         }
+        // A look up at who comes, and else into the fire.
+        _ if hiker.by_the_fire() && eyes_at.distance(hiker.at) < 12.0 => {
+            Pose::rest(clock).look(left, up)
+        }
+        _ if hiker.by_the_fire() => Pose::rest(clock).look(0.25 * (clock * 0.2).sin(), -0.15),
         _ if hiker.fast > 0.0 => Pose::walk(hiker.step, hiker.fast),
         Does::Stays if far < 60.0 && (you.going.length() > 0.5 || clock % 9.0 < 2.5) => {
             stands.wave(clock).look(left, up)
@@ -236,20 +241,29 @@ fn hold(
 
 fn words(hiker: &Hiker, says: Says, road: &TheRoad) -> String {
     let person = who(hiker);
-    let place = &road.0.placed(road.0.index_at(hiker.to)).mile.name;
+    let mile = &road.0.placed(road.0.index_at(hiker.to)).mile.name;
+    let place = &match hiker.camp {
+        Some(_) => format!("the campsite in {mile}"),
+        None => mile.clone(),
+    };
     let words = match says {
         Says::Hello => {
             let hello = person.hello.replace("{}", place);
+            let hello = hello.replace("! the", "! The").replace(". the", ". The");
             format!("{hello}\n({} made {} up)", person.by, person.name)
         }
         Says::Meet => format!(
             "Hello! I'm {}. I'd love a ride, if there's a seat free.",
             person.name
         ),
+        Says::Fire => "Sit down, there's room on the other log. Isn't it quiet here?".into(),
         Says::Hey => "Hey! Wait for me!".into(),
         Says::Chat(n) => person.chat[n % person.chat.len()].into(),
         Says::Fast => person.fast.into(),
         Says::Crash => person.crash.into(),
+        Says::Soon if hiker.camp.is_some() => {
+            "The camp is down there by the water. Stop anywhere, I'll walk down.".into()
+        }
         Says::Soon => format!("{place} is just up there. Anywhere behind the sign is fine."),
         Says::Past => "That was it, back there. Never mind, just stop where you like.".into(),
         Says::Bye => person.bye.into(),

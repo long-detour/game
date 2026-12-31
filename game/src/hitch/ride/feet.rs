@@ -5,7 +5,7 @@ use super::{
     seen::{LONG, Seen, WIDE},
     turn_to, yaw_of,
 };
-use bevy::math::Vec3;
+use bevy::math::{Vec2, Vec3};
 use road::Road;
 
 impl Hiker {
@@ -24,9 +24,30 @@ impl Hiker {
         false
     }
 
+    /// Round what stands there, and over a rail: says how high they step.
+    fn past(&mut self, road: &Road) -> f32 {
+        let mut near = Vec::new();
+        road.solids_near(self.at.x, self.at.z, 0.9, &mut near);
+        let mut over = 0.0f32;
+        for solid in near {
+            let flat = Vec2::new(self.at.x, self.at.z);
+            let gap = solid.distance(flat);
+            if solid.a.distance(solid.b) > 0.1 {
+                over = over.max(0.6 * (1.0 - gap.max(0.0) / 0.9));
+            } else if gap < 0.35 {
+                // Aside as well as back, so that nobody stands in front of a tree for ever.
+                let out = (flat - solid.nearest(flat)).normalize_or(Vec2::X);
+                let out = (out + 0.4 * out.perp()) * (0.35 - gap);
+                self.at += Vec3::new(out.x, 0.0, out.y);
+            }
+        }
+        over
+    }
+
     pub(super) fn go(&mut self, road: &Road, by: Vec3, dt: f32) {
         self.at += by;
-        self.at.y = road.height(self.at.x, self.at.z);
+        let over = self.past(road);
+        self.at.y = road.height(self.at.x, self.at.z) + over;
         self.step += by.length() / (1.1 + 0.25 * self.fast);
         self.yaw = turn_to(self.yaw, yaw_of(by), 9.0 * dt);
     }
@@ -40,11 +61,19 @@ impl Hiker {
         };
         let way = (self.at - you).with_y(0.0);
         let far = way.length();
-        if far < 3.5 && self.does == Does::Waits && !std::mem::replace(&mut self.met, true) {
-            self.say(Says::Meet);
+        let hello = match self.does {
+            Does::Waits => Some(Says::Meet),
+            Does::Stays if self.by_the_fire() => Some(Says::Fire),
+            _ => None,
+        };
+        if let Some(hello) = hello
+            && far < 3.5
+            && !std::mem::replace(&mut self.met, true)
+        {
+            self.say(hello);
         }
         // A step back from whoever comes too near.
-        if far < 0.75 {
+        if far < 0.75 && !self.by_the_fire() {
             self.at += way.normalize_or(Vec3::X) * (0.75 - far).min(2.0 * dt);
             self.at.y = road.height(self.at.x, self.at.z);
         }
