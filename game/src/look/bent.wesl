@@ -24,20 +24,35 @@ fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     return mix(near, far, f.z);
 }
 
-/// One set of straight, sharp folds: from -1 in the valleys to 1 on the ridges.
-fn folds(at: vec3<f32>, across: vec3<f32>) -> f32 {
-    return abs(fract(dot(at, across)) - 0.5) * 4.0 - 1.0;
+/// Straight, sharp ridges with flat metal between them, 0 to 1.
+fn ridges(at: vec3<f32>, across: vec3<f32>) -> f32 {
+    return max(abs(fract(dot(at, across)) - 0.5) * 3.6 - 0.8, 0.0);
 }
 
-/// Where the metal at `at` is now. Squeezed sheet creases, always in the same places: a few big
-/// folds that cross each other, and flat metal between them.
-fn place(car: u32, at: vec3<f32>) -> vec3<f32> {
+/// How high the bonnet or the boot stands up. Its sheet keeps its length while the car under it
+/// gets shorter, so it buckles along one line across the car, and stays flat before and behind it.
+fn buckle(car: u32, at: vec3<f32>) -> f32 {
+    let front = at.z < 0.0;
+    let near = select(1.15, -0.75, front);
+    let end = select(bent.high.z, bent.low.z, front);
+    let far = (at.z - near) / (end - near);
+    let lid = smoothstep(0.55, 0.68, at.y) * (1.0 - smoothstep(0.60, 0.74, abs(at.x)));
+    if (far <= 0.0 || lid <= 0.0) { return 0.0; }
+    let shorter = abs(moved(car, vec3<f32>(at.xy, end)).z - moved(car, vec3<f32>(at.xy, near)).z);
+    let line = 0.52 + 0.10 * at.x;
+    let tent = clamp(min(far / line, (1.0 - far) / (1.0 - line)), 0.0, 1.0);
+    // Two halves of a straight sheet, over ends that have come closer; not all of it goes up.
+    return lid * tent * 0.34 * sqrt(0.5 * abs(end - near) * max(shorter - 0.03, 0.0));
+}
+
+/// Where the metal at `at` is now, with creases where it's squeezed, always in the same places.
+fn place(car: u32, at: vec3<f32>, creases: f32) -> vec3<f32> {
     let m = moved(car, at);
-    let big = folds(at, vec3<f32>(0.9, 0.7, 2.9));
-    let other = folds(at, vec3<f32>(-2.1, 1.3, 1.7));
-    let small = folds(at, vec3<f32>(3.4, -2.2, 4.3));
-    let crease = vec3<f32>(0.5 * other + 0.3 * small, big + 0.6 * other + 0.25 * small, 0.6 * big - 0.4 * small);
-    return at + m.xyz + crease * m.w * 0.028;
+    if (creases == 0.0) { return at + m.xyz; }
+    let one = ridges(at, vec3<f32>(0.5, 0.6, 1.9));
+    let two = ridges(at, vec3<f32>(-1.7, 0.9, 1.2));
+    let crease = vec3<f32>(0.5 * two, one - 0.7 * two, 0.6 * one);
+    return at + m.xyz + crease * m.w * creases * 0.045 + vec3<f32>(0.0, buckle(car, at), 0.0);
 }
 
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
@@ -49,14 +64,19 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let bumper = tag >> 8u;
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
     let at = position + offset;
-    let here = place(car, at);
+    // Bumpers are too stiff for creases, and the cabin holds.
+    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, bumper > 0u);
+    let here = place(car, at, creases);
     // How the sheet turns, from two spots beside it on the sheet.
     const STEP: f32 = 0.012;
     let aside = normalize(cross(normal, select(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(1.0, 0.0, 0.0), abs(normal.y) > 0.8)));
     let along = cross(normal, aside);
-    let turned = cross(place(car, at + aside * STEP) - here, place(car, at + along * STEP) - here);
+    let turned = cross(place(car, at + aside * STEP, creases) - here, place(car, at + along * STEP, creases) - here);
     // Folded over itself it has no side any more: keep the old one.
-    let n = select(normal, normalize(turned), dot(turned, turned) > 1e-14);
+    let folded = select(normal, normalize(turned), dot(turned, turned) > 1e-14);
+    // Never quite over to the other side: between two corners that look opposite ways lies one with
+    // no direction at all, and its light is no number. One such pixel makes the whole picture black.
+    let n = normalize(folded + normal * 1.1 * max(0.15 - dot(folded, normal), 0.0));
     let worn = clamp(moved(car, at).w * 1.4, 0.0, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
