@@ -15,6 +15,9 @@ impl Plugin for HudPlugin {
     }
 }
 
+/// The speed and the gear.
+#[derive(Component)]
+struct Dial;
 #[derive(Component)]
 struct Speed;
 #[derive(Component)]
@@ -66,14 +69,17 @@ const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it t
 
 fn spawn(mut commands: Commands) {
     commands
-        .spawn(Node {
-            position_type: PositionType::Absolute,
-            right: px(36),
-            bottom: px(26),
-            align_items: AlignItems::Baseline,
-            column_gap: px(8),
-            ..default()
-        })
+        .spawn((
+            Dial,
+            Node {
+                position_type: PositionType::Absolute,
+                right: px(36),
+                bottom: px(26),
+                align_items: AlignItems::Baseline,
+                column_gap: px(8),
+                ..default()
+            },
+        ))
         .with_children(|row| {
             let text = |size: f32, text: &str| {
                 (
@@ -110,7 +116,9 @@ fn update(
     drive: Res<Drive>,
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
-    mut help: Single<&mut Visibility, With<Help>>,
+    mut help: Single<&mut Visibility, (With<Help>, Without<Dial>)>,
+    mut dial: Single<&mut Visibility, With<Dial>>,
+    mut empty: Local<bool>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -127,7 +135,16 @@ fn update(
             car.gear.to_string()
         },
     );
-    if car.speed().abs() > 8.0 {
+    // On foot there's nothing to read; only when that changes, as photo mode hides it as well.
+    if *empty != drive.empty {
+        *empty = drive.empty;
+        **dial = if drive.empty {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+    }
+    if car.speed().abs() > 8.0 || drive.empty {
         **help = Visibility::Hidden;
     }
 }

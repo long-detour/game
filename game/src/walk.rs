@@ -41,7 +41,9 @@ impl Plugin for WalkPlugin {
 
 /// You, on foot. Whether you are is `Drive::empty`.
 #[derive(Resource, Default)]
-struct Walk {
+pub struct Walk {
+    /// Whether F would do something now: get out of a car that stands, or into one that's near.
+    pub door: bool,
     legs: Legs,
     /// Seconds since you got out.
     since: f32,
@@ -121,7 +123,7 @@ fn door(
 ) {
     if tape.plays() {
         // It has the camera, and gives it back to the car.
-        (drive.empty, walk.out) = (false, false);
+        (drive.empty, walk.out, walk.door) = (false, false, false);
         return;
     }
     if time.is_paused() {
@@ -132,9 +134,15 @@ fn door(
             .pads
             .iter()
             .any(|pad| pad.just_pressed(GamepadButton::West));
-    if drive.empty && pressed && mine(&drive).out(walk.legs.at).1 > -REACH {
+    walk.door = if drive.empty {
+        mine(&drive).out(walk.legs.at).1 > -REACH
+    } else {
+        drive.car.vel.length() < 1.0
+    };
+    let pressed = pressed && walk.door;
+    if pressed && drive.empty {
         drive.empty = false;
-    } else if !drive.empty && pressed && drive.car.vel.length() < 1.0 {
+    } else if pressed {
         drive.driver = Driver::default();
         drive.empty = true;
         *walk = Walk {
@@ -334,11 +342,10 @@ fn words(
         0.0
     };
     let words = if walk.out {
-        let near = mine(&drive).out(walk.legs.at).1 > -REACH;
         if walk.since < 7.0 {
             Some(HOW)
         } else {
-            near.then_some(IN)
+            walk.door.then_some(IN)
         }
     } else {
         // Where you stopped on the way, until you've done it once; the start has words of its own.
