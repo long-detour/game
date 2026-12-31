@@ -169,6 +169,11 @@ impl Hiker {
         matches!(self.does, Does::GetsIn(_) | Does::Rides | Does::GetsOut(_))
     }
 
+    /// Whether they've just opened the door, from outside or from within.
+    pub fn at_door(&self, was_aboard: bool) -> bool {
+        self.aboard() && !was_aboard || self.does == Does::GetsOut(0.0)
+    }
+
     /// How far into the seat they are, 0 to 1.
     pub fn seated(&self) -> f32 {
         match self.does {

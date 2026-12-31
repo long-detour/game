@@ -211,3 +211,19 @@ fn steps_are_heard_one_by_one() {
         assert!(db(after, 0) < db(step, 0) - 30.0);
     }
 }
+
+/// The latch, then the thud as it falls shut, and then nothing.
+#[test]
+fn a_door_opens_and_falls_shut() {
+    let heard = hear(2.5, |t, synth| {
+        synth.around(Around {
+            door: if t < 0.01 { 1.0 } else { 0.0 },
+            ..Around::default()
+        });
+    });
+    let [opens, between, shuts, after] = [(0.0, 0.1), (0.4, 0.7), (0.75, 0.85), (1.8, 2.5)]
+        .map(|(from, to)| db(part(&heard, from, to), 0) - cruise());
+    println!("a door: {opens:.0} dB, {between:.0}, {shuts:.0}, {after:.0}, beside a cruising car");
+    assert!((-24.0..0.0).contains(&opens) && (-8.0..8.0).contains(&shuts));
+    assert!(shuts > opens + 5.0 && between < opens - 20.0 && after < shuts - 40.0);
+}

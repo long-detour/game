@@ -11,8 +11,14 @@ const WATCH = ['Watch', 'KeyV'];
 /** Over the pedals, for the same thumb. */
 const HAND = ['Handbrake', 'Space'];
 const PEDALS = [['Brake', 'KeyS'], ['Go', 'KeyW']];
+/** Out of the car, or back in: only there while that's possible. */
+const DOOR = ['Get out', 'KeyF'];
+/** On foot, where the pedals were. */
+const JUMP = ['Jump', 'Space'];
 /** So many pixels to the side are all the way. */
 const FULL = 75;
+/** Radians the head turns for each pixel. */
+const LOOK = 0.006;
 
 const STYLE = `
   #thumbs { position: fixed; inset: 0; pointer-events: none; font: 600 14px system-ui, sans-serif;
@@ -27,6 +33,13 @@ const STYLE = `
   #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; }
   #thumbs .hand { right: 20px; bottom: 188px; }
   #thumbs .hand button { width: 182px; }
+  #thumbs .foot-only, #thumbs.foot .car-only, #thumbs.foot .small button:not(.door) { display: none; }
+  #thumbs.foot .foot-only { display: block; }
+  #thumbs .look { right: 0; top: 0; width: 52%; height: 100%; }
+  #thumbs .jump { right: 20px; bottom: 74px; }
+  #thumbs .jump button { width: 84px; height: 84px; border-radius: 42px; }
+  #thumbs.foot .wheel { left: 40px; bottom: 40px; width: 130px; height: 130px; border-radius: 65px; }
+  #thumbs.foot .knob { left: 36px; top: 36px; }
   #thumbs .wheel, #thumbs button { background: #0d0a0a70; border: 1px solid #fff6e640; }
   #thumbs button { pointer-events: auto; color: inherit; font: inherit; padding: 0; border-radius: 10px; min-width: 50px; height: 44px; }
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
@@ -50,9 +63,20 @@ const add = (parent, kind, name, text = '') => {
 add(document.head, 'style', '', STYLE);
 
 let steer = 0;
+let ahead = 0;
+const looked = { left: 0, up: 0 };
 let shown = matchMedia('(pointer: coarse)').matches;
 /** From -1, left, to 1. */
 window.longDetourSteer = () => steer;
+/** On foot: 1 is straight ahead, -1 back, more is running. */
+window.longDetourAhead = () => ahead;
+const taken = way => {
+  const turned = looked[way];
+  looked[way] = 0;
+  return turned;
+};
+window.longDetourLookLeft = () => taken('left');
+window.longDetourLookUp = () => taken('up');
 /** Whether it's driven with thumbs, for what the game says about keys. */
 window.longDetourThumbs = () => shown;
 
@@ -80,15 +104,28 @@ const finger = (element, down, move, up) => {
 
 const zone = add(thumbs, 'div', 'steer');
 const knob = add(add(thumbs, 'div', 'wheel'), 'div', 'knob');
-let from = 0;
-const turn = to => {
+let from = [0, 0];
+const turn = (to, up = 0) => {
+  const afoot = thumbs.classList.contains('foot');
   const share = Math.max(-1, Math.min(1, to));
+  // A little farther than all the way is running.
+  ahead = afoot ? Math.max(-1, Math.min(1.5, up)) : 0;
+  if (ahead > 1 && ahead < 1.3) ahead = 1;
   // Finer near the middle.
   steer = Math.sign(share) * Math.abs(share) ** 1.4;
-  knob.style.transform = `translateX(${share * 63}px)`;
+  knob.style.transform = afoot ? `translate(${share * 40}px, ${-ahead * 40}px)` : `translateX(${share * 63}px)`;
 };
 // Wherever the thumb comes down is the middle.
-finger(zone, event => { from = event.clientX; }, event => turn((event.clientX - from) / FULL), () => turn(0));
+finger(zone, event => { from = [event.clientX, event.clientY]; },
+  event => turn((event.clientX - from[0]) / FULL, (from[1] - event.clientY) / FULL), () => turn(0));
+
+const view = add(thumbs, 'div', 'look foot-only');
+let eye = [0, 0];
+finger(view, event => { eye = [event.clientX, event.clientY]; }, event => {
+  looked.left += (event.clientX - eye[0]) * -LOOK;
+  looked.up += (event.clientY - eye[1]) * -LOOK;
+  eye = [event.clientX, event.clientY];
+}, () => {});
 
 /** A button, and what presses its key (`keydown`) or lets it go (`keyup`). */
 const button = (parent, [text, code]) => {
@@ -110,7 +147,18 @@ BUTTONS.forEach(each => single(each));
 const watch = single(WATCH);
 watch.hidden = true;
 window.longDetourOffer = replay => { watch.hidden = !replay; };
-const pedals = add(thumbs, 'div', 'pedals');
+const door = single(DOOR);
+door.classList.add('door');
+door.hidden = true;
+window.longDetourAfoot = (out, which) => {
+  door.hidden = !which;
+  door.textContent = which === 1 ? 'Get in' : 'Get out';
+  // The door also comes and goes while you walk: the thumb stays where it is then.
+  if (thumbs.classList.contains('foot') === out) return;
+  thumbs.classList.toggle('foot', out);
+  turn(0);
+};
+const pedals = add(thumbs, 'div', 'pedals car-only');
 const pair = PEDALS.map(each => button(pedals, each));
 // A thumb may roll from one pedal to the other, and two may be on both.
 const feet = new Map();
@@ -139,7 +187,8 @@ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   pedals.addEventListener(type, event => { if (feet.delete(event.pointerId)) step(); });
 }
 pedals.addEventListener('contextmenu', event => event.preventDefault());
-single(HAND, add(thumbs, 'div', 'hand'));
+single(HAND, add(thumbs, 'div', 'hand car-only'));
+single(JUMP, add(thumbs, 'div', 'jump foot-only'));
 add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
 
