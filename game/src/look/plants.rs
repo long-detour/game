@@ -1,5 +1,6 @@
 //! Trees, bushes, rocks and grass. Within `NEAR` metres they're meshes that sway and cast shadows;
-//! further off, one picture each (`far.wesl`), all of a slab's in one mesh.
+//! further off, one picture each (`far.wesl`), all of a slab's in one mesh. The pictures are of the
+//! same meshes, lit the same way (`crown.wesl`), and one dissolves into the other.
 //!
 //! `tools/plant.py` makes both from scanned trees.
 
@@ -21,9 +22,9 @@ use bevy::{
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{
-        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+        AsBindGroup, RenderPipelineDescriptor, ShaderType, SpecializedMeshPipelineError,
     },
-    shader::ShaderRef,
+    shader::{ShaderRef, load_shader_library},
 };
 
 pub struct PlantsPlugin;
@@ -33,6 +34,7 @@ impl Plugin for PlantsPlugin {
         embedded_asset!(app, "plants.wesl");
         embedded_asset!(app, "plants_shadow.wesl");
         embedded_asset!(app, "far.wesl");
+        load_shader_library!(app, "crown.wesl");
         app.add_plugins((
             MaterialPlugin::<Lit<Leaves>>::default(),
             MaterialPlugin::<Lit<Far>>::default(),
@@ -48,14 +50,21 @@ impl Plugin for PlantsPlugin {
     }
 }
 
-/// `leaf`: how much light comes through, the photograph's size in pixels, and 1 for grass.
+/// See crown.wesl.
+#[derive(ShaderType, Clone, Default)]
+struct Form {
+    leaf: Vec4,
+    crown: Vec4,
+    far: Vec4,
+}
+
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct Leaves {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
     #[uniform(2)]
-    leaf: Vec4,
+    form: Form,
 }
 
 impl Material for Leaves {
@@ -88,7 +97,10 @@ struct Far {
     #[sampler(1)]
     photo: Handle<Image>,
     #[uniform(2)]
-    leaf: Vec4,
+    form: Form,
+    /// How far each point of it is towards us, how open to the sky, and whether it's wood.
+    #[texture(3)]
+    deep: Handle<Image>,
 }
 
 impl Material for Far {
@@ -123,7 +135,7 @@ struct Species {
     mesh: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
-    /// Half the width of its far picture.
+    /// Half its width or height, whichever is more.
     half: f32,
     /// Times this it's the size `Prop::scale` means by 1.
     size: f32,
@@ -136,6 +148,10 @@ const BUSH: usize = 4;
 const ROCK: usize = 6;
 /// Trees are meshes up to here; it has to be within the shadow map.
 const NEAR: f32 = 50.0;
+
+/// How much further than `Plant::reach` plants have all their branches.
+#[derive(Resource)]
+pub struct Branches(pub f32);
 
 #[derive(Resource)]
 struct Nursery {
@@ -165,6 +181,8 @@ macro_rules! plant {
         (
             asset!(concat!("plants/", $name, ".webp")),
             asset!(concat!("plants/", $name, ".bin")),
+            asset!(concat!("plants/", $name, "-far.webp")),
+            asset!(concat!("plants/", $name, "-deep.webp")),
         )
     };
 }
@@ -187,45 +205,51 @@ fn load(
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];
-    let most = if super::leaves_out("near35") {
-        35.0
-    } else {
-        NEAR
-    };
+    let further = [("near35", 0.7), ("branches0", 0.02), ("branches2", 2.0)];
+    let further = further.iter().find(|(word, _)| super::leaves_out(word));
+    commands.insert_resource(Branches(further.map_or(1.0, |&(_, by)| by)));
     let species = kinds
         .into_iter()
         .enumerate()
-        .map(|(i, ((webp, bin), size, reach, through))| {
-            let (image, pixels) = photo::atlas(webp);
+        .map(|(i, ((webp, bin, far, deep), size, reach, through))| {
+            let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
             let photo = images.add(image);
-            let leaf = Vec4::new(
-                through,
-                pixels.x,
-                pixels.y,
-                if i < BUSH { 0.0 } else { 0.25 },
-            );
-            let (mesh, half) = plant_mesh(bin, if through < 0.4 { 1.0 } else { 0.0 });
+            let (mesh, shape) = plant_mesh(bin);
+            let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
+            let kind = if i < BUSH { 0.0 } else { 0.25 };
+            let form = Form {
+                leaf: Vec4::new(through, pixels.x, pixels.y, kind),
+                crown: shape.crown.extend(shape.tall),
+                far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
+            };
             Species {
                 mesh: meshes.add(mesh),
                 near: leaves.add(live.lit(Leaves {
-                    photo: photo.clone(),
-                    leaf,
+                    photo,
+                    form: form.clone(),
                 })),
-                far: fars.add(live.lit(Far { photo, leaf })),
-                half,
+                far: fars.add(live.lit(Far {
+                    photo: images.add(image),
+                    deep: images.add(photo::numbers(deep, photo::Tiles::plain(4, 4))),
+                    form,
+                })),
+                half: shape.wide.max(shape.tall * 0.5),
                 size,
-                reach: reach.min(most),
+                reach,
             }
         })
         .collect();
-    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"));
+    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
         rock: skins.ground.clone(),
         grass: leaves.add(live.lit(Leaves {
             photo: images.add(image),
-            leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
+            form: Form {
+                leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
+                ..default()
+            },
         })),
     });
 }
@@ -234,16 +258,17 @@ fn load(
 fn come_near(
     mut commands: Commands,
     camera: Single<&Transform, With<MainCamera>>,
-    nursery: Res<Nursery>,
+    (nursery, further): (Res<Nursery>, Res<Branches>),
     mut garden: ResMut<Garden>,
 ) {
+    let further = further.0;
     let eye = camera.translation;
     let here = (-eye.z / SLAB).floor() as i32;
     let Garden { slabs, near, .. } = &mut *garden;
     near.retain(|&(slab, i), entity| {
         let stays = slabs.get(&slab).is_some_and(|(plants, _)| {
             let plant = &plants[i];
-            plant.at.translation.distance_squared(eye) < (plant.reach + 5.0).powi(2)
+            plant.at.translation.distance_squared(eye) < (plant.reach * further + 5.0).powi(2)
         });
         if !stays {
             commands.entity(*entity).despawn();
@@ -255,8 +280,8 @@ fn come_near(
             continue;
         };
         for (i, plant) in plants.iter().enumerate() {
-            // A little before the picture gives way.
-            if plant.at.translation.distance_squared(eye) > (plant.reach + 3.0).powi(2)
+            // A little before the first of it is seen.
+            if plant.at.translation.distance_squared(eye) > (plant.reach * further + 3.0).powi(2)
                 || near.contains_key(&(slab, i))
             {
                 continue;

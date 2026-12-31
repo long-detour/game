@@ -77,7 +77,7 @@ jobs:
       - run: tools/check.sh pictures
         env:
           BASE: ${{ steps.main.outputs.commit }}
-      - run: tools/check.sh game
+      - run: tools/check.sh trees game
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: always()
