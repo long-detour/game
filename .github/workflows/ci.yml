@@ -92,7 +92,7 @@ jobs:
         with:
           shared-key: native
           save-if: false
-      - run: tools/check.sh flashes
+      - run: tools/check.sh flashes laps
 
   web:
     runs-on: ubuntu-latest
