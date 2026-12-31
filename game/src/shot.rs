@@ -47,6 +47,8 @@ pub struct Shot {
     /// Instead of taking a picture at the end, looks at every one of them for flashes, with the
     /// road's own time of day.
     pub watch: bool,
+    /// Instead of a picture, drives this many laps and counts, see `laps.rs`.
+    pub laps: u32,
     /// P is pressed on the third frame.
     photo: bool,
     /// With the speed and the key hints.
@@ -79,6 +81,7 @@ impl Shot {
             again: None,
             weather: None,
             watch: false,
+            laps: 0,
             photo: false,
             hud: false,
             bonnet: false,
@@ -106,6 +109,10 @@ impl Shot {
             "--hud" => self.hud = value == "yes",
             "--photo" => self.photo = value == "yes",
             "--flashes" => self.watch = value == "yes",
+            "--laps" => {
+                self.laps = number(value);
+                self.path = "laps".into();
+            }
             "--others" => self.others = number(value),
             "--crash" => self.crash = Some(Kind::named(value).unwrap_or_else(|| usage())),
             "--after" => self.after = number(value),
@@ -176,6 +183,7 @@ fn usage() -> ! {
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --flashes yes               no picture, but looks for flashes: see tools/flashes.sh\n\
+         \x20   --laps N                    no picture, but drives N laps and says what grows\n\
          \x20   --size WxH                  1280x720 if left out\n\
          \x20   --frames N                  frames of 1/30 s to run first, 30 if left out"
     );
@@ -190,14 +198,22 @@ impl Plugin for ShotPlugin {
         if self.0.watch {
             app.add_plugins(crate::flashes::FlashesPlugin);
         }
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.0.laps > 0 {
+            app.add_plugins(crate::laps::LapsPlugin);
+        }
         app.insert_resource(self.0.clone())
             // The same time passes every run, so the same command gives the same picture.
             .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
-                33,
+                // Nobody sees the laps: as few frames as the car's steps allow.
+                if self.0.laps > 0 { 100 } else { 33 },
             )))
             .add_systems(Startup, aim)
             .add_systems(Update, orbit.after(DriveSet))
-            .add_systems(Update, capture.run_if(|shot: Res<Shot>| !shot.watch))
+            .add_systems(
+                Update,
+                capture.run_if(|shot: Res<Shot>| !shot.watch && shot.laps == 0),
+            )
             .add_systems(PreUpdate, press.after(bevy::input::InputSystems))
             // Last, over whatever the game has set.
             .add_systems(PostUpdate, weather.before(WeatherSet));

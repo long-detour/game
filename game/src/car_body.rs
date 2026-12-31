@@ -19,7 +19,7 @@ use self::paint::Paints;
 use crate::{
     dents::{Battered, Lamp, Metal},
     drive::{Drive, DriveSet},
-    look::{Bends, CarMaterial},
+    look::{Bends, CarMaterial, GlassMaterial},
 };
 use bevy::prelude::*;
 
@@ -109,10 +109,11 @@ fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<CarMaterial>>,
+    mut glasses: ResMut<Assets<GlassMaterial>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
     bends: Res<Bends>,
 ) {
-    let paints = Paints::new(&mut materials, &bends);
+    let paints = Paints::new(&mut materials, &mut glasses, &bends);
     let parts = Parts::new(paints, &mut meshes, &mut materials, &mut plain, &bends);
     commands
         .spawn((

@@ -162,7 +162,9 @@ fn cabin_walls(s: &mut Shapes) {
         patch(&mut s.paint, [from, p[0]], [0.0, 1.0], 0.0);
         patch(&mut s.paint, p, [0.0, t[0]], 0.0);
         patch(&mut s.paint, p, [t[1], 1.0], 0.0);
+        let first = s.glass.positions.len();
         patch(&mut s.glass, p, t, -0.006);
+        s.glass.pane(first);
         from = p[1];
 
         let mut path = Vec::new();
@@ -260,4 +262,25 @@ fn inside(s: &mut Shapes) {
     s.matte.tube(&ring, 0.013, 6);
     s.chrome
         .ellipsoid(Vec3::new(0.0, 1.165, -0.10), Vec3::new(0.10, 0.028, 0.012));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_window_knows_which_it_is() {
+        let glass = build().glass;
+        let mut panes = glass.colours.clone();
+        panes.dedup();
+        assert_eq!(panes.len(), WINDOWS.len());
+        let side = |pane: &&[f32; 4]| pane[2] > 0.5;
+        assert_eq!(panes.iter().filter(side).count(), 4);
+        // The windscreen, in the middle and at the front.
+        assert!(
+            panes[0][0].abs() < 0.01 && panes[0][3] < 0.0,
+            "{:?}",
+            panes[0]
+        );
+    }
 }

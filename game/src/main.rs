@@ -8,6 +8,8 @@ mod drive;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
 mod hud;
+#[cfg(not(target_arch = "wasm32"))]
+mod laps;
 mod lettering;
 mod look;
 mod marks;

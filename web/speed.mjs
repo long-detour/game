@@ -9,26 +9,16 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
 import { MEASURES, show, tooMuch } from './limits.mjs';
-import { SCENES, address as asks } from './scenes.js';
+import { MILE, address as asks, scenes } from './scenes.js';
 
 const [dist = 'dist', mainDist = 'target/main-dist'] = process.argv.slice(2);
-const MILE = 1609.344;
-// The places of `?bench`; one crash is enough here, as they differ little in what is drawn. Each
-// takes about half a minute, most of it for the shaders.
-const PLACES = SCENES.filter(({ crash }) => !crash || crash === 'car');
 const FRAMES = 60;
 const EVERY = 20;
 /** The first frame that counts. A crash comes after some 200. */
 const first = ({ crash }) => (crash ? 170 : 60);
 
-/** The middle of every mile that has been added since: nobody has to list those. */
-async function newMiles() {
-  const files = await readdir(new URL('../crates/road/src/miles/', import.meta.url));
-  const miles = files.filter(name => /^mile_\d+\.rs$/.test(name)).length;
-  return Array.from({ length: Math.max(0, miles - 3) }, (_, i) => ({
-    name: `mile ${i + 4}`, at: Math.round((i + 3.5) * MILE),
-  }));
-}
+const files = await readdir(new URL('../crates/road/src/miles/', import.meta.url));
+const miles = files.filter(name => /^mile_\d+\.rs$/.test(name)).length;
 
 const mean = (log, key) => {
   const values = log.map(frame => frame[key]).filter(value => value !== undefined);
@@ -84,6 +74,12 @@ async function measure(folder, places) {
   return counts;
 }
 
+/** How many miles the road of a build has: build.sh writes it into scenes.js. */
+async function milesOf(folder) {
+  const text = await readFile(join(folder, 'scenes.js'), 'utf8').catch(() => '');
+  return Number(/MILES = (\d+);/.exec(text)?.[1]);
+}
+
 const readLimits = async file => JSON.parse(await readFile(file, 'utf8'));
 
 function table(mine, main, limits) {
@@ -98,11 +94,18 @@ function table(mine, main, limits) {
   return lines.join('\n');
 }
 
-const places = [...PLACES, ...await newMiles()];
+// The places of `?bench`; one crash is enough here, as they differ little in what is drawn. Each
+// takes about half a minute, most of it for the shaders.
+const places = scenes(miles).filter(({ crash }) => !crash || crash === 'car');
 const limits = await readLimits(new URL('speed.json', import.meta.url));
 const hasMain = existsSync(join(mainDist, 'game_bg.wasm'));
 if (!hasMain) console.log(`No build of main in ${mainDist}, so only the limits in web/speed.json hold.`);
-const [mine, main] = await Promise.all([measure(dist, places), hasMain && measure(mainDist, places)]);
+// On a longer road dusk and night come later, so only the first mile still looks the same. The rest
+// has its limits, and no main to be compared with.
+const same = hasMain && await milesOf(mainDist) === miles;
+const common = same ? places : places.filter(({ at }) => at < MILE);
+if (hasMain && !same) console.log('The road of main has another length: only the first mile is compared with it.');
+const [mine, main] = await Promise.all([measure(dist, places), hasMain && measure(mainDist, common)]);
 const mainLimits = existsSync(join(mainDist, 'speed.json')) && await readLimits(join(mainDist, 'speed.json'));
 
 const report = table(mine, main || undefined, limits);

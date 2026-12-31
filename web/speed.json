@@ -1,7 +1,7 @@
 {
   "draws": 350,
   "triangles": 500000,
-  "bytes": 750000,
+  "bytes": 400000,
   "buffers": 10,
   "solid": 8.5,
   "blended": 3.5,
