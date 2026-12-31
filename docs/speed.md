@@ -4,7 +4,7 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 ## Without a graphics card: count
 
-`node web/speed.mjs` counts what a frame asks of the graphics card at the lake, at dusk, in the storm, under the northern lights, in a crash and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a quarter above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
+`node web/speed.mjs` counts what a frame asks of the graphics card at the lake, at dusk, in the storm, under the northern lights, in a crash and in every mile added since: things drawn, triangles, bytes sent, and how often each pixel is painted over. The game gets a clock of its own for it, so the same build gives the same numbers, and a graphics card isn't needed. More than a quarter above main, or above the limits in `web/speed.json`, fails. If something is worth its cost, raise the limit in the same pull request and say why. `node web/speed.mjs dist --quality high` shows what another graphics setting asks for, beside normal; the limits are for normal only, so there it never fails. It can't see how much work a shader does for each pixel, nor what the game costs the processor; for those, try it on a real computer.
 
 ## With one: did it get slower?
 

@@ -29,4 +29,5 @@ export const scenes = miles => [
 ];
 
 /** What to put in the game's address. At the full size, so that nothing is made easier. */
-export const address = ({ at, crash }) => `scale=1&at=${at}&${crash ? `crash=${crash}` : 'auto'}`;
+export const address = ({ at, crash, quality }) =>
+  `scale=1&at=${at}&${crash ? `crash=${crash}` : 'auto'}${quality ? `&quality=${quality}` : ''}`;
