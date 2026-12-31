@@ -32,6 +32,7 @@ mod radio;
 mod replay;
 mod roadside;
 mod rumble;
+mod shaken;
 mod shot;
 mod sound;
 mod sparks;
@@ -119,6 +120,7 @@ fn game(app: &mut App) {
         dirt::DirtPlugin,
         lake::LakePlugin,
         rumble::RumblePlugin,
+        shaken::ShakenPlugin,
         sparks::SparksPlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,

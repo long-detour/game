@@ -5,6 +5,7 @@ use crate::{
     camera::{Fixed, MainCamera},
     drive::Drive,
     look::{Weather, WeatherSet},
+    touch,
     world::TheRoad,
 };
 use bevy::{
@@ -168,6 +169,7 @@ fn toggle(
     let (camera, place, lens) = *camera;
     if photo.on {
         photo.on = false;
+        touch::photo(false);
         *weather = photo.found;
         time.unpause();
         commands.entity(camera).remove::<Fixed>();
@@ -175,6 +177,7 @@ fn toggle(
     }
     time.pause();
     commands.entity(camera).insert(Fixed);
+    touch::photo(true);
     // Begin near what's on the screen.
     let from = place.translation - middle(&drive);
     let far = from.length().clamp(NEAREST, FURTHEST);
@@ -223,6 +226,9 @@ fn steer(controls: Controls, time: Res<Time<Real>>, mut photo: ResMut<Photo>) {
         photo.round -= controls.mouse.delta.x * 0.005;
         photo.up += controls.mouse.delta.y * 0.004;
     }
+    // A thumb turns your head on foot; here it pulls the picture along, so the other way.
+    photo.round += touch::look_left() * 0.8;
+    photo.up -= touch::look_up() * 0.65;
     photo.up = photo.up.clamp(-0.25, 1.45);
     let scroll = controls.wheel.delta.y.clamp(-3.0, 3.0) * 0.08;
     photo.far = (photo.far * (-(nearer * 1.2 * dt + scroll)).exp()).clamp(NEAREST, FURTHEST);
@@ -307,7 +313,8 @@ fn words(
     list: Single<&mut Visibility, With<Words>>,
     title: Single<&mut Text, With<Title>>,
 ) {
-    let shown = photo.on && photo.taking == 0 && !photo.plain;
+    // Thumbs have buttons that say what they do.
+    let shown = photo.on && photo.taking == 0 && !photo.plain && !touch::here();
     list.into_inner().set_if_neq(if shown {
         Visibility::Visible
     } else {

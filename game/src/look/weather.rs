@@ -1,7 +1,7 @@
 //! What the light is like, and how our shaders learn of it.
 
 use super::sky::{Skies, UNIT};
-use crate::{camera::MainCamera, drive::Drive, lake::Stirred};
+use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
 use bevy::{
     ecs::system::SystemParamItem,
     pbr::{ExtendedMaterial, MaterialExtension},
@@ -61,7 +61,7 @@ pub type Lit<M> = ExtendedMaterial<M, Live>;
 const LAMPS: usize = 2;
 /// The weather, then for each lamp: place and reach, direction and cone, colour and cone. Then your
 /// car, for the plants.
-const NUMBERS: usize = CAR + 12;
+const NUMBERS: usize = CAR + 16;
 const CAR: usize = 4 + LAMPS * 12;
 
 /// One small buffer that all our materials share. Writing to it touches no material, so changing
@@ -133,7 +133,7 @@ fn send(
     live: Res<Live>,
     queue: Res<RenderQueue>,
     spots: Query<(&SpotLight, &GlobalTransform)>,
-    (drive, lake): (Res<Drive>, Res<Stirred>),
+    (drive, lake, tree): (Res<Drive>, Res<Stirred>, Res<Shaken>),
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
@@ -162,7 +162,8 @@ fn send(
     let (car, bent) = (drive.pose(), (drive.car.vel.length() * 0.2).clamp(0.4, 4.0));
     numbers[CAR..CAR + 4].copy_from_slice(&car.translation.extend(bent).to_array());
     numbers[CAR + 4..CAR + 8].copy_from_slice(&car.forward().extend(lake.foam).to_array());
-    numbers[CAR + 8..].copy_from_slice(&lake.ring());
+    numbers[CAR + 8..CAR + 12].copy_from_slice(&lake.ring());
+    numbers[CAR + 12..].copy_from_slice(&tree.lean());
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }
