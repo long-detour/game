@@ -13,7 +13,7 @@ mod seat;
 use crate::{
     car_body::Quarter,
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     lake::Stirred,
     look::Weather,
     person::{
@@ -278,7 +278,7 @@ fn hold(
     let you = others.0.afoot.unwrap_or(car.at) + Vec3::Y * 1.5;
     let (spot, turned) = moss.dog.stance(&car);
     // The first moments in any case, so that nobody waits for a shader.
-    let near = spot.distance(you) < SEEN || early.getting_ready();
+    let near = spot.distance(you) < SEEN || early.getting_ready(Turn::Dog);
     if let Ok(mut seen) = seen_by.get_mut(moss.whole) {
         seen.set_if_neq(if near {
             Visibility::Inherited

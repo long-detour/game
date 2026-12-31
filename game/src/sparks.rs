@@ -1,6 +1,10 @@
 //! Sparks, where metal scrapes along metal or along the road.
 
-use crate::{camera::MainCamera, drive::Drive, early::Early};
+use crate::{
+    camera::MainCamera,
+    drive::Drive,
+    early::{Early, Turn},
+};
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
@@ -122,7 +126,7 @@ fn fly(
     let (mesh, mut visible) = drawn.into_inner();
     let dt = time.delta_secs().min(0.05);
     let any = sparks.all.iter().any(|spark| spark.left > 0.0);
-    visible.set_if_neq(if any || early.getting_ready() {
+    visible.set_if_neq(if any || early.getting_ready(Turn::Sparks) {
         Visibility::Visible
     } else {
         Visibility::Hidden

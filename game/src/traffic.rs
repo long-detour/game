@@ -4,7 +4,7 @@ use crate::{
     car_body::{OtherDriver, OtherLamp, OtherWheel, Parts},
     dents::Battered,
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     greet::Greets,
     look::{CarMaterial, Weather},
     sound::Around,
@@ -175,7 +175,7 @@ fn light(
         *lit = dark;
         parts.light(&mut materials, &mut plain, dark);
     }
-    let show = if dark > 0.02 || early.getting_ready() {
+    let show = if dark > 0.02 || early.getting_ready(Turn::Lamps) {
         Visibility::Inherited
     } else {
         Visibility::Hidden

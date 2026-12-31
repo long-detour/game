@@ -8,7 +8,7 @@ mod ride;
 
 use crate::{
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     greet::GreetPlugin,
     person::{
         self, CHEST, Held, Person, Pose, Skin,
@@ -208,7 +208,7 @@ fn hold(
         return;
     };
     let Some(hiker) = &near.hiker else {
-        seen.set_if_neq(if early.getting_ready() {
+        seen.set_if_neq(if early.getting_ready(Turn::Hitchhiker) {
             Visibility::Visible
         } else {
             Visibility::Hidden

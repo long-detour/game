@@ -7,7 +7,7 @@
 use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
-    early::Early,
+    early::{Early, Turn},
     look::{Lit, Live, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -330,7 +330,7 @@ fn draw(
 ) {
     let (skin, mut visible) = drawn.into_inner();
     let on = show.on();
-    visible.set_if_neq(if on || early.getting_ready() {
+    visible.set_if_neq(if on || early.getting_ready(Turn::Fireworks) {
         Visibility::Visible
     } else {
         Visibility::Hidden
