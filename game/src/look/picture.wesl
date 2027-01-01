@@ -67,7 +67,8 @@ const THICK: f32 = 0.35;
 /// shade looks round in that, which is much less to read than all samples of the whole depth.
 @fragment
 fn halve(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    let d = depth_at(in.uv);
+    // `in.uv` lies between two pixels: by rounding each row got one or the other, and flat ground had bands.
+    let d = textureLoad(depth, min(vec2<i32>(in.position.xy) * 2, vec2<i32>(u.scene.zw) - 1), 0);
     let far = min(u.lens.z / max(d, 0.00001), 60000.0);
     // The texture has 16 bits, too few for how a road slopes. They hold eighths of a metre without
     // loss up to 128, farther than the shade goes, and the rest goes beside it.
@@ -81,7 +82,8 @@ fn spot(uv: vec2<f32>) -> vec3<f32> {
     let at = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
     let one = textureLoad(shades, at, 0);
     let far = one.g + one.a;
-    let middle = (vec2<f32>(at) + 0.5) / size;
+    // The middle of the scene's pixel that `halve` took, not of this one, or a flat road is a staircase.
+    let middle = (min(vec2<f32>(at) * 2.0, u.scene.zw - 1.0) + 0.5) / u.scene.zw;
     return vec3<f32>((middle.x * 2.0 - 1.0) * u.lens.x * far, (1.0 - middle.y * 2.0) * u.lens.y * far, -far);
 }
 
@@ -197,8 +199,7 @@ fn open_at(uv: vec2<f32>, far: f32) -> f32 {
         sum += one.r * w;
         all_ += w;
     }
-    // At arm's length, from the driver's seat, the half-size picture shows as stairs round everything, and as
-    // night behind the wheel.
+    // At arm's length the half-size picture shows as stairs, and as night behind the wheel.
     return mix(1.0, sum / all_, smoothstep(0.9, 2.2, far));
 }
 
