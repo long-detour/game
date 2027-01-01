@@ -34,6 +34,8 @@ pub struct Seat {
     needle: f32,
     /// How far a needle turns from the left to the right, radians.
     sweep: f32,
+    /// How far the knees are bent, radians. In a low car the legs are nearly straight.
+    pub knees: f32,
 }
 
 /// In the coupe made in code, which others drive too.
@@ -49,6 +51,7 @@ pub const OURS: Seat = Seat {
     ],
     needle: 1.0,
     sweep: 0.0,
+    knees: 0.35,
 };
 
 /// Its own numbers are miles an hour.
@@ -64,6 +67,7 @@ const IRONVALE: Seat = Seat {
     ],
     needle: 1.35,
     sweep: 4.18879,
+    knees: 0.05,
 };
 
 pub fn seat() -> &'static Seat {

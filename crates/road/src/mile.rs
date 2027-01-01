@@ -143,13 +143,15 @@ pub enum Along {
     Fence,
     /// Stones laid on each other without mortar.
     Wall,
-    /// An old shed of boards with an iron roof. It stands alone, as do those below.
-    Shed,
-    /// A table with benches, for a lay-by.
+    /// A table with benches, for a lay-by. It stands alone, as do those below.
     Table,
     /// A rusty barrel, for litter.
     Barrel,
     Tyre,
+    /// A large red barn.
+    Barn,
+    /// An old rowing boat, pulled up on the shore.
+    Boat,
 }
 
 impl Along {
@@ -159,7 +161,7 @@ impl Along {
             Along::Poles => 36.0,
             Along::Fence => 2.6,
             Along::Wall => 0.8,
-            Along::Shed | Along::Table | Along::Barrel | Along::Tyre => 1.0,
+            _ => 1.0,
         }
     }
 }

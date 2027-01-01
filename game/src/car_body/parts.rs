@@ -140,10 +140,8 @@ impl Parts {
         let own = Set::new(&yours, &your_wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
-        let panels = apart
-            .panels
-            .each_ref()
-            .map(|panel| hung(panel, &paints, meshes));
+        let hang = |panel| hung(panel, &paints, meshes);
+        let panels = apart.panels.each_ref().map(hang);
         // Where nothing opens there's no second copy of it to keep.
         let holes = if apart.panels[0].paint.positions.is_empty() {
             own.skins()

@@ -77,8 +77,9 @@ impl Built {
                 Along::Poles => (0.17, true),
                 Along::Fence => (0.10, false),
                 Along::Wall => (0.28, false),
-                Along::Shed => (2.4, true),
                 Along::Table => (0.8, true),
+                Along::Barn => (5.6, true),
+                Along::Boat => (1.2, true),
                 Along::Barrel => (0.32, true),
                 // A car rolls over it.
                 Along::Tyre => continue,
