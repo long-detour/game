@@ -95,7 +95,7 @@ const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
 
 /// The shutter stays open so long, whatever the frame rate, for what goes by and for your wheels: these
 /// turn so fast that they'd be a disc. Seconds.
-const BLUR: f32 = 1.0 / 50.0;
+const BLUR: f32 = 1.0 / 28.0;
 const SHUTTER: f32 = 1.0 / 100.0;
 /// Once a wheel has turned this far, every spoke has been everywhere. Radians.
 const MOST_TURNED: f32 = 1.6;
@@ -174,7 +174,7 @@ fn follow(
     // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
-    let shutter = if dt > 0.0 { (BLUR / dt).min(4.0) } else { 0.0 };
+    let shutter = if dt > 0.0 { (BLUR / dt).min(5.0) } else { 0.0 };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
     let shutter = shutter * (1.0 + 1.5 * drive.car.pushed);
     let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);

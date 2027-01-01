@@ -27,8 +27,8 @@ NAMES = {"BODY": [((650, 228, 790, 272), (35, 31, 32)), ((1288, 826, 1324, 958),
          "TIRE": [((240, 1610, 1740, 1800), (15, 15, 15))]}
 # Its maker painted it light green and black. Ours is blue and graphite, both with metal in them as that shows
 # the clouds; its number stands on white.
-PAINT, DARK, BOARD = np.array([44, 98, 140]), np.array([78, 81, 88]), np.array([222, 222, 214])
-METAL, ROUGH = 0.75, 0.24
+PAINT, DARK, BOARD = np.array([46, 110, 165]), np.array([98, 102, 110]), np.array([222, 222, 214])
+METAL, ROUGH = 0.35, 0.3
 # What we write on it, on a picture 2048 wide: the words, their middle, how high, how far turned, and the colour.
 ORANGE, PALE = (255, 120, 24), (236, 232, 222)
 WORDS = {"BODY": [("DETOUR", (722, 251), 26, -4, PALE), ("DETOUR", (1799, 1562), 26, -94, PALE), ("MARROWBY", (735, 393), 33, 0, ORANGE),
