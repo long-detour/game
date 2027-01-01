@@ -10,16 +10,19 @@ mod mow;
 
 pub use leaves::unit;
 
-use self::leaves::{boulder, plant_mesh};
+use self::leaves::{Model, boulder, plant_mesh};
 use super::{
     ground::{Built, GroundMaterial, SLAB, Skins},
     photo,
+    sky::ONLY_SHADOWS,
     weather::{Lit, Live},
 };
 use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
+    camera::visibility::RenderLayers,
+    light::NotShadowCaster,
     mesh::{MeshTag, MeshVertexBufferLayoutRef},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
@@ -141,6 +144,7 @@ impl Material for Far {
 /// One scanned plant.
 struct Species {
     mesh: Handle<Mesh>,
+    shadow: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
     /// Half its width or height, whichever is more.
@@ -233,7 +237,11 @@ fn load(
         .map(|(i, ((webp, bin, far, deep), size, reach, through))| {
             let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
             let photo = images.add(image);
-            let (mesh, shape) = plant_mesh(bin);
+            let Model {
+                mesh,
+                shadow,
+                shape,
+            } = plant_mesh(bin, i < BUSH);
             let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
             let kind = if i < BUSH { 0.0 } else { 0.25 };
             let form = Form {
@@ -243,6 +251,7 @@ fn load(
             };
             Species {
                 mesh: meshes.add(mesh),
+                shadow: meshes.add(shadow),
                 near: leaves.add(live.lit(Leaves {
                     photo,
                     form: form.clone(),
@@ -341,6 +350,12 @@ fn come_near(
                         MeshMaterial3d(kind.near.clone()),
                         MeshTag::new(plant.tag),
                         plant.at,
+                        NotShadowCaster,
+                        children![(
+                            Mesh3d(kind.shadow.clone()),
+                            MeshMaterial3d(kind.near.clone()),
+                            RenderLayers::layer(ONLY_SHADOWS),
+                        )],
                     ))
                     .id()
             };
