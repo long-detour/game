@@ -33,8 +33,8 @@ const fn bank(from: f32, to: f32, side: Side, high: f32, wooded: bool) -> Bank {
 }
 
 /// Metres from the track's middle: where it begins to rise, its level top, and where it ends.
-const FOOT: f32 = 19.0;
-pub const CREST: f32 = 48.0;
+const FOOT: f32 = 22.5;
+pub const CREST: f32 = 51.0;
 const BACK: f32 = 76.0;
 const END: f32 = 106.0;
 /// Metres along in which it rises to its height, and sinks again.
