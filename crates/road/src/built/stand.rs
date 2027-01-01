@@ -84,7 +84,17 @@ impl Built {
     /// Trees, bushes and rocks on a jittered grid, as thick as the mile's `trees` says.
     fn plant(&self, props: &mut Vec<Prop>) {
         const GRID: f32 = 6.5;
-        let kept: Vec<Vec2> = props.iter().map(|p| Vec2::new(p.pos.x, p.pos.z)).collect();
+        let mut kept: Vec<Vec2> = props.iter().map(|p| Vec2::new(p.pos.x, p.pos.z)).collect();
+        // Nothing grows into the wires, a fence or a wall.
+        for row in self.rows() {
+            for ends in row.points.windows(2) {
+                let pieces = (ends[0].distance(ends[1]) / 3.0).ceil();
+                kept.extend((0..pieces as i32).map(|i| {
+                    let p = ends[0].lerp(ends[1], i as f32 / pieces);
+                    Vec2::new(p.x, p.z)
+                }));
+            }
+        }
         for row in 0..(-self.end.z / GRID) as i32 {
             for column in -62..=62 {
                 let (h1, h2) = (hash(column, row, 1), hash(column, row, 2));

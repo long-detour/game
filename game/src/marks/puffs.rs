@@ -1,11 +1,11 @@
 //! Smoke, dust and steam: soft balls that rise and spread.
 
-use crate::{camera::MainCamera, drive::Drive, replay::Tape, world::TheRoad};
+use crate::{camera::MainCamera, drive::Drive, look::Weather, replay::Tape, world::TheRoad};
 use bevy::prelude::*;
 use car::Wheel;
 use road::Surface;
 
-pub const PUFFS: usize = 90;
+pub const PUFFS: usize = 160;
 
 #[derive(Component)]
 pub struct PuffMesh;
@@ -19,6 +19,8 @@ struct Puff {
     /// 0 to 1; 1 and over is gone.
     age: f32,
     life: f32,
+    /// 0 for dust that hangs in the air, 1 for mud that falls in small pieces.
+    heavy: f32,
 }
 
 #[derive(Resource)]
@@ -53,9 +55,12 @@ impl Puffs {
         let jitter = Vec3::new(self.random(), self.random() * 0.3, self.random());
         self.all[self.next] = Puff {
             at: wheel.contact + Vec3::Y * 0.15 + jitter * 0.3,
-            going: vel * 0.25 + jitter * 1.6 + Vec3::Y * 0.7,
+            going: vel * (0.25 + 0.35 * dirt.heavy)
+                + jitter * (1.6 + 2.0 * dirt.heavy)
+                + Vec3::Y * (0.7 + 2.6 * dirt.heavy),
             colour: dirt.colour,
             strength: dirt.strength,
+            heavy: dirt.heavy,
             age: 0.0,
             life: dirt.life * (1.0 + self.random() * 0.5),
         };
@@ -72,6 +77,7 @@ impl Puffs {
             strength: 0.75,
             age: 0.0,
             life: 2.0 + self.random(),
+            heavy: 0.0,
         };
         self.next = (self.next + 1) % PUFFS;
     }
@@ -87,6 +93,7 @@ impl Puffs {
                 strength: 0.25 + 0.4 * strength,
                 age: 0.0,
                 life: 0.8 + self.random() * 0.4,
+                heavy: 0.0,
             };
             self.next = (self.next + 1) % PUFFS;
         }
@@ -109,26 +116,48 @@ struct Dirt {
     colour: Vec3,
     strength: f32,
     life: f32,
+    heavy: f32,
 }
 
 impl Dirt {
-    /// Of a wheel that `skid`s at this `speed`.
-    fn new(surface: Surface, skid: f32, speed: f32) -> Self {
+    /// Of a wheel that `skid`s at this `speed`, on ground that's dry (0) to `wet` (1).
+    fn new(surface: Surface, skid: f32, speed: f32, wet: f32) -> Self {
+        let rolling = (speed - 5.0).max(0.0);
         let (rate, colour, strength, life) = match surface {
             Surface::Asphalt => ((skid - 3.0) * 5.0, Vec3::new(0.75, 0.73, 0.72), 0.22, 1.3),
             Surface::Gravel => (
-                (speed - 4.0) * 1.2 + skid * 3.0,
+                rolling * 1.4 + skid * 3.0,
                 Vec3::new(0.55, 0.45, 0.34),
                 0.30,
-                1.6,
+                1.9,
             ),
-            Surface::Grass => (skid * 2.5, Vec3::new(0.40, 0.34, 0.24), 0.22, 0.9),
+            Surface::Grass => (
+                rolling * 0.8 + skid * 2.5,
+                Vec3::new(0.46, 0.38, 0.26),
+                0.24,
+                1.5,
+            ),
         };
+        if wet > 0.3 {
+            return Self {
+                // Rubber doesn't smoke in the wet: what comes up is water, see storm/water.rs.
+                rate: if surface == Surface::Asphalt {
+                    0.0
+                } else {
+                    rate
+                },
+                colour: colour * 0.3,
+                strength: 0.8,
+                life: 0.7,
+                heavy: 1.0,
+            };
+        }
         Self {
             rate,
             colour,
             strength,
             life,
+            heavy: 0.0,
         }
     }
 }
@@ -140,7 +169,14 @@ pub fn rewind(tape: Res<Tape>, mut puffs: ResMut<Puffs>) {
     }
 }
 
-pub fn throw(drive: Res<Drive>, road: Res<TheRoad>, time: Res<Time>, mut puffs: ResMut<Puffs>) {
+pub fn throw(
+    drive: Res<Drive>,
+    road: Res<TheRoad>,
+    weather: Res<Weather>,
+    time: Res<Time>,
+    mut puffs: ResMut<Puffs>,
+) {
+    let wet = weather.wet.max(road.0.storm(drive.s));
     let dt = time.delta_secs().min(0.1);
     let car = &drive.car;
     for (i, wheel) in car.wheels.iter().enumerate() {
@@ -148,11 +184,7 @@ pub fn throw(drive: Res<Drive>, road: Res<TheRoad>, time: Res<Time>, mut puffs: 
             continue;
         }
         let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
-        // Rain keeps rubber from smoking; what comes up there is water, see storm/water.rs.
-        if ground.surface == Surface::Asphalt && road.0.storm(drive.s) > 0.1 {
-            continue;
-        }
-        let dirt = Dirt::new(ground.surface, wheel.skid, car.vel.length());
+        let dirt = Dirt::new(ground.surface, wheel.skid, car.vel.length(), wet);
         puffs.due[i] += dirt.rate.clamp(0.0, 30.0) * dt;
         while puffs.due[i] >= 1.0 {
             puffs.due[i] -= 1.0;
@@ -187,8 +219,9 @@ pub fn show(
         }
         any = true;
         puff.at += puff.going * dt;
-        puff.going *= 1.0 - (1.8 * dt).min(1.0);
-        let size = 0.25 + 1.5 * puff.age.sqrt();
+        puff.going *= 1.0 - (1.8 * (1.0 - 0.7 * puff.heavy) * dt).min(1.0);
+        puff.going.y -= 9.8 * puff.heavy * dt;
+        let size = (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
         let (right, up) = (camera.right() * size, camera.up() * size);
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
@@ -227,6 +260,14 @@ pub fn show(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wet_ground_gives_mud_and_no_smoke() {
+        let thrown = |surface, wet| Dirt::new(surface, 8.0, 20.0, wet);
+        assert!(thrown(Surface::Asphalt, 0.0).rate > 0.0, "rubber smokes");
+        assert!(thrown(Surface::Asphalt, 1.0).rate <= 0.0);
+        assert!(thrown(Surface::Grass, 1.0).heavy > thrown(Surface::Grass, 0.0).heavy);
+    }
 
     #[test]
     fn a_puff_is_drawn_in_front_of_what_stands_in_it() {

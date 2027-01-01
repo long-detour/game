@@ -66,13 +66,15 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let own = vec3<f32>(hash(vec2<f32>(floor(turn), seed.y * 517.0)), hash(vec2<f32>(seed.y * 311.0, floor(turn))), seed.z) - 0.5;
     let t = age * HANGS;
     let was = wheel.xyz - water.going.xyz * t + 0.5 * water.turning.xyz * t * t;
-    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(2.6, 1.0, 2.6) + vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
+    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(3.0, 0.5, 3.0) + vec3<f32>(0.0, 0.45, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
     let size = 0.10 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z);
-    let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.08 + size * 0.7, 0.0);
+    let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.05 + size * 0.45, 0.0);
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 1.2) / 1.5, 0.0, 1.0);
-    let fade = (1.0 - age) * min(age * 10.0, 1.0);
-    return Placed(at, size, size * 2.0, age, 0.75 * wheel.w * fade * clear, own.x + 0.5);
+    // Low, and not before it has left the car's back: it would lie on that as a grey patch.
+    let left = distance(at.xz, wheel.xz);
+    let fade = (1.0 - age) * min(age * 10.0, 1.0) * smoothstep(0.5, 1.5, left);
+    return Placed(at, size * 1.3, size * 1.3, age, 0.75 * wheel.w * fade * clear, own.x + 0.5);
 }
 
 @vertex
