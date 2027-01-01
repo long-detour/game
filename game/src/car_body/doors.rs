@@ -29,7 +29,7 @@ const GAP: f32 = 0.010;
 const FOLD: Fold = Fold {
     radius: 0.003,
     deep: 0.045,
-    steps: 3,
+    steps: 2,
 };
 /// The window's frame: where round the cabin it begins and ends, and how high it goes.
 const FRAME: ([f32; 2], f32) = ([1.085, 2.08], 0.955);
@@ -92,7 +92,7 @@ impl Cutout {
     /// What's left of a piece of the cabin's wall, which goes from `p` to `p` round it and from `t`
     /// to `t` upwards.
     pub fn wall(&self, piece: Piece) -> Sheet {
-        piece.cut(|p| GAP - self.frame(p))
+        piece.cut(Some(FOLD), |p| GAP - self.frame(p))
     }
 
     /// The rubber round the opening for the window's frame, right behind the gap.
@@ -107,7 +107,7 @@ impl Cutout {
             .map(|at| at - (at - Vec3::new(0.0, at.y, 0.38)).normalize() * 0.024)
             .collect();
         matte.colour = hex(BLACK);
-        matte.tube(&path, 0.015, 6);
+        matte.tube(&path, 0.015, 4);
     }
 }
 
@@ -124,22 +124,21 @@ impl Piece {
         cabin(way(self.p, c, size[1]), way(self.t, r, size[0]))
     }
 
-    fn cut(self, off: impl Fn(Vec3) -> f32) -> Sheet {
+    fn cut(self, fold: Option<Fold>, off: impl Fn(Vec3) -> f32) -> Sheet {
         let steps = (((self.p[1] - self.p[0]) * 14.0) as usize).max(2);
         let size = [9, steps + 1];
         let middle = Vec3::new(0.0, 0.9, 0.38);
-        cut(size, middle, Some(FOLD), |r, c| self.at(size, r, c), off)
+        cut(size, middle, fold, |r, c| self.at(size, r, c), off)
     }
 }
 
 /// The right door. `window` is its glass, in the same numbers as a [`Piece`].
 pub fn right(cutout: &Cutout, window: Piece) -> Door {
     let mut door = Door::default();
-    const SIZE: [usize; 2] = [33, 45];
     // From below its edge up to the shoulder, and on over it.
-    let at = |r: f32, c: f32| {
-        let z = FRONT_EDGE - 0.02 + (REAR_EDGE - FRONT_EDGE + 0.04) * c / (SIZE[1] - 1) as f32;
-        let k = r / (SIZE[0] - 1) as f32;
+    let skin = |size: [usize; 2], r: f32, c: f32| {
+        let z = FRONT_EDGE - 0.02 + (REAR_EDGE - FRONT_EDGE + 0.04) * c / (size[1] - 1) as f32;
+        let k = r / (size[0] - 1) as f32;
         let low = LOW_EDGE - 0.02;
         if k < 0.7 {
             flank(z, low + (shoulder(z) - low) * k / 0.7)
@@ -148,10 +147,17 @@ pub fn right(cutout: &Cutout, window: Piece) -> Door {
         }
     };
     let inside = Vec3::new(0.0, 0.55, 0.0);
-    let skin = cut(SIZE, inside, Some(FOLD), at, |p| cutout.skin(p));
-    door.paint.sheet(&skin);
+    const FINE: [usize; 2] = [25, 33];
+    let outside = |r: f32, c: f32| skin(FINE, r, c);
+    door.paint
+        .sheet(&cut(FINE, inside, Some(FOLD), outside, |p| cutout.skin(p)));
     // The side one sees from inside: the same shape, as far in as the edge is deep.
-    let card = cut(SIZE, inside, None, at, |p| cutout.skin(p) - FOLD.radius);
+    // It's flat enough for a few large pieces.
+    const COARSE: [usize; 2] = [11, 12];
+    let within = |r: f32, c: f32| skin(COARSE, r, c);
+    let card = cut(COARSE, inside, None, within, |p| {
+        cutout.skin(p) - FOLD.radius
+    });
     door.matte.colour = hex(SEAT);
     door.matte.sheet(&card.inner(FOLD.deep));
 
@@ -161,10 +167,11 @@ pub fn right(cutout: &Cutout, window: Piece) -> Door {
         t: [0.0, 1.0],
     };
     for piece in around.without(window) {
-        let frame = piece.cut(|p| cutout.frame(p));
-        door.paint.sheet(&frame);
+        door.paint
+            .sheet(&piece.cut(Some(FOLD), |p| cutout.frame(p)));
+        let back = piece.cut(None, |p| cutout.frame(p));
         door.matte.colour = hex(BLACK);
-        door.matte.sheet(&frame.inner(0.02));
+        door.matte.sheet(&back.inner(0.02));
     }
     trim(&mut door);
     door

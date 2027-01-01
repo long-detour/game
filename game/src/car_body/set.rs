@@ -6,12 +6,13 @@ use super::{
     paint::Paints,
     parts::Material,
     shape::Shape,
+    simple::shadow,
 };
 use crate::{
     dents::{Bumper, Lamp, Metal, Skin},
-    look::GlassMaterial,
+    look::{GlassMaterial, ONLY_SHADOWS},
 };
-use bevy::{light::NotShadowCaster, prelude::*};
+use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use std::f32::consts::PI;
 
 /// The meshes of one car, with what they're made of.
@@ -27,6 +28,8 @@ pub struct Set {
     pub wheel: [(Handle<Mesh>, Material); 2],
     /// Front and rear.
     pub bumpers: [(Handle<Mesh>, Material); 2],
+    /// Seen by the sun only.
+    shadow: (Handle<Mesh>, Material),
 }
 
 /// A mesh and what it's made of.
@@ -54,11 +57,12 @@ impl Set {
 
     pub fn new(
         shapes: &Shapes,
-        (tyre, rim): &(Shape, Shape),
+        wheel: &(Shape, Shape),
         paints: &Paints,
         lens: &Material,
         mut add: impl FnMut(&Shape) -> Handle<Mesh>,
     ) -> Self {
+        let (tyre, rim) = wheel;
         let (chrome, matte) = (&paints.chrome, &paints.matte);
         let mut fixed = vec![
             (add(&shapes.chrome), chrome.clone()),
@@ -76,6 +80,7 @@ impl Set {
             amber: add(&shapes.amber),
             wheel: [(add(tyre), matte.clone()), (add(rim), chrome.clone())],
             bumpers: [0, 1].map(|i| (add(&shapes.bumpers[i]), chrome.clone())),
+            shadow: (add(&shadow(shapes, wheel)), matte.clone()),
         }
     }
 
@@ -92,6 +97,7 @@ impl Set {
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),
                 Transform::from_translation(at),
+                NotShadowCaster,
             ))
             .id()
         };
@@ -109,10 +115,18 @@ impl Set {
                 .entity(entity)
                 .insert(Bumper(end, BUMPERS[end]));
         }
+        let (shadow, material) = self.shadow.clone();
+        car.spawn((
+            Metal,
+            Mesh3d(shadow),
+            MeshMaterial3d(material),
+            RenderLayers::layer(ONLY_SHADOWS),
+        ));
         car.spawn(blinker(&self.amber, amber));
         car.spawn((
             Lamp,
             Metal,
+            NotShadowCaster,
             Mesh3d(self.lens.0.clone()),
             MeshMaterial3d(self.lens.1.clone()),
         ));
@@ -137,7 +151,12 @@ impl Set {
         let turn = if i.is_multiple_of(2) { PI } else { 0.0 };
         let side = Transform::from_rotation(Quat::from_rotation_y(turn));
         for (mesh, material) in &self.wheel {
-            wheel.spawn((Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()), side));
+            wheel.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(material.clone()),
+                side,
+                NotShadowCaster,
+            ));
         }
     }
 }

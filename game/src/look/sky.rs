@@ -7,7 +7,10 @@ use super::{
 use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::{
     asset::embedded_asset,
-    camera::{Hdr, visibility::NoFrustumCulling},
+    camera::{
+        Hdr,
+        visibility::{NoFrustumCulling, RenderLayers},
+    },
     core_pipeline::tonemapping::Tonemapping,
     light::{
         CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster, NotShadowReceiver,
@@ -63,6 +66,9 @@ fn sharpen(quality: Res<Quality>, mut map: ResMut<DirectionalLightShadowMap>) {
     };
 }
 
+/// What's on this layer isn't drawn, but casts a shadow: a simple shape for something fine.
+pub const ONLY_SHADOWS: usize = 5;
+
 fn spawn_sun(mut commands: Commands) {
     commands.spawn((
         DirectionalLight {
@@ -82,6 +88,7 @@ fn spawn_sun(mut commands: Commands) {
         }
         .build(),
         Transform::default().looking_to(-sun_direction(), Vec3::Y),
+        RenderLayers::from_layers(&[0, ONLY_SHADOWS]),
     ));
 }
 
