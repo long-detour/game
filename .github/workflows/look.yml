@@ -1,11 +1,11 @@
 # Pictures from a real graphics card some two minutes after changing a shader, without a build: push a
-# branch `pictures/NAME` with your shaders in game/src/look and a list of what to look at in look.txt. Then
+# branch `try/NAME` with your shaders in game/src/look and a list of what to look at in look.txt. Then
 # `gh run download -n look-NAME` has them. See docs/speed.md. Nothing is checked or published here.
 name: Look
 
 on:
   push:
-    branches: ['pictures/**']
+    branches: ['try/**']
 
 permissions:
   contents: read
@@ -37,7 +37,7 @@ jobs:
           mkdir dist/looks
           cp game/src/look/*.wesl dist/looks/
           ls dist/looks >dist/looks/index.html
-          echo "name=${GITHUB_REF_NAME#pictures/}" | tr / - >>"$GITHUB_OUTPUT"
+          echo "name=${GITHUB_REF_NAME#try/}" | tr / - >>"$GITHUB_OUTPUT"
       - run: node web/look.mjs dist look.txt pictures
       - if: always()
         uses: actions/upload-artifact@v4
