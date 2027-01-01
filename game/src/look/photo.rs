@@ -92,6 +92,12 @@ fn slanted() -> u16 {
     if without_card { 1 } else { 8 }
 }
 
+/// For twigs: a fir's boughs lie nearly flat and are seen edge on. Without this the card takes a copy so
+/// small that the needles run together, and the twigs look like an oak's leaves.
+pub fn edge_on(image: &mut Image) {
+    image.sampler = sampler(false, slanted());
+}
+
 /// How bright the blotch at a whole number is, 0 to 1. They repeat after 64.
 pub fn blotch(x: i32, y: i32) -> f32 {
     let (x, y) = (x.rem_euclid(64) as u32, y.rem_euclid(64) as u32);
@@ -248,6 +254,20 @@ pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     let mut image = image(w, h, 1, data, true, levels);
     image.sampler = sampler(false, 1);
     (image, Vec2::new(w as f32, h as f32))
+}
+
+/// Only where there's something in an atlas, for the shadows: its alpha, from the second largest copy.
+/// Four times less to read than with the colours.
+pub fn outline(atlas: &Image) -> Image {
+    let (w, h) = (atlas.width(), atlas.height());
+    let (half_w, half_h) = (w / 2, h / 2);
+    let (from, many) = (4 * w * h, half_w * half_h);
+    let alpha = atlas.data.iter().flatten().skip(from as usize + 3);
+    let data = alpha.step_by(4).take(many as usize).copied().collect();
+    let mut outline = image(half_w, half_h, 1, data, false, 1);
+    outline.texture_descriptor.format = TextureFormat::R8Unorm;
+    outline.sampler = sampler(false, 1);
+    outline
 }
 
 /// One picture that repeats, on its own: `layers` makes stacks.

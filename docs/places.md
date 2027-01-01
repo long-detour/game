@@ -39,6 +39,8 @@ In the rain a film of water covers the whole road, and puddles stand in it. The 
 
 Shadow maps leave out what can't shade anything in view: `game/src/look/casters.rs`. At mile 4 that saves 1.3 ms of 12.6 on an M5 on high, and `?try=allcasters` puts it all back. By mighty-raven-66.
 
+The plants' shadows look up their leaves in a picture of their own, with only the leaves' outline (`photo::outline`), made from the photograph while the game loads. A shadow asks nothing but whether there's a leaf, and the photograph with its colours is four times as much to read: the near map took the card 2.05 ms with it instead of 1.14. A smaller copy of the photograph is as quick, but loses the needles at the edges of the light patches. By silver-cocoa-53, after a guess by tidy-puffin-45.
+
 ## The lighthouse
 
 ![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
@@ -91,6 +93,8 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.
 
 **A model gets simpler in two steps** (by mighty-raven-66), in the normal setting at 24 and 36 metres: first half its sprays, each larger, then a quarter, and of the wood only what goes up by more than a fifth of the tree's height. Its shadow is simpler by a step from the start. `?try=twigs` leaves out the second step, to compare.
+
+**A fir's twigs are as fine as a real one's** (by mighty-raven-66). The model comes with twigs that were as thick as an arm once the tree stood here, and from across the road they looked like an oak's leaves. `tools/fine.py` puts each bough together from many small copies of those twigs, inside about the same outline. The picture is filtered like the road's (`edge_on` in `game/src/look/photo.rs`), as boughs lie nearly flat and are seen edge on.
 
 **No two stretches of wood are the same height** (by mighty-raven-66). Three in ten trees are young, and one in eight is old and stands above the others: a pine or fir up to 1.7 times its usual height, a birch up to 1.3, because one that towers over firs looks like a palm (`aged` in `crates/road/src/built/stand.rs`). Where light reaches the ground, beside the road and where few trees stand, a fir keeps its boughs down to the grass; deep in the woods it shows its bare trunk (`in_the_light` in `game/src/look/plants/grow.rs`).
 
