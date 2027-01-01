@@ -13,6 +13,8 @@ struct Side {
     roar: Svf,
     crunch: Svf,
     soft: LowPass,
+    /// Takes the hiss off the asphalt: it would lie over the engine.
+    dull: LowPass,
 }
 
 pub struct Tyres {
@@ -78,6 +80,7 @@ impl Tyres {
             roar: Svf::new(rate),
             crunch: Svf::new(rate),
             soft: LowPass::new(rate),
+            dull: LowPass::new(rate),
         };
         Self {
             sides: [side(11), side(23)],
@@ -120,7 +123,8 @@ impl Tyres {
                 .crunch
                 .next(white * (0.35 + 2.2 * self.stone), 2100.0, 0.7);
             let soft = side.soft.next(white, 380.0);
-            let rolling = asphalt * (hum * 0.55 + roar * 0.26)
+            let smooth = side.dull.next(hum * 0.50 + roar * 0.24, 1100.0) * 0.85;
+            let rolling = asphalt * smooth
                 + gravel * (hum * 0.9 + crunch.band * 0.62 + crunch.low * 0.10)
                 + grass * (hum * 0.75 + soft * 0.52);
             rolling * loud * contact + squeal
@@ -132,6 +136,7 @@ struct Ear {
     noise: Noise,
     rush: Svf,
     hiss: Svf,
+    dull: LowPass,
 }
 
 pub struct Wind {
@@ -147,6 +152,7 @@ impl Wind {
             noise: Noise::new(seed),
             rush: Svf::new(rate),
             hiss: Svf::new(rate),
+            dull: LowPass::new(rate),
         };
         Self {
             ears: [ear(51), ear(67)],
@@ -167,7 +173,8 @@ impl Wind {
             let rush = ear.rush.next(white, (240.0 + 260.0 * v) * gust, 0.7).band;
             let hiss = ear.hiss.next(white, 1300.0 + 900.0 * v, 0.6).band;
             // A light breeze when standing still.
-            rush * (0.30 * loud + 0.012 * gust) + hiss * 0.055 * loud * v
+            let heard = rush * (0.24 * loud + 0.012 * gust) + hiss * 0.040 * loud * v;
+            ear.dull.next(heard, 1500.0)
         })
     }
 }

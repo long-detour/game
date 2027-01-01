@@ -9,11 +9,11 @@ use crate::{
 
 /// How loud it is, dB, at so many revs: pulling, and with the foot lifted.
 const LOUD: [(f32, f32, f32); 5] = [
-    (700.0, -4.0, -5.0),
-    (1500.0, -2.0, -6.0),
-    (3000.0, 0.0, -6.5),
-    (4500.0, 1.0, -5.5),
-    (6000.0, 1.5, -4.5),
+    (700.0, -4.0, -4.0),
+    (1500.0, -3.5, -6.0),
+    (3000.0, -3.0, -7.0),
+    (4500.0, -2.5, -6.5),
+    (6000.0, -2.0, -6.0),
 ];
 
 /// How far the two pipes are apart: 0.6 would be each in an ear of its own.
@@ -78,7 +78,7 @@ impl Big {
             let rush = hiss[i] * (0.15 + 5.0 * beat);
             let growl = self.growl[i].next(rush, 330.0 + 420.0 * revs, 1.2).band;
             let moan = self.moan[i].next(rush, 1150.0 + 900.0 * revs, 0.9).band;
-            (out[i] + (growl * 0.55 + moan * 0.30) * air) * level
+            (out[i] + (growl * 0.50 + moan * 0.12) * air) * level
         })
     }
 }
