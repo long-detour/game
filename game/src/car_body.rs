@@ -30,7 +30,7 @@ pub use skin::headlight;
 
 use self::paint::Paints;
 use crate::{
-    dents::{Battered, Lamp, Metal, hang_panels},
+    dents::{Battered, Lamp, Metal, hang_panels, stands},
     drive::{Drive, DriveSet},
     glow::Glow,
     look::{Bends, CarMaterial, GlassMaterial},
@@ -79,10 +79,7 @@ fn place(
 ) {
     **body = drive.pose();
     for (which, mut transform) in &mut wheels {
-        let wheel = drive.car.wheels[which.0];
-        transform.translation = wheel.centre;
-        transform.rotation =
-            Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
+        *transform = stands(&drive.car, which.0);
     }
 }
 

@@ -2,7 +2,7 @@
 
 use crate::{
     car_body::{OtherDriver, OtherLamp, OtherWheel, Parts},
-    dents::Battered,
+    dents::{Battered, stands},
     drive::{Drive, DriveSet},
     early::{Early, Turn},
     glow::Glow,
@@ -110,10 +110,7 @@ pub fn place(
         let braking = other.car.brake > 0.05;
         for &child in children.into_iter().flatten() {
             if let Ok((which, mut wheel_at)) = wheels.get_mut(child) {
-                let wheel = other.car.wheels[which.0];
-                wheel_at.translation = wheel.centre;
-                wheel_at.rotation =
-                    Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
+                *wheel_at = stands(&other.car, which.0);
             } else if let Ok((lamp, mut material)) = lamps.get_mut(child) {
                 let wanted = parts.lamp(lamp.0, braking);
                 if material.0 != wanted {

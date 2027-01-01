@@ -7,7 +7,7 @@ import bevy_pbr::render::{
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     view_transformations::position_world_to_clip,
 };
-import long_detour::look::bent::{bend, bent};
+import long_detour::look::bent::{bend, bent, ridges};
 import long_detour::look::stuff::{stuff, flakes, weave, grain};
 
 struct Car {
@@ -18,6 +18,8 @@ struct Car {
     /// Where on the car, metres, before it was bent; 1 on yours.
     @location(3) on: vec4<f32>,
     @location(4) @interpolate(flat) instance: u32,
+    /// How much the metal is squeezed or torn here, 0 to 1.
+    @location(5) worn: f32,
 }
 
 @vertex
@@ -31,6 +33,7 @@ fn vertex(packed: Vertex) -> Car {
     out.world_normal = mesh_functions::mesh_normal_local_to_world(metal.normal, i);
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
+    out.worn = metal.worn;
     out.instance = i;
     // Bumpers are made round their own middle.
     let tag = mesh_functions::get_tag(i);
@@ -75,6 +78,20 @@ fn soiled(at: vec3<f32>) -> vec2<f32> {
     return clamp(vec2<f32>(dust, smoothstep(0.98, 0.80, spots + 0.75 - reach * 0.85)), vec2<f32>(0.0), vec2<f32>(0.95, 0.97));
 }
 
+/// Where paint has come off, 0 to 1: down to the primer, and on to the bare metal. It cracks along
+/// the creases first (`place` in bent.wesl folds the sheet there), then in flakes round them.
+fn chipped(at: vec3<f32>, worn: f32, pixel: f32) -> vec2<f32> {
+    let crease = max(ridges(at, vec3<f32>(0.5, 0.6, 1.9)), ridges(at, vec3<f32>(-1.7, 0.9, 1.2)));
+    let flake = blots(at * 46.0) * 0.5 + blots(at * 150.0) * 0.5;
+    // Long thin scratches, where something has run along the side.
+    let scratch = smoothstep(0.80, 0.92, blots(at * vec3<f32>(9.0, 260.0, 6.0))) * smoothstep(0.1, 0.5, worn);
+    let level = worn * (0.45 + 0.75 * crease) + (flake - 0.5) * 0.55 + scratch * 0.25;
+    // As wide as a pixel at least, so that its edge doesn't flicker.
+    let edge = 0.025 + min(pixel * 12.0, 0.3);
+    let off = smoothstep(vec2<f32>(0.50, 0.66) - edge, vec2<f32>(0.50, 0.66) + edge, vec2<f32>(level));
+    return off * smoothstep(0.03, 0.15, worn);
+}
+
 @fragment
 fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var v: VertexOutput;
@@ -109,6 +126,14 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + grain(in.on.xyz, pixel));
         pbr.material.perceptual_roughness = 0.82;
         pbr.material.reflectance = vec3<f32>(0.20);
+    }
+    if (in.worn > 0.03 && pbr.material.clearcoat > 0.5) {
+        let off = chipped(in.on.xyz, in.worn, pixel);
+        let under = mix(vec3<f32>(0.30, 0.285, 0.26), vec3<f32>(0.56, 0.55, 0.53), off.y);
+        pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, under, off.x), pbr.material.base_color.a);
+        pbr.material.metallic = mix(pbr.material.metallic, 0.95 * off.y, off.x);
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.85, 0.42, off.y), off.x);
+        pbr.material.clearcoat *= 1.0 - off.x;
     }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {

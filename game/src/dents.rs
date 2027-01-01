@@ -8,6 +8,7 @@ mod heard;
 mod lamps;
 mod panels;
 mod shards;
+mod wheels;
 
 use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
@@ -16,6 +17,7 @@ pub use self::{
     lamps::broken,
     panels::{Skin, furnish as hang_panels},
     shards::Shards,
+    wheels::stands,
 };
 use crate::{
     drive::{Drive, DriveSet},
