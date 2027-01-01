@@ -12,7 +12,7 @@ mod near;
 pub use leaves::unit;
 pub use mow::meadow;
 
-use self::leaves::{Model, boulder, plant_mesh};
+use self::leaves::{Model, Sheet, boulder, plant_mesh};
 use super::{
     blades::many,
     ground::{Built, GroundMaterial, Skins},
@@ -212,7 +212,10 @@ impl Plant {
 
 #[derive(Resource, Default)]
 struct Garden {
-    slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
+    /// What stands in each, and the far pictures of it by species.
+    slabs: HashMap<i32, (Vec<Plant>, Vec<Sheet>)>,
+    /// The far pictures as they're drawn, several slabs together.
+    far: HashMap<i32, Vec<Entity>>,
     /// And whether it's the light model.
     near: HashMap<(i32, usize), near::Near>,
     /// `Has::grass` as it was sown.

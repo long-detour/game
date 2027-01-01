@@ -29,6 +29,17 @@ impl Sheet {
             .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
     }
 
+    /// Puts another to this one.
+    pub fn add(&mut self, other: &Self) {
+        let first = self.positions.len() as u32;
+        self.positions.extend(&other.positions);
+        self.normals.extend(&other.normals);
+        self.uvs.extend(&other.uvs);
+        self.more.extend(&other.more);
+        self.colours.extend(&other.colours);
+        self.indices.extend(other.indices.iter().map(|i| first + i));
+    }
+
     /// Every other spray of leaves, larger, and the wood if `wooden`. A spray is what hangs together.
     fn thinned(&self, wooden: bool) -> Self {
         // Half as many, nearly as much shade: entirely as much would stick out of the crown.

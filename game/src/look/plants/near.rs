@@ -1,6 +1,6 @@
 //! The plants that are there as meshes: those around the camera.
 
-use super::{Branches, Garden, Nursery, Plant, ROCK};
+use super::{BUSH, Branches, Garden, Nursery, Plant, ROCK, YOUNG};
 use crate::{
     camera::MainCamera,
     look::{ground::SLAB, sky::ONLY_SHADOWS, surroundings::WITH_BRANCHES},
@@ -11,6 +11,16 @@ use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshT
 /// second on it's a quarter, and no twigs, and their shadows have no more. Both are a third further
 /// where trees have their branches further.
 const LIGHTER: [f32; 2] = [24.0, 36.0];
+
+/// How much simpler this species gets at most. Each model in view is one more thing to draw, in every
+/// shadow map too. A bush soon has its far picture, and a young fir has few triangles to begin with.
+fn simplest(species: usize) -> usize {
+    if species < BUSH && species != YOUNG {
+        2
+    } else {
+        1
+    }
+}
 
 /// One that's there as a mesh.
 pub struct Near {
@@ -41,7 +51,9 @@ pub fn come_near(
         };
         // Not to and fro where somebody waits just there.
         let edge = |i| if one.level > i { -1.0 } else { 1.0 };
-        let level = (0..2).filter(|&i| away > lighter[i] + edge(i)).count();
+        let level = (0..simplest(plant.species))
+            .filter(|&i| away > lighter[i] + edge(i))
+            .count();
         if plant.species < ROCK && level != one.level {
             one.level = level;
             let kind = &nursery.species[plant.species];
@@ -62,6 +74,7 @@ pub fn come_near(
             // A little before the first of it is seen.
             if away < plant.reach(further.0) + 3.0 && !near.contains_key(&(slab, i)) {
                 let level = lighter.iter().filter(|&&from| away > from).count();
+                let level = level.min(simplest(plant.species));
                 near.insert((slab, i), put(plant, level, &nursery, &mut commands));
             }
         }
