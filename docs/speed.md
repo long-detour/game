@@ -55,6 +55,8 @@ Then the graphics driver has to compile the shaders. `web/pipelines.js` sees whi
 
 **Every pass has its price, even an empty one.** The engine used to work out on the graphics card which lamp lights which pixel, in five small passes for each camera. Together they took 0.2 ms, but without them a frame in `high` is a millisecond shorter on a MacBook Air M5. We have three lamps, so the processor does it now (`few_lamps` in `game/src/night.rs`, silver-cocoa-53).
 
+**What's solid and what's see-through is drawn in one pass.** The engine used to take two. Between them the whole picture went to memory and back, in `high` with four samples a pixel: written, read and written again, for a few panes of glass. In one pass the samples never leave the graphics card, and a frame takes 11.8 ms instead of 13.5 on the same MacBook Air, with the same picture. A camera asks for it with `OnePass`. Something see-through that reads the picture's depth, or what's already drawn behind it, wouldn't work in there (silver-cocoa-53).
+
 ## How fast it is now
 
 Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all ten places that `?bench` goes to, after a download of about 15 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.

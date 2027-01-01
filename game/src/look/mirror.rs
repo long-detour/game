@@ -17,7 +17,10 @@ use crate::{
 };
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
-    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    core_pipeline::{
+        core_3d::OnePass,
+        tonemapping::{DebandDither, Tonemapping},
+    },
     light::{Cascades, ShadowFilteringMethod, SimulationLightSystems},
     prelude::*,
     render::render_resource::TextureFormat,
@@ -146,6 +149,7 @@ fn spawn(
         },
         RenderTarget::Image(water.base.mirror.clone().into()),
         Hdr,
+        OnePass,
         Msaa::Off,
         Tonemapping::None,
         DebandDither::Disabled,

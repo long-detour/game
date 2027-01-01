@@ -93,6 +93,9 @@ fn vertex(v: Vertex) -> Puff {
         puff.age = age;
         puff.own = a;
         puff.position = position_world_to_clip(at + right * puff.uv.x * size + up * puff.uv.y * long_);
+        // As if it were nearer by as much as it's wide, or the road cuts straight through one that dips
+        // into it. Right at the pipe it's small, so it doesn't come through the bumper.
+        puff.position.z *= puff.position.w / max(puff.position.w - size, 0.1);
     }
     if (puff.strength < 0.01) { puff.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return puff;
