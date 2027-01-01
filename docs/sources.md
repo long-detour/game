@@ -30,3 +30,11 @@ Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left
 **Five Birch trees pack (lowpoly, LODs)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/none-08fe5117138e4fdaa7ca440ef1201e07).
 
 Changed: `tools/ready.py` took two of the five, with about half of their bark's triangles, made the leaves' picture smaller and less green, kept the bark's colour in the corners, and took pictures of them for far away.
+
+## The firs and the bushes
+
+**Realistic fir trees pack (LODS, gameready)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7).
+
+**Bush models pack (gameready, LODs)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/none-f2d9ffd3e6a94cf0b9464ccd66a4c2f8).
+
+Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.

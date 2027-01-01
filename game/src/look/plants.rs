@@ -242,11 +242,7 @@ fn load(
         (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
-    let barks = [
-        asset!("plants/conifer-bark.webp"),
-        asset!("plants/birch-bark.webp"),
-    ]
-    .map(|webp| images.add(photo::repeating(webp)));
+    let barks = barks(&mut images);
     let species = kinds
         .into_iter()
         .enumerate()
@@ -293,6 +289,15 @@ fn load(
         rock: skins.land.clone(),
         grass: leaves.add(live.lit(grass(&mut images))),
     });
+}
+
+/// A conifer's, and a birch's.
+fn barks(images: &mut Assets<Image>) -> [Handle<Image>; 2] {
+    [
+        asset!("plants/conifer-bark.webp"),
+        asset!("plants/birch-bark.webp"),
+    ]
+    .map(|webp| images.add(photo::repeating(webp)))
 }
 
 fn grass(images: &mut Assets<Image>) -> Leaves {
