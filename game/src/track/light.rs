@@ -178,7 +178,10 @@ mod tests {
         let (front, last) = (sees(1.0, 3.2, Vec3::Y), sees(8.5, 7.2, Vec3::Y));
         let (gallery, top) = (sees(11.0, 11.0, -Vec3::X), sees(4.0, 18.0, Vec3::Y));
         let under = sees(4.0, 14.0, -Vec3::Y);
-        assert!(under > 0.3 && under < top, "roof from below {under}, from above {top}");
+        assert!(
+            under > 0.3 && under < top,
+            "roof from below {under}, from above {top}"
+        );
         println!("front {front}, last row {last}, gallery {gallery}, roof {top}");
         assert!(top > 0.95);
         assert!(front < 0.6 && last < 0.35 && last < front);

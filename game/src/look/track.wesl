@@ -18,7 +18,7 @@ fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
     @if(!MULTIPLE_LIGHT_PROBES_IN_ARRAY)
     let c = textureSampleLevel(specular_environment_map, environment_map_sampler, way, level).rgb;
     // As measured beside Project Endurance: greyer than the sky, and darker.
-    let grey = vec3<f32>(1.14, 1.0, 0.84) * 0.65;
+    let grey = vec3<f32>(1.16, 1.0, 0.80) * 0.65;
     // Looked down into, water shows more of the clouds' light and dark than there is: under an even sky a
     // ring has nothing to bend. Not seen flat, where it would only dazzle.
     let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / 1.3, 0.45, 2.0);
