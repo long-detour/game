@@ -9,8 +9,8 @@ from scipy.ndimage import distance_transform_edt
 # flat on top stays pale, as that's where one sees the clouds from behind.
 ALONG = [-2.3, -1.9, -1.3, -0.6, 0.1, 0.7, 1.15, 1.5, 1.8, 2.5]
 HIGH = [0.27, 0.31, 0.36, 0.40, 0.47, 0.57, 0.64, 0.68, 0.70, 0.70]
-# Up to where its foot is black, which makes the tail lighter to look at: nowhere before the rear wheels.
-FOOT = [-1, -1, -1, -1, -1, -1, 0.0, 0.22, 0.34, 0.50]
+# Up to where it's black: the sills, and at the tail the whole foot, which makes it lighter to look at.
+FOOT = [0.20, 0.22, 0.24, 0.27, 0.27, 0.27, 0.27, 0.28, 0.34, 0.50]
 BLACK = np.array([17, 18, 21])
 # The edge between them, and how wide the change from one colour to the next is.
 EDGE, SOFT = 0.022, 0.003
