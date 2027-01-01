@@ -18,10 +18,11 @@ fn cars() -> [(&'static str, Shapes); 2] {
 /// All of a car that one can't look through, with its doors shut, in its place.
 fn solid(car: &Shapes) -> Vec<(&'static str, Shape)> {
     let car = car.shut();
+    let matte = car.dull();
     let mut parts = vec![
         ("paint", car.paint),
         ("chrome", car.chrome),
-        ("matte", car.matte),
+        ("matte", matte),
         ("tail", car.tail),
         ("bulbs", car.bulbs),
         ("amber", car.amber),
@@ -142,7 +143,7 @@ fn nobody_looks_through_a_hole() {
     for (name, car) in cars() {
         for (through, how, most) in [
             (false, "from outside", 0.002),
-            (true, "through a window", 0.03),
+            (true, "through a window", 0.02),
         ] {
             let (all, backs) = backs(&car, through);
             let share = backs.values().sum::<usize>() as f32 / all as f32;

@@ -36,12 +36,18 @@ export const MEASURES = {
 /** How much more than main a pull request may ask for in one go: this is for the terrible ones. */
 const SHARE = 0.25;
 
+/** The limits of one place: those of all, and its own in their stead, if speed.json has any `at` it. */
+export function limitsAt(place, limits) {
+  return limits && { ...limits, ...limits.at?.[place] };
+}
+
 /**
  * What's too much in one place. `main` and `mainLimits` may be missing: then only the limits hold.
  * Raising a limit in speed.json is how to say that something is worth its cost: then main no longer
  * holds that measure back, only the new limit does.
  */
-export function tooMuch({ place, counted, main, limits, mainLimits }) {
+export function tooMuch({ place, counted, main, limits: all, mainLimits: mainAll }) {
+  const [limits, mainLimits] = [all, mainAll].map(one => limitsAt(place, one));
   const found = [];
   for (const [key, { name, advice, step }] of Object.entries(MEASURES)) {
     const value = counted[key];
