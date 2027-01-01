@@ -75,6 +75,8 @@ pub struct Lap {
     step: f32,
     land: Land,
     near: Near,
+    /// How much further out than elsewhere the rail stands, left and right.
+    wider: Vec<[f32; 2]>,
     walls: Vec<[Option<Solid>; 2]>,
 }
 
@@ -89,8 +91,10 @@ impl Lap {
             step,
             land,
             near,
+            wider: vec![],
             walls: vec![],
         };
+        lap.wider = lap.room();
         lap.walls = lap.walls();
         lap
     }

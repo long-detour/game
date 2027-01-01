@@ -16,8 +16,8 @@ const PAST: f32 = 260.0;
 /// Trees in so large a square have their far pictures together: fewer draws, more behind you.
 const PLOT: f32 = 400.0;
 /// Metres past the asphalt where the first may stand: behind the fence, and behind a bed of gravel.
-const CLEAR: f32 = 21.0;
-const BED: f32 = 17.0;
+const CLEAR: f32 = 26.0;
+const BED: f32 = 12.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;

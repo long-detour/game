@@ -10,6 +10,11 @@ const STEP: f32 = 5.0;
 /// Round the lap the rail stands so far past the asphalt, and so much further behind a bed of gravel.
 const PAST: f32 = 9.0;
 const BEHIND_GRAVEL: f32 = 17.5;
+/// On straights it stands this much further out, for a wide lawn, where there's room for it and for what
+/// stands behind; and it drifts there by no more than so much a metre, for a car that slides along it.
+const WIDER: f32 = 5.5;
+const BEHIND: f32 = 5.0;
+const DRIFT: f32 = 0.09;
 /// From this bend on, 1/m, old tyres stand before it, so thick.
 const TYRES: f32 = 0.0125;
 const TYRE: f32 = 0.75;
@@ -37,12 +42,57 @@ impl Lap {
         }
         let p = self.sample(s);
         let bed = smoothstep(0.003, 0.0065, -p.bend * side);
-        let lateral = (p.half + PAST + BEHIND_GRAVEL * bed) * side;
+        let wider = self.wider(s, side) * (1.0 - bed);
+        let lateral = (p.half + PAST + wider + BEHIND_GRAVEL * bed) * side;
+        self.owns(s, lateral + 2.0 * side).then_some(lateral)
+    }
+
+    /// Whether no other part of the lap is nearer to what's so far to the right of the middle.
+    fn owns(&self, s: f32, lateral: f32) -> bool {
         let way = self.at(s);
         let right = Vec3::new(way.right.x, 0.0, way.right.z).normalize();
-        let behind = way.pos + right * (lateral + 2.0 * side);
-        let own = (self.nearest(behind.x, behind.z).1 - lateral - 2.0 * side).abs() < 0.4;
-        own.then_some(lateral)
+        let there = way.pos + right * lateral;
+        (self.nearest(there.x, there.z).1 - lateral).abs() < 0.4
+    }
+
+    fn wider(&self, s: f32, side: f32) -> f32 {
+        let n = self.wider.len();
+        if n == 0 {
+            return 0.0;
+        }
+        let u = s / self.length() * n as f32;
+        let (i, t) = (u as usize % n, u.fract());
+        let k = usize::from(side > 0.0);
+        self.wider[i][k] * (1.0 - t) + self.wider[(i + 1) % n][k] * t
+    }
+
+    /// For every `STEP` of the way, how much further out the rail can stand.
+    pub(super) fn room(&self) -> Vec<[f32; 2]> {
+        let many = (self.length() / STEP).round() as usize;
+        let step = self.length() / many as f32;
+        let mut room: Vec<[f32; 2]> = (0..many)
+            .map(|i| {
+                let s = i as f32 * step;
+                // The straight has its own line.
+                if s < STRAIGHT.1 + STEP || s > self.length() + STRAIGHT.0 - STEP {
+                    return [0.0; 2];
+                }
+                let half = self.sample(s).half;
+                [-1.0, 1.0].map(|side| {
+                    let fits = |wide: &f32| self.owns(s, (half + PAST + wide + BEHIND) * side);
+                    let tries = (1..=11).map(|k| k as f32 * WIDER / 11.0);
+                    tries.take_while(fits).last().unwrap_or(0.0)
+                })
+            })
+            .collect();
+        // Twice round, for it's a ring, forwards and back.
+        for i in (0..many * 2).chain((0..many * 2).rev()) {
+            let near = [(i + 1) % many, (i + many - 1) % many].map(|j| room[j]);
+            for (k, wide) in room[i % many].iter_mut().enumerate() {
+                *wide = wide.min(near[0][k].min(near[1][k]) + DRIFT * step);
+            }
+        }
+        room
     }
 
     /// Both sides' pieces, for every `STEP` of the way.

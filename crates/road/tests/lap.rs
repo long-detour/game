@@ -162,3 +162,29 @@ fn only_its_edges_are_solid() {
     println!("closed along {closed:?} of 5140 m, {most} m of that without anything solid");
     assert!(closed[0] > 4000 && closed[1] > 4000 && most < 60);
 }
+
+/// Along a straight the rail stands further out, and a car that slides along it never meets a step.
+#[test]
+fn the_rail_drifts_outwards() {
+    let road = Road::track();
+    let lap = road.lap().unwrap();
+    let length = lap.length() as i32;
+    for side in [-1.0, 1.0] {
+        let (mut wide, mut all, mut most) = (0, 0, 0.0f32);
+        for s in 350..length - 445 {
+            let at = |s: i32| lap.barrier(s as f32, side).map(f32::abs);
+            let (Some(a), Some(b)) = (at(s), at(s + 1)) else {
+                continue;
+            };
+            // Where a bed of gravel begins it swings out behind it, faster.
+            if [s, s + 1].map(|s| -lap.edges(s as f32).bend * side > 0.003) != [false; 2] {
+                continue;
+            }
+            most = most.max((a - b).abs());
+            all += 1;
+            wide += i32::from(a - road.at(s as f32).half_width > 13.0);
+        }
+        println!("{side}: {wide} of {all} m wide, at most {most:.2} m a metre, of {length}");
+        assert!(wide > 1500 && most < 0.2, "{wide} {most}");
+    }
+}
