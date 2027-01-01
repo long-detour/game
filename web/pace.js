@@ -2,6 +2,7 @@
 // up. The canvas is laid out smaller and stretched back over the page, so the game only sees a
 // smaller window; `pacer.js` decides how much. `?scale=0.7` sets it by hand and leaves it there.
 import { pacer, LEAST } from './pacer.js';
+import { lower } from './quality.js';
 
 const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
@@ -41,6 +42,8 @@ export function watch() {
         wanted = share;
         fit();
       }
+      // Starts anew in the lower setting, by the event above.
+      if (next.tooMuch) lower();
     }
     last = now;
     requestAnimationFrame(tick);

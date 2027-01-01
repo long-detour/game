@@ -60,7 +60,7 @@ As much as you like, in the right graphics setting:
 
 - **Normal** runs smoothly on an ordinary laptop, such as a MacBook Air: 60 frames a second at 1920x1080. The numbers in `web/speed.json` are for this one.
 - **Above it** there's room for whatever a strong graphics card can do. Nobody has to have one to play, and nothing that matters for playing may be missing without one.
-- **Below it** are older laptops and phones.
+- **Below it** are older laptops and phones. Where normal stays too slow even with fewer pixels, the game goes there by itself, unless the player has chosen a setting.
 
 Many things can have steps: the same reflection rough in normal, and in full above. If you have no strong card to try it on, build it anyway, say so in the pull request, and somebody who has one looks. [Speed](docs/speed.md) says how to measure. Until the settings are in, build it so that one switch turns it off, as `leaves_out` in `game/src/look/mod.rs` does: [#197](https://github.com/long-detour/game/issues/197).
 

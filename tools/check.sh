@@ -29,7 +29,7 @@ unused() {
 }
 robot() {
     cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
-        node web/pacer.test.mjs && node web/frames.test.mjs && node web/compare.test.mjs && node web/card.test.mjs && node web/reuse.test.mjs
+        node web/pacer.test.mjs && node web/quality.test.mjs && node web/frames.test.mjs && node web/compare.test.mjs && node web/card.test.mjs && node web/reuse.test.mjs
 }
 # The tests inside the game, in game/src. They draw nothing, but need the engine built.
 game() { cargo test --locked -p long-detour; }
