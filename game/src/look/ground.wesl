@@ -42,6 +42,13 @@ fn raised(t: f32, a: f32, b: f32) -> f32 {
     return smoothstep(0.32, 0.68, t + (b - a) * 0.45 * (1.0 - abs(t * 2.0 - 1.0)));
 }
 
+/// Three at once, for little more than one `hash`.
+fn hashes(p: vec2<f32>) -> vec3<f32> {
+    var q = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.xxy + q.yzz) * q.zyx);
+}
+
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
 /// its own and a new one every second or so. `many`: in how many of the squares one falls.
 fn rings(p: vec2<f32>, many: f32) -> vec2<f32> {
@@ -52,11 +59,14 @@ fn rings(p: vec2<f32>, many: f32) -> vec2<f32> {
         let cell = home + vec2<f32>(f32(i % 3) - 1.0, f32(i / 3) - 1.0);
         let time = globals.time * 0.9 + hash(cell + 17.0);
         let turn = floor(time);
-        if (hash(cell + turn * 7.3) > many) { continue; }
+        let dice = hashes(cell + turn * 7.3);
+        if (dice.z > many) { continue; }
         let age = time - turn;
-        let away = q - cell - vec2<f32>(hash(cell + turn * 3.1), hash(cell + turn * 5.7 + 41.0));
+        let away = q - cell - dice.xy;
         let far = length(away);
         let behind = far - age * 1.25;
+        // Off the ring there's nothing to see of it.
+        if (abs(behind) > 0.25) { continue; }
         sum += away / max(far, 0.02) * sin(behind * 44.0) * exp(-behind * behind * 90.0) * (1.0 - age) * (1.0 - age);
     }
     return sum;
@@ -205,17 +215,21 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if (paved > 0.0) {
         let lane = abs(side - 1.85);
         let track = exp(-pow((lane - 0.76) / 0.30, 2.0));
-        let new_ = skin(ASPHALT, road_uv, rx, ry, 0.52);
-        let old = skin(WORN, road_uv + vec2<f32>(0.4, 0.0), rx, ry, 0.36);
         let age = noise(vec2<f32>(lat * 0.35 + 5.0, s * 0.045)) * 0.65 + noise(vec2<f32>(lat * 1.1, s * 0.21)) * 0.35;
-        var a = blend(new_, old, smoothstep(0.40, 0.62, age));
+        let aged = smoothstep(0.40, 0.62, age);
+        let block = floor(s / 41.0);
+        let chance = hash(vec2<f32>(block, 3.0));
+        // Each photograph is read only where it shows. Mended squares are made of the new one.
+        var new_: Skin;
+        var old: Skin;
+        if (aged < 1.0 || chance > 0.55) { new_ = skin(ASPHALT, road_uv, rx, ry, 0.52); }
+        if (aged > 0.0) { old = skin(WORN, road_uv + vec2<f32>(0.4, 0.0), rx, ry, 0.36); }
+        var a = blend(new_, old, aged);
         a.c *= (0.80 + 0.45 * noise(vec2<f32>(lat * 0.8, s * 0.09 + 40.0))) * mix(1.0, 0.84, track);
         a.c *= 1.0 - 0.16 * exp(-pow(lane / 0.38, 2.0));
         a.r = mix(a.r, a.r * 0.80, track);
 
         // Mended squares, newer and darker.
-        let block = floor(s / 41.0);
-        let chance = hash(vec2<f32>(block, 3.0));
         if (chance > 0.55) {
             let from_ = (block + 0.15 + 0.4 * hash(vec2<f32>(block, 5.0))) * 41.0;
             let long_ = 3.0 + 11.0 * hash(vec2<f32>(block, 7.0));

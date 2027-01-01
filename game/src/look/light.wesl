@@ -144,11 +144,15 @@ fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32
     if (-z > 32.0) { return mix(fetch_directional_shadow(0u, p, n, z, frag) * woods, far, t); }
     let along = vec3<f32>(-0.5736, 0.0, -0.8191);
     let across = vec3<f32>(0.8191, 0.0, -0.5736);
-    var sum = 0.0;
-    for (var i = 0; i < 4; i++) {
-        let f = f32(i) - 1.5;
-        let g = f32((i * 2) % 4 + i / 2) - 1.5;
-        sum += fetch_directional_shadow(0u, p + vec4<f32>(along * f * 0.16 + across * g * 0.026, 0.0), n, z, frag);
+    // The two furthest apart first. Where both are in the sun, or both in the shade, there's no edge between
+    // them, and the other two would say the same.
+    let apart = vec4<f32>(along * 0.24 + across * 0.039, 0.0);
+    var sum = fetch_directional_shadow(0u, p - apart, n, z, frag) + fetch_directional_shadow(0u, p + apart, n, z, frag);
+    if (sum > 0.001 && sum < 1.999) {
+        let between = vec4<f32>(along * 0.08 - across * 0.013, 0.0);
+        sum += fetch_directional_shadow(0u, p - between, n, z, frag) + fetch_directional_shadow(0u, p + between, n, z, frag);
+    } else {
+        sum *= 2.0;
     }
     return mix(sum * 0.25 * woods, far, t);
 }
