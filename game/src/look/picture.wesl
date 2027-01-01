@@ -10,6 +10,9 @@ struct Picture {
     lens: vec4<f32>,
     sun: vec4<f32>,
     look: vec4<f32>,
+    from_car: mat4x4<f32>,
+    hubs: array<vec4<f32>, 4>,
+    axles: array<vec4<f32>, 4>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -211,6 +214,47 @@ fn sharpened(at: vec2<i32>) -> vec3<f32> {
     return clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), low * 0.9, high * 1.1);
 }
 
+/// Which of your wheels is here, or -1; and where on your car that is, metres.
+fn wheel_at(uv: vec2<f32>, d: f32) -> vec4<f32> {
+    if (d <= 0.0) { return vec4<f32>(0.0, 0.0, 0.0, -1.0); }
+    let h = u.car * clip(uv, d);
+    let p = h.xyz / h.w;
+    for (var i = 0; i < 4; i++) {
+        let q = p - u.hubs[i].xyz;
+        let across = dot(q, u.axles[i].xyz);
+        // As wide and as large as a tyre: the wing over it begins further out.
+        if (abs(across) < 0.17 && dot(q, q) - across * across < 0.1156) { return vec4<f32>(p, f32(i)); }
+    }
+    return vec4<f32>(0.0, 0.0, 0.0, -1.0);
+}
+
+/// A wheel that turns while the shutter is open: each place on it is smeared along its own circle
+/// round the hub, as far as it turns. What lies between the spokes goes along, as nobody can tell.
+fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
+    let i = i32(at.w);
+    let hub = u.hubs[i];
+    let axle = u.axles[i].xyz;
+    let q = at.xyz - hub.xyz;
+    let out = q - axle * dot(q, axle);
+    let side = cross(axle, out);
+    let taps = ceil(clamp(abs(hub.w) * length(out) * 45.0, 3.0, 12.0));
+    let dice = grain(pixel);
+    var sum = sharp;
+    var all_ = 1.0;
+    for (var k = 0.0; k < taps; k += 1.0) {
+        let turn = hub.w * ((k + dice) / taps - 0.5);
+        let c = u.from_car * vec4<f32>(at.xyz + out * (cos(turn) - 1.0) + side * sin(turn), 1.0);
+        let there = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
+        // Behind the wing, or outside the picture.
+        if (any(there < vec2<f32>(0.0)) || any(there > vec2<f32>(1.0))) { continue; }
+        if (wheel_at(there, depth_at(there)).w != at.w) { continue; }
+        let one = textureSampleLevel(picture, smoothly, there, 0.0).rgb;
+        sum += shaded(min(one, vec3<f32>(20.0)), textureSampleLevel(shades, smoothly, there, 0.0).r);
+        all_ += 1.0;
+    }
+    return sum / all_;
+}
+
 /// Looks along a streak: as many as it's long, between these.
 const FEWEST: f32 = 4.0;
 const MOST: f32 = 10.0;
@@ -227,7 +271,13 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
-    if (long < 0.0015) { return shaded(sharpened(vec2<i32>(pixel)), open); }
+    if (long < 0.0015) {
+        let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
+        if (abs(u.hubs[2].w) + abs(u.hubs[0].w) < 0.04 || on_car(uv, d) < 0.5) { return sharp; }
+        let wheel = wheel_at(uv, d);
+        if (wheel.w < 0.0) { return sharp; }
+        return spun(wheel, pixel, sharp);
+    }
     way *= min(long, 0.09) / long;
     let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
     var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
