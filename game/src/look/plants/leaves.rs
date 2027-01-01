@@ -57,11 +57,16 @@ impl Sheet {
     /// How many of `indices`, from the first on, are triangles that share corners with those before.
     fn hangs_together(indices: &[u32]) -> usize {
         let mut last = indices[..3].iter().copied().max().unwrap_or(0);
-        let more = indices.chunks_exact(3).skip(1).take_while(|corners| {
-            let joined = corners.iter().any(|&corner| corner <= last);
-            last = corners.iter().copied().fold(last, u32::max);
-            joined
-        });
+        let more = indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .skip(1)
+            .take_while(|corners| {
+                let joined = corners.iter().any(|&corner| corner <= last);
+                last = corners.iter().copied().fold(last, u32::max);
+                joined
+            });
         3 + 3 * more.count()
     }
 
