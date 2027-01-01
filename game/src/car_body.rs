@@ -9,6 +9,7 @@ mod doors;
 mod ends;
 mod hazard;
 mod lids;
+mod nose;
 mod paint;
 mod panels;
 mod parts;
@@ -32,7 +33,7 @@ use crate::{
     drive::{Drive, DriveSet},
     look::{Bends, CarMaterial, GlassMaterial},
 };
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 
 const HALF_BASE: f32 = 1.275;
 
@@ -158,6 +159,7 @@ fn spawn(
                     TailLamp(i),
                     Lamp,
                     Metal,
+                    NotShadowCaster,
                     Mesh3d(parts.yours.tail[i].clone()),
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));

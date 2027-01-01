@@ -1,0 +1,61 @@
+//! What isn't there when the game starts, such as rain or a train, is drawn once early, empty or out
+//! of sight, so that its shader is ready before it first comes and no picture is late. But not in the
+//! very first frames: the loading page waits for all that those draw (`web/pipelines.js`), and nobody
+//! should wait for rain while the sun shines.
+
+use bevy::{diagnostic::FrameCount, ecs::system::SystemParam, prelude::*};
+
+/// Each has its turn, one after the other: writing a shader keeps the processor for some
+/// milliseconds, and all in one frame would be a hitch. A new thing gets a line here.
+#[derive(Clone, Copy)]
+pub enum Turn {
+    Rain,
+    Splashes,
+    /// Lightning and sparks.
+    Glow,
+    Marks,
+    Glass,
+    Lamps,
+    Birds,
+    Fireworks,
+    Train,
+    Hitchhiker,
+    Dog,
+}
+
+/// The road shows some 20 frames after the start.
+const FIRST: u32 = 40;
+/// From one turn to the next.
+const APART: u32 = 6;
+/// So many frames are enough for the shader to be asked for.
+const LONG: u32 = 30;
+
+/// A system that draws such a thing asks this.
+#[derive(SystemParam)]
+pub struct Early<'w>(Res<'w, FrameCount>);
+
+impl Early<'_> {
+    /// Now is the time to be drawn, whether it's there or not.
+    pub fn getting_ready(&self, turn: Turn) -> bool {
+        let first = FIRST + turn as u32 * APART;
+        (first..first + LONG).contains(&self.0.0)
+    }
+
+    /// The one frame in which that begins, and the one in which it's over.
+    pub fn begins(&self, turn: Turn) -> bool {
+        self.0.0 == FIRST + turn as u32 * APART
+    }
+    pub fn ends(&self, turn: Turn) -> bool {
+        self.0.0 == FIRST + turn as u32 * APART + LONG
+    }
+
+    /// The second frame: what the first has sent to the graphics card is there.
+    pub fn second(&self) -> bool {
+        self.0.0 == 1
+    }
+
+    /// The first moments of the game, when everything is put in its place.
+    pub fn starts(&self) -> bool {
+        self.0.0 < 2
+    }
+}

@@ -8,6 +8,7 @@ mod ride;
 
 use crate::{
     drive::{Drive, DriveSet},
+    early::{Early, Turn},
     greet::GreetPlugin,
     person::{
         self, CHEST, Held, Person, Pose, Skin,
@@ -201,15 +202,13 @@ fn hold(
     others: Res<Others>,
     time: Res<Time>,
     mut people: Query<(&mut Transform, &mut Visibility, &mut Held)>,
-    mut frames: Local<u32>,
+    early: Early,
 ) {
-    // Drawn for the first moments in any case, so that the first one doesn't wait for a shader.
-    *frames = frames.saturating_add(1);
     let Ok((mut at, mut seen, mut held)) = people.get_mut(figure.0.whole) else {
         return;
     };
     let Some(hiker) = &near.hiker else {
-        seen.set_if_neq(if *frames < 120 {
+        seen.set_if_neq(if early.getting_ready(Turn::Hitchhiker) {
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -233,7 +232,7 @@ fn hold(
     let mut wanted = pose(hiker, &you, eyes, near.clock);
     // The rucksack stays on the floor.
     wanted.pack.y -= hiker.up;
-    let share = if *frames < 3 {
+    let share = if early.starts() {
         1.0
     } else {
         1.0 - (-time.delta_secs() * 9.0).exp()

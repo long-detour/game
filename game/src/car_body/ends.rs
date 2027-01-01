@@ -1,4 +1,4 @@
-//! The coupe's nose and tail with all that is on them, and its wheels.
+//! The coupe's tail with all that is on it, its bumpers and its wheels.
 
 use super::{
     FRONT, HALF_WIDTH, REAR,
@@ -10,19 +10,8 @@ use bevy::prelude::*;
 use car::WHEEL_RADIUS;
 use std::f32::consts::TAU;
 
-/// Nose and tail: grille, lamps, bumpers, plate, exhaust.
+/// Tail lamps, bumpers, plate, exhaust. The nose is in nose.rs.
 pub fn ends(s: &mut Shapes) {
-    s.matte.colour = hex(BLACK);
-    let frame = panel(&mut s.matte, true, [-0.40, 0.40], [0.525, 0.665], 0.012);
-    s.chrome.tube(&frame, 0.009, 6);
-    for i in 1..5 {
-        let y = 0.525 + 0.028 * i as f32;
-        let bar: Vec<Vec3> = (0..=12)
-            .map(|i| -0.39 + 0.065 * i as f32)
-            .map(|x| Vec3::new(x, y, skin_z(true, x, y) - 0.014))
-            .collect();
-        s.chrome.tube(&bar, 0.004, 4);
-    }
     s.matte.colour = hex(0xb9b4a4);
     panel(&mut s.matte, false, [-0.26, 0.26], [0.53, 0.64], 0.020);
     s.matte.colour = hex(0x1a1a1c);
@@ -51,23 +40,8 @@ pub fn ends(s: &mut Shapes) {
 
 fn lamps(s: &mut Shapes) {
     for side in [-1.0, 1.0] {
-        let x = 0.59 * side;
-        let z = skin_z(true, 0.52, 0.605) - 0.008;
-        let bezel = [Vec3::new(x, 0.605, z + 0.12), Vec3::new(x, 0.605, z)];
-        s.chrome.tube(&bezel, 0.098, 28);
-        s.lens
-            .ellipsoid(Vec3::new(x, 0.605, z), Vec3::new(0.083, 0.083, 0.022));
-        // The dark behind each lamp, for when its glass is gone.
-        s.matte.colour = hex(BLACK);
-        s.matte.ellipsoid(
-            Vec3::new(x, 0.605, z + 0.012),
-            Vec3::new(0.081, 0.081, 0.018),
-        );
-
-        for (front, y) in [(true, 0.50), (false, 0.64)] {
-            let at = Vec3::new(0.76 * side, y, skin_z(front, 0.76, y));
-            s.amber.ellipsoid(at, Vec3::new(0.055, 0.036, 0.032));
-        }
+        let at = Vec3::new(0.76 * side, 0.64, skin_z(false, 0.76, 0.64));
+        s.amber.ellipsoid(at, Vec3::new(0.055, 0.036, 0.032));
 
         let mut lamp = [0.44 * side, 0.70 * side];
         lamp.sort_by(f32::total_cmp);
@@ -120,6 +94,11 @@ pub fn coupe_bumpers() -> [Shape; 2] {
             })
             .collect();
         bumpers[end].ribbon(&path, 0.05, 0.022);
+        // Two horns on it, which meet a wall first.
+        for x in [-0.33, 0.33] {
+            let out = if front { -0.016 } else { 0.016 };
+            bumpers[end].ellipsoid(Vec3::new(x, 0.004, out), Vec3::new(0.024, 0.074, 0.034));
+        }
     }
     bumpers
 }
@@ -146,9 +125,18 @@ pub fn wheel() -> (Shape, Shape) {
             (-0.099, 0.27),
             (-0.092, 0.300),
             (-0.078, r - 0.004),
-            (-0.045, r),
-            (0.0, r),
-            (0.045, r),
+            (-0.050, r),
+            (-0.046, r - 0.007),
+            (-0.042, r),
+            (-0.018, r),
+            (-0.014, r - 0.007),
+            (-0.010, r),
+            (0.010, r),
+            (0.014, r - 0.007),
+            (0.018, r),
+            (0.042, r),
+            (0.046, r - 0.007),
+            (0.050, r),
             (0.078, r - 0.004),
             (0.092, 0.300),
             (0.099, 0.27),
@@ -157,9 +145,13 @@ pub fn wheel() -> (Shape, Shape) {
         ],
         48,
     );
-    // The dark behind the spokes.
+    // The dark behind the spokes, and the brake's disc before it.
     tyre.colour = hex(0x060606);
-    tyre.lathe(&[(0.030, 0.205), (0.022, 0.10), (0.022, 0.001)], 24);
+    tyre.lathe(&[(-0.030, 0.205), (-0.034, 0.001)], 24);
+    tyre.colour = hex(0x77736e);
+    tyre.lathe(&[(-0.005, 0.158), (0.006, 0.157), (0.006, 0.085)], 32);
+    tyre.colour = hex(0x2a2826);
+    tyre.lathe(&[(0.006, 0.086), (0.022, 0.080), (0.022, 0.001)], 20);
     rim.colour = LinearRgba::rgb(0.55, 0.55, 0.56);
     rim.lathe(
         &[
@@ -182,9 +174,30 @@ pub fn wheel() -> (Shape, Shape) {
     );
     for i in 0..8 {
         let turn = Quat::from_rotation_x(TAU * i as f32 / 8.0);
-        let path = [(0.056, 0.045), (0.060, 0.09), (0.056, 0.14), (0.052, 0.198)]
-            .map(|(x, y)| turn * Vec3::new(x, y, 0.0));
-        rim.tube(&path, 0.0165, 6);
+        // Flat, narrow in the middle, and wider where it meets the hub and the rim.
+        let path: Vec<Vec3> = (0..=8)
+            .map(|i| i as f32 / 8.0)
+            .map(|k| {
+                turn * Vec3::new(
+                    0.060 + 0.010 * (1.0 - k) - 0.004 * k,
+                    0.045 + 0.152 * k,
+                    0.0,
+                )
+            })
+            .collect();
+        rim.bar(&path, 10, |i| {
+            let k = i as f32 / 4.0 - 1.0;
+            let wide = 0.0125 + 0.009 * k * k;
+            Vec2::new(0.010, wide)
+        });
+    }
+    // What holds it on, and a cap.
+    for i in 0..4 {
+        let (sin, cos) = (TAU * (i as f32 + 0.5) / 4.0).sin_cos();
+        rim.ellipsoid(
+            Vec3::new(0.073, 0.038 * cos, 0.038 * sin),
+            Vec3::new(0.010, 0.0085, 0.0085),
+        );
     }
     (tyre, rim)
 }

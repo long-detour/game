@@ -4,6 +4,7 @@ use super::{
     ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR, bays,
     doors::{self, Cutout, Piece},
     ends, lids,
+    nose::nose,
     paint::PAINTS,
     panels::{BONNET, BOOT, PANELS, Panel},
     shape::{Shape, hex, round},
@@ -97,7 +98,7 @@ pub fn build() -> Shapes {
     let zs = stations();
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;
-    const DECK: usize = 40;
+    const DECK: usize = 32;
     let rows = FLANK + DECK + 1;
     let skin = |row: f32, col: f32| {
         let i = (col.max(0.0) as usize).min(zs.len() - 2);
@@ -126,11 +127,12 @@ pub fn build() -> Shapes {
             (flank(z, y) + Vec3::X * 0.004) * flip
         });
     }
-    // The skin runs to a point in the very middle of the nose and the tail; this closes it.
-    for z in [FRONT + 0.012, REAR - 0.012] {
-        s.paint
-            .cuboid(Vec3::new(0.0, 0.575, z), Vec3::new(0.36, 0.23, 0.022));
-    }
+    // The skin runs to a point in the very middle of the tail; this closes it. So does the nose.
+    s.paint.cuboid(
+        Vec3::new(0.0, 0.575, REAR - 0.012),
+        Vec3::new(0.36, 0.23, 0.022),
+    );
+    nose(&mut s, &cutout.nose);
     underside(&mut s);
     let (r, g, b) = PAINTS[0];
     let paint = Color::srgb(r, g, b).to_linear();
@@ -201,7 +203,8 @@ fn underside(s: &mut Shapes) {
     matte.colour = hex(0x15100d);
     matte.grid(2, 24, CENTRE, |r, c| {
         let p = 8.0 * c as f32 / 23.0;
-        let mut at = cabin(p, 0.0);
+        // As wide as the cabin is at this height, and no wider, or it would stick out.
+        let mut at = cabin(p, 0.14) * Vec3::new(0.985, 1.0, 0.99);
         if r == 1 {
             at = Vec3::new(0.0, at.y, 0.38);
         }
@@ -327,10 +330,32 @@ fn details(s: &mut Shapes, flip: Vec3) {
         0.008,
         6,
     );
-    door.ellipsoid(
-        (foot + Vec3::new(0.095, 0.115, 0.0)) * flip,
-        Vec3::new(0.072, 0.045, 0.034),
-    );
+    mirror(door, foot + Vec3::new(0.105, 0.125, 0.0), flip);
+}
+
+/// A wing mirror: a round-cornered shell with its glass a little way in.
+fn mirror(chrome: &mut Shape, at: Vec3, flip: Vec3) {
+    const SIZE: Vec3 = Vec3::new(0.082, 0.052, 0.058);
+    // Round the glass: nearly a box, flat at the back.
+    let edge = |c: usize| {
+        let (sin, cos) = (TAU * (c % 32) as f32 / 32.0).sin_cos();
+        let round = |v: f32| v.signum() * v.abs().powf(0.55);
+        Vec2::new(round(cos), round(sin))
+    };
+    let shell = |k: f32, c: usize| {
+        let (sin, cos) = (k * PI / 2.0).sin_cos();
+        (edge(c) * sin).extend(-cos)
+    };
+    chrome.grid(9, 33, at * flip, |r, c| {
+        (at + shell(r as f32 / 8.0, c) * SIZE) * flip
+    });
+    chrome.grid(3, 33, (at - Vec3::Z) * flip, |r, c| {
+        let (out, back) = [(1.0, 0.0), (0.93, 0.002), (0.90, -0.006)][r];
+        (at + (edge(c) * out).extend(0.0) * SIZE + Vec3::Z * back) * flip
+    });
+    chrome.grid(2, 33, (at - Vec3::Z) * flip, |r, c| {
+        (at + (edge(c) * 0.90 * r as f32).extend(0.0) * SIZE - Vec3::Z * 0.006) * flip
+    });
 }
 
 fn inside(s: &mut Shapes) {
@@ -362,6 +387,16 @@ fn inside(s: &mut Shapes) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_has_no_more_corners_than_one_sees() {
+        let shut = build().shut();
+        let parts = [&shut.paint, &shut.matte, &shut.chrome, &shut.glass];
+        let count = parts.map(|shape| shape.indices.len() / 3);
+        println!("paint, matte, chrome, glass: {count:?} triangles");
+        // Four times in a frame: in the picture and in three maps of the shadows.
+        assert!(count.iter().sum::<usize>() < 60_000);
+    }
 
     #[test]
     fn every_window_knows_which_it_is() {

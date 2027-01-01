@@ -49,4 +49,6 @@ How strong the doors are: `springs` and `tears` in `hinge`, in the file below. T
 
 Your car is its first user. `game/src/car_body/doors.rs` cuts the right door out of the skin and the cabin, and the left one is its mirror image. For another part, begin with a copy of that file. While nothing is open, the whole car is still one mesh for each material: a part is drawn by itself only from the moment it moves.
 
-To see the doors open: `--doors 0,1` (left, right) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).
+A car's shadow comes from a simple copy of it that only the sun sees (`shadow` in `game/src/car_body/simple.rs`), so a fine part is drawn once in a frame, not twice.
+
+To see the doors open: `--open 0,1,0,0` (left door, right door, bonnet, boot lid) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).

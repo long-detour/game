@@ -1,7 +1,9 @@
 //! What every car is put together from, yours and the others'.
 
 use super::{
-    camper, coupe, ends,
+    camper,
+    coupe::{self, Shapes},
+    ends,
     hazard::blinker,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     panels::{PANELS, Panel},
@@ -66,6 +68,18 @@ pub struct OtherDriver;
 #[derive(Component)]
 pub struct OtherLamp(pub usize);
 
+/// A whole car in each of the others' paints.
+fn from_far(
+    shapes: &Shapes,
+    wheel: &(Shape, Shape),
+    meshes: &mut Assets<Mesh>,
+) -> Vec<Handle<Mesh>> {
+    PAINTS[1..]
+        .iter()
+        .map(|&(r, g, b)| meshes.add(whole(shapes, wheel, Color::srgb(r, g, b))))
+        .collect()
+}
+
 /// A panel as parts of its own: see `skin` for the order.
 fn hung(panel: &Panel, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] {
     let mut mesh = |shape: &Shape| meshes.add(shape.clone().mesh());
@@ -124,13 +138,7 @@ impl Parts {
             drivers,
             yours: own,
             theirs,
-            far: kinds.map(|shapes| {
-                let colour = |&(r, g, b): &(f32, f32, f32)| Color::srgb(r, g, b);
-                PAINTS[1..]
-                    .iter()
-                    .map(|paint| meshes.add(whole(shapes, &wheel, colour(paint))))
-                    .collect()
-            }),
+            far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
             far_material: materials.add(bends.on(StandardMaterial {
                 perceptual_roughness: 0.4,
                 ..default()
@@ -165,6 +173,7 @@ impl Parts {
                 OtherLamp(i),
                 Lamp,
                 Metal,
+                NotShadowCaster,
                 Mesh3d(theirs.tail[i].clone()),
                 MeshMaterial3d(self.paints.tail[i][0].clone()),
             ));

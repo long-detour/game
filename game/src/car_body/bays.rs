@@ -12,6 +12,9 @@ use std::f32::consts::TAU;
 const HALF: f32 = 0.475;
 /// Where the cabin begins and ends between them.
 pub const CABIN: [f32; 2] = [-0.70, 1.42];
+/// Below this height the wall before the cabin is further forward, for the feet.
+const FEET: f32 = 0.62;
+const TOES: f32 = -0.92;
 
 const IRON: u32 = 0x3d3f42;
 const STEEL: u32 = 0x8d9095;
@@ -22,18 +25,37 @@ pub fn bays(paint: LinearRgba) -> [Shape; 2] {
     let (mut matte, mut chrome) = (Shape::default(), Shape::default());
     let dull = LinearRgba::rgb(paint.red * 0.6, paint.green * 0.6, paint.blue * 0.6);
     matte.colour = dull;
-    tub(&mut matte, [BONNET.z[0] + 0.02, CABIN[0]], 0.34);
+    tub(&mut matte, [BONNET.z[0] + 0.02, TOES], 0.34);
+    wall(&mut matte, BONNET.z[0] + 0.02, [0.34, 1.0]);
+    wall(&mut matte, TOES, [0.34, FEET]);
+    tub(&mut matte, [TOES, CABIN[0]], FEET);
+    wall(&mut matte, CABIN[0], [FEET, 1.0]);
     matte.colour = dull;
     tub(&mut matte, [CABIN[1], BOOT.z[1] - 0.02], 0.42);
+    wall(&mut matte, CABIN[1], [0.42, 1.0]);
+    wall(&mut matte, BOOT.z[1] - 0.02, [0.42, 1.0]);
     engine(&mut matte, &mut chrome);
     round_the_engine(&mut matte, &mut chrome);
     luggage(&mut matte, &mut chrome);
     [matte, chrome]
 }
 
-/// An open box in the body: its floor, its walls, and the ledge that a lid lies on.
+/// Under the skin, where a lid lies.
+fn below(z: f32, x: f32) -> f32 {
+    deck_at(z, x).y - 0.034
+}
+
+/// A wall across the car, no higher than the skin.
+fn wall(matte: &mut Shape, z: f32, [from, to]: [f32; 2]) {
+    let inside = Vec3::new(0.0, 0.6, z + 1.0);
+    matte.grid(2, 13, inside, |r, c| {
+        let x = HALF * (c as f32 / 6.0 - 1.0);
+        Vec3::new(x, if r == 0 { from } else { below(z, x).min(to) }, z)
+    });
+}
+
+/// A trough in the body, open at both ends: its floor, its sides, and the ledge that a lid lies on.
 fn tub(matte: &mut Shape, [from, to]: [f32; 2], floor: f32) {
-    let below = |z: f32, x: f32| deck_at(z, x).y - 0.034;
     let inside = Vec3::new(0.0, 3.0, (from + to) / 2.0);
     let across = |z: f32| {
         let ledge = below(z, 0.61);
@@ -50,12 +72,6 @@ fn tub(matte: &mut Shape, [from, to]: [f32; 2], floor: f32) {
     for side in 0..5 {
         matte.grid(9, 2, inside, |r, c| {
             across(from + (to - from) * r as f32 / 8.0)[side + c]
-        });
-    }
-    for z in [from, to] {
-        matte.grid(2, 13, inside, |r, c| {
-            let x = HALF * (c as f32 / 6.0 - 1.0);
-            Vec3::new(x, if r == 0 { floor } else { below(z, x) }, z)
         });
     }
 }
@@ -187,23 +203,29 @@ fn round_the_engine(matte: &mut Shape, chrome: &mut Shape) {
     }
     // What helps you brake, before whoever drives.
     matte.colour = hex(RUBBER);
-    matte.ellipsoid(Vec3::new(-0.31, 0.63, -0.78), Vec3::new(0.10, 0.10, 0.055));
+    matte.ellipsoid(
+        Vec3::new(-0.31, 0.735, -0.76),
+        Vec3::new(0.085, 0.085, 0.05),
+    );
     matte.colour = hex(STEEL);
-    let pump = [Vec3::new(-0.31, 0.63, -0.82), Vec3::new(-0.31, 0.63, -0.96)];
+    let pump = [
+        Vec3::new(-0.31, 0.735, -0.80),
+        Vec3::new(-0.31, 0.735, -0.94),
+    ];
     matte.tube(&pump, 0.020, 8);
     matte.colour = hex(0xd9d6c8);
-    matte.cuboid(Vec3::new(-0.31, 0.675, -0.90), Vec3::new(0.06, 0.05, 0.09));
+    matte.cuboid(Vec3::new(-0.31, 0.775, -0.89), Vec3::new(0.06, 0.05, 0.09));
     // Washer water.
     matte.colour = hex(0x9fb7bf);
     matte.cuboid(Vec3::new(0.39, 0.56, -1.56), Vec3::new(0.12, 0.20, 0.16));
 }
 
 fn battery(matte: &mut Shape) {
-    let at = Vec3::new(0.32, 0.56, -0.86);
+    let at = Vec3::new(0.355, 0.56, -1.05);
     matte.colour = hex(0x141416);
-    matte.cuboid(at, Vec3::new(0.24, 0.18, 0.17));
+    matte.cuboid(at, Vec3::new(0.21, 0.18, 0.19));
     matte.colour = hex(0xc8c4b4);
-    matte.cuboid(at + Vec3::Y * 0.095, Vec3::new(0.23, 0.014, 0.16));
+    matte.cuboid(at + Vec3::Y * 0.095, Vec3::new(0.20, 0.014, 0.18));
     for (x, colour) in [(-0.075, 0xa51d15), (0.075, 0x17181a)] {
         matte.colour = hex(colour);
         let pole = at + Vec3::new(x, 0.11, 0.045);
