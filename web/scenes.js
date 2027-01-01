@@ -3,6 +3,8 @@
 // Those with `clock` are only for `?bench`: counting says nothing about them.
 // Dusk and night come at the end of the lap, however long that is: `left` is metres before it.
 const SCENES = [
+  // The stretch the game is judged by: woods, flowers and grass close by on both sides.
+  { name: 'the first metres', at: 60 },
   { name: 'lake', at: 790 },
   { name: 'dusk, headlights', left: 1878 },
   { name: 'storm', at: 3860 },
