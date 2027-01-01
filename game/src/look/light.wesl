@@ -21,14 +21,19 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
 /// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: the
 /// plane that mirrors what stands on it: how high it lies, 1 for water or 2 for the wet road, up to 2.99 while it comes up (0 none), and its normal's x and z.
+/// `day`: how much of a dull midday the clouds are, and nothing more.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32>, day: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.
 fn night() -> f32 { return weather.night; }
 /// 0 a fair evening, 1 a storm overhead.
 fn cloud() -> f32 { return weather.cloud; }
+/// 0 clouds of a storm in the evening, 1 thin even ones at midday: `Weather::dull`.
+fn dull() -> f32 { return weather.day.x; }
+/// How much more light comes through those.
+fn through() -> f32 { return 1.0 + 3.0 * dull(); }
 /// How wet everything is.
 fn wet() -> f32 { return weather.wet; }
 /// Lightning, 1 at its brightest.
@@ -97,7 +102,7 @@ fn horizon(d: vec3<f32>) -> vec3<f32> {
     let warm = exp(night() * vec3<f32>(-6.0, -7.6, -8.0));
     let fair = vec3<f32>(0.300, 0.285, 0.330) * left()
         + (vec3<f32>(2.05, 1.32, 0.70) * exp(-away * 2.1) + vec3<f32>(6.0, 3.3, 1.1) * exp(-away * 8.0)) * warm;
-    return mix(fair, vec3<f32>(0.125, 0.140, 0.160) * left() + min(fair, vec3<f32>(0.6)) * 0.05, cloud()) + lightning() * 0.5;
+    return mix(fair, mix(vec3<f32>(0.125, 0.140, 0.160), vec3<f32>(0.175, 0.185, 0.200), dull()) * through() * left() + min(fair, vec3<f32>(0.6)) * 0.05, cloud()) + lightning() * 0.5;
 }
 
 /// What the sky gives a surface facing `n`, already averaged.
@@ -108,7 +113,7 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
     let down = vec3<f32>(0.25, 0.19, 0.12);
     let y = n.y * n.y;
     let fair = mix(side, select(down, up, n.y > 0.0), y) * left();
-    let grey = vec3<f32>(0.175, 0.200, 0.235) * (0.62 + 0.38 * n.y) * left();
+    let grey = vec3<f32>(0.175, 0.200, 0.235) * (0.62 + 0.38 * n.y) * through() * left();
     return mix(fair, grey, cloud()) + lightning() * (0.6 + 0.4 * n.y);
 }
 
@@ -154,7 +159,7 @@ fn haze(p: vec3<f32>) -> vec4<f32> {
     let d = length(v);
     // Thicker low down, over the lake.
     let low = clamp(1.25 - (p.y + view.world_position.y) * 0.5 * 0.006, 0.45, 1.5);
-    let clear = exp(-d * 0.00098 * low * (1.0 + 3.2 * cloud() * cloud()));
+    let clear = exp(-d * 0.00098 * low * (1.0 + 3.2 * cloud() * cloud() * (1.0 - dull())));
     // Blue is lost first.
     let loss = pow(vec3<f32>(clear), vec3<f32>(0.87, 1.0, 1.22));
     return vec4<f32>(horizon(v / max(d, 0.01)) * 0.86 * (1.0 - loss), clear);

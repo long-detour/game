@@ -210,6 +210,7 @@ pub struct Mile {
     pub(crate) placed: Vec<(Kind, f32, f32)>,
     pub(crate) storm: Option<(f32, f32)>,
     pub(crate) puddles: Vec<Puddle>,
+    pub(crate) mown: bool,
 }
 
 /// Standing water on the road, in a hollow of the asphalt: an oval, longer along the road.
@@ -249,7 +250,14 @@ impl Mile {
             placed: vec![],
             storm: None,
             puddles: vec![],
+            mown: false,
         }
+    }
+
+    /// Its grass is kept short, and nothing else grows in it.
+    pub fn mown(mut self) -> Self {
+        self.mown = true;
+        self
     }
 
     /// Straights and bends, in order. Bends ease in and out by themselves. Lefts and rights must
