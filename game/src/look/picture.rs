@@ -100,8 +100,8 @@ const SHUTTER: f32 = 1.0 / 100.0;
 /// Once a wheel has turned this far, every spoke has been everywhere. Radians.
 const MOST_TURNED: f32 = 1.6;
 
-/// `?scene=0.85`: the scene is drawn at so much of the width and height, and `finish` makes all of the
-/// picture from it. What's written and what glows is as fine as the picture. 1 without it.
+/// The scene is drawn at 85 % of the width and height, or as much as `?scene=1` says, and `finish` makes
+/// all of the picture from it. What's written and what glows is as fine as the picture.
 fn scene(all: UVec2) -> Vec4 {
     let share = page::scene();
     let share = if (0.3..1.0).contains(&share) {
@@ -288,7 +288,6 @@ mod page {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        /// NaN without `?scene`.
         #[wasm_bindgen(js_name = longDetourScene)]
         pub fn scene() -> f32;
         #[wasm_bindgen(js_name = longDetourFilm)]
@@ -304,7 +303,6 @@ mod page {
     }
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
-        let usual = if crate::track::asked() { 0.85 } else { 1.0 };
-        asked.and_then(|part| part.parse().ok()).unwrap_or(usual)
+        asked.and_then(|part| part.parse().ok()).unwrap_or(0.85)
     }
 }
