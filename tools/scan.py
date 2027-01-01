@@ -11,8 +11,9 @@ import meshoptimizer as mo
 from meshoptimizer import simplifier
 from PIL import Image
 FOLD=4.0
-# These also grow under the trees: after their models come as many simple ones, for there.
-UNDER=('fern_02','shrub_03')
+# After their models come as many simple ones, for further off: a plant's has a quarter, a stone's a sixth.
+# These are never looked at from near by, and have none.
+ALWAYS=('barrel_03','old_tyre')
 # The library doesn't say what its function takes.
 _p,_z,_f=ctypes.c_void_p,ctypes.c_size_t,ctypes.c_float
 simplifier.lib.meshopt_simplifyWithAttributes.argtypes=[_p,_p,_z,_p,_z,_z,_p,_z,_p,_z,_p,_z,_f,ctypes.c_uint,_p]
@@ -59,6 +60,11 @@ def fewer(P,N,T,I,most,leaves):
         k=mo.simplify_with_attributes(out,I,P,np.hstack([N,T]).astype('f4'),np.array([.3,.3,.3,1,1],'f4'),target_index_count=most*3,target_error=.25,options=mo.SIMPLIFY_PRUNE)
     else: k=mo.simplify_with_attributes(out,I,P,np.hstack([N,T]).astype('f4'),np.array([.5,.5,.5,1,1],'f4'),target_index_count=most*3,target_error=.5)
     return out[:k]
+def lighter(P,N,T,I,most,leaves):
+    J=fewer(P,N,T,I,most,leaves)
+    if len(J)//3<most*1.3: return J
+    # Twigs and splinters don't melt together by the rules: from further off, nobody sees them broken.
+    out=np.zeros_like(I);return out[:mo.simplify_sloppy(out,np.ascontiguousarray(I),P,target_index_count=most*3,target_error=.5)]
 def pack(P,N,T,I,C=None):
     used,I=np.unique(I,return_inverse=True);P,N,T=P[used],N[used],T[used]
     mid=(P.max(0)+P.min(0))/2;P=P-np.array([mid[0],0,mid[2]],'f4');half=np.abs(P).max()
@@ -112,6 +118,6 @@ if __name__=='__main__':
             _,P,N,T,I=found[0];spare=[] if k==0 else spare
             # A stone sits in the ground, it doesn't stand on it.
             if ('rock' in name or 'boulder' in name) and P[:,1].min()>-.15*P[:,1].max(): P=P-np.array([0,.4*P[:,1].max(),0],'f4')
-            J=fewer(P,N,T,I,most,leaves);body+=pack(P,N,T,J);k+=1;spare+=[pack(P,N,T,fewer(P,N,T,I,most//4,leaves))] if leaves and name in UNDER else [];note.append(f'{len(I)//3}>{len(J)//3}')
+            J=fewer(P,N,T,I,most,leaves);body+=pack(P,N,T,J);k+=1;spare+=[pack(P,N,T,lighter(P,N,T,I,most//(4 if leaves else 6),leaves))] if name not in ALWAYS else [];note.append(f'{len(I)//3}>{len(J)//3}')
         body+=b''.join(spare);k+=len(spare)
         open(f'{out}/{name}.bin','wb').write(np.array([k],'<u4').tobytes()+body);pictures(out,name,size,leaves,folder);print(name,k,len(body)//1000,'kB',*note)

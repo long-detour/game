@@ -68,7 +68,7 @@ const fn woods(out: [f32; 3], patch: f32, share: f32, size: (f32, f32)) -> Home 
 }
 
 struct Kind {
-    /// As they look nearby, then as many light ones.
+    /// As they look nearby, as many light ones, and a very light one for all of them.
     models: Vec<Handle<Mesh>>,
     look: Handle<Lit<Scan>>,
     home: Home,
@@ -131,6 +131,8 @@ const UNTIL: f32 = 800.0;
 /// How far off they're there, and up to where they have all their leaves.
 const REACH: f32 = 85.0;
 const WHOLE: f32 = 15.0;
+/// From there on a few leaves do.
+const FEW: f32 = 36.0;
 /// Places tried on each side of a stretch, in the normal setting, and how far out they go.
 const PLACES: f32 = 75.0;
 const WIDE: (f32, f32) = (4.9, 24.0);
@@ -143,7 +145,8 @@ struct Plant {
     at: Vec3,
     kind: usize,
     model: usize,
-    light: bool,
+    /// 0 with all its leaves, 1 light, 2 with a few.
+    level: usize,
 }
 
 #[derive(Resource, Default)]
@@ -181,12 +184,10 @@ fn grow(
     });
     let has = quality.has();
     for plant in grown.0.values_mut().flatten() {
-        // A little further for turning light than for turning whole, or one might do both by turns.
-        let whole = WHOLE * has.branches.min(1.15) + if plant.light { 0.0 } else { 1.5 };
-        let light = plant.at.distance_squared(eye) > whole * whole;
-        if light != plant.light {
-            plant.light = light;
-            let mesh = kinds.0[plant.kind].model(plant.model, light);
+        let level = level(plant.at.distance(eye), plant.level, has.branches);
+        if level != plant.level {
+            plant.level = level;
+            let mesh = kinds.0[plant.kind].model(plant.model, level);
             commands.entity(plant.entity).insert(Mesh3d(mesh));
         }
     }
@@ -211,10 +212,23 @@ fn grow(
     }
 }
 
+/// How many leaves a plant has so far away. A little further for losing some than for getting them
+/// back, or one might do both by turns.
+fn level(away: f32, now: usize, branches: f32) -> usize {
+    let from = [WHOLE * branches.min(1.15), FEW * branches.clamp(0.7, 1.33)];
+    let beyond = |(i, &from): (usize, &f32)| away > from + if now > i { 0.0 } else { 1.5 };
+    from.iter().enumerate().filter(|&step| beyond(step)).count()
+}
+
 impl Kind {
-    fn model(&self, which: usize, light: bool) -> Handle<Mesh> {
-        let light = if light { self.models.len() / 2 } else { 0 };
-        self.models[which + light].clone()
+    fn model(&self, which: usize, level: usize) -> Handle<Mesh> {
+        let different = self.models.len() / 2;
+        let i = if level == 2 {
+            2 * different
+        } else {
+            which + level * different
+        };
+        self.models[i].clone()
     }
 }
 
@@ -288,7 +302,7 @@ impl Bed<'_> {
         let tint = 0.85 + 0.3 * dice(3);
         let tag = [sun * 255.0, tint * 100.0, woods * 255.0, 255.0].map(|n| n as u8);
         let plant = commands.spawn((
-            Mesh3d(kind.model(model, true)),
+            Mesh3d(kind.model(model, 2)),
             MeshMaterial3d(kind.look.clone()),
             MeshTag::new(u32::from_le_bytes(tag)),
             RenderLayers::layer(NOT_MIRRORED),
@@ -300,7 +314,7 @@ impl Bed<'_> {
             at: p,
             kind: k,
             model,
-            light: true,
+            level: 2,
         })
     }
 

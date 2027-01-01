@@ -1,7 +1,8 @@
 """verge.py GLBS OUT [NAME...]: packs the plants beside the road, grown by webgpu-biome, as `tools/scan.py` packs scans.
 
 GLBS has NAME_SEED_LEVEL.glb, as its `plantGlb(species, {seed, day}).file(level)` gives them; `docs/sources.md` says
-which day. In OUT/NAME.bin come all plants of a kind as they look nearby, then as many light ones for further off."""
+which day. In OUT/NAME.bin come all plants of a kind as they look nearby, as many light ones for further off, and
+a single very light one for where nobody can tell them apart."""
 import io,json,struct,sys
 import numpy as np
 from PIL import Image
@@ -11,6 +12,7 @@ KINDS={'cowParsley':2,'fireweed':2,'lupin':2,'yarrow':1,'oxeyeDaisy':2,'goldenro
  'bilberry':2,'bracken':2,'ladyFern':2,'foxglove':1,'heather':1}
 # Triangles at the most: nearby, and further off.
 MOST={1:850,2:170}
+FAR=56
 NUMBERS={5126:'f4',5125:'u4',5123:'u2',5121:'u1'};WIDE={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
 def read(file):
     b=open(file,'rb').read();long=struct.unpack('<I',b[12:16])[0];g=json.loads(b[20:20+long]);b=b[28+long:]
@@ -31,7 +33,8 @@ if __name__=='__main__':
         for level in(1,2):
             for seed in range(1,many+1):
                 mesh,shade,pictures=read(f'{glbs}/{name}_{seed}_{level}.glb');mesh[3]=fewer(*mesh,MOST[level],True);body+=pack(*mesh,shade);note.append(len(mesh[3])//3)
-        open(f'{out}/{name}.bin','wb').write(np.array([many*2],'<u4').tobytes()+body)
+        mesh,shade,_=read(f'{glbs}/{name}_1_2.glb');mesh[3]=fewer(*mesh,FAR,True);body+=pack(*mesh,shade);note.append(len(mesh[3])//3)
+        open(f'{out}/{name}.bin','wb').write(np.array([many*2+1],'<u4').tobytes()+body)
         color=pictures['color'].convert('RGBA')
         if color.width>512: color=color.resize((512,512*color.height//color.width),Image.LANCZOS)
         w,h=size=color.size
