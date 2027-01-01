@@ -1,5 +1,5 @@
 //! Your car for the lake and the wet road to mirror: a coarser copy that only the mirror's camera
-//! sees. It's drawn there at a third of the picture's width, where the car's 140,000 triangles were
+//! sees. It's drawn there at a third of the picture's width, where the car's 135,000 triangles were
 //! mostly smaller than a pixel. Once anything is bent, open or gone, the mirror shows the car itself.
 
 use super::{
@@ -18,8 +18,9 @@ use crate::{
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use std::f32::consts::PI;
 
-/// Corners closer together become one, metres. About a pixel in the mirror, from behind the car.
-const COARSE: f32 = 0.02;
+/// Corners closer together become one, metres. That's four pixels in the mirror, from behind the car,
+/// and a third of the car's triangles: what's moved by it is less than a ripple moves.
+const COARSE: f32 = 0.05;
 
 type Piece = (Handle<Mesh>, Material);
 
