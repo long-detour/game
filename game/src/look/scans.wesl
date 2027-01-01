@@ -17,6 +17,9 @@ struct Out {
     @location(2) uv: vec2<f32>,
     /// Sun past the hills, past the woods, its shade, and how high above its foot, metres.
     @location(3) tag: vec4<f32>,
+    /// A plant's own shade: darker at its foot and within.
+    @if(VERTEX_COLORS)
+    @location(4) shade: vec3<f32>,
 }
 
 @vertex
@@ -40,6 +43,8 @@ fn vertex(packed: Vertex) -> Out {
     out.world = p;
     out.normal = mesh_functions::mesh_normal_local_to_world(v.normal, packed.instance_index);
     out.uv = v.uv;
+    @if(VERTEX_COLORS)
+    out.shade = v.color.rgb;
     out.position = position_world_to_clip(p.xyz);
     return out;
 }
@@ -79,6 +84,8 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     let n = bumped(N, b.xy * 2.0 - 1.0, dpx, dpy, dux, duy);
     let soaked = wet();
     var base = c.rgb * in.tag.z * form.w;
+    @if(VERTEX_COLORS)
+    base *= in.shade;
     var r = b.z;
     // Stones drink the rain and darken; on leaves it lies as a film.
     if (leaf) { base *= 1.5 * mix(vec3<f32>(1.0), vec3<f32>(0.82, 0.92, 0.72), soaked); r = mix(r, r * 0.6, soaked); } else {

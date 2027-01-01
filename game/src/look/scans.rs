@@ -6,10 +6,10 @@ use crate::{
     beside::asset, camera::MainCamera, look::ground::Built, quality::Quality, world::TheRoad,
 };
 use bevy::{
-    asset::{RenderAssetUsages, embedded_asset},
+    asset::embedded_asset,
     camera::visibility::RenderLayers,
     light::NotShadowCaster,
-    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::{MeshTag, MeshVertexBufferLayoutRef},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     platform::collections::HashMap,
     prelude::*,
@@ -20,6 +20,9 @@ use bevy::{
 };
 use road::{Road, Surface};
 use std::f32::consts::TAU;
+
+mod packed;
+pub(super) use packed::models;
 
 pub struct ScansPlugin;
 
@@ -162,8 +165,6 @@ fn load(
         "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0, 1.0)),
         "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25, 1.1)),
         "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3, 0.7)),
-        "grass_medium_01" strewn((7.0, 0.0), (4.9, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3, 2.6)),
-        "grass_bermuda_01" strewn((9.0, 0.0), (4.7, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2, 1.1)),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway, bright) = strewn.leaf;
@@ -178,38 +179,6 @@ fn load(
         }
     });
     commands.insert_resource(Kinds(kinds.into()));
-}
-
-/// The models in one of `tools/scan.py`'s files.
-pub(super) fn models(bin: &[u8]) -> Vec<Mesh> {
-    let long = |at: usize| u32::from_le_bytes(std::array::from_fn(|i| bin[at + i])) as usize;
-    let short = |at: usize| u16::from_le_bytes([bin[at], bin[at + 1]]);
-    let mut at = 4;
-    (0..long(0))
-        .map(|_| {
-            let (corners, indices) = (long(at), long(at + 4));
-            let half = f32::from_bits(long(at + 8) as u32);
-            at += 20;
-            let each = || (0..corners).map(|i| at + i * 16);
-            let places =
-                each().map(|at| [0, 2, 4].map(|i| short(at + i) as i16 as f32 / 32767.0 * half));
-            let normals = each().map(|at| [8, 9, 10].map(|i| bin[at + i] as i8 as f32 / 127.0));
-            let uvs = each().map(|at| [12, 14].map(|i| short(at + i) as f32 / 65535.0 * 4.0));
-            let mut mesh = Mesh::new(
-                PrimitiveTopology::TriangleList,
-                RenderAssetUsages::RENDER_WORLD,
-            )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, places.collect::<Vec<_>>())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals.collect::<Vec<_>>())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs.collect::<Vec<_>>());
-            at += corners * 16;
-            mesh.insert_indices(Indices::U16(
-                (0..indices).map(|i| short(at + i * 2)).collect(),
-            ));
-            at += indices.next_multiple_of(2) * 2;
-            mesh
-        })
-        .collect()
 }
 
 /// Another setting has more of them or fewer.

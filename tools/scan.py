@@ -2,8 +2,8 @@
 fewer triangles), NAME.webp (colour, and where there's leaf) and NAME_n.webp (normal x and y, roughness).
 
 NAME.bin: how many models; for each how many corners and how many indices, its size (half width, lowest and
-highest point), then corners of 16 bytes (place as 3 x i16 of the size, 2 bytes spare, normal as 3 x i8, 1 spare, place in the
-photograph as 2 x u16 of `FOLD` turns), then the indices as u16."""
+highest point), then corners of 16 bytes (place as 3 x i16 of the size, 2 bytes of its shade, normal as 3 x i8, 1 more of its shade, place in the
+photograph as 2 x u16 of `FOLD` turns), then the indices as u16. The shade is red, green and blue, and all 0 where a model has none."""
 import json,sys
 import numpy as np
 import ctypes
@@ -58,12 +58,14 @@ def fewer(P,N,T,I,most,leaves):
         k=mo.simplify_with_attributes(out,I,P,np.hstack([N,T]).astype('f4'),np.array([.3,.3,.3,1,1],'f4'),target_index_count=most*3,target_error=.25,options=mo.SIMPLIFY_PRUNE)
     else: k=mo.simplify_with_attributes(out,I,P,np.hstack([N,T]).astype('f4'),np.array([.5,.5,.5,1,1],'f4'),target_index_count=most*3,target_error=.5)
     return out[:k]
-def pack(P,N,T,I):
+def pack(P,N,T,I,C=None):
     used,I=np.unique(I,return_inverse=True);P,N,T=P[used],N[used],T[used]
     mid=(P.max(0)+P.min(0))/2;P=P-np.array([mid[0],0,mid[2]],'f4');half=np.abs(P).max()
     T=T-np.floor(T.min(0));assert len(P)<65536 and T.max()<FOLD,(len(P),T.max())
     v=np.zeros(len(P),[('p','<i2',4),('n','i1',4),('t','<u2',2)])
     v['p'][:,:3]=np.round(P/half*32767);v['n'][:,:3]=np.round(N/np.linalg.norm(N,axis=1,keepdims=True).clip(1e-6)*127);v['t']=np.round(T/FOLD*65535)
+    if C is not None:
+        b=v.view('u1').reshape(-1,16);b[:,[6,7,11]]=np.round(C[used].clip(0,1)*255)
     I=I.astype('<u2').ravel();return np.array([len(v),len(I)],'<u4').tobytes()+np.array([half,P[:,1].min(),P[:,1].max()],'<f4').tobytes()+v.tobytes()+I.tobytes()+b'\0'*(len(I)%2*2)
 def alpha(folder,size,rgb):
     """The scans' leaves lie on black, or have their shape in a picture of its own."""

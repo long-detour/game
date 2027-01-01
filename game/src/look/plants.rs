@@ -10,9 +10,11 @@ mod mow;
 mod near;
 
 pub use leaves::unit;
+pub use mow::meadow;
 
 use self::leaves::{Model, boulder, plant_mesh};
 use super::{
+    blades::many,
     ground::{Built, GroundMaterial, Skins},
     photo,
     weather::{Lit, Live},
@@ -359,8 +361,12 @@ fn further(
     quality: Res<Quality>,
     mut branches: ResMut<Branches>,
     mut garden: ResMut<Garden>,
+    (nursery, mut leaves): (Res<Nursery>, ResMut<Assets<Lit<Leaves>>>),
 ) {
     let has = quality.has();
+    if let Some(mut grass) = leaves.get_mut(&nursery.grass) {
+        grass.base.form.crown.x = f32::from(u8::from(many(*quality) > 0.0));
+    }
     let asked = [("near35", 0.7), ("branches0", 0.02), ("branches2", 2.0)];
     let asked = asked.iter().find(|(word, _)| super::leaves_out(word));
     branches.0 = asked.map_or(has.branches, |&(_, by)| by);
