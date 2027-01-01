@@ -20,7 +20,7 @@ coach = { path = "crates/coach" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
 [patch.crates-io]
-bevy = { git = "https://github.com/long-detour/bevy", branch = "sage/keep-clusters" }
+bevy = { git = "https://github.com/long-detour/bevy", branch = "lakeside-0.20.1" }
 
 # Our own code builds quickly, everything else runs fast, and target/ stays small.
 [profile.dev]
