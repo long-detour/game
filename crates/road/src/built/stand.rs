@@ -177,7 +177,9 @@ fn aged(kind: Kind, dice: f32) -> f32 {
     } else if dice < 0.875 {
         0.77 + 0.7 * (dice - 0.3)
     } else {
-        1.2 + 4.0 * (dice - 0.875)
+        // A birch that towers over firs looks like a palm.
+        let most = if kind == Kind::Pine { 0.5 } else { 0.1 };
+        1.2 + most * (dice - 0.875) / 0.125
     }
 }
 
