@@ -3,6 +3,7 @@
 
 mod bend;
 mod blades;
+mod casters;
 mod fireflies;
 mod glass;
 mod ground;
@@ -35,6 +36,7 @@ impl Plugin for LookPlugin {
         app.add_plugins((
             weather::WeatherPlugin,
             sky::SkyPlugin,
+            casters::CastersPlugin,
             ground::GroundPlugin,
             (plants::PlantsPlugin, blades::BladesPlugin),
             (scans::ScansPlugin, verge::VergePlugin, made::MadePlugin),
