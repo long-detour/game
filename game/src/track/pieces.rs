@@ -14,7 +14,7 @@ pub(super) const CONCRETE: Paint = [0.2, 0.2, 0.195];
 pub(super) const GREEN: Paint = [0.012, 0.06, 0.035];
 pub(super) const SHADE: Paint = [0.05, 0.055, 0.06];
 /// Thin white cloth: the sky behind it shines through.
-const CLOTH: Paint = [0.95, 0.95, 0.95];
+const CLOTH: Paint = [1.9, 1.9, 1.9];
 pub(super) const WHITE: Paint = [0.75, 0.75, 0.75];
 
 /// From one pillar to the next, of the stand and of the garages.
@@ -65,18 +65,21 @@ pub fn rail() -> Shape {
     out
 }
 
+/// How high the fence is before it leans over: one looks at the people over it, not through it.
+const KNEE: f32 = 2.05;
+
 /// The posts and wires that keep a wheel out of the stand. It leans over the track at the top.
 pub fn fence() -> Shape {
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
-    let (knee, top) = (vec3(0.0, 2.9, 0.0), vec3(-0.55, 3.5, 0.0));
+    let (knee, top) = (vec3(0.0, KNEE, 0.0), vec3(-0.4, KNEE + 0.45, 0.0));
     let post = STEEL.map(|c| c * 0.5);
     for z in [0.0, LENGTH * 0.5] {
         out.beam(Vec3::Z * z, knee + Vec3::Z * z, 0.1, post);
         out.beam(knee + Vec3::Z * z, top + Vec3::Z * z, 0.08, post);
     }
     for i in 0..4 {
-        let y = 0.5 + i as f32 * 0.8;
+        let y = 0.45 + i as f32 * 0.5;
         out.beam(vec3(0.0, y, 0.0), vec3(0.0, y, LENGTH), 0.022, STEEL);
     }
     out.beam(top, top + Vec3::Z * LENGTH, 0.03, STEEL);
@@ -86,7 +89,11 @@ pub fn fence() -> Shape {
 /// The woven wire between the fence's posts.
 pub fn net() -> Shape {
     let mut out = Shape::default();
-    let (low, knee, top) = (Vec3::Y * 0.2, vec3(0.0, 2.9, 0.0), vec3(-0.55, 3.5, 0.0));
+    let (low, knee, top) = (
+        Vec3::Y * 0.2,
+        vec3(0.0, KNEE, 0.0),
+        vec3(-0.4, KNEE + 0.45, 0.0),
+    );
     let along = Vec3::Z * LENGTH;
     out.of(Stuff::Net);
     for (a, b) in [(low, knee), (knee, top)] {

@@ -86,13 +86,13 @@ fn boards(out: &mut Shape, number: u32) {
     out.of(Stuff::Sheet)
         .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
     // Mostly the two dark ones, as one long band.
-    let name = [0, 4, 0, 4, 0, 1, 4, 0, 4, 5][number as usize % 10];
+    let name = [0, 4, 0, 0, 4, 0, 0, 4, 0, 4][number as usize % 10];
     let at = |y: f32, z: f32| vec3(-0.08, y, z);
     let (low, high) = (1.45, 2.95);
     out.board(
         [at(low, 1.0), at(low, 7.0), at(high, 7.0), at(high, 1.0)],
         name,
-        1.4,
+        2.2,
     );
     for y in [0.25, 0.5] {
         let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
@@ -149,7 +149,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
         out.board(
             [at(0.1, 0.9), at(0.1, 7.1), at(1.65, 7.1), at(1.65, 0.9)],
             name,
-            1.5,
+            3.0,
         );
     }
 }
@@ -262,7 +262,7 @@ const COATS: [Paint; 9] = [
 
 /// In a rain coat with the hood up: nothing that one can't see from the track.
 fn somebody(out: &mut Shape, at: Vec3, luck: impl Fn(u32) -> f32) {
-    let coat = COATS[(luck(2) * 8.99) as usize].map(|c| c * (0.5 + 0.5 * luck(3)));
+    let coat = COATS[(luck(2) * 8.99) as usize].map(|c| c * (1.1 + 0.9 * luck(3)));
     let wide = Vec3::Z * 0.22 * (0.95 + 0.2 * luck(5));
     let tall = Vec3::Y * (0.56 + 0.12 * luck(4));
     // Knees, then a body that gets narrower to the shoulders, then the hood.
