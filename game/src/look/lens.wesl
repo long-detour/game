@@ -71,3 +71,22 @@ fn lines(uv: vec2<f32>, goal: vec2<f32>, wide: f32, tall: f32, gone: f32, long: 
     let thin = 0.7 + 0.5 * r;
     return ends * (1.0 - smoothstep(thin * 0.5, thin * 1.3, across)) * smoothstep(0.2, 0.5, r) * mix(0.35, 1.0, d.w);
 }
+
+/// Hot air bends light: where in the picture to look instead of `uv`. `pipes`: where the air over each
+/// exhaust is; `hot`: how far it reaches, in heights of the picture, and how much it bends, in the
+/// calm. `wide`: width / height.
+fn shimmer(uv: vec2<f32>, pipes: vec4<f32>, hot: vec2<f32>, wide: f32, time: f32) -> vec2<f32> {
+    if (hot.y <= 0.0) { return uv; }
+    let left = (uv - pipes.xy) * vec2<f32>(wide, 1.0) / hot.x;
+    let right = (uv - pipes.zw) * vec2<f32>(wide, 1.0) / hot.x;
+    let p = select(right, left, dot(left, left) < dot(right, right));
+    // Taller than wide: it rises.
+    let near = 1.0 - dot(p, p * vec2<f32>(1.0, 0.45));
+    if (near <= 0.0) { return uv; }
+    let rise = p.y * 7.0 + time * 11.0;
+    let wave = vec2<f32>(
+        sin(rise + 1.5 * sin(p.x * 4.0 + time * 1.7)) + 0.6 * sin(rise * 2.1 + p.x * 8.0),
+        0.5 * sin(rise * 1.3 + p.x * 5.0 + 1.0),
+    );
+    return uv + wave * near * near * hot.x * 0.022 * hot.y / vec2<f32>(wide, 1.0);
+}

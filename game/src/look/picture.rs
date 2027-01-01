@@ -7,7 +7,7 @@ mod passes;
 use super::{Weather, sun_direction};
 use crate::{
     camera::{CameraSet, Fixed, MainCamera, View},
-    car_body::WheelOf,
+    car_body::{WheelOf, pipes},
     drive::Drive,
     quality::Quality,
     storm::Storm,
@@ -24,6 +24,7 @@ use bevy::{
     },
     shader::load_shader_library,
 };
+use car::Car;
 use std::sync::OnceLock;
 
 pub struct PicturePlugin;
@@ -85,6 +86,10 @@ struct Picture {
     /// How the picture is developed: how much the shade is lifted, contrast, how bright its middle
     /// grey becomes, how much it's sharpened.
     film: Vec4,
+    /// Where the hot air over your left and right exhaust is, 0 to 1 from the top left.
+    pipes: Vec4,
+    /// How far it reaches, in heights of the picture, and how much it bends the light.
+    hot: Vec4,
 }
 
 /// The evening's: what lies in the shade can just be read, and trees and grass have body. By night the
@@ -185,6 +190,7 @@ fn follow(
     axles.iter_mut().zip(flies).for_each(|(axle, w)| axle.w = w);
     axles[3].w = if dt > 0.0 { drive.car.pushed } else { 0.0 };
     let pose = drive.pose().to_matrix().as_dmat4();
+    let [pipes, hot] = hot(clip_from_world * pose, lens.y_axis.y, &drive.car);
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
         car: (pose.inverse() * world_from_clip).as_mat4(),
@@ -205,6 +211,8 @@ fn follow(
         mist,
         scene: scene(camera.physical_viewport_size().unwrap_or(UVec2::ONE)),
         film: film(&weather),
+        pipes,
+        hot,
     };
 }
 
@@ -215,6 +223,32 @@ fn goal(clip_from_world: DMat4, eye: &GlobalTransform, there: Vec3) -> Vec4 {
     let along = ((eye.forward().dot(way) - 0.75) / 0.2).clamp(0.0, 1.0);
     let place = at.truncate().truncate() / at.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
     place.extend(along).extend(0.0)
+}
+
+/// The air over each exhaust, hot enough to bend light: where it is in the picture, and how far it
+/// reaches and how much it bends. The wind takes it away.
+fn hot(clip_from_car: DMat4, lens: f32, car: &Car) -> [Vec4; 2] {
+    let (pipe, out) = pipes();
+    let calm = (1.0 - car.speed().abs() / 22.0).clamp(0.0, 1.0);
+    let over = pipe + out * 0.12 + Vec3::Y * 0.12;
+    let [left, right] = [-1.0, 1.0].map(|side| {
+        let at = over * Vec3::new(side, 1.0, 1.0);
+        (clip_from_car * at.as_dvec3().extend(1.0)).as_vec4()
+    });
+    if left.w.min(right.w) < 1.0 || calm <= 0.0 {
+        return [Vec4::ZERO; 2];
+    }
+    let far = right.w;
+    let [left, right] = [left, right].map(|at| {
+        let place = at.truncate().truncate() / at.w;
+        place * Vec2::new(0.5, -0.5) + 0.5
+    });
+    let reaches = 0.2 * lens * 0.5 / far;
+    let bends = calm * (0.6 + 0.4 * car.throttle);
+    [
+        left.extend(right.x).extend(right.y),
+        Vec4::new(reaches, bends, 0.0, 0.0),
+    ]
 }
 
 /// How many drops hit the glass: the faster one drives into the rain, the more. None below 30 km/h.
@@ -307,5 +341,23 @@ mod page {
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
         asked.and_then(|part| part.parse().ok()).unwrap_or(0.85)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hot_air_hangs_over_the_pipes_until_the_wind_takes_it() {
+        let lens = Mat4::perspective_infinite_reverse_rh(0.9, 1.8, 0.1).as_dmat4();
+        let eye = Mat4::from_translation(Vec3::new(0.0, 1.0, 7.0)).as_dmat4();
+        let seen = lens * eye.inverse();
+        let mut car = Car::new(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+        let [pipes, air] = hot(seen, 2.0, &car);
+        assert!(pipes.x < 0.5 && pipes.z > 0.5 && pipes.y > 0.5);
+        assert!(air.x > 0.0 && air.x < 0.1 && air.y > 0.5);
+        car.vel = Vec3::NEG_Z * 40.0;
+        assert_eq!(hot(seen, 2.0, &car)[1], Vec4::ZERO);
     }
 }

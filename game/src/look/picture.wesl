@@ -3,7 +3,7 @@
 // Levesque, Gilet, 2023). `soften`: its grain away. `finish`: the shade onto the
 // picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import long_detour::look::lens::{through, lines};
+import long_detour::look::lens::{through, lines, shimmer};
 import long_detour::look::enlarge::{as_drawn, enlarged};
 import long_detour::look::film::developed;
 
@@ -24,6 +24,8 @@ struct Picture {
     scene: vec4<f32>,
     /// How much the shade is lifted, contrast, how bright its middle grey becomes, how much it's sharpened.
     film: vec4<f32>,
+    pipes: vec4<f32>,
+    hot: vec4<f32>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -379,7 +381,7 @@ fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
 @fragment
 fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let glass = through(in.uv, u.goal.xy, u.lens.w, u.goal.w, u.look.w);
-    let uv = glass.xy;
+    let uv = shimmer(glass.xy, u.pipes, u.hot.xy, u.lens.w, u.look.w);
     let pixel = in.position.xy + (uv - in.uv) * vec2<f32>(textureDimensions(picture));
     var c = (misty(max(streaked(uv, pixel), vec3<f32>(0.0)), uv) * u.look.z + flare(uv)) * glass.z;
     let size = vec2<f32>(textureDimensions(picture));
