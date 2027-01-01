@@ -128,14 +128,3 @@ pub fn shade() -> StandardMaterial {
         ..default()
     }
 }
-
-/// Light on the road, added to what's there. Black by day.
-pub fn beam() -> StandardMaterial {
-    StandardMaterial {
-        base_color: Color::BLACK,
-        unlit: true,
-        alpha_mode: AlphaMode::Add,
-        depth_bias: 30.0,
-        ..default()
-    }
-}
