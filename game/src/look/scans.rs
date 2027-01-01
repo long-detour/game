@@ -241,7 +241,7 @@ fn lay(
     let far = (FURTHEST / STRETCH) as i32 + 1;
     let mut left = 6;
     for stretch in (here - far).max(0)..=(here + far).min((UNTIL / STRETCH) as i32) {
-        for kind in 0..kinds.0.len() {
+        for (kind, all) in kinds.0.iter().enumerate() {
             if !near(stretch, kind) || laid.0.contains_key(&(stretch, kind)) {
                 continue;
             }
@@ -251,7 +251,7 @@ fn lay(
                 kind,
                 more: quality.has().grass.sqrt(),
             };
-            let things = plot.strew(&kinds.0[kind], &mut lie, &mut commands);
+            let things = plot.strew(all, &mut lie, &mut commands);
             laid.0.insert((stretch, kind), things);
             left -= 1;
             // All at once before the first picture, then a few a frame.
@@ -310,10 +310,9 @@ impl Plot<'_> {
             .filter(|_| out > 16.0)
             .map_or(ground.height, |(height, _)| height);
         let lean = Quat::from_rotation_arc(Vec3::Y, Vec3::Y.lerp(ground.normal, 0.7).normalize());
-        let at =
-            Transform::from_translation(p.with_y(height - 0.02))
-                .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
-                .with_scale(Vec3::splat(size));
+        let at = Transform::from_translation(p.with_y(height - 0.02))
+            .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
+            .with_scale(Vec3::splat(size));
         let model = (dice(5) * kind.models.len() as f32) as usize;
         let sun = lie.sun(self.road, p.x, p.z);
         let woods = lie.woods(p.x, height + 0.2, p.z, 2.0);

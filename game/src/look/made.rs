@@ -3,6 +3,7 @@
 
 mod rows;
 mod shapes;
+mod shed;
 
 use self::rows::Three;
 use super::{
@@ -76,6 +77,39 @@ fn load(
     commands.insert_resource(Surfaces(all.map(|(colour, bumps)| surface(colour, bumps))));
 }
 
+/// How much sun it gets past the hills and past the woods, as scans.wesl reads it.
+fn lit(sun: f32, woods: f32) -> MeshTag {
+    let parts = [sun * 255.0, 100.0, woods * 255.0, 255.0];
+    MeshTag::new(u32::from_le_bytes(parts.map(|n| n as u8)))
+}
+
+impl Whole {
+    /// Puts up the models of a stretch.
+    fn put(
+        &self,
+        plan: &Plan,
+        stretch: i32,
+        road: &road::Road,
+        lie: &mut Lie,
+        commands: &mut Commands,
+    ) -> Vec<Entity> {
+        let mut things = vec![];
+        for (at, along) in plan.alone(stretch) {
+            let Some((_, mesh, look)) = self.0.iter().find(|w| w.0 == along) else {
+                continue;
+            };
+            let light = lit(
+                lie.sun(road, at.x, at.z),
+                lie.woods(at.x, at.y + 0.5, at.z, 2.0),
+            );
+            let (mesh, look) = (Mesh3d(mesh.clone()), MeshMaterial3d(look.clone()));
+            let place = Transform::from_translation(at);
+            things.push(commands.spawn((mesh, look, light, place)).id());
+        }
+        things
+    }
+}
+
 /// Metres of road whose things are put up together.
 const STRETCH: f32 = 48.0;
 /// So far behind you and ahead of you they stand.
@@ -131,7 +165,7 @@ impl Plan {
                     Along::Fence => rows::fence(&mut parts, points, i),
                     Along::Wall => rows::wall(&mut parts, points, i),
                     Along::Table => rows::table(&mut parts, points[i]),
-                    Along::Shed => rows::shed(&mut parts, points[i]),
+                    Along::Shed => shed::shed(&mut parts, points[i]),
                     // They're models: `Whole`.
                     Along::Barrel | Along::Tyre => {}
                 }
@@ -190,35 +224,18 @@ fn put_up(
             let plan = plans
                 .entry(mile)
                 .or_insert_with(|| Plan::new(&road.placed(mile)));
-            let mut things = vec![];
-            for (at, along) in plan.alone(stretch) {
-                let Some((_, mesh, look)) = whole.0.iter().find(|w| w.0 == along) else {
-                    continue;
-                };
-                let sun = lie.sun(road, at.x, at.z) * lie.woods(at.x, at.y + 0.5, at.z, 2.0);
-                let tag = [sun * 255.0, 100.0, 255.0, 255.0].map(|n| n as u8);
-                let thing = commands.spawn((
-                    Mesh3d(mesh.clone()),
-                    MeshMaterial3d(look.clone()),
-                    MeshTag::new(u32::from_le_bytes(tag)),
-                    Transform::from_translation(at),
-                ));
-                things.push(thing.id());
-            }
-            let built = plan.build(road, mile as f32 * road::MILE, stretch);
-            if let Some((foot, parts)) = built {
+            let start = mile as f32 * road::MILE;
+            let mut things = whole.put(plan, stretch, road, &mut lie, &mut commands);
+            if let Some((foot, parts)) = plan.build(road, start, stretch) {
                 let sun = lie.sun(road, foot.x, foot.z);
                 let woods = lie.woods(foot.x, foot.y + 2.0, foot.z, 4.0);
-                let tag = [sun * 255.0, 100.0, woods.max(0.5) * 255.0, 255.0].map(|n| n as u8);
                 let many = parts.into_iter().zip(&surfaces.0);
                 for (part, surface) in many.filter(|(part, _)| !part.indices.is_empty()) {
-                    let thing = commands.spawn((
-                        Mesh3d(meshes.add(part.mesh())),
-                        MeshMaterial3d(surface.clone()),
-                        MeshTag::new(u32::from_le_bytes(tag)),
-                        Transform::from_translation(foot),
-                    ));
-                    things.push(thing.id());
+                    let mesh = meshes.add(part.mesh());
+                    let light = lit(sun, woods.max(0.5));
+                    let place = Transform::from_translation(foot);
+                    let look = MeshMaterial3d(surface.clone());
+                    things.push(commands.spawn((Mesh3d(mesh), look, light, place)).id());
                 }
             }
             there.insert((mile, stretch), things);
