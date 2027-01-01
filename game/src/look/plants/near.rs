@@ -7,8 +7,9 @@ use crate::{
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag, prelude::*};
 
-/// From here on they have half their sprays, each larger, as their shadows always have.
-const LIGHT: f32 = 32.0;
+/// From here on they have half their sprays, each larger, as their shadows always have; a third
+/// further where trees have their branches further.
+const LIGHT: f32 = 24.0;
 
 /// Puts the near ones there as we come, and takes them away behind us.
 pub fn come_near(
@@ -18,6 +19,7 @@ pub fn come_near(
     mut garden: ResMut<Garden>,
 ) {
     let further = further.0;
+    let light_from = LIGHT * further.clamp(0.7, 1.33);
     let eye = camera.translation;
     let here = (-eye.z / SLAB).floor() as i32;
     let Garden { slabs, near, .. } = &mut *garden;
@@ -30,7 +32,7 @@ pub fn come_near(
             return false;
         }
         // Not to and fro where somebody waits just there.
-        let now = away > LIGHT + if *light { -1.0 } else { 1.0 };
+        let now = away > light_from + if *light { -1.0 } else { 1.0 };
         if let Some(plant) = plant.filter(|plant| plant.species < ROCK && now != *light) {
             *light = now;
             let mesh = nursery.species[plant.species].seen(now);
@@ -49,7 +51,7 @@ pub fn come_near(
             {
                 continue;
             }
-            let light = plant.at.translation.distance(eye) > LIGHT;
+            let light = plant.at.translation.distance(eye) > light_from;
             let entity = if plant.species >= ROCK {
                 commands
                     .spawn((
