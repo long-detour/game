@@ -12,14 +12,15 @@
 .shade { position: absolute; inset: 0; background:
   linear-gradient(90deg, #0a0c11d9, #0a0c11b0 22%, #0a0c1152 42%, #0a0c1100 64%),
   linear-gradient(0deg, #0a0c1180, #0a0c1100 22%); }
-[data-front=stopped] .shade { background-color: #0a0c1140; }
+[data-front=stopped] .shade { background-color: #0a0c1126; }
 #front:is([data-page=keys], [data-page=made]) .shade { background-color: #0a0c11a6; }
 
 .page { position: absolute; left: max(6vw, env(safe-area-inset-left), 24px); display: flex; flex-direction: column; animation: comes .35s ease-out; }
 .page[hidden] { display: none; }
 @keyframes comes { from { opacity: 0; transform: translateX(-1em); } }
 .page.list { top: 40vh; }
-.page:not(.list) { top: 12vh; bottom: 6.5em; width: 30em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .3em 1em 1em 2em; margin: -.3em 0 0 -2em; }
+.page:not(.list) { top: 12vh; bottom: 6.5em; width: 30em; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: .3em 1em 2.5em 2em; margin: -.3em 0 0 -2em;
+  mask-image: linear-gradient(#000 calc(100% - 2.5em), transparent); }
 :root:has(#front:not([data-page=list])):not([data-front=driving]) #name { opacity: 0; }
 #front h2 { font-size: 2.3em; font-weight: 500; letter-spacing: .005em; line-height: 1.1; margin: 0 0 .75em; }
 #front h3 { font-size: 1.05em; font-weight: 600; margin: 0 0 .5em; }
@@ -76,6 +77,8 @@
 #front .page.keys, #front .page.made { width: min(74em, 88vw); }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(19em, 1fr)); gap: 2.2em 4em; margin-top: 1.8em; }
 .columns section { min-width: 0; }
+.keys .row { grid-template-columns: 1fr; }
+.keys .row b { display: none; }
 .columns dl div { display: flex; align-items: center; justify-content: space-between; gap: 1.5em; min-height: 2.55em; border-top: 1px solid #fff6e624; }
 .columns dd { flex: none; }
 .columns .tip { grid-column: 1 / -1; }
@@ -85,7 +88,7 @@ dd kbd { margin: 0 0 0 .35em; }
 
 /* Who made this. */
 .made .lead { font-size: 1.25em; }
-.made .links { display: flex; gap: 2em; margin: 1.2em 0 2.4em !important; font-size: 1.25em; }
+.made .links { display: flex; flex-wrap: wrap; gap: .5em 2em; white-space: nowrap; margin: 1.2em 0 2.4em !important; font-size: 1.25em; }
 .made a { text-decoration: underline; text-decoration-color: var(--road); text-decoration-thickness: .1em; text-underline-offset: .3em; }
 #front .made a.now { color: var(--road); }
 .made dl { display: grid; gap: .55em; margin-bottom: 2.2em !important; }
@@ -99,6 +102,7 @@ dd kbd { margin: 0 0 0 .35em; }
 .how kbd:nth-child(3) { margin-left: 1.6em; }
 #front .back { display: inline-flex; align-items: center; min-height: 2.6em; padding-right: .8em; }
 #front .back.now { color: var(--road); }
+[data-by=touch] .back::before { content: '←'; margin-right: .5em; }
 [data-page=list] .back { display: none !important; }
 #front:not([data-page=list]) .how { display: none; }
 html:not([data-by=pad]) .by-pad, html:is([data-by=pad], [data-by=touch]) .by-keys { display: none !important; }
@@ -122,16 +126,30 @@ html:not([data-by=pad]) .by-pad, html:is([data-by=pad], [data-by=touch]) .by-key
   #front .list button { font-size: 1.35em; height: 40px; }
   .page:not(.list) { top: 7vh; bottom: 4em; }
   #front footer { bottom: 6px; }
+  #front h2 { font-size: 1.9em; margin-bottom: .5em; }
+  #front .hour { padding: .2em 0; min-height: 44px; box-sizing: border-box; }
+  .hour i { width: 2.5em; height: 2.5em; }
+  #front .hour { grid-template-columns: 2.5em 1fr; }
+  .car dl { margin: 1.1em 0 !important; gap: .7em 1em; }
+  .row { padding: .5em 0; }
+  .row::before { top: 1.5em; }
+  .columns { gap: 1.2em 4em; margin-top: 1em; }
 }
 /* And upright: the car above, the menu below it. */
 @media (orientation: portrait) {
   #front { font-size: clamp(14px, 4.1vw, 24px); }
   .shade { background: linear-gradient(0deg, #0a0c11e6, #0a0c11c2 34%, #0a0c1100 62%), linear-gradient(180deg, #0a0c1199, #0a0c1100 30%); }
-  .page.list { top: auto; bottom: calc(3vh + 2.5em); }
+  .page.list { top: auto; bottom: calc(3vh + 2.2em); }
+  [data-by=keys] .page.list { bottom: calc(3vh + 4em); }
   #front .list button { height: 48px; }
   .page:not(.list) { top: auto; bottom: 4.6em; max-height: 54vh; width: auto; right: 0; padding-right: 24px; }
   #front .page:is(.keys, .made) { top: 8vh; max-height: none; width: auto; }
-  #front h2 { margin-bottom: .5em; }
+  #front h2 { font-size: 2em; margin-bottom: .35em; }
+  #front .hour { padding: .32em 0; }
+  .hour.now::before, .row.now::before { left: -1.5em; width: .9em; }
+  .row { padding: .4em 0; }
+  .row::before { top: 1.4em; }
+  .keys .row::before { top: 2.05em; }
   .row { grid-template-columns: 1fr; }
   .row small { grid-column: 1; }
   .row .options { margin-top: .3em; }

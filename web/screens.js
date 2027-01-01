@@ -61,7 +61,8 @@ function show(page) {
       button.addEventListener('focus', () => { shown = CARS.indexOf(one); fill(); });
     }
   }
-  make(page, 'p', { className: 'tip', textContent: 'Drag to look around it' });
+  const turn = other ? '' : '<span class="by-keys"><kbd>←</kbd><kbd>→</kbd></span>';
+  make(page, 'p', { className: 'tip', innerHTML: `${turn}<span>Drag to look around it</span>` });
   return { first: () => other && other.children[shown] };
 }
 
@@ -115,7 +116,7 @@ function keys(page) {
   };
   let now = { pad: 1, touch: 2 }[document.documentElement.dataset.by] ?? 0;
   const pick = which => { now = which; fill(which); };
-  const line = row({ name: 'With', options: ['Keyboard', 'Gamepad', 'Touch'], now: () => now, pick });
+  const line = row({ name: 'Keys for', options: ['Keyboard', 'Gamepad', 'Touch'], now: () => now, pick });
   lists.before(line.element);
   fill(now);
 }

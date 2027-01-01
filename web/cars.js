@@ -3,7 +3,7 @@
 export const CARS = [
   {
     id: 'concept', name: 'Concept 004', by: 'Modelled by Eric Chadwick, after a free concept car by Unity Fan',
-    figures: [['136 kW', 'power'], ['1150 kg', 'weight'], ['7 s', '0 to 100 km/h'], ['200 km/h', 'top speed']],
+    figures: [['136 kW', 'power'], ['1150 kg', 'weight'], ['6.7 s', '0 to 100 km/h'], ['230 km/h', 'top speed']],
   },
 ];
 

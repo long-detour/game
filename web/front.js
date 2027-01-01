@@ -19,6 +19,10 @@ const canvas = document.getElementById('game');
 const style = make(document.head, 'link', { rel: 'stylesheet', href: new URL('./front.css', import.meta.url).href });
 await new Promise(done => { style.onload = style.onerror = done; });
 
+// What's in the player's hand decides which hints there are: the last thing they used.
+html.dataset.by = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+addEventListener('pointerdown', event => { html.dataset.by = event.pointerType === 'mouse' ? 'mouse' : 'touch'; }, true);
+
 const front = make(document.body, 'div', { id: 'front', inert: true });
 make(front, 'div', { className: 'shade' });
 const KEYED = '<span class="by-keys"><kbd>↑</kbd><kbd>↓</kbd>Choose<kbd>Enter</kbd>Select</span>'
@@ -115,8 +119,11 @@ function back() {
 
 /** One small line for the first seconds, and then the picture is all there is. */
 function say() {
-  hint.innerHTML = window.longDetourThumbs() ? 'Left thumb steers, right thumb drives'
-    : html.dataset.by === 'pad' ? 'Start<span>Menu</span>' : '<kbd>Esc</kbd><span>Menu</span>';
+  const thumbs = window.longDetourThumbs();
+  // Held upright a phone says already that it wants to be turned.
+  if (thumbs && innerWidth < innerHeight) return;
+  hint.innerHTML = thumbs ? 'Left thumb steers, right thumb drives'
+    : html.dataset.by === 'pad' ? '<kbd>Start</kbd><span>Menu</span>' : '<kbd>Esc</kbd><span>Menu</span>';
   hint.classList.add('there');
   setTimeout(() => hint.classList.remove('there'), 6000);
 }
@@ -179,7 +186,6 @@ window.longDetourCalm = () => calm.matches;
 
 front.addEventListener('focusin', event => mark(event.target));
 front.addEventListener('pointerdown', event => {
-  html.dataset.by = event.pointerType === 'mouse' ? 'mouse' : 'touch';
   if (event.target.closest('[data-stop], .back')) return;
   // Beside everything the keys stay where they are.
   event.preventDefault();

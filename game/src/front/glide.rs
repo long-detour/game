@@ -30,7 +30,7 @@ const ACROSS: f32 = 0.37;
 /// Where the car is in the picture, -1 to 1 to the right and up: beside the menu, or on a phone held
 /// upright above it.
 const BESIDE: Vec2 = Vec2::new(0.27, -0.10);
-const ABOVE: Vec2 = Vec2::new(0.0, 0.16);
+const ABOVE: Vec2 = Vec2::new(0.0, 0.24);
 
 /// Lumens beside the camera, in the shade of a car that has the sun behind it, and metres across.
 const SHINES: f32 = 4.2e5;
