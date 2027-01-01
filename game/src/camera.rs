@@ -2,6 +2,7 @@
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
 mod glance;
+mod room;
 mod view;
 
 pub use view::View;
@@ -61,14 +62,8 @@ pub struct Rig {
     time: f32,
 }
 
-/// Degrees of view, standing and at `FAST`, m/s. The camera doesn't fall back for it, or the car would
-/// shrink twice: it fills a third of the picture's width standing, and still a quarter at speed.
-const NARROW: f32 = 62.0;
-const WIDE: f32 = 75.0;
+/// It trembles most from this speed on, m/s.
 const FAST: f32 = 42.0;
-/// From the car's middle, metres. Just over its roof, so that the road rushes towards you.
-const BACK: f32 = 4.2;
-const UP: f32 = 1.34;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
     if let Some(shot) = shot {
@@ -78,7 +73,7 @@ fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view:
         MainCamera,
         Camera3d::default(),
         Projection::from(PerspectiveProjection {
-            fov: NARROW.to_radians(),
+            fov: room::STILL.view.to_radians(),
             near: 0.1,
             far: 6000.0,
             ..default()
@@ -190,14 +185,14 @@ impl Rig {
         let fast = (self.speed / FAST).min(1.0);
         let shake = self.shake(car, fast);
         let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
-        // The boost opens it further.
-        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.85) + 7.0 * car.pushed;
+        let room = room::room(self.speed, car.pushed);
+        let fov = room.view;
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.
-                let back = BACK + 0.45 * fast + self.push.clamp(-9.0, 6.0) * 0.08;
+                let back = room.back + self.push.clamp(-9.0, 6.0) * 0.08;
                 let car_at = pose.translation.with_y(self.height);
-                let up = UP - self.slope * back * 0.8;
+                let up = room.up - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(lowest(road, car, eye));
                 let look = car_at + now * 6.0 + Vec3::Y * (0.55 + self.slope * 6.0);
@@ -386,7 +381,7 @@ mod tests {
         within(
             "view at the end of 6 s of full throttle",
             at(6.0).2,
-            66.0,
+            62.8,
             75.0,
         );
         within(

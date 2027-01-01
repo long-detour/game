@@ -143,10 +143,11 @@ fn follow(
         0.0
     };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
-    let shutter = shutter * (1.0 + 2.5 * drive.car.pushed);
+    let shutter = shutter * (1.0 + 1.5 * drive.car.pushed);
     let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);
     let flies = flies(storm.rain, drive.s, airflow, drive.car.pushed);
     axles.iter_mut().zip(flies).for_each(|(axle, w)| axle.w = w);
+    axles[3].w = if dt > 0.0 { drive.car.pushed } else { 0.0 };
     let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
