@@ -2,6 +2,7 @@
 the same order, and paints over the names of real makes and races on it. See docs/car.md."""
 import sys
 
+import livery
 import numpy as np
 from car import Model, pane, write
 from ironvale import seen
@@ -18,7 +19,8 @@ KEEPS = {"BODY": 0.42, "CHASSIS": 0.3, "INTERIOR": 0.05, "GLASS": 0.2, "WHEEL": 
 PANES = ("WindScreen", "SideWindow", "RearWindow", "HeadlightCover")
 LAMPS = {"HeadLightGlass": "lens", "HeadLightChrome": "chrome", "RedTailLight": "bulbs", "LED": "bulbs"}
 # Our own, for it is seen from behind most of the time: a bar beside each tail lamp, twice, and the lamp for rain. Middle, size.
-BARS = [((side * 0.415, high, 2.034), (0.20, 0.022, 0.008)) for side in (-1, 1) for high in (0.58, 0.64)] + [((0, 0.42, 2.246), (0.13, 0.07, 0.012))]
+# The third number is how bright: a lamp for rain as bright as the others is all one sees.
+BARS = [((side * 0.385, high, 2.034), (0.26, 0.022, 0.008), 1.0) for side in (-1, 1) for high in (0.58, 0.64)] + [((0, 0.42, 2.246), (0.07, 0.045, 0.012), 0.33)]
 # Names of others: where, on a picture 2048 wide (left, top, right, bottom), and the ground they're on.
 NAMES = {"BODY": [((650, 228, 790, 272), (35, 31, 32)), ((1288, 826, 1324, 958), (35, 31, 32)), ((1778, 1494, 1818, 1630), (35, 31, 32))],
          "GLASS": [((930, 1160, 1040, 1830), (0, 0, 0))],
@@ -29,8 +31,8 @@ PAINT, DARK, BOARD = np.array([44, 98, 140]), np.array([78, 81, 88]), np.array([
 METAL, ROUGH = 0.75, 0.24
 # What we write on it, on a picture 2048 wide: the words, their middle, how high, how far turned, and the colour.
 ORANGE, PALE = (255, 120, 24), (236, 232, 222)
-WORDS = {"BODY": [("DETOUR", (722, 251), 26, -4, PALE), ("DETOUR", (1799, 1562), 26, -94, PALE), ("MARROWBY", (735, 425), 44, 0, ORANGE),
-                  ("MARROWBY", (1632, 1560), 44, -90, ORANGE)],
+WORDS = {"BODY": [("DETOUR", (722, 251), 26, -4, PALE), ("DETOUR", (1799, 1562), 26, -94, PALE), ("MARROWBY", (735, 393), 33, 0, ORANGE),
+                  ("MARROWBY", (1656, 1560), 33, -90, ORANGE)],
          "GLASS": [("LONG DETOUR", (985, 1495), 78, 90, ORANGE)],
          "TIRE": [("DETOUR", (410, 1705), 96, 0, PALE), ("QUILLMARE", (1440, 1705), 96, 0, PALE)]}
 FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf"
@@ -56,24 +58,39 @@ def unnamed(picture, which):
     return Image.fromarray(of)
 
 
-def repainted(picture):
-    """What's green on the body gets our colours, as light or dark as it was, and what's black gets graphite."""
-    of = np.asarray(picture).astype(float)
-    light = of[..., 1] / 195
-    green = ((of[..., 1] - of[..., 2]) / of[..., 1].clip(20) * 4).clip(0, 1) * (of[..., 1] > of[..., 0])
-    to, boards = np.broadcast_to(PAINT, of.shape).copy(), np.zeros(of.shape[:2], bool)
+def was_black(of):
+    """Where the body was painted black. Within it, shading drawn into the picture goes too, as it comes out in specks."""
+    black = of.max(2) < 14
+    near = np.asarray(Image.fromarray(black.astype(np.uint8) * 255).filter(ImageFilter.BoxBlur(24))) > 90
+    plain = of.max(2).astype(int) - of.min(2) < 14
+    return black | (near & plain & (of.max(2) < 75))
+
+
+def is_painted(of):
+    """Where it's green or was black, and that's paint."""
+    of = of.astype(int)
+    green = (of[..., 1] - of[..., 2] > 40) & (of[..., 1] >= of[..., 0])
+    boards = np.zeros(of.shape[:2], bool)
     for left, top, right, bottom in BOARDS:
-        to[top:bottom, left:right] = BOARD
         boards[top:bottom, left:right] = True
-    of[(of.max(2) < 14) & ~boards] = DARK
-    return Image.fromarray((of + (to * light[..., None] - of) * green[..., None]).clip(0, 255).astype(np.uint8))
+    return livery.closed(green | was_black(of)) & ~boards, green, boards
+
+
+def repainted(picture, at):
+    """Our colours where it has paint, as light or dark as the green was. The number stands on white."""
+    of = np.asarray(picture).astype(float)
+    paint, green, boards = is_painted(of)
+    light = np.where(livery.closed(~green, 5), 1.0, of[..., 1] / 195)
+    out = livery.painted(of, paint, light, at, (PAINT, DARK, np.array(ORANGE)))
+    out = np.where((green & boards)[..., None], BOARD * (of[..., 1:2] / 195), out)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 
 
 def metallic(rest, colour):
     """How open, rough and metallic the body is: where it has paint, that's ours."""
-    of, colour = np.asarray(rest).copy(), np.asarray(colour.convert("RGB")).astype(int)
-    green = (colour[..., 1] - colour[..., 2] > 40) & (colour[..., 1] >= colour[..., 0])
-    painted = green | (colour.max(2) < 14)
+    of = np.asarray(rest).copy()
+    painted, green, boards = is_painted(np.asarray(colour.convert("RGB")))
+    painted |= green & boards
     of[painted, 1], of[painted, 2] = 255 * ROUGH, 255 * METAL
     return Image.fromarray(of)
 
@@ -98,8 +115,17 @@ def brakes(picture):
     return Image.fromarray(np.where(bronze[..., None], yellow, of).astype(np.uint8))
 
 
+def carbon(picture, at, rest):
+    """What's under its tail is nearly black, and lies in the dark: lighter and smoother, so that its edges catch light."""
+    of, tail = np.asarray(picture).astype(float), livery.larger(at, picture.size[0])[..., 2] > 1.0
+    # Metal stays as it is: in the second picture that's the blue.
+    of[tail & ((of[..., 2] if rest else of.max(2)) < 110)] *= [1, 0.55, 1] if rest else 1.7
+    return Image.fromarray(of.clip(0, 255).astype(np.uint8))
+
+
 def sheets(model, name):
     """All its pictures on one sheet. Gloss and metal need less detail than colour."""
+    at = {which: livery.spots([p for p in model.parts if kind(p) == which]) for which in ("BODY", "CHASSIS")}
     materials = {m["name"]: m["pbrMetallicRoughness"] for m in model.tree["materials"]}
     for ending, texture, share in (("", "baseColorTexture", 1), ("_orm", "metallicRoughnessTexture", 2)):
         sheet = Image.new("RGB", [side // share for side in SHEET])
@@ -107,7 +133,9 @@ def sheets(model, name):
             picture = model.picture(materials[which][texture]["index"])
             picture = picture.convert("RGB") if ending else unnamed(picture, which)
             if which == "BODY":
-                picture = metallic(picture, model.picture(materials[which]["baseColorTexture"]["index"])) if ending else repainted(picture)
+                picture = metallic(picture, model.picture(materials[which]["baseColorTexture"]["index"])) if ending else repainted(picture, at["BODY"])
+            if which == "CHASSIS":
+                picture = carbon(picture, at["CHASSIS"], ending)
             if which == "WHEEL" and not ending:
                 picture = brakes(picture)
             picture = picture if ending else written(picture, which)
@@ -140,7 +168,7 @@ def opened(part):
     return middle[:, 1] < 0.27 if part["name"].startswith("Body-Grille_") else np.ones(len(middle), bool)
 
 
-def bar(middle, size):
+def bar(middle, size, bright):
     """A lamp as a box."""
     at, normals = [], []
     for axis in range(3):
@@ -150,7 +178,7 @@ def bar(middle, size):
             at += [(way + a * i + b * j * side) * np.array(size) / 2 + middle for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
             normals += [way] * 4
     faces = np.concatenate([[[i, i + 1, i + 2], [i, i + 2, i + 3]] for i in range(0, 24, 4)])
-    return np.array(at), np.array(normals), faces, WHITE, None, np.zeros((24, 2))
+    return np.array(at), np.array(normals), faces, WHITE, np.full(24, bright), np.zeros((24, 2))
 
 
 def wheels(parts, meshes):
@@ -166,7 +194,6 @@ def wheels(parts, meshes):
 
 def convert(model):
     parts = model.parts
-    placed(parts)
     meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering")}
     wheels([p for p in parts if kind(p) in ("TIRE", "WHEEL")], meshes)
     still = [p for p in parts if kind(p) not in ("TIRE", "WHEEL")]
@@ -192,6 +219,7 @@ def convert(model):
 
 if __name__ == "__main__":
     car = Model(sys.argv[1])
+    placed(car.parts)
     sheets(car, sys.argv[2])
     meshes = convert(car)
     write(meshes, f"{sys.argv[2]}.bin")

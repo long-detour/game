@@ -3,3 +3,7 @@ target/
 /shots
 /site
 __pycache__/
+
+# Crash dumps: they hold what was in memory, also secrets.
+core
+core.*

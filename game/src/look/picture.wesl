@@ -281,7 +281,7 @@ const BOOSTED: f32 = 16.0;
 fn beside(uv: vec2<f32>) -> f32 {
     var off = (uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0);
     off *= mix(vec2<f32>(1.0), vec2<f32>(0.5, 0.45), smoothstep(0.0, 0.12, off.y));
-    return mix(1.0, smoothstep(0.14, 0.75, length(off)), u.goal.z);
+    return mix(1.0, smoothstep(0.12, 0.60, length(off)), u.goal.z);
 }
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car

@@ -93,13 +93,15 @@ const FAIR: Vec4 = Vec4::new(0.85, 1.28, 1.34, 0.13);
 /// the same things are in another game's rain, through the film curve that comes after (Tony McMapface).
 const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
 
-/// The shutter stays open so long, whatever the frame rate. Seconds.
+/// The shutter stays open so long, whatever the frame rate, for what goes by and for your wheels: these
+/// turn so fast that they'd be a disc. Seconds.
+const BLUR: f32 = 1.0 / 50.0;
 const SHUTTER: f32 = 1.0 / 100.0;
 /// Once a wheel has turned this far, every spoke has been everywhere. Radians.
 const MOST_TURNED: f32 = 1.6;
 
-/// `?scene=0.85`: the scene is drawn at so much of the width and height, and `finish` makes all of the
-/// picture from it. What's written and what glows is as fine as the picture. 1 without it.
+/// The scene is drawn at 85 % of the width and height, or as much as `?scene=1` says, and `finish` makes
+/// all of the picture from it. What's written and what glows is as fine as the picture.
 fn scene(all: UVec2) -> Vec4 {
     let share = page::scene();
     let share = if (0.3..1.0).contains(&share) {
@@ -172,11 +174,7 @@ fn follow(
     // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
-    let shutter = if dt > 0.0 {
-        (SHUTTER / dt).min(4.0)
-    } else {
-        0.0
-    };
+    let shutter = if dt > 0.0 { (BLUR / dt).min(4.0) } else { 0.0 };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
     let shutter = shutter * (1.0 + 1.5 * drive.car.pushed);
     let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);
@@ -290,7 +288,6 @@ mod page {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        /// NaN without `?scene`.
         #[wasm_bindgen(js_name = longDetourScene)]
         pub fn scene() -> f32;
         #[wasm_bindgen(js_name = longDetourFilm)]
@@ -306,7 +303,6 @@ mod page {
     }
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
-        let usual = if crate::track::asked() { 0.85 } else { 1.0 };
-        asked.and_then(|part| part.parse().ok()).unwrap_or(usual)
+        asked.and_then(|part| part.parse().ok()).unwrap_or(0.85)
     }
 }

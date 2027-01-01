@@ -1,7 +1,7 @@
 //! The trees round the race track. It closes on itself, so they don't come and go with the slabs of the
 //! long road: all of them are planted before the first picture. Near ones become models as ever.
 
-use super::{BUSH, FIR, Garden, Nursery, OAK, PINE, YOUNG, grow, leaves::unit};
+use super::{BUSH, FIR, Garden, Nursery, OAK, YOUNG, grow, leaves::unit};
 use crate::{look::ground::SLAB, world::TheRoad};
 use bevy::{platform::collections::HashMap, prelude::*};
 use road::Road;
@@ -52,7 +52,7 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
     // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
     let dense = if out < DEEP { 0.9 } else { 0.35 };
-    if wood < 0.27 || by(1) > dense {
+    if wood < 0.14 || by(1) > dense {
         return None;
     }
     // Bushes and young firs at the edge, for the trunks not to stand bare.
@@ -64,14 +64,13 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
             (YOUNG, 0.6 + 0.7 * by(5))
         });
     }
-    // Mostly birches here, in some patches firs.
+    // One kind and one height, as a planted wood has them: a dark wall. A few firs, in patches.
     let firs = patches(p + 400.0, 90.0);
     let species = match by(6) {
-        x if x < firs * 0.75 => FIR + usize::from(by(7) < 0.7),
-        x if x > 0.92 => PINE,
-        _ => OAK + usize::from(by(7) < 0.5),
+        x if x < (firs - 0.7) * 1.5 => FIR + usize::from(by(7) < 0.7),
+        _ => OAK,
     };
-    Some((species, 0.8 + 0.5 * by(8)))
+    Some((species, 1.0 + 0.15 * by(8)))
 }
 
 pub fn plant(
@@ -102,8 +101,8 @@ pub fn plant(
             let plot = plots
                 .entry(plot)
                 .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
-            let tint = ((0.8 + 0.4 * by(9)) * 100.0).floor();
-            // A dull day: as much light for all, and less at their feet.
+            let tint = ((0.16 + 0.05 * by(9)) * 100.0).floor();
+            // Dark, as wet leaves are against a bright sky. A dull day: as much light for all, and less at their feet.
             let foot = Vec3::new(p.x, road.height(p.x, p.y) - 0.2, p.y);
             plot.stand(
                 species,

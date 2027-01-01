@@ -7,12 +7,12 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing};
 
 /// On still water as wide as a race track's, rings run further.
-@if(TRACK) const RINGS: f32 = 0.5;
-@if(!TRACK) const RINGS: f32 = 1.0;
+@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(0.30, 0.17);
+@if(!TRACK) const RINGS: vec2<f32> = vec2<f32>(1.0, 0.10);
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
-/// the stones' bumps it fills, and its waves. A race track's open asphalt drains: it's matt and nearly black.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.40, 0.03, 0.35, 0.05);
+/// the stones' bumps it fills, and its waves. A race track's open asphalt drains: it shines less.
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.26, 0.07, 0.70, 0.05);
 @if(!TRACK) const FILM: vec4<f32> = vec4<f32>(0.13, 0.10, 0.8, 0.16);
 
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
@@ -286,7 +286,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
         let water = max(pool, sheet);
-        if (close * water > 0.0) { ripple = rings(p * RINGS, mix(0.25, 0.9, cloud())) * close * water * 0.10; }
+        if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, 0.9, cloud())) * close * water * RINGS.y; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
         if (close * sheet > 0.0) {
             let w = p * 15.0;

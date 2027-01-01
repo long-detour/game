@@ -257,7 +257,7 @@ fn switch(
         let light = if gone {
             0.0
         } else {
-            now * BRIGHT * seen(weather.night)
+            now * BRIGHT * seen(weather.night) * (1.0 - 0.95 * weather.dull)
         };
         if beam.intensity != light {
             beam.intensity = light;

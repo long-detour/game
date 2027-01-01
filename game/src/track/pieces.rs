@@ -13,7 +13,9 @@ pub(super) const PALE: Paint = [0.42, 0.43, 0.44];
 pub(super) const CONCRETE: Paint = [0.2, 0.2, 0.195];
 pub(super) const GREEN: Paint = [0.012, 0.06, 0.035];
 pub(super) const SHADE: Paint = [0.05, 0.055, 0.06];
-const GREY: Paint = [0.15, 0.155, 0.16];
+const GREY: Paint = [0.24, 0.245, 0.25];
+/// Thin white cloth: the sky behind it shines through.
+const CLOTH: Paint = [0.95, 0.95, 0.95];
 const WHITE: Paint = [0.75, 0.75, 0.75];
 
 /// From one pillar to the next, of the stand and of the garages.
@@ -146,9 +148,9 @@ pub fn garage(number: u32) -> Shape {
     front(
         &mut out,
         2.25,
-        (TALL + 0.1, TALL + 0.2),
+        (TALL + 0.05, TALL + 0.3),
         (0.0, BAY),
-        [6.0, 6.0, 5.8],
+        [8.0, 8.0, 7.8],
     );
     out
 }
@@ -176,13 +178,13 @@ pub fn pit_wall(number: u32) -> Shape {
     out.block(vec3(-0.02, 1.25, 0.0), vec3(0.37, 1.31, BAY), SHADE);
     let at = |y: f32, z: f32| vec3(-0.03, y, z);
     let low = [at(0.15, 2.0), at(0.15, 6.0), at(1.15, 6.0), at(1.15, 2.0)];
-    out.board(low, number / 2 % 8, 0.8);
+    out.board(low, number / 2 % 8, 0.9);
     let (z0, z1) = (1.1, 6.9);
     out.block(vec3(0.1, 1.3, z0), vec3(0.16, 4.1, z1), DARK);
     // A net of wires before it, and a brim against the rain.
-    let wire = [0.05, 0.055, 0.06];
-    for i in 0..=14 {
-        let z = z0 + (z1 - z0) * i as f32 / 14.0;
+    let wire = [0.09, 0.105, 0.12];
+    for i in 0..=20 {
+        let z = z0 + (z1 - z0) * i as f32 / 20.0;
         out.face(
             [
                 vec3(0.09, 1.3, z - 0.02),
@@ -193,8 +195,8 @@ pub fn pit_wall(number: u32) -> Shape {
             wire,
         );
     }
-    for i in 0..=7 {
-        let y = 1.3 + 0.4 * i as f32;
+    for i in 0..=10 {
+        let y = 1.3 + 0.28 * i as f32;
         out.face(
             [
                 vec3(0.085, y - 0.02, z0),
@@ -212,8 +214,16 @@ pub fn pit_wall(number: u32) -> Shape {
             vec3(0.16, 4.1, z1),
             vec3(0.16, 4.1, z0),
         ],
-        SHADE,
+        DARK,
     );
+    for i in 0..=20 {
+        let z = z0 + (z1 - z0) * i as f32 / 20.0;
+        out.beam(vec3(-0.5, 4.44, z), vec3(0.14, 4.09, z), 0.03, wire);
+    }
+    for t in [0.0, 0.5] {
+        let at = vec3(-0.5, 4.44, z0).lerp(vec3(0.14, 4.09, z0), t);
+        out.beam(at, at + Vec3::Z * (z1 - z0), 0.04, wire);
+    }
     for z in [z0, z1] {
         out.beam(vec3(0.13, 1.2, z), vec3(0.13, 4.2, z), 0.1, STEEL);
     }
@@ -227,7 +237,7 @@ pub fn gantry(across: f32) -> Shape {
     const HIGH: f32 = 9.2;
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
-    let navy = [0.012, 0.02, 0.05];
+    let navy = [0.005, 0.009, 0.022];
     for x in [0.0, -across] {
         out.block(
             vec3(x - 0.6, 0.0, -0.6),
@@ -259,7 +269,7 @@ pub fn gantry(across: f32) -> Shape {
     for i in 0..squares as u32 {
         for j in 0..2 {
             let (x, y) = (-1.0 - i as f32 * 0.5, FOOT + 0.45 - j as f32 * 0.5);
-            let paint = if (i + j) % 2 == 0 { WHITE } else { DARK };
+            let paint = if (i + j) % 2 == 0 { CLOTH } else { DARK };
             out.block(vec3(x - 0.5, y, -0.62), vec3(x, y + 0.5, -0.58), paint);
         }
     }

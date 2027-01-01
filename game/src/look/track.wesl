@@ -119,8 +119,8 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     var colour = vec3<f32>(1.15, 1.13, 1.08);
     paint = max(paint, starting_box(t.lat, s, soft, fine.y) * mix(0.9, worn, 0.6));
     // The start line: two rows of squares.
-    if (s > LINE && s < LINE + 2.0) {
-        let square = floor(vec2<f32>(t.lat, s - LINE));
+    if (s > LINE && s < LINE + 1.8) {
+        let square = floor(vec2<f32>(t.lat, s - LINE) / 0.9);
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
         paint = mix(0.95, worn, 0.3);
         colour = mix(vec3<f32>(0.015), vec3<f32>(1.25), step(0.5, white));

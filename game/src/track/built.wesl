@@ -84,7 +84,9 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     let sun = sunshine(in.world, N, in.position.xy, 1.0);
     let nl = max(dot(n, SUN), 0.0);
     let nv = max(dot(n, V), 0.03);
-    var light = base * (sun_light() * sun * nl / PI + sky_light(n) * in.open * in.open + lamps(in.world.xyz, n));
+    // Light also comes round by way of what stands nearby, so half shade isn't quite as dark as the sky alone would leave it.
+    let shade = in.open * mix(in.open, 1.0, 0.45);
+    var light = base * (sun_light() * sun * nl / PI + sky_light(n) * shade + lamps(in.world.xyz, n));
     let H = normalize(V + SUN);
     let a2 = pow(max(r, 0.12), 4.0);
     let nh = max(dot(n, H), 0.0);
@@ -95,7 +97,10 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     let smooth_ = 1.0 - r;
     // What sees no sky mirrors none.
     let open = smoothstep(0.05, 0.75, in.open);
-    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open;
+    // Level with the ground a wall mirrors what stands across the track, not the sky. Zinc mirrors more than paint.
+    let across = mix(0.3, 1.0, smoothstep(-0.05, 0.4, R.y));
+    let front = select(0.04, 0.16, in.stuff == RAIL);
+    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (front + (max(smooth_, front) - front) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * across;
     let alpha = select(1.0, c.a, in.stuff == NET);
     return vec4<f32>(exposed(hazed(max(light, vec3<f32>(0.0)), in.world.xyz)), alpha);
 }

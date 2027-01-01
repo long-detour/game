@@ -5,6 +5,8 @@
 #[derive(Debug, PartialEq)]
 pub struct Make {
     pub mass: f32,
+    /// How high its weight sits, metres: the lower, the harder it can turn without falling over.
+    pub(crate) high: f32,
     /// Against pitching, yawing and rolling.
     pub(crate) inertia: [f32; 3],
 
@@ -23,6 +25,9 @@ pub struct Make {
     /// How many g of turning full steering asks for, and how many more at 1 m/s for what the air
     /// gives, which goes with the square of that.
     pub(crate) steer_g: [f32; 2],
+    /// How soon it answers a key: the share of full steering it gives at once, the seconds the
+    /// steering takes, and how many more at 180 km/h.
+    pub(crate) answers: [f32; 3],
 
     /// Turns a minute: standing still, and the most there are.
     pub idle: f32,
@@ -43,6 +48,7 @@ pub struct Make {
 /// Light, and happiest when it revs.
 pub static COUPE: Make = Make {
     mass: 1150.0,
+    high: 0.50,
     inertia: [1300.0, 1500.0, 380.0],
     // About 1.5 Hz, soft enough to see the car lean and dive.
     spring: 25_000.0,
@@ -56,6 +62,7 @@ pub static COUPE: Make = Make {
     air_drag: 0.42,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
+    answers: [0.50, 0.05, 0.16],
     idle: 900.0,
     redline: 6_800.0,
     launch: 3_200.0,
@@ -79,6 +86,7 @@ pub static COUPE: Make = Make {
 /// Heavy and soft, with a big V8 that pushes from far down and seldom changes gear.
 pub static PICKUP: Make = Make {
     mass: 1450.0,
+    high: 0.50,
     inertia: [1950.0, 2250.0, 520.0],
     // About 1.35 Hz.
     spring: 26_000.0,
@@ -93,6 +101,7 @@ pub static PICKUP: Make = Make {
     air_drag: 0.60,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
+    answers: [0.50, 0.05, 0.16],
     idle: 700.0,
     redline: 6_000.0,
     launch: 2_600.0,
@@ -118,6 +127,7 @@ pub static PICKUP: Make = Make {
 /// A closed race car on rain tyres: stiff, low and pressed onto the road by its wing.
 pub static RACER: Make = Make {
     mass: 1300.0,
+    high: 0.27,
     inertia: [1500.0, 1750.0, 420.0],
     // About 2.4 Hz: it hardly leans.
     spring: 74_000.0,
@@ -125,12 +135,13 @@ pub static RACER: Make = Make {
     damp_rebound: 6000.0,
     bar_front: 30_000.0,
     bar_rear: 20_000.0,
-    grip_front: 1.42,
-    grip_rear: 1.50,
+    grip_front: 2.05,
+    grip_rear: 2.30,
     brake_torque: 3_900.0,
     air_drag: 0.62,
     downforce: 1.6,
-    steer_g: [1.34, 0.000_16],
+    steer_g: [2.05, 0.000_16],
+    answers: [0.80, 0.045, 0.02],
     idle: 1_100.0,
     redline: 8_000.0,
     launch: 4_200.0,

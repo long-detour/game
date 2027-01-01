@@ -1,10 +1,10 @@
 //! What the springs, the tyres and the air do to the car.
 
 use crate::{
-    BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DIFF_LOCK,
-    DRIVELINE, GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT,
-    PEAK_ANGLE_REAR, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP,
-    WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
+    BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CLEAN_IN, Car, DIFF_LOCK, DRIVELINE,
+    GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR,
+    PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP, WHEEL_INERTIA,
+    WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -79,7 +79,7 @@ impl Car {
             let n = hits[i].normal;
             let p = Vec3::new(top.x, hits[i].height, top.z);
             let away = (top - p).dot(n) / up.dot(n).max(0.3);
-            compression[i] = (self.make.sag() + CG_HEIGHT - away).max(0.0);
+            compression[i] = (self.make.sag() + self.make.high - away).max(0.0);
             rate[i] = -(self.vel + self.ang.cross(arm)).dot(n);
         }
         for i in 0..4 {
@@ -152,7 +152,7 @@ impl Car {
         let along = (heading - n * heading.dot(n)).normalize();
         let across = along.cross(n);
         let top = self.rot * (hub(i) + self.bent.shift[i]);
-        let contact = top - up * (self.make.sag() + CG_HEIGHT - wheel.compression);
+        let contact = top - up * (self.make.sag() + self.make.high - wheel.compression);
         wheel.contact = self.pos + contact;
         let v = self.vel + self.ang.cross(contact);
         let (vx, vy) = (v.dot(along), v.dot(across));

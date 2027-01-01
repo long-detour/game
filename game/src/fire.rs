@@ -7,6 +7,7 @@ use crate::{
     drive::{Drive, DriveSet},
     early::{Early, Turn},
     look::{NOT_MIRRORED, leaves_out},
+    sound::Around,
     sparks::Sparks,
     storm::{chance, mesh},
     world::TheRoad,
@@ -114,6 +115,12 @@ impl Bursts {
         } else if burnt {
             self.boost.lasts = self.boost.age;
         }
+    }
+
+    /// How strong the flame is that bursts out in this frame: each has its bang.
+    fn bang(&self, dt: f32) -> f32 {
+        let new = self.all.iter().filter(|b| (0.0..dt).contains(&b.age));
+        new.fold(0.0, |most, b| most.max(b.strong))
     }
 
     fn step(&mut self, dt: f32, shifting: bool, gas: f32, rpm: f32) -> bool {
@@ -242,7 +249,7 @@ fn spawn(
 fn light(
     (drive, time): (Res<Drive>, Res<Time>),
     mut bursts: ResMut<Bursts>,
-    mut sparks: ResMut<Sparks>,
+    (mut sparks, mut sound): (ResMut<Sparks>, ResMut<Around>),
     mut without: Local<Option<bool>>,
     mut kept: Local<Option<(bool, bool)>>,
 ) {
@@ -256,6 +263,7 @@ fn light(
     // A slower engine is as hot in the same part of its range.
     let rpm = car.rpm * car::COUPE.redline / car.make.redline;
     let lit = bursts.step(dt, car.shifting > 0.0, car.throttle, rpm);
+    sound.burst = sound.burst.max(bursts.bang(dt));
     if burns {
         bursts.all[0] = Burst {
             age: 0.12,

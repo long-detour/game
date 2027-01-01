@@ -198,7 +198,7 @@ impl Car {
         let rot = Quat::from_mat3(&glam::Mat3::from_cols(right, up, -forward.normalize()));
         let mut car = Self {
             make,
-            pos: origin + up * CG_HEIGHT,
+            pos: origin + up * make.high,
             rot,
             vel: Vec3::ZERO,
             ang: Vec3::ZERO,
@@ -236,7 +236,7 @@ impl Car {
 
     /// Where to draw the body: its origin is on the ground between the axles when at rest.
     pub fn model(&self) -> (Vec3, Quat) {
-        (self.pos - self.rot * Vec3::Y * CG_HEIGHT, self.rot)
+        (self.pos - self.rot * Vec3::Y * self.make.high, self.rot)
     }
 
     /// Forward speed, m/s; negative in reverse.
@@ -277,7 +277,7 @@ impl Car {
         self.boosts(input);
 
         let hits: [Hit; 4] = std::array::from_fn(|i| {
-            let p = self.pos + self.rot * (hub(i) - Vec3::Y * CG_HEIGHT);
+            let p = self.pos + self.rot * (hub(i) - Vec3::Y * self.make.high);
             let mut hit = ground.at(p.x, p.z);
             hit.height += hit.rough * bumps(p.x, p.z);
             hit

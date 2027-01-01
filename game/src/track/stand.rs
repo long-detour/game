@@ -90,7 +90,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.board(
         [at(low, 1.0), at(low, 7.0), at(high, 7.0), at(high, 1.0)],
         name,
-        0.8,
+        1.0,
     );
     for y in [0.25, 0.5] {
         let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
@@ -113,7 +113,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     let ground = high - RISE;
     out.face(
         wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE.map(|c| c * 0.8),
+        SHADE,
     );
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),
@@ -147,7 +147,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
         out.board(
             [at(0.1, 0.9), at(0.1, 7.1), at(1.65, 7.1), at(1.65, 0.9)],
             name,
-            0.7,
+            1.5,
         );
     }
 }
@@ -203,56 +203,65 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
 }
 
-/// A seat, and maybe somebody in it, in a rain coat with the hood up: nothing that one can't see
-/// from the track.
+/// A seat, or somebody in it.
 fn sit(out: &mut Shape, at: Vec3, taken: bool, seats: Paint, luck: impl Fn(u32) -> f32) {
+    if taken {
+        somebody(out, at, luck);
+    } else {
+        empty(out, at, seats);
+    }
+}
+
+fn empty(out: &mut Shape, at: Vec3, seats: Paint) {
     let wide = Vec3::Z * 0.22;
     let (back, high) = (at + Vec3::X * 0.2, Vec3::Y * 0.45);
-    if !taken {
-        let (edge, seat) = (at - Vec3::X * 0.2, Vec3::Y * 0.2);
-        let lean = high + Vec3::X * 0.06;
-        out.face(
-            [
-                back - wide + seat * 0.6,
-                back + wide + seat * 0.6,
-                back + wide + lean,
-                back - wide + lean,
-            ],
-            seats,
-        );
-        out.face(
-            [
-                edge - wide,
-                edge + wide,
-                edge + wide + seat,
-                edge - wide + seat,
-            ],
-            seats.map(|c| c * 0.55),
-        );
-        out.face(
-            [
-                edge - wide + seat,
-                edge + wide + seat,
-                back + wide + seat,
-                back - wide + seat,
-            ],
-            seats.map(|c| c * 0.85),
-        );
-        return;
-    }
-    const COATS: [Paint; 9] = [
-        [0.02, 0.025, 0.04],
-        [0.015, 0.016, 0.02],
-        [0.03, 0.07, 0.2],
-        [0.3, 0.3, 0.29],
-        [0.03, 0.04, 0.05],
-        [0.24, 0.03, 0.025],
-        [0.4, 0.3, 0.04],
-        [0.04, 0.09, 0.07],
-        [0.36, 0.11, 0.03],
-    ];
+    let (edge, seat) = (at - Vec3::X * 0.2, Vec3::Y * 0.2);
+    let lean = high + Vec3::X * 0.06;
+    out.face(
+        [
+            back - wide + seat * 0.6,
+            back + wide + seat * 0.6,
+            back + wide + lean,
+            back - wide + lean,
+        ],
+        seats,
+    );
+    out.face(
+        [
+            edge - wide,
+            edge + wide,
+            edge + wide + seat,
+            edge - wide + seat,
+        ],
+        seats.map(|c| c * 0.55),
+    );
+    out.face(
+        [
+            edge - wide + seat,
+            edge + wide + seat,
+            back + wide + seat,
+            back - wide + seat,
+        ],
+        seats.map(|c| c * 0.85),
+    );
+}
+
+const COATS: [Paint; 9] = [
+    [0.02, 0.025, 0.04],
+    [0.015, 0.016, 0.02],
+    [0.03, 0.07, 0.2],
+    [0.3, 0.3, 0.29],
+    [0.03, 0.04, 0.05],
+    [0.24, 0.03, 0.025],
+    [0.4, 0.3, 0.04],
+    [0.04, 0.09, 0.07],
+    [0.36, 0.11, 0.03],
+];
+
+/// In a rain coat with the hood up: nothing that one can't see from the track.
+fn somebody(out: &mut Shape, at: Vec3, luck: impl Fn(u32) -> f32) {
     let coat = COATS[(luck(2) * 8.99) as usize].map(|c| c * (0.5 + 0.5 * luck(3)));
-    let wide = wide * (0.95 + 0.2 * luck(5));
+    let wide = Vec3::Z * 0.22 * (0.95 + 0.2 * luck(5));
     let tall = Vec3::Y * (0.56 + 0.12 * luck(4));
     // Knees, then a body that gets narrower to the shoulders, then the hood.
     let knee = at - Vec3::X * 0.32 + Vec3::Y * 0.3;
