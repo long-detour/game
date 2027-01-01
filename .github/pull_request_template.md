@@ -2,6 +2,6 @@
 
 **What's new, and where to find it in the game:**
 
-**What you looked at before building it, and why you chose this** (links):
+**The best of this you found, and how it's made** (links, a picture):
 
-**What it looks like** (a picture, or the `--screenshot` line that takes one):
+**Yours beside it** (a picture, or the `--screenshot` line that takes one), and what you'd do next:
