@@ -141,6 +141,8 @@ impl Material for WaterMaterial {
 pub struct Skins {
     /// The road and its verge, which mirror when they're wet.
     pub ground: Handle<Lit<GroundMaterial>>,
+    /// The same as your car's paint mirrors it: under the sky alone, as the mirror is made for your eyes.
+    pub beside: Handle<Lit<GroundMaterial>>,
     /// The same for what the mirror itself shows: the land further off, and rocks.
     pub land: Handle<Lit<GroundMaterial>>,
     pub water: Handle<Lit<WaterMaterial>>,
@@ -191,15 +193,21 @@ pub fn load(
         mirror: mirror.clone(),
         track: false,
     };
-    commands.insert_resource(Skins {
-        land: grounds.add(live.lit(GroundMaterial {
-            mirror: images.add(super::mirror::nothing(UVec2::ONE)),
-            ..ground.clone()
-        })),
-        ground: grounds.add(live.lit(GroundMaterial {
-            track: road.0.lap().is_some(),
+    let road = GroundMaterial {
+        track: road.0.lap().is_some(),
+        ..ground.clone()
+    };
+    let without_mirror = images.add(super::mirror::nothing(UVec2::ONE));
+    let [land, beside] = [ground, road.clone()].map(|ground| {
+        grounds.add(live.lit(GroundMaterial {
+            mirror: without_mirror.clone(),
             ..ground
-        })),
+        }))
+    });
+    commands.insert_resource(Skins {
+        land,
+        beside,
+        ground: grounds.add(live.lit(road)),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
             mirror,
