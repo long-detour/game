@@ -18,6 +18,9 @@ use bevy::{
     light::{Cascades, ShadowFilteringMethod, SimulationLightSystems},
     prelude::*,
     render::{
+        Render, RenderApp, RenderSystems,
+        camera::SortedCameras,
+        extract_resource::{ExtractResource, ExtractResourcePlugin},
         render_resource::{
             Extent3d, Texture, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
             TextureViewDescriptor, TextureViewDimension,
@@ -49,12 +52,16 @@ const NEAR: f32 = 0.9;
 const HIGH: f32 = 0.9;
 /// The first of the numbers under which Bevy knows the sides.
 const VIEWS: u32 = 7100;
+/// Before the lake's mirror. No other camera has this number.
+const ORDER: isize = -2;
 
 pub struct SurroundingsPlugin;
 
 impl Plugin for SurroundingsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(First, mark_yours)
+        app.init_resource::<Rests>()
+            .add_plugins(ExtractResourcePlugin::<Rests>::default())
+            .add_systems(First, mark_yours)
             .add_systems(PostStartup, spawn)
             .add_systems(
                 PostUpdate,
@@ -70,11 +77,27 @@ impl Plugin for SurroundingsPlugin {
                         .before(SimulationLightSystems::UpdateLightFrusta),
                 ),
             );
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(Render, rest.in_set(RenderSystems::PrepareBindGroups));
+        }
     }
 }
 
 #[derive(Component)]
 struct Round;
+
+/// Whether no side is drawn in this frame.
+#[derive(Resource, Clone, Copy, Default, PartialEq, ExtractResource)]
+#[extract_app(RenderApp)]
+struct Rests(bool);
+
+/// Leaves the camera out of what's about to be drawn. If it were switched off instead, the engine
+/// would forget what it had sorted for it, and sort it all again two frames later.
+fn rest(rests: Res<Rests>, mut cameras: ResMut<SortedCameras>) {
+    if rests.0 {
+        cameras.0.retain(|camera| camera.order != ORDER);
+    }
+}
 
 /// The cube, empty.
 pub fn cube(device: &RenderDevice) -> Texture {
@@ -115,7 +138,7 @@ fn spawn(mut commands: Commands, bends: Res<Bends>, mut views: ResMut<ManualText
         Round,
         Camera3d::default(),
         Camera {
-            order: -2,
+            order: ORDER,
             is_active: false,
             clear_color: ClearColorConfig::Custom(Color::NONE),
             ..default()
@@ -155,6 +178,7 @@ fn look_round(
     main: Single<Main, (With<MainCamera>, Without<Round>)>,
     round: Single<Ours, With<Round>>,
     (mut turn, mut told, mut rest): (Local<usize>, Local<Option<Vec2>>, Local<u32>),
+    mut rests: ResMut<Rests>,
 ) {
     let (seen, msaa, fog, sky) = main.into_inner();
     let (mut camera, mut target, mut place, mut place_now, mut lens, mut smooth, mut haze, mut lit) =
@@ -176,7 +200,8 @@ fn look_round(
     }
     // The first five at once, and then one every so many frames.
     let draws = on && (!ready || *rest + 1 >= every);
-    camera.set_if_neq_active(draws);
+    camera.set_if_neq_active(on);
+    rests.set_if_neq(Rests(on && !draws));
     if !draws {
         *rest += 1;
         *turn = if on { *turn } else { 0 };
