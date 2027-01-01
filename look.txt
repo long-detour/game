@@ -1,0 +1,5 @@
+build across
+start place=track&car=racer&at=0
+s200 place=track&car=racer&at=190
+s330 place=track&car=racer&at=330
+s1060 place=track&car=racer&at=1060
