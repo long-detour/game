@@ -27,6 +27,8 @@ assert.match(report(hitch, ''), /\| 200 \| 33\.\d \| 667 \| 150\.0 ms our own co
 const [even] = uneven(drive(600));
 const [trembling] = uneven(drive(600, i => ({ where: i / 3 + (i % 2) * 0.08 })));
 assert.ok(even < 0.01 && Math.abs(trembling - 16) < 0.01);
+// Without the screen's limit no frame is on time, and then it says so.
+assert.match(report(drive(600, () => ({ gap: 7 })), ''), /this can't say/);
 
 // A drive that slowly gets worse.
 const tired = parts(drive(18000, i => ({ gap: 16 + i / 1500, memory: 100 + i / 100 })));

@@ -46,7 +46,7 @@ export function uneven(frames) {
     if (four.every(onTime) && jump < 2) jumps.push(jump * 100);
   }
   jumps.sort((a, b) => a - b);
-  return [0.5, 0.95].map(share => jumps[Math.floor(jumps.length * share)] ?? NaN);
+  return [0.5, 0.95].map(share => jumps[Math.floor(jumps.length * share)]);
 }
 
 /** What happened in a late frame that could be the reason. */
@@ -77,11 +77,14 @@ export const worst = frames =>
 export function report(frames, about) {
   if (!frames.length) return 'No frames were counted: was the page hidden?';
   const { average, slowest, late, stutters, longest } = sum(frames);
+  const [usual, most] = uneven(frames);
   const size = memory => (memory ? memory.toFixed(0) : '?');
   const lines = [
     `**${average.toFixed(1)} frames a second, ${slowest.toFixed(1)} in the slowest 1 %.** ` +
       `${late} of ${frames.length} frames came late (over ${LATE} ms), ${stutters} of them over ${STUTTER} ms; the longest took ${longest.toFixed(0)} ms.`,
-    `From one frame on time to the next the car's way changes by ${uneven(frames).map(cm => cm.toFixed(1)).join(' cm, and by ')} cm in the worst twentieth. Even is below 0.5.`,
+    usual === undefined
+      ? 'How evenly the car moves, this can\'t say: no four frames in a row came at a screen\'s pace.'
+      : `From one frame on time to the next the car's way changes by ${usual.toFixed(1)} cm, and by ${most.toFixed(1)} cm in the worst twentieth. Even is below 0.5.`,
     about,
     '',
     '| from, s | average | slowest 1 % | late | our own code, ms | graphics card, ms | memory, MB |',
