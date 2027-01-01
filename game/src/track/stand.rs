@@ -174,10 +174,10 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     let (low, lip) = eaves(back, wall);
     let (low, lip) = (low.extend(0.0), lip.extend(0.0));
     let along = Vec3::Z * BAY;
-    out.face([low, lip, lip + along, low + along], UNDER);
+    out.face([low + along, lip + along, lip, low], UNDER);
     let up = Vec3::Y * 0.3;
     out.face(
-        [low + up + along, lip + up + along, lip + up, low + up],
+        [low + up, lip + up, lip + up + along, low + up + along],
         PALE,
     );
     out.block(
@@ -328,5 +328,27 @@ fn umbrella(out: &mut Shape, top: Vec3, paint: Paint) {
         // Two slopes at a time; from the track one sees the inside.
         let (a, b, c) = (rim(i * 2), rim(i * 2 + 1), rim(i * 2 + 2));
         out.sheet([top, c, b, a], paint.map(|k| k * (1.0 + 0.5 * i as f32)));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// From below one sees the roof's dark side, from above its pale one.
+    #[test]
+    fn the_roof_is_dark_from_below() {
+        let mut out = Shape::default();
+        roof(&mut out, 12.0, 14.0);
+        let looks = |paint: Paint| {
+            let broad = |i: &usize| out.paints[*i] == paint && out.normals[*i].y.abs() > 0.5;
+            let sum: f32 = (0..4)
+                .flat_map(|k| (k..out.paints.len()).step_by(4).filter(broad).take(1))
+                .map(|i| out.normals[i].y)
+                .sum();
+            sum
+        };
+        assert!(looks(UNDER) < 0.0, "{}", looks(UNDER));
+        assert!(looks(PALE) > 0.0, "{}", looks(PALE));
     }
 }
