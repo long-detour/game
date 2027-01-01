@@ -161,6 +161,7 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let middle = textureLoad(shades, here, 0);
     var sum = middle.r;
     var all_ = 1.0;
+    var around = middle.r;
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
             if (x == 0 && y == 0) { continue; }
@@ -168,9 +169,12 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             let w = same(middle.g, one.g);
             sum += one.r * w;
             all_ += w;
+            around += one.r;
         }
     }
-    return vec4<f32>(sum / all_, middle.g, middle.b, 1.0);
+    // A gap between leaves has nobody at its own distance to ask, and would be a black dot.
+    let open = mix(around / 25.0, sum / all_, clamp((all_ - 1.0) / 5.0, 0.0, 1.0));
+    return vec4<f32>(open, middle.g, middle.b, 1.0);
 }
 
 /// How open to the light it is at `uv`, `far` metres off: of the four nearest answers, those that
