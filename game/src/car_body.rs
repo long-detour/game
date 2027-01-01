@@ -9,6 +9,7 @@ mod coupe;
 mod doors;
 mod ends;
 mod hazard;
+mod howl;
 mod ironvale;
 mod lids;
 mod mirror;

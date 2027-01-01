@@ -50,13 +50,13 @@ export function uneven(frames) {
 }
 
 /** What happened in a late frame that could be the reason. */
-export function reason({ gap, own, shaders, buffers, textures }) {
+export function reason({ gap, own, shaders, buffers, textures, names = [] }) {
   const made = [[shaders, 'shader'], [textures, 'texture'], [buffers, 'buffer']]
     .filter(([count]) => count)
     .map(([count, name]) => `${count} ${name}${count > 1 ? 's' : ''} made`);
   // The rest is the graphics card's, the browser's, or another program's.
   const whose = own > gap / 2 ? 'mostly our own code' : 'mostly not our own code';
-  return [`${own.toFixed(1)} ms our own code, so ${whose}`, ...made].join('; ');
+  return [`${own.toFixed(1)} ms our own code, so ${whose}`, ...made, ...names].join('; ');
 }
 
 /** The whole drive in at most ten equal parts, to see whether it gets worse with time. */
