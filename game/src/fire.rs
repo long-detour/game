@@ -95,7 +95,8 @@ impl Bursts {
 
     fn burns(&self) -> bool {
         let all = self.all.iter().chain([&self.boost]);
-        all.into_iter().any(|b| b.age < b.lasts + LIVES)
+        all.into_iter()
+            .any(|b| b.strong > 0.0 && b.age < b.lasts + LIVES)
     }
 
     /// As long as it pushes, its end keeps moving away.
