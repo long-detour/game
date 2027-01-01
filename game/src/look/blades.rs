@@ -5,25 +5,28 @@
 //! it. With distance there are fewer and wider blades, one at a time, so nobody sees a step.
 
 mod soil;
+mod tile;
 
-use self::soil::Soil;
+use self::{
+    soil::Soil,
+    tile::{LEVELS, tile},
+};
 use super::{
     NOT_MIRRORED,
     ground::Built,
     leaves_out,
     lie::Lie,
-    plants::unit,
     weather::{Lit, Live},
 };
 use crate::{camera::MainCamera, quality::Quality, world::TheRoad};
 use bevy::{
-    asset::{RenderAssetUsages, embedded_asset},
+    asset::embedded_asset,
     camera::{
         primitives::Aabb,
         visibility::{NoAutoAabb, RenderLayers},
     },
     light::NotShadowCaster,
-    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
     platform::collections::HashMap,
     prelude::*,
@@ -35,7 +38,6 @@ use bevy::{
     },
     shader::ShaderRef,
 };
-use std::f32::consts::TAU;
 
 /// Metres along a tile's side. blades.wesl has it too.
 const TILE: f32 = 2.0;
@@ -44,37 +46,6 @@ const REACH: f32 = 30.0;
 const _: () = assert!(REACH + 1.0 <= soil::WIDE * 0.5);
 /// Blades in a tile right at our feet, times `Has::blades`.
 const BLADES: f32 = 1150.0;
-/// From `from` metres on, a tile has only a `share` of its blades, which has to be at least what
-/// `standing` in blades.wesl leaves there. `rows` and `stalk`: how high up a blade or a stalk its
-/// corners are, without the tip.
-struct Level {
-    from: f32,
-    share: f32,
-    rows: &'static [f32],
-    stalk: &'static [f32],
-}
-
-const fn level(from: f32, share: f32, rows: &'static [f32], stalk: &'static [f32]) -> Level {
-    Level {
-        from,
-        share,
-        rows,
-        stalk,
-    }
-}
-
-const LEVELS: [Level; 6] = [
-    level(0.0, 1.0, &[0.0, 0.38, 0.72], &[0.0, 0.5, 0.74, 0.80, 0.91]),
-    level(5.0, 0.77, &[0.0, 0.55], &[0.0, 0.5, 0.74, 0.84]),
-    level(8.0, 0.44, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
-    level(11.5, 0.29, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
-    level(15.0, 0.21, &[0.0], &[0.0, 0.74, 0.84]),
-    level(21.0, 0.14, &[0.0], &[0.0, 0.74, 0.84]),
-];
-/// One blade in so many is a stalk with a seed head, where they grow thickest.
-const STALKS: u32 = 10;
-const TUFTS: f32 = 22.0;
-
 pub struct BladesPlugin;
 
 impl Plugin for BladesPlugin {
@@ -263,71 +234,9 @@ fn lay(
     }
 }
 
-/// The blades of a tile for one of `LEVELS`. position: where its tuft is, across and along the tile,
-/// and between them its place in the order in which they go. uv: across the blade, -1 to 1, and up it.
-/// uv_b: numbers of its own. colour: from the tuft to its foot; 1 for a stalk; the tuft's own number.
-fn tile(blades: u32, level: usize) -> Mesh {
-    let mut positions = Vec::new();
-    let mut uvs = Vec::new();
-    let mut own = Vec::new();
-    let mut colours = Vec::new();
-    let mut indices = Vec::new();
-    let Level {
-        share, rows, stalk, ..
-    } = LEVELS[level];
-    for i in 0..(blades as f32 * share) as u32 {
-        let r = |k: u32| unit(i, 70 + k);
-        let loose = r(0) < 0.3;
-        let tuft = if loose {
-            1000 + i
-        } else {
-            (r(1) * TUFTS) as u32
-        };
-        let (sin, cos) = (r(2) * TAU).sin_cos();
-        let out = if loose {
-            0.01
-        } else {
-            0.16 * r(3).powf(0.7) * (0.6 + 0.8 * unit(tuft, 63))
-        };
-        let heads = i % STALKS == 5;
-        let rows = if heads { stalk } else { rows };
-        let first = positions.len() as u32;
-        let mut corner = |side: f32, up: f32| {
-            positions.push([unit(tuft, 61), i as f32 / blades as f32, unit(tuft, 62)]);
-            uvs.push([side, up]);
-            own.push([r(4), r(5)]);
-            colours.push([
-                cos * out,
-                sin * out,
-                f32::from(u8::from(heads)),
-                unit(tuft, 64),
-            ]);
-        };
-        for &up in rows {
-            corner(-1.0, up);
-            corner(1.0, up);
-        }
-        corner(0.0, 1.0);
-        let pairs = rows.len() as u32;
-        for row in 0..pairs - 1 {
-            indices.extend([0, 1, 2, 2, 1, 3].map(|c| first + row * 2 + c));
-        }
-        indices.extend([0, 1, 2].map(|c| first + (pairs - 1) * 2 + c));
-    }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, own)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
-    .with_inserted_indices(Indices::U32(indices))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::tile::{LEVELS, Level};
 
     #[test]
     fn a_tile_further_off_has_all_the_blades_that_still_stand_there() {
