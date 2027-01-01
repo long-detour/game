@@ -5,6 +5,7 @@ use super::{
     coupe::{self, Shapes},
     ends,
     hazard::blinker,
+    model::{self, Stance},
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     panels::{PANELS, Panel},
     set::{Look, Set},
@@ -30,6 +31,7 @@ type Flat = Handle<StandardMaterial>;
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
+    pub stance: Stance,
     /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
     skins: [[Handle<Mesh>; 4]; 2],
     /// The same four of its left and its right door.
@@ -105,12 +107,18 @@ impl Parts {
     ) -> Self {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
-        let apart = coupe.clone();
-        coupe = coupe.shut();
-        let yours = coupe.clone();
-        coupe.matte.join(&yours.wheel);
-        coupe.glass.join(&yours.quarter);
         let wheel = ends::wheel();
+        let (apart, your_wheel, stance) = if model::chosen() {
+            let model = model::concept();
+            (model.shapes, model.wheel, model.stance)
+        } else {
+            (coupe.clone(), wheel.clone(), Stance::OURS)
+        };
+        coupe = coupe.shut();
+        let yours = apart.shut();
+        let (steering, quarter) = (coupe.wheel.clone(), coupe.quarter.clone());
+        coupe.matte.join(&steering);
+        coupe.glass.join(&quarter);
         let places = [Place::coupe(0.0), Place::camper()];
         let drivers = places.each_ref().map(|place| {
             let mut add = |by| meshes.add(place.taken(by).mesh());
@@ -125,7 +133,7 @@ impl Parts {
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
-        let own = Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
+        let own = Set::new(&yours, &your_wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
         let panels = apart
@@ -139,6 +147,7 @@ impl Parts {
             quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
             yours: own,
+            stance,
             theirs,
             far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
             far_material: materials.add(bends.on(StandardMaterial {

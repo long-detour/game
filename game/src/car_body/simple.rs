@@ -92,19 +92,38 @@ fn joined(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color, coarse: f
     all
 }
 
+/// Where the tyres meet the road no light gets in at all: without that a car seems to float.
+fn touches(shape: &mut Shape) {
+    const RINGS: usize = 6;
+    for (x, z) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        let middle = Vec3::new(x * 0.82, 0.004, z * HALF_BASE);
+        let first = shape.positions.len();
+        shape.grid(RINGS, 25, Vec3::NEG_Y, |r, c| {
+            let (sin, cos) = (TAU * c as f32 / 24.0).sin_cos();
+            middle + Vec3::new(cos * 0.26, 0.0, sin * 0.40) * r as f32 / (RINGS - 1) as f32
+        });
+        for (i, colour) in shape.colours[first..].iter_mut().enumerate() {
+            let k = (i / 25) as f32 / (RINGS - 1) as f32;
+            *colour = [0.0, 0.0, 0.0, 0.95 * (1.0 - k * k).powi(2)];
+        }
+    }
+}
+
 pub fn shade_mesh() -> Mesh {
     let mut shape = Shape::default();
+    touches(&mut shape);
+    let first = shape.positions.len();
     const RINGS: usize = 10;
     let at = |r: usize, c: usize| {
         let k = r as f32 / (RINGS - 1) as f32;
-        let edge = ring(8.0 * c as f32 / 48.0, -2.45, 2.50, 1.22, 3.5);
+        let edge = ring(8.0 * c as f32 / 48.0, -2.35, 2.35, 1.20, 4.0);
         Vec3::new(edge.x * k, 0.0, edge.y * k)
     };
     shape.grid(RINGS, 49, Vec3::NEG_Y, at);
-    for (i, colour) in shape.colours.iter_mut().enumerate() {
+    for (i, colour) in shape.colours[first..].iter_mut().enumerate() {
         let k = (i / 49) as f32 / (RINGS - 1) as f32;
-        let fade = 1.0 - ((k - 0.45) / 0.55).max(0.0);
-        *colour = [0.0, 0.0, 0.0, 0.82 * fade * fade * (3.0 - 2.0 * fade)];
+        let fade = 1.0 - ((k - 0.62) / 0.38).max(0.0);
+        *colour = [0.0, 0.0, 0.0, 0.90 * fade * fade * (3.0 - 2.0 * fade)];
     }
     shape.mesh()
 }

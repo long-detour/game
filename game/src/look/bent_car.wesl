@@ -75,6 +75,16 @@ fn soiled(at: vec3<f32>) -> vec2<f32> {
     return clamp(vec2<f32>(dust, smoothstep(0.98, 0.80, spots + 0.75 - reach * 0.85)), vec2<f32>(0.0), vec2<f32>(0.95, 0.97));
 }
 
+/// How much of the sky's light comes back from direction `r`, 0 to 1. Only the sky is in the picture
+/// that paint mirrors, so the road, the verge and the trees beside it have to be taken out of it.
+fn skyline(at: vec3<f32>, r: vec3<f32>) -> f32 {
+    // Where the line of sight meets the trees, some metres off: they slide along the car as it drives.
+    let away = at.xz + r.xz * (11.0 / max(length(r.xz), 0.25));
+    let trees = blots(vec3<f32>(away * 0.16, 3.0)) * 0.7 + blots(vec3<f32>(away * 0.7, 8.0)) * 0.3;
+    let top = 0.02 + 0.50 * trees * trees;
+    return mix(0.16, 1.0, smoothstep(top - 0.07, top + 0.07, r.y));
+}
+
 @fragment
 fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var v: VertexOutput;
@@ -136,6 +146,9 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.92, most);
         pbr.material.metallic *= 1.0 - most;
         pbr.material.clearcoat *= 1.0 - most;
+    }
+    if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
+        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)));
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {

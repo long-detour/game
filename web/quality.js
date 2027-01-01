@@ -20,6 +20,9 @@ let open = !chosen && !['auto', 'bench', 'smooth'].some(word => asked.has(word))
 const slow = open && Date.now() - Number(kept(SLOW)) < WEEK;
 let now = chosen ?? (slow ? 'low' : 'normal');
 
+// Your car: an artist's, or with `?car=ours` the one made in code. See car_body/model.rs.
+window.longDetourCar = () => asked.get('car') !== 'ours';
+
 // The game asks in every frame, so a change shows at once.
 window.longDetourQuality = () => NAMES.indexOf(now);
 
