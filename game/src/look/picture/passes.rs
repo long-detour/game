@@ -1,5 +1,5 @@
 //! The passes, one after the other, and the pictures between them. `shade` and `soften` work at half
-//! the width and height; `settle` puts the shade on the picture, `finish` does all the rest.
+//! the width and height; `finish` puts the shade on the picture and does all the rest.
 
 use super::Picture;
 use bevy::{
@@ -55,7 +55,7 @@ impl Plugin for PassesPlugin {
 
 /// How open to the light each place is, how far off it is, and whether it's your car.
 const SHADE: TextureFormat = TextureFormat::Rgba16Float;
-const PASSES: [&str; 4] = ["shade", "soften", "settle", "finish"];
+const PASSES: [&str; 3] = ["shade", "soften", "finish"];
 
 #[derive(Resource)]
 struct Darkroom {
@@ -74,7 +74,7 @@ struct Step {
 }
 
 #[derive(Component)]
-struct Steps([CachedRenderPipelineId; 4]);
+struct Steps([CachedRenderPipelineId; 3]);
 
 #[derive(Component)]
 struct Shades([CachedTexture; 2]);
@@ -212,7 +212,7 @@ fn draw(
         return;
     };
     let ready = steps.0.map(|id| cache.get_render_pipeline(id));
-    let [Some(a), Some(b), Some(c), Some(d)] = ready else {
+    let [Some(a), Some(b), Some(c)] = ready else {
         return;
     };
     let layout = cache.get_bind_group_layout(&darkroom.layouts[usize::from(msaa.samples() > 1)]);
@@ -238,10 +238,8 @@ fn draw(
         pass.set_bind_group(0, &group, &[index.index()]);
         pass.draw(0..3, 0..1);
     };
-    let first = target.post_process_write();
-    pass(a, first.source, smooth, rough);
-    pass(b, first.source, rough, smooth);
-    pass(c, first.source, smooth, first.destination);
-    let second = target.post_process_write();
-    pass(d, second.source, smooth, second.destination);
+    let picture = target.post_process_write();
+    pass(a, picture.source, smooth, rough);
+    pass(b, picture.source, rough, smooth);
+    pass(c, picture.source, smooth, picture.destination);
 }
