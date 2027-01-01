@@ -4,7 +4,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, g
 import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, cloud, weather, lamps};
 
 import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, skin, blend, raised};
-@if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, overcast};
+@if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, and how steep they are. In rain they're 20 to 60 cm across.
 @if(TRACK) const RINGS: vec2<f32> = vec2<f32>(0.75, 0.24);
@@ -384,10 +384,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
-        let sky = reflect(-V, flat_);
-        @if(TRACK) let bright = overcast(sky);
-        @if(!TRACK) let bright = 1.0;
-        c += horizon(sky) * bright * strong * (1.0 - min(stands.a, 1.0));
+        @if(TRACK) let above = clouds(reflect(-V, flat_), k.r);
+        @if(!TRACK) let above = horizon(reflect(-V, flat_));
+        c += above * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
         shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);
     }

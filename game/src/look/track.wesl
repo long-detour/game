@@ -2,7 +2,25 @@
 // The widths and where bends have kerbs and gravel are those in crates/road/src/lap.rs, or cars would drive on
 // something else than one sees.
 import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
-import long_detour::look::light::{hash, wet, SUN};
+import long_detour::look::light::{hash, horizon, wet};
+import bevy_pbr::render::mesh_view_bindings::{light_probes, environment_map_sampler};
+@if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
+@if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
+
+/// The clouds as a film of water so rough mirrors them in direction `d`, in the picture's units: the same
+/// picture of them that the cars mirror.
+@if(ENVIRONMENT_MAP)
+fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
+    let level = rough * f32(light_probes.smallest_specular_mip_level_for_view);
+    let way = vec3<f32>(d.x, max(d.y, 0.02), -d.z);
+    @if(MULTIPLE_LIGHT_PROBES_IN_ARRAY)
+    let c = textureSampleLevel(specular_environment_maps[max(light_probes.view_cubemap_index, 0)], environment_map_sampler, way, level).rgb;
+    @if(!MULTIPLE_LIGHT_PROBES_IN_ARRAY)
+    let c = textureSampleLevel(specular_environment_map, environment_map_sampler, way, level).rgb;
+    return c * light_probes.intensity_for_view / 800.0;
+}
+@if(!ENVIRONMENT_MAP)
+fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> { return horizon(d); }
 
 /// The start line's near edge, metres along.
 const LINE: f32 = 0.0;
@@ -35,13 +53,6 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
     let ragged = (small - 0.5) * 0.7 + (medium - 0.5) * 0.8;
     let out = past(t) + ragged;
     return smoothstep(0.35, 0.65, much + (medium - 0.5) * 0.2) * smoothstep(5.8, 6.3, out) * (1.0 - smoothstep(23.5, 24.5, out));
-}
-
-/// A closed sky is brighter low down, and on the side where the sun is behind it: that's what shows
-/// ripples on the water. Times its mean.
-fn overcast(d: vec3<f32>) -> f32 {
-    let sun = normalize(vec3<f32>(SUN.x, 0.9 * length(SUN.xz), SUN.z));
-    return mix(1.30, 0.65, clamp(d.y, 0.0, 1.0)) + 1.6 * pow(max(dot(d, sun), 0.0), 40.0);
 }
 
 /// Short, in soft patches from deep green to dry yellow a step or two wide, with the broad bands a mower
