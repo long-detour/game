@@ -57,7 +57,7 @@ pub(crate) const STEER_TIME_ANALOG: f32 = 0.03;
 // Help.
 /// Holds back turning beyond what the front wheels ask for, 1/s, so that a quick turn
 /// of the wheel settles at once. It leaves slides under power and on the handbrake alone.
-pub(crate) const YAW_DAMP: f32 = 7.0;
+pub(crate) const YAW_DAMP: f32 = 4.0;
 /// Sideslip, in radians, from which the front wheels follow the slide by themselves.
 pub(crate) const CASTER_FROM: f32 = 0.05;
 pub(crate) const CASTER: f32 = 0.75;
