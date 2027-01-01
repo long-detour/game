@@ -44,6 +44,8 @@ pub struct MirrorPlugin;
 
 impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
+        // To compare with a mirror that has everything.
+        let all = super::leaves_out("farmirror");
         app.init_resource::<Mirror>()
             .add_systems(PostStartup, spawn)
             // Here, as Bevy forgets what was in view early in `PostUpdate`.
@@ -55,7 +57,9 @@ impl Plugin for MirrorPlugin {
                         .chain()
                         .after(TransformSystems::Propagate)
                         .before(CameraUpdateSystems),
-                    only_what_is_near.after(VisibilitySystems::CheckVisibility),
+                    only_what_is_near
+                        .after(VisibilitySystems::CheckVisibility)
+                        .run_if(move || !all),
                     without_shadow_map
                         .after(SimulationLightSystems::UpdateDirectionalLightCascades)
                         .before(SimulationLightSystems::UpdateLightFrusta),
