@@ -20,12 +20,17 @@ pub const WIDE: f32 = CELLS as f32 * CELL;
 const END: f32 = 28.5;
 const THINS: f32 = 21.0;
 const BYTES: usize = size_of::<Vec4>();
+/// So many pieces are written one by one. If there are more, all that lies between them goes along:
+/// for a browser one long write is much less work than a hundred short ones.
+const PIECES: usize = 4;
 
 pub struct Soil {
     pub buffer: Buffer,
     /// Height, how much grows (0 to 1), how much sun, how dry. Each cell is for the nearest place to
     /// the eye that's a whole number of squares from it.
     cells: Vec<Vec4>,
+    /// The same as the graphics card has it.
+    bytes: Vec<[u8; BYTES]>,
     /// Which place each is for now.
     owners: Vec<IVec2>,
     middle: Option<IVec2>,
@@ -47,6 +52,7 @@ impl Soil {
                 mapped_at_creation: false,
             }),
             cells: vec![Vec4::ZERO; many],
+            bytes: vec![[0; BYTES]; many],
             owners: vec![IVec2::MAX; many],
             middle: None,
         }
@@ -54,7 +60,7 @@ impl Soil {
 
     /// Brings it up to date for an eye there.
     pub fn follow(&mut self, road: &Road, lie: &mut Lie, eye: Vec2, queue: &RenderQueue) {
-        // Sideways two cells at a time: each such step writes into every row.
+        // Sideways two cells at a time: each such step changes every row.
         let middle = (eye / CELL).floor().as_ivec2();
         let middle = IVec2::new(middle.x & !1, middle.y);
         if self.middle == Some(middle) {
@@ -62,32 +68,24 @@ impl Soil {
         }
         self.middle = Some(middle);
         let half = CELLS / 2;
+        let mut changed = Vec::new();
         for j in middle.y - half..middle.y + half {
-            let mut changed = Vec::new();
             for i in middle.x - half..middle.x + half {
                 let cell = IVec2::new(i, j);
                 let slot = slot(cell);
                 if self.owners[slot] != cell {
                     self.owners[slot] = cell;
-                    self.cells[slot] = look(road, lie, cell.as_vec2() * CELL);
+                    let cell = look(road, lie, cell.as_vec2() * CELL);
+                    self.cells[slot] = cell;
+                    self.bytes[slot] = bytes(cell);
                     changed.push(slot);
                 }
             }
-            changed.sort_unstable();
-            for run in changed.chunk_by(|a, b| a + 1 == *b) {
-                self.write(run[0]..run[0] + run.len(), queue);
-            }
         }
-    }
-
-    fn write(&self, slots: Range<usize>, queue: &RenderQueue) {
-        let first = (slots.start * BYTES) as u64;
-        let bytes: Vec<u8> = self.cells[slots]
-            .iter()
-            .flat_map(|cell| cell.to_array())
-            .flat_map(f32::to_le_bytes)
-            .collect();
-        queue.write_buffer(&self.buffer, first, &bytes);
+        for slots in pieces(changed) {
+            let first = (slots.start * BYTES) as u64;
+            queue.write_buffer(&self.buffer, first, self.bytes[slots].as_flattened());
+        }
     }
 
     /// The lowest and highest ground in the square from `corner` on, if anything grows there.
@@ -101,6 +99,25 @@ impl Soil {
             .clone()
             .any(|cell| cell.y > 0.0)
             .then(|| cells.fold((f32::MAX, f32::MIN), |(a, b), c| (a.min(c.x), b.max(c.x))))
+    }
+}
+
+fn bytes(cell: Vec4) -> [u8; BYTES] {
+    let mut all = [0; BYTES];
+    for (to, number) in all.chunks_exact_mut(4).zip(cell.to_array()) {
+        to.copy_from_slice(&number.to_le_bytes());
+    }
+    all
+}
+
+/// What has to be written so that all of these are.
+fn pieces(mut changed: Vec<usize>) -> Vec<Range<usize>> {
+    changed.sort_unstable();
+    let pieces = changed.chunk_by(|a, b| a + 1 == *b);
+    let pieces: Vec<_> = pieces.map(|run| run[0]..run[0] + run.len()).collect();
+    match &pieces[..] {
+        [first, .., last] if pieces.len() > PIECES => vec![first.start..last.end],
+        _ => pieces,
     }
 }
 
@@ -153,4 +170,34 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     };
     let grows = starts * ends * (0.78 + 0.22 * clump) * mown;
     Vec4::new(height, grows, sun, dry)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_step_to_the_side_is_one_write_with_every_row_in_it() {
+        let wide = CELLS as usize;
+        let changed: Vec<usize> = (0..wide)
+            .flat_map(|row| [row * wide + 7, row * wide + 8])
+            .collect();
+        let written = pieces(changed.clone());
+        assert_eq!(written.len(), 1);
+        assert!(changed.iter().all(|slot| written[0].contains(slot)));
+    }
+
+    #[test]
+    fn a_step_ahead_writes_no_more_than_its_row() {
+        assert_eq!(pieces((256..384).rev().collect()), [256..384]);
+        assert_eq!(pieces(vec![9, 3, 4]), [3..5, 9..10]);
+        assert!(pieces(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn the_card_gets_the_four_numbers_in_their_order() {
+        let sent = bytes(Vec4::new(1.0, -2.5, 0.25, 3.0));
+        let read = |i: usize| f32::from_le_bytes(sent[i * 4..][..4].try_into().unwrap());
+        assert_eq!([0, 1, 2, 3].map(read), [1.0, -2.5, 0.25, 3.0]);
+    }
 }
