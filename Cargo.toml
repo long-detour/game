@@ -38,9 +38,9 @@ debug = false
 # ("s"), it's 1 MB less to download, and every frame takes longer.
 [profile.web]
 inherits = "release"
-opt-level = 2
+opt-level = 3
 # With it, the download is no smaller and a build takes nine minutes, not two.
-lto = "off"
+lto = "fat"
 codegen-units = 1
 # wasm-opt drops the function names, unless a profile needs them (`NAMES=1 web/build.sh`).
 strip = "debuginfo"
