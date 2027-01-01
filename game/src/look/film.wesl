@@ -8,10 +8,12 @@ fn developed(before: vec3<f32>, film: vec4<f32>, night: f32) -> vec3<f32> {
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(before, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
-    let strong = mix(film.y, 1.08, smoothstep(0.3, 0.8, night));
-    let wanted = 0.20 * pow(light / 0.20, strong) * film.z
+    let dark = smoothstep(0.3, 0.8, night);
+    let strong = mix(film.y, 1.08, dark);
+    let lift = mix(film.x, 0.85, dark);
+    let wanted = 0.20 * pow(light / 0.20, strong) * mix(film.z, 1.34, dark)
         // In the evening what's in the shade can still be read: a car's gaps, its wheels.
-        * (1.0 + film.x * (1.0 - smoothstep(0.0, 0.14, light)));
+        * (1.0 + lift * (1.0 - smoothstep(0.0, 0.14, light)));
     let c = mix(vec3<f32>(light), before, 1.06) * (wanted / light);
     // Shadows are the sky's, a little blue; what's bright is a little warm.
     let bright = smoothstep(0.05, 1.2, light);

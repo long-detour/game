@@ -87,8 +87,9 @@ struct Picture {
     film: Vec4,
 }
 
-/// The evening's: what lies in the shade can be read.
-const FAIR: Vec4 = Vec4::new(0.85, 1.28, 1.34, 0.13);
+/// The evening's: what lies in the shade can just be read, and trees and grass have body. By night the
+/// shade is lifted more, see `film.wesl`.
+const FAIR: Vec4 = Vec4::new(0.55, 1.32, 1.20, 0.13);
 /// An even grey day's: under a roof it's black, and a bright cloud is white. Worked out from how bright
 /// the same things are in another game's rain, through the film curve that comes after (Tony McMapface).
 const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
