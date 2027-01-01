@@ -15,9 +15,11 @@ const APART: f32 = 6.8;
 const PAST: f32 = 260.0;
 /// Trees in so large a square have their far pictures together: fewer draws, more behind you.
 const PLOT: f32 = 400.0;
-/// Metres past the asphalt where the first may stand: behind the fence, and behind a bed of gravel.
-const CLEAR: f32 = 21.0;
-const BED: f32 = 17.0;
+/// Metres past the asphalt where the first may stand, and behind the rail, which swings out behind a
+/// bed of gravel by no more than so much.
+const CLEAR: f32 = 26.0;
+const BEHIND: f32 = 11.5;
+const FURTHEST: f32 = 15.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
@@ -55,8 +57,12 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     if bare && lateral.abs() < CREST + 32.0 {
         return None;
     }
-    let bed = lap.edges(s).gravel[usize::from(lateral > 0.0)];
-    let out = lateral.abs() - road.at(s).half_width - CLEAR - BED * bed;
+    let out = lateral.abs() - road.at(s).half_width - CLEAR;
+    if !(0.0..HIDDEN + FURTHEST).contains(&out) {
+        return None;
+    }
+    let rail = lap.barrier(s, lateral.signum()).map_or(0.0, f32::abs);
+    let out = out.min(lateral.abs() - rail - BEHIND);
     if !(0.0..HIDDEN).contains(&out) {
         return None;
     }
@@ -162,6 +168,8 @@ mod tests {
                 if grows(&road, p, by).is_some() {
                     let (s, lateral) = road.nearest(p.x, p.y);
                     assert!(lateral.abs() > road.at(s).half_width + 20.0);
+                    let rail = road.lap().unwrap().barrier(s, lateral.signum());
+                    assert!(rail.is_none_or(|rail| lateral.abs() > rail.abs() + 11.0));
                     many += 1;
                 }
             }
