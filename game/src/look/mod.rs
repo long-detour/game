@@ -28,12 +28,16 @@ pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use weather::{Lit, Live, Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};
+use std::sync::atomic::Ordering;
 
 pub struct LookPlugin;
 
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "light.wesl");
+        // `?try=solidfirst`: everything solid, then leaves and grass; `leavesfirst`: the other way round.
+        let order = u8::from(leaves_out("solidfirst")) + 2 * u8::from(leaves_out("leavesfirst"));
+        bevy::core_pipeline::core_3d::CUTOUTS.store(order, Ordering::Relaxed);
         app.add_plugins((
             weather::WeatherPlugin,
             sky::SkyPlugin,
