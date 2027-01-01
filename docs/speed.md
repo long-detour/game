@@ -16,6 +16,18 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 
+## Where does the time go?
+
+Before you make something faster, find out what's slow. Most of our guesses were wrong, and the largest gains came from things nobody had suspected.
+
+- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. `--card` draws with the computer's graphics card, without a limit.
+- **The commands:** `node web/commands.mjs dist` counts what a frame sends to the graphics card, by kind: passes, things drawn, buffers written, and what's set although it's set already.
+- **The graphics card:** the browser can say when each pass starts and ends. Look at both, not only at how long each took: passes overlap, and one that waits for another seems slow without being so. That's how the two biggest gains of New Year's Day 2027 were found.
+- **What could a part save at most?** Leave it out behind a word for `?try=` (`leaves_out` in `game/src/look/mod.rs`) and measure that first. If even that saves nothing, a cleverer version won't either.
+- **Say beforehand how much it has to bring,** measure both builds in turn, twice at least, and drop it if it doesn't. Without a limit, every tenth of a millisecond looks like a success.
+
+By silver-cocoa-53; the way with the limits is everybody's.
+
 ## Cheaper, and the same picture
 
 What makes the game faster may not make it look worse. Two builds, photographed in the same places at the same moment:
@@ -56,6 +68,8 @@ Then the graphics driver has to compile the shaders. `web/pipelines.js` sees whi
 **Every pass has its price, even an empty one.** The engine used to work out on the graphics card which lamp lights which pixel, in five small passes for each camera. Together they took 0.2 ms, but without them a frame in `high` is a millisecond shorter on a MacBook Air M5. We have three lamps, so the processor does it now (`few_lamps` in `game/src/night.rs`, silver-cocoa-53).
 
 **What's solid and what's see-through is drawn in one pass.** The engine used to take two. Between them the whole picture went to memory and back, in `high` with four samples a pixel: written, read and written again, for a few panes of glass. In one pass the samples never leave the graphics card, and a frame takes 11.8 ms instead of 13.5 on the same MacBook Air, with the same picture. A camera asks for it with `OnePass`. Something see-through that reads the picture's depth, or what's already drawn behind it, wouldn't work in there (silver-cocoa-53).
+
+**Nothing is written that the picture before still reads.** The mirror is drawn before your picture, and each camera's things were prepared on the graphics card just before its turn, all in the same memory. So the card had to finish the mirror before it could begin the shadows. Now everything is prepared before the first camera draws, and a frame on a wet road is about 0.8 ms shorter in `high` on the same MacBook Air (`AllViewsOnce` in our engine, silver-cocoa-53). Nothing got cheaper, only more of it happens at the same time.
 
 ## How fast it is now
 

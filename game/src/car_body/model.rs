@@ -103,6 +103,14 @@ pub fn chosen() -> bool {
     which() != Which::Ours
 }
 
+/// How it drives.
+pub fn make() -> &'static car::Make {
+    match which() {
+        Which::Howl => &car::PICKUP,
+        _ => &car::COUPE,
+    }
+}
+
 /// Where the right exhaust ends, and which way it points. The left one is its mirror image.
 pub fn pipes() -> (Vec3, Vec3) {
     let back = Vec3::new(0.0, 0.02, 1.0);

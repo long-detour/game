@@ -4,7 +4,7 @@ How it drives, what a crash does to it, and racing yourself.
 
 ## How it feels
 
-Every number that decides it is in `crates/car/src/tune.rs`. Change one, then:
+What all cars share is in `crates/car/src/tune.rs`. What each has for itself (weight, springs, engine, gears) is in `crates/car/src/make.rs`: the blue coupe is light and likes to rev, the pickup is heavy and pushes from far down. Change a number, then:
 
 ```sh
 cargo test -p car -- --nocapture --test-threads=1        # seconds, no screen

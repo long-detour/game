@@ -1,7 +1,7 @@
 //! What a lake does to a car: it brakes it, carries it for a while, and fills it up. The engine bay
 //! fills first, so the car goes down by its nose.
 
-use crate::{BODY_FLOOR, CG_HEIGHT, Car, HALF_LENGTH, HALF_WIDTH, MASS};
+use crate::{BODY_FLOOR, CG_HEIGHT, Car, HALF_LENGTH, HALF_WIDTH};
 use glam::Vec3;
 
 /// All zero on land.
@@ -69,7 +69,7 @@ impl Car {
             let arm = lowest.lerp(highest, share * 0.5) - self.pos;
             let v = self.rot.inverse() * (self.vel + self.ang.cross(arm));
             // Never more than stops it.
-            let most = 0.2 * MASS / 8.0 / dt;
+            let most = 0.2 * self.make.mass / 8.0 / dt;
             let slows = (DRAG * (v.length() + 0.4) * share / 8.0).min(Vec3::splat(most));
             let push = Vec3::Y * lift - self.rot * (v * slows);
             force += push;
