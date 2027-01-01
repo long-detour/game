@@ -44,15 +44,32 @@ const REACH: f32 = 30.0;
 const _: () = assert!(REACH + 1.0 <= soil::WIDE * 0.5);
 /// Blades in a tile right at our feet, times `Has::blades`.
 const BLADES: f32 = 1150.0;
-/// From each of these distances on a tile has only so large a share of its blades, which has to be at
-/// least what `standing` in blades.wesl leaves there.
-const LEVELS: [(f32, f32); 3] = [(0.0, 1.0), (8.0, 0.44), (16.0, 0.20)];
-/// How high up a blade its corners are, the last one being its tip; and a stalk's.
-const ROWS: [&[f32]; 3] = [&[0.0, 0.38, 0.72], &[0.0, 0.55], &[0.0]];
-const STALK: [&[f32]; 3] = [
-    &[0.0, 0.5, 0.74, 0.80, 0.91],
-    &[0.0, 0.74, 0.84],
-    &[0.0, 0.74, 0.84],
+/// From `from` metres on, a tile has only a `share` of its blades, which has to be at least what
+/// `standing` in blades.wesl leaves there. `rows` and `stalk`: how high up a blade or a stalk its
+/// corners are, without the tip.
+struct Level {
+    from: f32,
+    share: f32,
+    rows: &'static [f32],
+    stalk: &'static [f32],
+}
+
+const fn level(from: f32, share: f32, rows: &'static [f32], stalk: &'static [f32]) -> Level {
+    Level {
+        from,
+        share,
+        rows,
+        stalk,
+    }
+}
+
+const LEVELS: [Level; 6] = [
+    level(0.0, 1.0, &[0.0, 0.38, 0.72], &[0.0, 0.5, 0.74, 0.80, 0.91]),
+    level(5.0, 0.77, &[0.0, 0.55], &[0.0, 0.5, 0.74, 0.84]),
+    level(8.0, 0.44, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
+    level(11.5, 0.29, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
+    level(15.0, 0.21, &[0.0], &[0.0, 0.74, 0.84]),
+    level(21.0, 0.14, &[0.0], &[0.0, 0.84]),
 ];
 /// One blade in so many is a stalk with a seed head, where they grow thickest.
 const STALKS: u32 = 10;
@@ -204,7 +221,7 @@ fn lay(
         let low = cell.as_vec2() * TILE;
         // The eye can go a step before they're laid again.
         let away = (eye.xz().clamp(low, low + TILE).distance(eye.xz()) - 1.0).max(0.0);
-        (away < REACH).then(|| LEVELS.iter().rposition(|&(from, _)| away >= from).unwrap())
+        (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
     };
     tiles.retain(|&cell, (entity, _)| {
         let stays = level(cell).is_some();
@@ -255,7 +272,9 @@ fn tile(blades: u32, level: usize) -> Mesh {
     let mut own = Vec::new();
     let mut colours = Vec::new();
     let mut indices = Vec::new();
-    let (_, share) = LEVELS[level];
+    let Level {
+        share, rows, stalk, ..
+    } = LEVELS[level];
     for i in 0..(blades as f32 * share) as u32 {
         let r = |k: u32| unit(i, 70 + k);
         let loose = r(0) < 0.3;
@@ -270,8 +289,8 @@ fn tile(blades: u32, level: usize) -> Mesh {
         } else {
             0.16 * r(3).powf(0.7) * (0.6 + 0.8 * unit(tuft, 63))
         };
-        let stalk = i % STALKS == 5;
-        let rows = if stalk { STALK[level] } else { ROWS[level] };
+        let heads = i % STALKS == 5;
+        let rows = if heads { stalk } else { rows };
         let first = positions.len() as u32;
         let mut corner = |side: f32, up: f32| {
             positions.push([unit(tuft, 61), i as f32 / blades as f32, unit(tuft, 62)]);
@@ -280,7 +299,7 @@ fn tile(blades: u32, level: usize) -> Mesh {
             colours.push([
                 cos * out,
                 sin * out,
-                f32::from(u8::from(stalk)),
+                f32::from(u8::from(heads)),
                 unit(tuft, 64),
             ]);
         };
@@ -312,7 +331,7 @@ mod tests {
 
     #[test]
     fn a_tile_further_off_has_all_the_blades_that_still_stand_there() {
-        for (from, share) in LEVELS {
+        for Level { from, share, .. } in LEVELS {
             // `standing` in blades.wesl.
             let standing = (4.0 / from.max(4.0)).powf(1.2);
             assert!(share >= standing - 0.01, "{share} of them from {from} m");

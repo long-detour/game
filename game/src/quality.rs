@@ -46,8 +46,8 @@ impl Quality {
             maps: 1,
             shaded: 80.0,
             branches: 1.0,
-            grass: 1.0,
-            blades: 0.65,
+            grass: 0.85,
+            blades: 0.55,
             mirror: 0.0,
         };
         match self {

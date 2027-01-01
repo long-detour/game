@@ -2,7 +2,7 @@
 
 Within 30 m of the eye every blade of grass stands by itself; beyond that photographed tufts take over. By silver-cocoa-53.
 
-**Blades** (`game/src/look/blades.rs`, `blades.wesl`). Tiles of 2 by 2 m lie round the eye, and all of them have the same three meshes, for near, further and far. What makes one place different from another is worked out in the vertex shader, from the ground under each blade: how tall it is, how dry, how much sun gets there. So nothing has to be made or sent while driving except the soil below.
+**Blades** (`game/src/look/blades.rs`, `blades.wesl`). Tiles of 2 by 2 m lie round the eye, and all of them have the same six meshes, one for each distance. What makes one place different from another is worked out in the vertex shader, from the ground under each blade: how tall it is, how dry, how much sun gets there. So nothing has to be made or sent while driving except the soil below.
 
 - **Tufts.** Two blades in three belong to a tuft and lean outward from its middle. Tufts have a size and a colour of their own.
 - **Seed heads** stand on stalks, in drifts where the meadow is dry. Light comes through them, so they glow against a low sun.
