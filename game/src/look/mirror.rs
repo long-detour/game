@@ -82,6 +82,8 @@ pub struct Mirror {
     /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
     /// too.
     rehearses: u8,
+    /// To measure what it costs.
+    off: bool,
 }
 
 impl FromWorld for Mirror {
@@ -91,6 +93,7 @@ impl FromWorld for Mirror {
         Self {
             plane: None,
             rehearses: if shot { 0 } else { 6 },
+            off: super::leaves_out("nomirror"),
         }
     }
 }
@@ -194,7 +197,7 @@ fn look_for_water(
     mut mirror: ResMut<Mirror>,
 ) {
     mirror.plane = None;
-    if quality.has().mirror == 0.0 {
+    if quality.has().mirror == 0.0 || mirror.off {
         return;
     }
     if mirror.rehearses > 0 {
@@ -220,7 +223,7 @@ fn look_at_the_road(
     main: Single<&GlobalTransform, With<MainCamera>>,
     mut mirror: ResMut<Mirror>,
 ) {
-    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.rehearses > 0 {
+    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.off || mirror.rehearses > 0 {
         return;
     }
     let (from, to) = (road.0.at(drive.s - 4.0), road.0.at(drive.s + 18.0));
@@ -243,8 +246,10 @@ fn follow(
     let (eye, projection, fog, sky) = main.into_inner();
     let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
         below.into_inner();
-    let rehearses =
-        mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits(Turn::Mirror);
+    let rehearses = mirror.rehearses > 0
+        && !mirror.off
+        && quality.has().mirror > 0.0
+        && !early.waits(Turn::Mirror);
     camera.is_active = rehearses || mirror.plane.is_some();
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;
