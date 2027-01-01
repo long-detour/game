@@ -30,6 +30,8 @@ pub enum Stuff {
     /// One of the eight boards: these, and the next four.
     Board,
     Net = 6,
+    /// The three waves of a guard rail.
+    Rail,
     /// It shines by itself.
     Lamp,
     Glass,
@@ -127,6 +129,7 @@ macro_rules! pictures {
             asset!(concat!("track/boards0", $end)),
             asset!(concat!("track/boards1", $end)),
             asset!(concat!("track/net", $end)),
+            asset!(concat!("track/rail", $end)),
         ]
     };
 }

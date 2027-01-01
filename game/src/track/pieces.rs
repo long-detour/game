@@ -20,26 +20,27 @@ pub const BAY: f32 = 8.0;
 /// A length of rail and of fence.
 pub const LENGTH: f32 = 5.0;
 
+/// How high a rail's three waves are together, and where they end.
+pub const WAVES: f32 = 1.08;
+pub const TOP: f32 = 1.24;
+
 /// Three waves of steel on posts.
 pub fn rail() -> Shape {
     let mut out = Shape::default();
-    out.of(Stuff::Sheet);
+    out.of(Stuff::Rail);
+    // From below: a narrow hollow, out to the wide face, and in again, as its picture is shaded.
+    const WAVE: [(f32, f32); 5] = [
+        (0.0, 0.07),
+        (0.17, 0.07),
+        (0.38, 0.0),
+        (0.83, 0.0),
+        (0.96, 0.07),
+    ];
     for row in 0..3 {
-        // Each wave is pushed in and out like a W lying on its side.
-        let foot = 0.16 + row as f32 * 0.36;
-        let wave = [
-            (0.0, 0.07),
-            (0.07, 0.0),
-            (0.13, 0.0),
-            (0.17, 0.06),
-            (0.21, 0.0),
-            (0.27, 0.0),
-            (0.33, 0.07),
-        ];
-        for (i, two) in wave.windows(2).enumerate() {
-            let [(y0, x0), (y1, x1)] = [two[0], two[1]];
-            let paint = STEEL.map(|c| c * [0.75, 1.0, 1.25, 0.7, 1.0, 1.3][i]);
-            let at = |x: f32, y: f32, z: f32| vec3(x, foot + y, z);
+        for (i, &(y0, x0)) in WAVE.iter().enumerate() {
+            let (y1, x1) = WAVE.get(i + 1).copied().unwrap_or((1.0, 0.07));
+            let at =
+                |x: f32, y: f32, z: f32| vec3(x, TOP - WAVES + (row as f32 + y) * WAVES / 3.0, z);
             out.sheet(
                 [
                     at(x0, y0, LENGTH),
@@ -47,10 +48,11 @@ pub fn rail() -> Shape {
                     at(x1, y1, 0.0),
                     at(x0, y0, 0.0),
                 ],
-                paint,
+                STEEL.map(|c| c * 1.25),
             );
         }
     }
+    out.of(Stuff::Sheet);
     for z in [0.6, 3.1] {
         out.block(
             vec3(0.08, 0.0, z),

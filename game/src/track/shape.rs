@@ -2,7 +2,7 @@
 //!
 //! A piece has its own axes: x away from the road, y up, z the way one drives. All in metres.
 
-use super::surface::Stuff;
+use super::{pieces, surface::Stuff};
 use bevy::{
     asset::RenderAssetUsages, mesh::Indices, prelude::*, render::render_resource::PrimitiveTopology,
 };
@@ -133,7 +133,13 @@ impl Shape {
         self.paints.extend(&piece.paints);
         self.stuffs.extend(&piece.stuffs);
         for (i, uv) in piece.uvs.iter().enumerate() {
-            self.uvs.push(if piece.stuffs[i].repeats() {
+            self.uvs.push(if piece.stuffs[i] == Stuff::Rail {
+                let p = piece.places[i];
+                Vec2::new(
+                    (p.z + s) / pieces::LENGTH,
+                    (pieces::TOP - p.y) / pieces::WAVES,
+                )
+            } else if piece.stuffs[i].repeats() {
                 by_the_metre(piece.places[i] + Vec3::Z * s, piece.normals[i])
                     / piece.stuffs[i].metres()
             } else if side > 0.0 {

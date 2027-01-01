@@ -9,8 +9,9 @@ import long_detour::look::light::{SUN, PI, exposed, sunshine, sun_light, sky_lig
 
 const BOARD: i32 = 4;
 const NET: i32 = 6;
-const LAMP: i32 = 7;
-const GLASS: i32 = 8;
+const RAIL: i32 = 7;
+const LAMP: i32 = 8;
+const GLASS: i32 = 9;
 
 struct Out {
     @builtin(position) position: vec4<f32>,
@@ -47,7 +48,7 @@ fn bumped(N: vec3<f32>, b: vec2<f32>, dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<
 
 @fragment
 fn fragment(in: Out) -> @location(0) vec4<f32> {
-    let layer = min(in.stuff, NET);
+    let layer = min(in.stuff, RAIL);
     let dux = dpdx(in.uv);
     let duy = dpdy(in.uv);
     let c = textureSampleGrad(photo, photo_sampler, in.uv, layer, dux, duy);

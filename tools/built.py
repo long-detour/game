@@ -1,6 +1,7 @@
 """built.py PHOTOS OUT: the surfaces of the race track's stands, pits and fences.
 
-PHOTOS/NAME/ has diff.jpg, nor.jpg and rough.jpg from Poly Haven (1k). Their colour is taken out, so that
+PHOTOS/NAME/ has diff.jpg, nor.jpg and rough.jpg from Poly Haven (1k), and PHOTOS/armco/ the rail of Rowan
+Park as ARMCO_diff.png and ARMCO_nor.png. Their colour is taken out, so that
 each thing can be painted: mid grey is the paint as it is. The boards and the wire net are drawn here, and
 the names on the boards are made up. Each as NAME.webp and NAME_n.webp (normal x and y, roughness)."""
 import sys
@@ -55,6 +56,16 @@ def net():
     a = np.asarray(im.resize((SIZE, SIZE), Image.LANCZOS), 'f4') / 255
     return np.dstack([np.full((SIZE, SIZE, 3), .5, 'f4'), a])
 
+def rail(folder):
+    """Three waves of a guard rail, the lower half of its picture: it's the more worn one."""
+    def part(name):
+        im = Image.open(f'{folder}/armco/ARMCO_{name}.png').convert('RGB')
+        w, h = im.size
+        return np.asarray(im.crop((0, h // 2, int(w * .803), h)).resize((SIZE, SIZE), Image.LANCZOS), 'f4') / 255
+    light = part('diff') ** 2.2
+    light *= .2159 / light.mean()
+    return light ** (1 / 2.2), part('nor'), .42 + .4 * np.clip(.25 - light.mean(2), 0, .25) / .25
+
 def main(folder, out):
     flat = np.full((SIZE, SIZE, 3), .5, 'f4')
     worn = photo(folder, 'blue_metal_plate', 'diff').mean(2)
@@ -71,5 +82,6 @@ def main(folder, out):
         rows = np.vstack([board(*b) for b in BOARDS[i * 4:i * 4 + 4]])
         save(out, f'boards{i}', rows * np.clip(worn, .75, 1.1)[..., None] ** .5, flat, flat[..., 0] * .8)
     save(out, 'net', net(), flat, flat[..., 0])
+    save(out, 'rail', *rail(folder))
 
 main(*sys.argv[1:3])
