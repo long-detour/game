@@ -120,7 +120,8 @@ fn beside(drive: &Drive, road: &TheRoad) -> Legs {
         car::Ground::solid(road, *spot + Vec3::Y * 0.5, 0.35).is_none_or(|(_, deep)| deep <= 0.0)
     };
     let doors = [EYE.x.signum(), -EYE.x.signum()].map(|side| {
-        let spot = pose.transform_point(Vec3::new(side * 1.45, 0.0, 0.1));
+        // Behind the open door.
+        let spot = pose.transform_point(Vec3::new(side * 1.45, 0.0, 0.55));
         spot.with_y(road.0.height(spot.x, spot.z))
     });
     let at = doors.into_iter().find(free).unwrap_or(doors[0]);

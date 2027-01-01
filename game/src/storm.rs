@@ -6,6 +6,7 @@ use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
     early::{Early, Turn},
+    glow::{Glow, shape},
     look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
@@ -190,14 +191,26 @@ impl Material for Rain {
 struct RainMesh;
 #[derive(Component)]
 struct Bolt;
+
+/// Four corners after four make a strip of light.
+fn strips(points: Vec<[f32; 3]>) -> Mesh {
+    let (white, corners) = (vec![[1.0; 4]; points.len()], corners(points.len()));
+    shape(points, white, corners)
+}
+
+fn corners(points: usize) -> Vec<u32> {
+    let quads = points as u32 / 4;
+    let all = (0..quads).flat_map(|i| [0, 1, 2, 2, 1, 3].map(|k| i * 4 + k));
+    all.collect()
+}
+
 fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
-    let quads = positions.len() as u32 / 4;
-    let indices = (0..quads).flat_map(|i| [0, 1, 2, 2, 1, 3].map(|k| i * 4 + k));
+    let indices = corners(positions.len());
     Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::default(),
     )
-    .with_inserted_indices(Indices::U32(indices.collect()))
+    .with_inserted_indices(Indices::U32(indices))
     .with_inserted_attribute(
         Mesh::ATTRIBUTE_NORMAL,
         vec![[0.0f32, 1.0, 0.0]; positions.len()],
@@ -210,7 +223,7 @@ fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut rains: ResMut<Assets<Rain>>,
-    mut plain: ResMut<Assets<StandardMaterial>>,
+    mut glows: ResMut<Assets<Glow>>,
     device: Res<RenderDevice>,
 ) {
     let seeds = (0..DROPS as u32).flat_map(|i| [[1, 2, 3].map(|k| chance(i, k)); 4]);
@@ -235,14 +248,9 @@ fn spawn(
     ));
     commands.spawn((
         Bolt,
-        Mesh3d(meshes.add(mesh(vec![[0.0; 3]; 4], vec![[0.0; 2]; 4]))),
-        MeshMaterial3d(plain.add(StandardMaterial {
-            base_color: Color::BLACK,
-            unlit: true,
-            fog_enabled: false,
-            alpha_mode: AlphaMode::Add,
-            cull_mode: None,
-            ..default()
+        Mesh3d(meshes.add(strips(vec![[0.0; 3]; 4]))),
+        MeshMaterial3d(glows.add(Glow {
+            colour: LinearRgba::BLACK,
         })),
         Transform::default(),
         bare,
@@ -316,26 +324,25 @@ fn path(n: u32, eye: Vec3, foot: Vec3) -> Vec<[f32; 3]> {
 fn bolt(
     storm: Res<Storm>,
     camera: Single<&Transform, With<MainCamera>>,
-    drawn: Single<(&Mesh3d, &MeshMaterial3d<StandardMaterial>, &mut Visibility), With<Bolt>>,
+    drawn: Single<(&Mesh3d, &MeshMaterial3d<Glow>, &mut Visibility), With<Bolt>>,
     early: Early,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut glows: ResMut<Assets<Glow>>,
 ) {
     let (shape, material, mut visible) = drawn.into_inner();
     if storm.thunder.is_some()
         && let Some(mut shape) = meshes.get_mut(&shape.0)
     {
         let points = path(storm.count, camera.translation, storm.struck);
-        let uvs = vec![[0.0; 2]; points.len()];
-        *shape = mesh(points, uvs);
+        *shape = strips(points);
     }
     let lit = storm.bolt > 0.0;
-    visible.set_if_neq(if lit || early.getting_ready(Turn::Bolt) {
+    visible.set_if_neq(if lit || early.getting_ready(Turn::Glow) {
         Visibility::Visible
     } else {
         Visibility::Hidden
     });
-    if lit && let Some(mut material) = materials.get_mut(&material.0) {
-        material.base_color = (LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.bolt)).into();
+    if lit && let Some(mut material) = glows.get_mut(&material.0) {
+        material.colour = LinearRgba::rgb(0.75, 0.82, 1.0) * (14.0 * storm.bolt);
     }
 }

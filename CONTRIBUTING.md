@@ -29,7 +29,7 @@ A good first change is [a mile of your own](docs/add-a-mile.md): one new file an
 | --- | --- |
 | `crates/road/src/miles/` | the road, one file a mile |
 | `crates/car/` | how the car drives; its numbers are in `tune.rs` |
-| `crates/traffic/`, `wreck/`, `sound/`, `robot/` | the other cars, dents, every sound, and the driver that tests the road. None of them needs the engine |
+| `crates/traffic/`, `wreck/`, `coach/`, `sound/`, `robot/` | the other cars, dents, how car bodies are cut into parts, every sound, and the driver that tests the road. None of them needs the engine |
 | `game/src/` | what you see and press, one file for each thing: `birds.rs`, `storm.rs`, `radio.rs` |
 | `game/src/look/` | sky, light, water, plants, and the shaders (`.wesl`) |
 | `web/` | the page, thumbs, and what measures speed |
@@ -76,9 +76,10 @@ tools/check.sh speed       # after that: what a frame asks of the graphics card,
 tools/check.sh flashes     # does anything flash so that it could hurt somebody? every frame of a lap
 tools/check.sh laps        # does the world stay as big after four laps? under a minute
 tools/check.sh pictures    # eight places before and after your change, and how much each differs
+tools/check.sh trees       # do trees look the same near by and far away?
 ```
 
-`web` and `speed` need Node 22 or newer and Chromium (`CHROMIUM=google-chrome` if yours is called that); `pictures` and `flashes` need a Vulkan driver, for which `mesa-vulkan-drivers` is enough. On a Mac, `spelling` and `unused` need `cargo install typos-cli cargo-machete` once.
+`web` and `speed` need Node 22 or newer and Chromium (`CHROMIUM=google-chrome` if yours is called that); `pictures`, `trees` and `flashes` need a Vulkan driver, for which `mesa-vulkan-drivers` is enough. On a Mac, `spelling` and `unused` need `cargo install typos-cli cargo-machete` once.
 
 So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 

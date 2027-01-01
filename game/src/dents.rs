@@ -4,6 +4,7 @@
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
 mod bumpers;
+mod doors;
 mod heard;
 mod lamps;
 mod shards;
@@ -11,6 +12,7 @@ mod shards;
 use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
+    doors::{Skin, furnish as hang_doors},
     heard::Ears,
     lamps::broken,
     shards::Shards,
@@ -32,10 +34,20 @@ pub struct DentsPlugin;
 impl Plugin for DentsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Fallen>()
+            .init_resource::<doors::Doors>()
             .add_plugins(shards::ShardsPlugin)
             .add_systems(
                 Update,
-                (rewind, knocks, bend, hang, tumble, lamps::shatter)
+                (
+                    rewind,
+                    knocks,
+                    bend,
+                    hang,
+                    doors::swing,
+                    doors::show,
+                    tumble,
+                    lamps::shatter,
+                )
                     .chain()
                     .after(DriveSet),
             );
