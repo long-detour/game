@@ -75,7 +75,11 @@ pub fn rows(road: &Road) -> Vec<Row> {
             }
             // Camps behind the fence, before the trees begin, and every so often a marshal.
             let level = Bank::at(s, side).is_none();
-            let camp = level && unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
+            let seats = level && group >= 0.16 && seats(i, side, bend);
+            if seats {
+                put(What::Terrace, 3.0);
+            }
+            let camp = !seats && level && unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
             if i % 90 == 40 {
                 put(What::Brought(Model::Tower), 3.2);
             } else if camp && group >= 0.16 && i % 4 == 2 && bend < GENTLE {
@@ -97,6 +101,11 @@ pub fn rows(road: &Road) -> Vec<Row> {
     rows.extend(balloons());
     rows.extend(on_the_bank());
     rows
+}
+
+/// Open seats where one sees a bend from, on its outside.
+fn seats(i: u32, side: f32, bend: f32) -> bool {
+    bend > GENTLE * 0.5 && unit(i / 24, if side > 0.0 { 31 } else { 32 }) < 0.6
 }
 
 fn balloons() -> impl Iterator<Item = Row> {
@@ -184,6 +193,47 @@ pub fn tyres(number: u32) -> Shape {
         );
         out.face([edge(0), edge(1), edge(4), edge(5)], DARK);
     }
+    out
+}
+
+/// Eight steps of concrete, a row of folding seats on each, all up: mostly dark, some pale in blocks.
+pub fn terrace(number: u32) -> Shape {
+    const ROWS: u32 = 8;
+    const DEEP: f32 = 0.8;
+    const RISE: f32 = 0.42;
+    let mut out = Shape::default();
+    out.of(Stuff::Concrete);
+    let strip = |out: &mut Shape, (x0, y0): (f32, f32), (x1, y1): (f32, f32), paint: Paint| {
+        let at = |x: f32, y: f32, z: f32| vec3(x, y, z);
+        out.face(
+            [
+                at(x0, y0, 0.0),
+                at(x0, y0, LENGTH),
+                at(x1, y1, LENGTH),
+                at(x1, y1, 0.0),
+            ],
+            paint,
+        );
+    };
+    for row in 0..ROWS {
+        let (x, y) = (row as f32 * DEEP, 0.7 + row as f32 * RISE);
+        let low = if row == 0 { -0.3 } else { y - RISE };
+        strip(&mut out, (x, low), (x, y), CONCRETE.map(|c| c * 0.8));
+        strip(&mut out, (x, y), (x + DEEP, y), CONCRETE);
+        // Letters or a pattern, as one sees them when nobody sits there.
+        let pale = unit(number / 2, 90 + row / 3) < 0.35;
+        let paint = if pale {
+            [0.5, 0.5, 0.49]
+        } else {
+            [0.035, 0.04, 0.05]
+        };
+        strip(&mut out, (x + 0.45, y + 0.12), (x + 0.55, y + 0.62), paint);
+    }
+    let (back, top) = (ROWS as f32 * DEEP, 0.7 + (ROWS - 1) as f32 * RISE);
+    let rail = vec3(back, top + 1.0, 0.0);
+    out.of(Stuff::Sheet)
+        .wire(rail, rail + Vec3::Z * LENGTH, 0.06, STEEL);
+    out.beam(vec3(back, top, 0.0), rail, 0.07, STEEL);
     out
 }
 

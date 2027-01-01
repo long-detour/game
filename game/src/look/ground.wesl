@@ -373,7 +373,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
-        @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(vec3<f32>(0.80, 0.76, 0.71) * (1.0 - 0.35 * pool), vec3<f32>(1.55, 1.52, 1.46), shining);
+        @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(vec3<f32>(0.64, 0.61, 0.56) * (1.0 - 0.3 * pool), vec3<f32>(1.55, 1.52, 1.46), shining);
         @if(!TRACK) let above = horizon(reflect(-V, flat_));
         c += above * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.

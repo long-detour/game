@@ -35,7 +35,6 @@ pub(crate) const SHIFT_REST: f32 = 0.7;
 
 // Brakes.
 pub(crate) const BRAKE_FRONT: f32 = 0.62;
-pub(crate) const HANDBRAKE_TORQUE: f32 = 1_600.0;
 
 // Pedals: seconds from none to full.
 pub(crate) const THROTTLE_UP: f32 = 0.16;

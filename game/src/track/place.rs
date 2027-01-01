@@ -34,6 +34,8 @@ pub enum What {
     /// Old tyres in front of the rail, red and white by turns.
     Tyres,
     Hoarding,
+    /// Steps with rows of seats, under the open sky.
+    Terrace,
     /// A hot-air balloon, its basket so many metres up.
     Balloon(f32),
     /// What people brought with them.
@@ -133,7 +135,9 @@ pub fn put_up(
 impl Row {
     fn step(&self) -> f32 {
         match self.what {
-            What::Rail | What::Fence | What::Net | What::Wall | What::Tyres => pieces::LENGTH,
+            What::Rail | What::Fence | What::Net | What::Wall | What::Tyres | What::Terrace => {
+                pieces::LENGTH
+            }
             _ => pieces::BAY,
         }
     }
@@ -152,6 +156,7 @@ impl Row {
             What::Tower => pieces::tower(),
             What::Wall => around::wall(number),
             What::Tyres => around::tyres(number),
+            What::Terrace => around::terrace(number),
             What::Hoarding => around::hoarding(number),
             What::Balloon(up) => balloon::balloon(up, number),
             What::Brought(model) => models.get(model).clone(),
