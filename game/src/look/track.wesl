@@ -62,15 +62,16 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 }
 
 /// Short, in soft patches from deep green to dry yellow a step or two wide, with the broad bands a mower
-/// leaves. From afar more even and greener.
+/// leaves. From afar paler.
 fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     // Single bunches of blades, until they'd be finer than a pixel.
     let near = 1.0 - smoothstep(15.0, 45.0, dist);
     let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + noise(p * 4.1 + 29.0) * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
-    let dry = smoothstep(0.46, 0.74, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
+    let dry = smoothstep(0.46, 0.74, patchy);
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
-    return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band);
+    // Seen flat, one looks at the blades' pale tips.
+    return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band) * mix(1.0, 1.45, smoothstep(15.0, 80.0, dist));
 }
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.

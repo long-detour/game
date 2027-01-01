@@ -66,11 +66,12 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     if wood < 0.06 || by(1) > dense {
         return None;
     }
-    // Bushes and young firs at the edge, for the trunks not to stand bare.
-    if out < 10.0 && by(2) < 0.25 {
-        let bush = by(3) < 0.6;
+    // Bushes and young firs at the edge and a few rows in: no light falls through under the crowns.
+    let under = if out < 10.0 { 0.45 } else { 0.3 };
+    if out < DEEP && by(2) < under {
+        let bush = by(3) < 0.75;
         return Some(if bush {
-            (BUSH + usize::from(by(4) < 0.4), 0.9 + 0.6 * by(5))
+            (BUSH + usize::from(by(4) < 0.4), 1.2 + 0.8 * by(5))
         } else {
             (YOUNG, 0.6 + 0.7 * by(5))
         });
