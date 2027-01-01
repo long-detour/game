@@ -1,7 +1,7 @@
 // `?smooth` in the address: watches every frame for a minute (`?smooth=600` for ten) and then shows
 // what the drive was like, to copy. Goes with `auto`, `at` and `crash`, and is only loaded when
 // asked for. What it counts is in `frames.js`.
-import { time as timeCard } from './card.js';
+import { measure, time as timeCard } from './card.js';
 import { report } from './frames.js';
 
 const address = new URLSearchParams(location.search);
@@ -9,6 +9,7 @@ const seconds = Number(address.get('smooth')) || (address.has('crash') ? 15 : 60
 // Shaders still compile in the first moments, but a crash comes after three seconds.
 const SKIP = address.has('crash') ? 1 : 4;
 
+measure(true);
 const fresh = () => ({ own: 0, shaders: 0, buffers: 0, textures: 0, names: [] });
 let now = fresh();
 let where = NaN;

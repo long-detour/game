@@ -18,6 +18,8 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
 
 The sun's shafts, the glow round bright things and the step to the screen's colours come after it, from the engine; `sky.rs` has their numbers.
 
+**The scene at a size of its own.** The world is drawn at 85 % of the picture's width and height, and `finish` makes the whole picture from it: along Catmull and Rom's curve through sixteen pixels, which keeps edges where the browser's own stretching blurs them. Glow, colours and what flies past the lens are at the full size. `?scene=1` (or `LONG_DETOUR_SCENE=1`) draws all of it, and the browser enlarges what `web/pace.js` leaves out: at most 2205 x 1219 pixels are drawn, like Project Endurance's on a MacBook. On the owner's M5 that took 3.7 ms more of the graphics card than 1646 x 911 for everything (11.4 instead of 7.7), and a whole frame took no longer (10.3 and 11.0 ms), as it waits for the processor. With only one sample a pixel (`?try=nomsaa,fxaa`) it's another 0.5 ms, but the firs clump and thin lines break up.
+
 **To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
 
 

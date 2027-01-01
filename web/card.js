@@ -6,6 +6,7 @@ const PASSES = 128;
 const pool = [];
 let device, set, resolved;
 let used = 0;
+let on = false;
 // What was last read. An empty pass may write nothing, and then its place still has an old time.
 const before = new BigUint64Array(PASSES * 2);
 
@@ -29,12 +30,18 @@ GPUAdapter.prototype.requestDevice = async function (what = {}) {
 for (const name of ['beginRenderPass', 'beginComputePass']) {
   const begin = GPUCommandEncoder.prototype[name];
   GPUCommandEncoder.prototype[name] = function (what = {}) {
-    if (!set || used === PASSES || what.timestampWrites) return begin.call(this, what);
+    if (!on || !set || used === PASSES || what.timestampWrites) return begin.call(this, what);
     const first = used * 2;
     used += 1;
     const timestampWrites = { querySet: set, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 };
     return begin.call(this, { ...what, timestampWrites });
   };
+}
+
+/** Nothing is timed until somebody wants to know. */
+export function measure(yes) {
+  on = yes;
+  used = 0;
 }
 
 /** Ms from the first start to the last end, as passes overlap on many cards; `undefined` if none is new. */

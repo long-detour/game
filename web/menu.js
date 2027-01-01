@@ -1,6 +1,7 @@
 // The settings, a page of the menu: how good the picture is, the sound, the whole screen. What's chosen
 // shows at once behind it.
 import { NAMES, quality, choose, byItself } from './quality.js';
+import { show, shown } from './meter.js';
 import { make, row } from './parts.js';
 
 const WORDS = {
@@ -27,6 +28,7 @@ export function settings(page) {
     row({
       name: 'Sound', options: OFF_ON, now: () => Number(!window.longDetourMuted()), pick: i => window.longDetourMute(!i),
     }),
+    row({ name: 'Frame rate', options: OFF_ON, now: () => Number(shown()), pick: i => show(i === 1) }),
   ];
   // A phone's browser may not have it.
   if (document.fullscreenEnabled) {
@@ -37,7 +39,7 @@ export function settings(page) {
   }
   page.append(...lines.map(line => line.element));
   const mark = () => lines.forEach(line => line.mark());
-  for (const event of ['long-detour-sound', 'long-detour-quality']) addEventListener(event, mark);
+  for (const event of ['long-detour-sound', 'long-detour-quality', 'long-detour-meter']) addEventListener(event, mark);
   document.addEventListener('fullscreenchange', mark);
 
   // How it runs with what's chosen, counted anew every second.
