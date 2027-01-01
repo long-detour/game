@@ -1,7 +1,7 @@
 //! Somebody with a keyboard and human reactions drives the real road: can they keep in lane,
 //! and how busy are their fingers?
 
-use car::{Car, Input, STEP};
+use car::{COUPE, Car, Input, Make, PICKUP, STEP};
 use road::Road;
 use robot::Track;
 use std::collections::VecDeque;
@@ -45,8 +45,8 @@ impl Trip {
 }
 
 /// `pace`: the sideways pull, in g, this person is happy with in bends.
-fn trip(pace: f32, limit: f32, reaction: f32) -> Trip {
-    trip_in(0, pace, limit, reaction)
+fn trip(make: &'static Make, pace: f32, limit: f32, reaction: f32) -> Trip {
+    trip_in(make, 0, pace, limit, reaction)
 }
 
 /// What somebody at `s` does who's happy with this (pace, limit, reaction).
@@ -96,11 +96,11 @@ fn print_step(car: &Car, time: f32, (s, lateral): (f32, f32), key: f32) {
 }
 
 /// The same in another mile, counted from 0.
-fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
+fn trip_in(make: &'static Make, mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
     let start = mile as f32 * road::MILE;
     let road = Track(Road::default());
     let f = road.0.at(start + 5.0);
-    let mut car = Car::new(f.pos + f.right * LANE, f.fwd, f.up);
+    let mut car = Car::of(make, f.pos + f.right * LANE, f.fwd, f.up);
     let mut seen: VecDeque<Input> =
         VecDeque::from(vec![Input::default(); (reaction / STEP) as usize]);
     let mut trip = Trip::default();
@@ -143,7 +143,7 @@ fn trip_in(mile: i32, pace: f32, limit: f32, reaction: f32) -> Trip {
 }
 
 fn drives(name: &str, pace: f32, limit: f32, worst: f32) {
-    let t = trip(pace, limit / 3.6, 0.2);
+    let t = trip(&COUPE, pace, limit / 3.6, 0.2);
     println!(
         "{name}: mile 1 in {:.0} s, fastest {:.0} km/h",
         t.time, t.fastest
@@ -182,6 +182,15 @@ fn hard() {
 /// Different people: from quick to sleepy, at each pace.
 #[test]
 fn many_people() {
+    people(&COUPE);
+}
+
+#[test]
+fn many_people_in_a_pickup() {
+    people(&PICKUP);
+}
+
+fn people(make: &'static Make) {
     // Beyond 125 km/h whether somebody slow makes it is a coin toss, and differs from one
     // processor to the next, so those paces are only printed.
     for (name, pace, limit, may_crash) in [
@@ -192,7 +201,7 @@ fn many_people() {
         ("hard", 0.70, 160.0, 9),
     ] {
         let trips: Vec<Trip> = (0..9)
-            .map(|i| trip(pace, limit / 3.6, 0.14 + 0.02 * i as f32))
+            .map(|i| trip(make, pace, limit / 3.6, 0.14 + 0.02 * i as f32))
             .collect();
         let crashed = trips
             .iter()
@@ -200,7 +209,8 @@ fn many_people() {
             .count();
         let mean = |f: fn(&Trip) -> f32| trips.iter().map(f).sum::<f32>() / trips.len() as f32;
         println!(
-            "PEOPLE {name}: {crashed} of 9 crashed, {:.1} s off the asphalt, {:.2} m from the lane at worst, {:.3} g needless, slide {:.1} degrees",
+            "PEOPLE in {} kg, {name}: {crashed} of 9 crashed, {:.1} s off the asphalt, {:.2} m from the lane at worst, {:.3} g needless, slide {:.1} degrees",
+            make.mass,
             mean(|t| t.off),
             mean(|t| t.worst),
             mean(|t| t.fidget),
@@ -251,6 +261,15 @@ fn gamepad() {
 /// does too, but sliding; much faster than that ends in the grass.
 #[test]
 fn storm() {
+    in_the_storm(&COUPE);
+}
+
+#[test]
+fn storm_in_a_pickup() {
+    in_the_storm(&PICKUP);
+}
+
+fn in_the_storm(make: &'static Make) {
     for (name, pace, limit, may_crash) in [
         ("careful", 0.28, 75.0, 0),
         ("brisk", 0.42, 95.0, 0),
@@ -258,7 +277,7 @@ fn storm() {
         ("far too fast", 0.62, 125.0, 9),
     ] {
         let trips: Vec<Trip> = (0..9)
-            .map(|i| trip_in(2, pace, limit / 3.6, 0.14 + 0.02 * i as f32))
+            .map(|i| trip_in(make, 2, pace, limit / 3.6, 0.14 + 0.02 * i as f32))
             .collect();
         let crashed = trips
             .iter()
@@ -266,7 +285,8 @@ fn storm() {
             .count();
         let most = |f: fn(&Trip) -> f32| trips.iter().map(f).fold(0.0, f32::max);
         println!(
-            "STORM {name}: {crashed} of 9 crashed, {:.1} m from the lane, {:.1} s off the asphalt, slide {:.1} degrees, {:.0} s",
+            "STORM in {} kg, {name}: {crashed} of 9 crashed, {:.1} m from the lane, {:.1} s off the asphalt, slide {:.1} degrees, {:.0} s",
+            make.mass,
             most(|t| t.worst),
             most(|t| t.off),
             most(|t| t.slide),

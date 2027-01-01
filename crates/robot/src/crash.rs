@@ -1,7 +1,7 @@
 //! Crashes to order, for measuring and looking at them: the same one every time.
 
 use crate::ground;
-use car::{Car, Input, WHEEL_RADIUS};
+use car::{Car, Input, Make, WHEEL_RADIUS};
 use glam::{Vec2, Vec3};
 use road::{HALF_WIDTH, MILE, Road, Solid};
 
@@ -151,10 +151,10 @@ impl Crash {
     }
 
     /// The car as it sets out, already at speed.
-    pub fn car(&self, road: &Road) -> Car {
+    pub fn car(&self, road: &Road, make: &'static Make) -> Car {
         let up = ground(road, self.start.x, self.start.z).normal;
         let way = self.target - self.start;
-        let mut car = Car::new(self.start, (way - up * way.dot(up)).normalize(), up);
+        let mut car = Car::of(make, self.start, (way - up * way.dot(up)).normalize(), up);
         car.vel = car.forward() * self.speed;
         car.gear = 3;
         for wheel in &mut car.wheels {
