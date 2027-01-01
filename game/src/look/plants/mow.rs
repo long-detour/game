@@ -88,7 +88,7 @@ fn meadow(x: f32, z: f32) -> (f32, f32) {
     let small =
         (x * 1.13 + (z * 0.71).sin() * 1.4).sin() * (z * 0.97 + (x * 0.83).cos() * 1.7).sin();
     let clump = (x * 2.3 + (z * 1.9).sin() * 1.2).sin() * (z * 2.6 + (x * 1.4).sin() * 1.1).sin();
-    let dry = (0.42 + 0.55 * wide + 0.30 * small).clamp(0.0, 1.0);
+    let dry = (0.66 + 0.50 * wide + 0.28 * small).clamp(0.0, 1.0);
     (dry, clump)
 }
 

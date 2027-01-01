@@ -78,7 +78,7 @@ fn vertex(packed: Vertex) -> Lit {
     var tint = v.color.rgb * tinted(f32((tag >> 8u) & 255u) / 100.0);
     let open = v.color.a;
     // Rain makes the grass green again.
-    if (grass) { tint *= mix(vec3<f32>(1.0), vec3<f32>(0.66, 0.98, 0.60), weather.wet); }
+    if (grass) { tint *= mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.95, 0.60), weather.wet); }
     let wood = f32(v.uv.x < -0.5);
     // Grass has a number of its own in its normal: with distance, fewer and fewer stand.
     var up = v.normal;
