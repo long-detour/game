@@ -20,7 +20,7 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
 /// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
 /// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: the
-/// plane that mirrors what stands on it: how high it lies, 1 for water or 2 for the wet road (0 none), and its normal's x and z.
+/// plane that mirrors what stands on it: how high it lies, 1 for water or 2 for the wet road, up to 2.99 while it comes up (0 none), and its normal's x and z.
 /// `day`: how much of a dull midday the clouds are, and nothing more.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
 struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32>, day: vec4<f32> }

@@ -126,6 +126,12 @@ const GLASS: [f32; 2] = [0.7, 30.0];
 /// How far they are turned up by day when the road is wet, as one drives in rain and mist: to be seen.
 const BY_DAY: f32 = 0.35;
 
+/// How much of their light one sees on the road and beside it: by day next to none, even in a storm,
+/// as the sky is so much brighter. All of it once it's dusk.
+fn seen(night: f32) -> f32 {
+    0.12 + 0.88 * smooth((night - 0.1) / 0.45)
+}
+
 /// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
 /// and was half a megabyte of buffers made anew every frame.
 fn few_lamps(
@@ -210,6 +216,17 @@ fn switch(
         Some(was) if (wanted - was).abs() < 0.01 => wanted,
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
+    for (mut beam, side) in &mut beams {
+        let gone = if side.0 < 0.0 { left } else { right };
+        let light = if gone {
+            0.0
+        } else {
+            now * BRIGHT * seen(weather.night)
+        };
+        if beam.intensity != light {
+            beam.intensity = light;
+        }
+    }
     // Only when it changes: touching a material sends it to the graphics card again.
     let before = lamps.0.is_some_and(|was| was.1);
     let by_day = weather.wet > if before { 0.10 } else { 0.15 };
@@ -218,10 +235,6 @@ fn switch(
         return;
     }
     lamps.0 = new;
-    for (mut beam, side) in &mut beams {
-        let gone = if side.0 < 0.0 { left } else { right };
-        beam.intensity = if gone { 0.0 } else { now * BRIGHT };
-    }
     let glass = now.max(if by_day { BY_DAY } else { 0.0 });
     if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
         lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * glass);
@@ -238,6 +251,13 @@ fn place(drive: Res<Drive>, mut places: Query<(&OnCar, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lamps_light_the_night_and_not_the_day() {
+        assert!(seen(0.0) < 0.15);
+        assert!(seen(0.3) > 0.3 && seen(0.3) < 0.7);
+        assert_eq!(seen(0.6), 1.0);
+    }
 
     #[test]
     fn a_lap_from_sunset_to_morning() {
