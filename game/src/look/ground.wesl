@@ -336,7 +336,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(!TRACK) let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
         // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
         // behind the car, too, and not only towards the sun.
-        @if(TRACK) let least = mix(0.02, FILM.y, max(sheet, 0.6 * pool));
+        @if(TRACK) let least = mix(0.02, FILM.y, sheet + 0.75 * pool);
         @if(!TRACK) let least = mix(0.02, FILM.y, sheet);
         let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 5.0);
         // Seen flat, even a rough film shines: the asphalt ahead is pale with sky.
@@ -353,7 +353,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Only its puddles are mirrors, and only seen flat: the film between them shows pale sky, and the
         // walls faintly. At one's feet a puddle is as dark and grey as the rest.
         let shining = pool * (1.0 - smoothstep(0.06, 0.25, nv));
-        @if(TRACK) { stands *= 1.0 - 0.6 * max(sheet, pool - shining); }
+        @if(TRACK) { stands *= 1.0 - 0.6 * (sheet + pool - shining); }
         // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
         // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
         // water mustn't: lit all over, the road looks like wet sand.
