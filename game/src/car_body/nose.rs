@@ -1,7 +1,7 @@
 //! The coupe's face: lamps that sit in the wings, and a grille with depth.
 
 use super::{
-    FRONT, HALF_LENGTH, HALF_WIDTH, MID,
+    HALF_LENGTH, HALF_WIDTH, MID,
     coupe::{BLACK, Shapes},
     shape::{Shape, hex, round},
     skin::{PLAN, headlight, skin_z},

@@ -395,6 +395,9 @@ mod tests {
         let count = parts.map(|shape| shape.indices.len() / 3);
         println!("paint, matte, chrome, glass: {count:?} triangles");
         // Four times in a frame: in the picture and in three maps of the shadows.
+        for (name, shape) in [("wheel", ends::wheel().0), ("rim", ends::wheel().1)] {
+            println!("{name}: {} triangles", shape.indices.len() / 3);
+        }
         assert!(count.iter().sum::<usize>() < 60_000);
     }
 

@@ -115,7 +115,12 @@ fn circle(centre: Vec3, radius: f32) -> Vec<Vec3> {
 
 /// A tyre and an eight-spoke rim, about the X axis, face to the right.
 pub fn wheel() -> (Shape, Shape) {
-    let (mut tyre, mut rim) = (Shape::default(), Shape::default());
+    (tyre(), rim())
+}
+
+/// With its tread, and the brake inside it.
+fn tyre() -> Shape {
+    let mut tyre = Shape::default();
     let r = WHEEL_RADIUS;
     tyre.colour = hex(0x101011);
     tyre.lathe(
@@ -152,6 +157,11 @@ pub fn wheel() -> (Shape, Shape) {
     tyre.lathe(&[(-0.005, 0.158), (0.006, 0.157), (0.006, 0.085)], 32);
     tyre.colour = hex(0x2a2826);
     tyre.lathe(&[(0.006, 0.086), (0.022, 0.080), (0.022, 0.001)], 20);
+    tyre
+}
+
+fn rim() -> Shape {
+    let mut rim = Shape::default();
     rim.colour = LinearRgba::rgb(0.55, 0.55, 0.56);
     rim.lathe(
         &[
@@ -199,5 +209,5 @@ pub fn wheel() -> (Shape, Shape) {
             Vec3::new(0.010, 0.0085, 0.0085),
         );
     }
-    (tyre, rim)
+    rim
 }
