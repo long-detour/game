@@ -55,7 +55,16 @@ let direct = false;
 let fresh = true;
 
 const stops = () => [...pages.get(open).element.querySelectorAll('[data-stop]')].filter(stop => stop.checkVisibility());
-const focus = stop => stop?.focus({ preventScroll: false });
+/** The one with the keys is marked, also while the browser's own bar has them. */
+const mark = stop => {
+  front.querySelector('.now')?.classList.remove('now');
+  stop.classList.add('now');
+};
+const focus = stop => {
+  if (!stop) return;
+  mark(stop);
+  stop.focus();
+};
 
 function show(id, from = open) {
   const { fill } = SCREENS.find(screen => screen.id === id) ?? {};
@@ -168,12 +177,7 @@ window.longDetourTurned = () => {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 window.longDetourCalm = () => calm.matches;
 
-// The one with the keys is marked, also while the browser's own bar has them.
-front.addEventListener('focusin', event => {
-  front.querySelector('.now')?.classList.remove('now');
-  event.target.classList.add('now');
-});
-
+front.addEventListener('focusin', event => mark(event.target));
 front.addEventListener('pointerdown', event => {
   html.dataset.by = event.pointerType === 'mouse' ? 'mouse' : 'touch';
   if (event.target.closest('[data-stop], .back')) return;

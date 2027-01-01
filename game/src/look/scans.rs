@@ -40,15 +40,15 @@ impl Plugin for ScansPlugin {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct Scan {
+pub(super) struct Scan {
     #[texture(0, dimension = "2d_array")]
     #[sampler(1)]
-    photo: Handle<Image>,
+    pub photo: Handle<Image>,
     #[texture(2, dimension = "2d_array")]
-    bumps: Handle<Image>,
+    pub bumps: Handle<Image>,
     /// How much light comes through it, 0 for a stone; how far it sways; how far off it's gone.
     #[uniform(3)]
-    form: Vec4,
+    pub form: Vec4,
 }
 
 impl Material for Scan {
@@ -148,7 +148,8 @@ fn load(
 ) {
     let all = scans![
         "rock_moss_set_01" strewn(1.6, (6.0, 28.0, 1.3), (0.15, 1.3), 120.0, (0.0, 0.0)),
-        "rock_face_02" strewn(0.07, (13.0, 28.0, 1.0), (0.7, 1.5), 120.0, (0.0, 0.0)),
+        "rock_09" strewn(0.5, (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0)),
+        "namaqualand_boulder_04" strewn(0.12, (9.0, 28.0, 1.0), (0.3, 1.0), 120.0, (0.0, 0.0)),
         "dead_tree_trunk_02" strewn(0.06, (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
         "tree_stump_01" strewn(0.05, (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
         "dry_branches_medium_01" strewn(0.5, (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
@@ -309,7 +310,7 @@ impl Plot<'_> {
             .filter(|_| out > 16.0)
             .map_or(ground.height, |(height, _)| height);
         let lean = Quat::from_rotation_arc(Vec3::Y, Vec3::Y.lerp(ground.normal, 0.7).normalize());
-        let at = Transform::from_translation(p.with_y(height - 0.02))
+        let at = Transform::from_translation(p.with_y(height - if stone { 0.06 * size } else { 0.02 }))
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
         let model = (dice(5) * kind.models.len() as f32) as usize;

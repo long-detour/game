@@ -8,7 +8,7 @@ import { make, row } from './parts.js';
 const LIGHTS = [
   { name: 'As it comes', words: 'Morning to night along the road', sky: '#8fa3b8, #f0b070 48%, #4a4468 62%, #141a30' },
   { name: 'Morning', words: 'Low sun, dry road', weather: [0, 0.1, 0], sky: '#93aecb, #f4cf98 62%, #e9a25c' },
-  { name: 'After rain', words: 'Puddles, and the sun is back', weather: [0, 0.35, 1], sky: '#7d8792, #b9b0a4 55%, #f0bd7c' },
+  { name: 'After rain', words: 'Puddles, and the sun is back', weather: [0, 0.22, 1], sky: '#7d8792, #b9b0a4 55%, #f0bd7c' },
   { name: 'Dusk', words: 'The sun has just gone', weather: [0.5, 0.2, 0.6], sky: '#2f3658, #7a5f7c 60%, #d98a5e' },
   { name: 'Night', words: 'Headlights, and a moon', weather: [1, 0.1, 0.6], sky: '#0b1020, #1a2442 60%, #33456b' },
 ];

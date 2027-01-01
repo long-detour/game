@@ -32,6 +32,10 @@ const ACROSS: f32 = 0.37;
 const BESIDE: Vec2 = Vec2::new(0.27, -0.10);
 const ABOVE: Vec2 = Vec2::new(0.0, 0.16);
 
+/// Lumens beside the camera, in the shade of a car that has the sun behind it, and metres across.
+const SHINES: f32 = 4.2e5;
+const WIDTH: f32 = 1.2;
+
 #[derive(Resource)]
 pub struct Glide {
     /// 1 is round the car, 0 where one drives from.
@@ -182,19 +186,22 @@ pub fn glide(
 }
 
 /// At night a light behind the car shows what one drives (`night.rs`). When the camera goes round the
-/// car it comes along, or the side one looks at would be black.
+/// car it comes along, by day too, or the side one looks at would be black.
 pub fn light(
     glide: Res<Glide>,
     drive: Res<Drive>,
     camera: Single<&Transform, (With<MainCamera>, Without<Fill>)>,
-    mut fill: Single<&mut Transform, With<Fill>>,
+    fill: Single<(&mut Transform, &mut PointLight), With<Fill>>,
 ) {
-    if glide.share == 0.0 {
+    let (mut place, mut light) = fill.into_inner();
+    if glide.share == 0.0 && light.radius == 0.0 {
         return;
     }
+    light.radius = glide.share * WIDTH;
+    light.intensity = light.intensity.max(glide.share * SHINES);
     let middle = About::new(drive.pose()).middle;
     let beside = middle.lerp(camera.translation, 0.6) + camera.left() * 1.5 + Vec3::Y * 1.8;
-    fill.translation = fill.translation.lerp(beside, glide.share);
+    place.translation = place.translation.lerp(beside, glide.share);
 }
 
 #[cfg(test)]

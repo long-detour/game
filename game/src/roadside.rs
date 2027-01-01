@@ -36,7 +36,7 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
         let middle = mile.origin + line[line.len() / 2];
         // `rail_lines` run along the road: which side of it are they on?
         let lateral = mile.lateral(middle.x, middle.z);
-        things::rail(&mut solid, &line, lateral.signum());
+        things::reflectors(&mut solid, &line, lateral.signum());
     }
     for prop in mile.props() {
         let place =

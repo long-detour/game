@@ -158,7 +158,7 @@ fn darken(
         .max(road.0.storm(drive.s - 60.0));
     // Where the trip begins it has just rained, and the sun is back.
     let fresh = 1.0 - ((drive.s - DRY_FROM) / 400.0).clamp(0.0, 1.0);
-    let (cloud, wet) = light.day(0.35 * fresh, fresh);
+    let (cloud, wet) = light.day(0.22 * fresh, fresh);
     weather.cloud = weather.cloud.max(cloud);
     weather.wet = (storm.rain * 1.6).min(1.0).max(wet);
     weather.flash = storm.flash;

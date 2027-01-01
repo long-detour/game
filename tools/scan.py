@@ -21,7 +21,8 @@ def mat(seed):
 # Set: (size of its pictures, [(part of the model's name, triangles)], leaves?)
 SETS={
  'rock_moss_set_01':(1024,[('rock01',1500),('rock02',1500),('rock03',900),('rock04',1500),('rock05',1800),('rock06',1200)],False),
- 'rock_face_02':(1024,[('',3000)],False),
+ 'rock_09':(512,[('',1400)],False),
+ 'namaqualand_boulder_04':(512,[('',1600)],False),
  'dead_tree_trunk_02':(512,[('',1100)],False),
  'tree_stump_01':(512,[('',1000)],False),
  'dry_branches_medium_01':(512,[('_a',700),('_b',700),('_c',700)],False),
