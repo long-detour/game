@@ -81,7 +81,7 @@ pub fn build() -> Shapes {
     let zs = stations();
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;
-    const DECK: usize = 40;
+    const DECK: usize = 32;
     let rows = FLANK + DECK + 1;
     let skin = |row: f32, col: f32| {
         let i = (col.max(0.0) as usize).min(zs.len() - 2);
@@ -342,6 +342,16 @@ fn inside(s: &mut Shapes) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_has_no_more_corners_than_one_sees() {
+        let shut = build().shut();
+        let parts = [&shut.paint, &shut.matte, &shut.chrome, &shut.glass];
+        let count = parts.map(|shape| shape.indices.len() / 3);
+        println!("paint, matte, chrome, glass: {count:?} triangles");
+        // Four times in a frame: in the picture and in three maps of the shadows.
+        assert!(count.iter().sum::<usize>() < 60_000);
+    }
 
     #[test]
     fn every_window_knows_which_it_is() {

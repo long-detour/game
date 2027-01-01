@@ -10,7 +10,9 @@ pub struct LapsPlugin;
 
 impl Plugin for LapsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostStartup, blind).add_systems(Last, count);
+        // Again and again, as the camera opens its eyes after the first frame.
+        app.add_systems(PostStartup, blind)
+            .add_systems(Last, (blind, count));
     }
 }
 

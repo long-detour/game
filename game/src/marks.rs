@@ -7,6 +7,7 @@ pub use self::puffs::Puffs;
 use self::puffs::{PUFFS, PuffMesh, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
+    early::{Early, Turn},
     world::TheRoad,
 };
 use bevy::{
@@ -156,8 +157,7 @@ fn spawn(
     let bare = (
         NoFrustumCulling,
         NotShadowCaster,
-        // Until `rest` hides it.
-        Visibility::Visible,
+        Visibility::Hidden,
         Transform::default(),
     );
     commands.spawn((
@@ -188,16 +188,20 @@ fn spawn(
     ));
 }
 
-/// Both are drawn, empty, for the first moments, so that their shaders are ready before the first
-/// slide and don't stop the picture in the middle of it. Then they cost nothing until needed.
+/// Both are drawn early, empty, so that their shaders are ready before the first slide. Then they cost
+/// nothing until needed.
 fn rest(
-    mut frames: Local<u32>,
+    early: Early,
     marks: Res<Marks>,
     puffs: Res<Puffs>,
     mut drawn: Query<(&mut Visibility, Has<MarkMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
 ) {
-    *frames += 1;
-    if *frames != 120 {
+    if early.begins(Turn::Marks) {
+        for (mut visible, _) in &mut drawn {
+            *visible = Visibility::Visible;
+        }
+    }
+    if !early.ends(Turn::Marks) {
         return;
     }
     for (mut visible, is_marks) in &mut drawn {
