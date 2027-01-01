@@ -19,8 +19,16 @@ use crate::{
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
-    asset::embedded_asset, camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*,
-    render::render_resource::AsBindGroup, shader::ShaderRef,
+    asset::embedded_asset,
+    camera::visibility::RenderLayers,
+    light::NotShadowCaster,
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{
+        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+    },
+    shader::{ShaderRef, load_shader_library},
 };
 use road::Road;
 
@@ -36,6 +44,8 @@ pub struct GroundPlugin;
 
 impl Plugin for GroundPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "skins.wesl");
+        load_shader_library!(app, "track.wesl");
         embedded_asset!(app, "ground.wesl");
         embedded_asset!(app, "water.wesl");
         app.add_plugins((
@@ -59,7 +69,22 @@ impl Plugin for GroundPlugin {
 #[derive(SystemSet, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct Built;
 
+/// Whether it's the race track's: `track.wesl`.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Kind {
+    track: bool,
+}
+
+impl From<&GroundMaterial> for Kind {
+    fn from(ground: &GroundMaterial) -> Self {
+        Self {
+            track: ground.track,
+        }
+    }
+}
+
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
+#[bind_group_data(Kind)]
 pub struct GroundMaterial {
     #[texture(0, dimension = "2d_array")]
     #[sampler(1)]
@@ -70,11 +95,26 @@ pub struct GroundMaterial {
     /// What the wet road mirrors, from mirror.rs.
     #[texture(4)]
     mirror: Handle<Image>,
+    track: bool,
 }
 
 impl Material for GroundMaterial {
     fn fragment_shader() -> ShaderRef {
         "embedded://long_detour/look/ground.wesl".into()
+    }
+
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.bind_group_data.track
+            && let Some(fragment) = &mut descriptor.fragment
+        {
+            fragment.shader_defs.push("TRACK".into());
+        }
+        Ok(())
     }
 }
 
@@ -134,6 +174,7 @@ pub fn load(
     mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
     sky: Res<SkyPhoto>,
     live: Res<Live>,
+    road: Res<TheRoad>,
 ) {
     let colours =
         ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
@@ -144,13 +185,17 @@ pub fn load(
         colours: images.add(photo::layers(&colours, true, true)),
         bumps: images.add(photo::layers(&bumps, false, false)),
         mirror: mirror.clone(),
+        track: false,
     };
     commands.insert_resource(Skins {
         land: grounds.add(live.lit(GroundMaterial {
             mirror: images.add(super::mirror::nothing(UVec2::ONE)),
             ..ground.clone()
         })),
-        ground: grounds.add(live.lit(ground)),
+        ground: grounds.add(live.lit(GroundMaterial {
+            track: road.0.lap().is_some(),
+            ..ground
+        })),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
             mirror,
