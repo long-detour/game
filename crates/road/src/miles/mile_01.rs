@@ -90,6 +90,7 @@ pub fn mile() -> Mile {
     .stands(Along::Barrel, 421.5, -10.9)
     .stands(Along::Tyre, 423.0, -10.7)
     .stands(Along::Shed, 262.0, 33.0)
+    .stands(Along::Barn, 292.0, 44.0)
     .place(Kind::Bench, 868.0, -11.3)
     .place(Kind::BendRight, 878.0, 7.0)
     // Single oaks, where the road turns and you look at them for a while.

@@ -150,6 +150,10 @@ pub enum Along {
     /// A rusty barrel, for litter.
     Barrel,
     Tyre,
+    /// A large red barn.
+    Barn,
+    /// An old rowing boat, pulled up on the shore.
+    Boat,
 }
 
 impl Along {
@@ -159,7 +163,7 @@ impl Along {
             Along::Poles => 36.0,
             Along::Fence => 2.6,
             Along::Wall => 0.8,
-            Along::Shed | Along::Table | Along::Barrel | Along::Tyre => 1.0,
+            _ => 1.0,
         }
     }
 }

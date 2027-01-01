@@ -39,7 +39,7 @@ struct Surfaces([Handle<Lit<Scan>>; 3]);
 
 /// What's scanned as a whole.
 #[derive(Resource)]
-struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 2]);
+struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 4]);
 
 fn load(
     mut commands: Commands,
@@ -64,10 +64,20 @@ fn load(
         asset!("scans/old_tyre.webp"),
         asset!("scans/old_tyre_n.webp"),
     );
+    let barn = surface(
+        asset!("landmarks/red-barn.webp"),
+        asset!("landmarks/red-barn_n.webp"),
+    );
+    let boat = surface(
+        asset!("landmarks/old-boat.webp"),
+        asset!("landmarks/old-boat_n.webp"),
+    );
     let mut model = |bin| meshes.add(models(bin).remove(0));
     commands.insert_resource(Whole([
         (Along::Barrel, model(asset!("scans/barrel_03.bin")), barrel),
         (Along::Tyre, model(asset!("scans/old_tyre.bin")), tyre),
+        (Along::Barn, model(asset!("landmarks/red-barn.bin")), barn),
+        (Along::Boat, model(asset!("landmarks/old-boat.bin")), boat),
     ]));
     let all = [
         (asset!("made/wood.webp"), asset!("made/wood_n.webp")),
@@ -103,7 +113,10 @@ impl Whole {
                 lie.woods(at.x, at.y + 0.5, at.z, 2.0),
             );
             let (mesh, look) = (Mesh3d(mesh.clone()), MeshMaterial3d(look.clone()));
-            let place = Transform::from_translation(at);
+            // Not in line with the road: nobody put them there for it.
+            let way = road.at(road.nearest(at.x, at.z).0).fwd;
+            let turn = (-way.x).atan2(-way.z) + 0.45;
+            let place = Transform::from_translation(at).with_rotation(Quat::from_rotation_y(turn));
             things.push(commands.spawn((mesh, look, light, place)).id());
         }
         things
@@ -167,7 +180,7 @@ impl Plan {
                     Along::Table => rows::table(&mut parts, points[i]),
                     Along::Shed => shed::shed(&mut parts, points[i]),
                     // They're models: `Whole`.
-                    Along::Barrel | Along::Tyre => {}
+                    Along::Barrel | Along::Tyre | Along::Barn | Along::Boat => {}
                 }
             }
         }
