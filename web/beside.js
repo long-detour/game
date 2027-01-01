@@ -23,7 +23,7 @@ async function load(what, signal, again) {
 }
 
 // Of the cars only the one you drive. Another one starts the page anew: see cars.js.
-const needed = name => !name.startsWith('car/') || name === `car/${car}.bin`;
+const needed = name => !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
 const NEEDED = Object.fromEntries(Object.entries(FILES).filter(([name]) => needed(name)));
 const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 

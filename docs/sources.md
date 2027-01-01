@@ -25,6 +25,10 @@ Changed: `tools/car.py` scaled it, left out the number plate, the emblem on the 
 
 Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. The bonnet has a new, smoother surface, and the doors and the bonnet have a dark line round them. The chrome behind the number plate lies 3 mm further in. Its paint is ours.
 
+**IRON HOWL V8** by [dark_igorek](https://sketchfab.com/3d-models/iron-howl-v8-47a361137a3749858d21b2ce8bcbe21e), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changed: `tools/painted.py` scaled it (to 2.55 m between the axles), left out what nobody sees, gave it fewer triangles, and put its pictures, smaller, on two sheets. Its normal maps are left out.
+
 ## The pines and the birches
 
 Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one.
