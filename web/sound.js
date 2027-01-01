@@ -22,9 +22,9 @@ const fetchEngine = async () => {
   const answer = await fetch(v8 ? './howl.revs' : './ironvale.revs');
   if (!answer.ok) throw new Error(`${answer.url}: ${answer.status}`);
   engine = await answer.arrayBuffer();
-  fit();
+  putIn();
 };
-function fit() {
+function putIn() {
   if (!engine) return;
   if (port) port.postMessage(['fit', engine, v8]);
   else if (player) {
@@ -85,7 +85,7 @@ async function start() {
       }
     };
   }
-  fit();
+  putIn();
   catchUp();
   node.connect(context.destination);
 }
