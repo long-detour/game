@@ -1,6 +1,6 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
-use super::{pieces, shape::Shape};
+use super::{pieces, shape::Shape, stand};
 use bevy::math::Vec3;
 use road::Road;
 
@@ -42,14 +42,13 @@ const fn one(what: What, at: f32, lateral: f32) -> Row {
 
 /// The start and finish straight. The start line is at 0.
 pub const STRAIGHT: &[Row] = &[
-    row(What::Rail, -400.0, 900.0, -12.0),
-    row(What::Fence, -400.0, 900.0, -12.5),
-    row(What::Stand(26), -320.0, 400.0, -19.0),
-    row(What::Stand(18), 440.0, 560.0, -19.0),
+    row(What::Rail, -440.0, 340.0, -12.0),
+    row(What::Fence, -440.0, 340.0, -12.5),
+    row(What::Stand(26), -328.0, 336.0, -19.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
     row(What::Garages, -320.0, 264.0, 23.0),
-    row(What::Rail, 264.0, 900.0, 16.0),
-    row(What::Fence, 264.0, 900.0, 16.6),
+    row(What::Rail, 264.0, 344.0, 13.0),
+    row(What::Fence, 264.0, 344.0, 13.5),
     one(What::Gantry(21.0), 3.0, 10.6),
     one(What::Flags(21.0), 64.0, 10.6),
     one(What::Flags(21.0), 128.0, 10.6),
@@ -73,7 +72,7 @@ impl Row {
         match self.what {
             What::Rail => pieces::rail(),
             What::Fence => pieces::fence(),
-            What::Stand(rows) => pieces::stand(rows, [0.55, 0.56, 0.56], number),
+            What::Stand(rows) => stand::stand(rows, [0.55, 0.56, 0.56], number),
             What::Garages => pieces::garage(number),
             What::PitWall => pieces::pit_wall(),
             What::Gantry(across) => pieces::gantry(across),

@@ -4,6 +4,7 @@
 mod pieces;
 mod place;
 mod shape;
+mod stand;
 
 use crate::{look::leaves_out, world::TheRoad, yardstick::Yardstick};
 use bevy::prelude::*;
