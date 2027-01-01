@@ -3,6 +3,7 @@
 // Levesque, Gilet, 2023). `soften`: its grain away. `finish`: the shade onto the
 // picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
+import long_detour::look::lens::{through, lines};
 
 struct Picture {
     before: mat4x4<f32>,
@@ -364,8 +365,13 @@ fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
 
 @fragment
 fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    let uv = in.uv;
-    var c = misty(max(streaked(uv, in.position.xy), vec3<f32>(0.0)), uv) * u.look.z + flare(uv);
+    let glass = through(in.uv, u.goal.xy, u.lens.w, u.goal.w, u.look.w);
+    let uv = glass.xy;
+    let pixel = in.position.xy + (uv - in.uv) * vec2<f32>(textureDimensions(picture));
+    var c = (misty(max(streaked(uv, pixel), vec3<f32>(0.0)), uv) * u.look.z + flare(uv)) * glass.z;
+    let size = vec2<f32>(textureDimensions(picture));
+    let flies = lines(in.uv, u.goal.xy, u.lens.w, u.lens.y, u.axles[0].w, u.axles[1].w, size.y) * u.goal.z;
+    if (flies > 0.0 && on_car(in.uv, depth_at(in.uv)) < 0.5) { c += (c * 0.6 + u.mist.rgb * 0.9) * flies * u.axles[2].w; }
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -378,7 +384,7 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let bright = smoothstep(0.05, 1.2, light);
     c *= mix(vec3<f32>(0.90, 0.98, 1.10), vec3<f32>(1.05, 1.0, 0.94), bright);
     // Towards the corners a lens gets less light.
-    let out = (uv - 0.5) * vec2<f32>(1.0, 0.9);
+    let out = (in.uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
     // How much of the sun's shafts stands between us and it: they're added next, from the engine.
