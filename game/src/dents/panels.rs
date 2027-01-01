@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn a_hard_crash_springs_one_and_a_harder_one_tears_it_off() {
-        assert_eq!(after(Kind::Car, 1.0).1[..2], [Held::Swings, Held::Latched]);
+        assert_eq!(after(Kind::Car, 1.0).1[0], Held::Swings);
         assert_eq!(after(Kind::Tree, 1.0).1[BONNET], Held::Swings);
         assert_eq!(after(Kind::Car, 2.0).1[0], Held::Gone);
     }

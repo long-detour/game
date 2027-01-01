@@ -142,15 +142,17 @@ fn grille(s: &mut Shapes) {
         let bar = [Vec3::new(x, high[0], z), Vec3::new(x, high[1], z)];
         s.chrome.tube(&bar, 0.0035, 5);
     }
-    // Its maker's sign: a ring with a bar through it. There's no such maker.
-    let sign = Vec3::new(0.0, 0.594, front(0.0) + 0.008);
-    let ring: Vec<Vec3> = (0..=28)
-        .map(|i| (TAU * i as f32 / 28.0).sin_cos())
-        .map(|(sin, cos)| sign + Vec3::new(cos, sin, 0.0) * 0.034)
-        .collect();
-    s.chrome.tube(&ring, 0.0055, 8);
-    let bar = [-0.05, 0.05].map(|x| sign + Vec3::new(x, x * 0.35, 0.0));
-    s.chrome.tube(&bar, 0.0048, 6);
+    // Its maker's sign, a pine. There's no such maker.
+    let at = |x: f32, y: f32| Vec3::new(x, 0.594 + y, front(0.0) + 0.006);
+    s.chrome.tube(&[at(0.0, -0.044), at(0.0, 0.046)], 0.0042, 6);
+    for (top, wide) in [(0.040, 0.016), (0.018, 0.026), (-0.006, 0.036)] {
+        let branches = [
+            at(-wide, top - wide * 0.8),
+            at(0.0, top),
+            at(wide, top - wide * 0.8),
+        ];
+        s.chrome.tube(&branches, 0.0048, 6);
+    }
 }
 
 /// How far forward the skin is at a place on the nose.
