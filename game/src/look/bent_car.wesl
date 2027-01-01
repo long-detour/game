@@ -121,14 +121,14 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     v.instance_index = in.instance;
     var pbr = pbr_input_from_standard_material(v, is_front);
     pbr.material.base_color = alpha_discard(pbr.material.flags, pbr.material.alpha_cutoff, pbr.material.base_color);
-    let test = pbr.material.ior;
-    if (test > 9.0 && test < 11.0) {
+    let test = bent.high.w;
+    if (test > 50.0 && test < 150.0) {
         var flat_: FragmentOutput;
         flat_.color = vec4<f32>(pbr.material.base_color.rgb * 0.2, pbr.material.base_color.a);
         return flat_;
     }
-    if (test > 29.0) { pbr.flags = 0u; }
-    if (test > 19.0 && test < 21.0) {
+    if (test > 250.0) { pbr.flags = 0u; }
+    if (test > 150.0 && test < 250.0) {
         var plain: FragmentOutput;
         plain.color = main_pass_post_lighting_processing(pbr, apply_pbr_lighting(pbr));
         return plain;

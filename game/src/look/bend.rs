@@ -75,12 +75,20 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
     });
     // In the spare numbers: how high the bumpers sit.
     let [front, rear] = crate::car_body::BUMPERS.map(|at| at.y);
+    // Only for measuring: it has to be the same for every pixel, or a browser refuses the shader.
+    let words = [
+        ("carflat", 100.0),
+        ("carplain", 200.0),
+        ("carunshaded", 300.0),
+    ];
+    let chosen = words.iter().find(|(word, _)| super::leaves_out(word));
+    let test = chosen.map_or(0.0, |(_, number)| *number);
     queue.write_buffer(
         &buffer,
         0,
         &bytes(&[
             Wreck::LOW.extend(front),
-            Wreck::HIGH.extend(rear),
+            Wreck::HIGH.extend(rear + test),
             Vec4::ZERO,
             Vec4::ZERO,
         ]),
@@ -103,12 +111,7 @@ fn bytes(numbers: &[Vec4]) -> Vec<u8> {
 
 impl Bends {
     pub fn on(&self, mut base: StandardMaterial) -> CarMaterial {
-        // Only for measuring, not to be merged: `ior` is spare, as nothing here lets light through.
-        for (word, ior) in [("carflat", 10.0), ("carplain", 20.0), ("carunshaded", 30.0)] {
-            if super::leaves_out(word) {
-                base.ior = ior;
-            }
-        }
+        // Only for measuring, not to be merged.
         if super::leaves_out("carnocoat") {
             base.clearcoat = 0.0;
         }
