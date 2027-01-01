@@ -1,0 +1,5 @@
+build wires
+stand place=track&at=0&cam=16.88,3.00,-2.62,-164.5,7.7
+start place=track&car=racer&at=0
+rail place=track&at=0&cam=7.33,1.60,-2.47,-164.5,-10
+b3550 place=track&car=racer&at=3520
