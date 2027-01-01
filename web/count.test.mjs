@@ -40,8 +40,9 @@ async function scene() {
   const { INDIRECT, COPY_DST } = GPUBufferUsage;
   requestAnimationFrame(function draw() {
     requestAnimationFrame(draw);
-    // One buffer a frame, 16 bytes: four corners, two copies from the second on.
+    // Two buffers a frame, a large one that stays empty, and one of 16 bytes: four corners, two copies from the second on.
     const asked = device.createBuffer({ size: 16, usage: INDIRECT | COPY_DST });
+    device.createBuffer({ size: 4096, usage: COPY_DST });
     device.queue.writeBuffer(asked, 0, new Uint32Array([4, 2, 0, 0]));
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
@@ -73,8 +74,8 @@ await rm(folder, { recursive: true });
 
 assert.equal(wrong, null);
 assert.equal(log.length, 15);
-for (const { draws, triangles, bytes, buffers } of log) {
-  assert.deepEqual({ draws, triangles, bytes, buffers }, { draws: 2, triangles: 8, bytes: 16, buffers: 1 });
+for (const { draws, triangles, bytes, buffers, anew } of log) {
+  assert.deepEqual({ draws, triangles, bytes, buffers, anew }, { draws: 2, triangles: 8, bytes: 16, buffers: 1, anew: 2 });
 }
 const painted = log.filter(frame => frame.solid !== undefined);
 assert.equal(painted.length, 3);
