@@ -162,8 +162,10 @@ fn tyre() -> Shape {
 }
 
 fn rim() -> Shape {
-    let mut rim = Shape::default();
-    rim.colour = LinearRgba::rgb(0.55, 0.55, 0.56);
+    let mut rim = Shape {
+        colour: LinearRgba::rgb(0.55, 0.55, 0.56),
+        ..default()
+    };
     rim.lathe(
         &[
             (0.028, 0.192),
