@@ -3,19 +3,24 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
 import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, cloud, weather, lamps};
 
-import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, skin, blend, raised};
+import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, slope, skin, blend, raised};
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, and how steep they are. In rain they're 20 to 60 cm across.
-@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(0.75, 0.24);
+@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(0.75, 0.17);
 @if(!TRACK) const RINGS: vec2<f32> = vec2<f32>(1.0, 0.10);
 /// In how many of the cells a drop falls, in the rain.
-@if(TRACK) const MANY: f32 = 0.16;
+@if(TRACK) const MANY: f32 = 0.50;
 @if(!TRACK) const MANY: f32 = 0.9;
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
 /// the stones' bumps it fills, and its waves. A race track's hides them altogether.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.20);
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.28);
+/// How rough still water is in the rain, and where its waves fade, metres: seen flat they'd be white as frost.
+@if(TRACK) const STILL: f32 = 0.12;
+@if(!TRACK) const STILL: f32 = 0.04;
+@if(TRACK) const NEAR: vec2<f32> = vec2<f32>(4.0, 16.0);
+@if(!TRACK) const NEAR: vec2<f32> = vec2<f32>(9.0, 30.0);
 /// How far the tallest stones stand out of it: roughness.
 @if(TRACK) const STONY: f32 = 0.10;
 @if(!TRACK) const STONY: f32 = 0.30;
@@ -281,7 +286,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(!TRACK) let dark = mix(0.66, 0.48, damp);
         k.c *= mix(1.0, mix(0.80, dark, paved), soaked) * (1.0 - 0.35 * pool);
         k.r = mix(k.r, mix(k.r * 0.85, mix(k.r * 0.62, 0.30, damp), paved), soaked);
-        k.r = mix(k.r, 0.04, pool);
+        @if(TRACK) { pool = smoothstep(0.1, 1.5, deep) * paved; } // Shallow, with soft edges.
+        k.r = mix(k.r, STILL, pool);
         k.n *= 1.0 - 0.97 * pool;
         // Between the puddles a film of water runs over the whole road. It fills what lies between the
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
@@ -295,12 +301,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let water = max(pool, sheet);
         if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, MANY, cloud())) * close * water * RINGS.y; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
-        if (close * sheet > 0.0) {
+        let waved = 1.0 - smoothstep(NEAR.x, NEAR.y, dist);
+        @if(TRACK) let wavy = water;
+        @if(!TRACK) let wavy = sheet;
+        if (waved * wavy > 0.0) {
             let w = p * 15.0;
-            let here = noise(w) + 0.5 * noise(w * 2.3 + 9.0);
-            let east = noise(w + vec2<f32>(0.35, 0.0)) + 0.5 * noise((w + vec2<f32>(0.35, 0.0)) * 2.3 + 9.0);
-            let south = noise(w + vec2<f32>(0.0, 0.35)) + 0.5 * noise((w + vec2<f32>(0.0, 0.35)) * 2.3 + 9.0);
-            ripple += vec2<f32>(here - east, here - south) * sheet * close * FILM.w;
+            ripple += (slope(w, 0.35) + 0.5 * slope(w * 2.3 + 9.0, 0.805)) * wavy * waved * FILM.w;
         }
     }
 
@@ -377,9 +383,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         if (skin > 0.0) {
             let up_ahead = normalize(vec3<f32>(-V.x, 0.1 * length(V.xz), -V.z));
             // Waves of a centimetre or two, finer than those one sees from further off.
-            let w = p * 55.0;
-            let here = noise(w);
-            let small = vec2<f32>(here - noise(w + vec2<f32>(0.4, 0.0)), here - noise(w + vec2<f32>(0.0, 0.4))) * 0.30;
+            let small = slope(p * 55.0, 0.4) * 0.30;
             let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
