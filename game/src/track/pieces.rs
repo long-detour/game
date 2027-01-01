@@ -118,9 +118,9 @@ pub fn fence() -> Shape {
     }
     for i in 0..4 {
         let y = 0.45 + i as f32 * 0.5;
-        out.beam(vec3(0.0, y, 0.0), vec3(0.0, y, LENGTH), 0.022, STEEL);
+        out.wire(vec3(0.0, y, 0.0), vec3(0.0, y, LENGTH), 0.022, STEEL);
     }
-    out.beam(top, top + Vec3::Z * LENGTH, 0.03, STEEL);
+    out.wire(top, top + Vec3::Z * LENGTH, 0.03, STEEL);
     out
 }
 
