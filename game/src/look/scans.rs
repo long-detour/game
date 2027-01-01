@@ -46,7 +46,8 @@ pub(super) struct Scan {
     pub photo: Handle<Image>,
     #[texture(2, dimension = "2d_array")]
     pub bumps: Handle<Image>,
-    /// How much light comes through it, 0 for a stone; how far it sways; how far off it's gone.
+    /// How much light comes through it, 0 for a stone; how far it sways; how far off it's gone; how
+    /// much brighter it is than its photograph.
     #[uniform(3)]
     pub form: Vec4,
 }
@@ -89,8 +90,8 @@ struct Strewn {
     size: (f32, f32),
     /// How far off it's there.
     reach: f32,
-    /// Light through it, and how far it sways.
-    leaf: (f32, f32),
+    /// Light through it, how far it sways, and how much brighter it is than its photograph.
+    leaf: (f32, f32, f32),
 }
 
 macro_rules! scans {
@@ -109,7 +110,7 @@ const fn strewn(
     (from, to, crowd): (f32, f32, f32),
     size: (f32, f32),
     reach: f32,
-    leaf: (f32, f32),
+    leaf: (f32, f32, f32),
 ) -> Strewn {
     Strewn {
         many,
@@ -152,28 +153,28 @@ fn load(
     live: Res<Live>,
 ) {
     let all = scans![
-        "rock_moss_set_01" strewn((2.0, 0.0), (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0)),
-        "rock_09" strewn((0.5, 0.0), (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0)),
-        "namaqualand_boulder_04" strewn((0.35, 0.0), (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0)),
-        "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
-        "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
-        "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
-        "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25)),
-        "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3)),
-        "weed_plant_02" strewn((3.0, 0.0), (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05)),
-        "nettle_plant" strewn((2.0, 8.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3)),
-        "dandelion_01" strewn((2.5, 0.0), (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05)),
-        "grass_medium_01" strewn((7.0, 0.0), (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3)),
-        "grass_bermuda_01" strewn((6.0, 0.0), (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2)),
+        "rock_moss_set_01" strewn((2.0, 0.0), (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0, 1.0)),
+        "rock_09" strewn((0.5, 0.0), (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0, 1.0)),
+        "namaqualand_boulder_04" strewn((0.35, 0.0), (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0, 1.0)),
+        "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0, 1.0)),
+        "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0, 1.0)),
+        "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0, 1.0)),
+        "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25, 1.1)),
+        "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3, 0.7)),
+        "weed_plant_02" strewn((3.0, 0.0), (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05, 1.5)),
+        "nettle_plant" strewn((2.0, 8.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3, 1.15)),
+        "dandelion_01" strewn((2.5, 0.0), (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05, 1.0)),
+        "grass_medium_01" strewn((7.0, 0.0), (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3, 2.6)),
+        "grass_bermuda_01" strewn((9.0, 0.0), (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2, 1.1)),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
-        let (through, sway) = strewn.leaf;
+        let (through, sway, bright) = strewn.leaf;
         Kind {
             models: models(bin).into_iter().map(|m| meshes.add(m)).collect(),
             material: scans.add(live.lit(Scan {
                 photo: images.add(photo::leafy(webp, if through > 0.0 { 0.45 } else { 0.0 })),
                 bumps: images.add(photo::layers(&[bumps], false, false)),
-                form: Vec4::new(through, sway, strewn.reach, 0.0),
+                form: Vec4::new(through, sway, strewn.reach, bright),
             })),
             strewn,
         }

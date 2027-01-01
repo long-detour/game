@@ -80,6 +80,18 @@ pub fn wanted(mut bare: Local<Option<bool>>) -> bool {
     !*bare.get_or_insert_with(|| leaves_out("nograss"))
 }
 
+/// How dry the meadow is there, 0 to 1, in patches some metres across, and how thickly it grows, -1 to
+/// 1, in clumps of a step or two.
+fn meadow(x: f32, z: f32) -> (f32, f32) {
+    let wide =
+        (x * 0.31 + (z * 0.17).sin() * 1.9).sin() * (z * 0.23 + (x * 0.13).sin() * 2.3).sin();
+    let small =
+        (x * 1.13 + (z * 0.71).sin() * 1.4).sin() * (z * 0.97 + (x * 0.83).cos() * 1.7).sin();
+    let clump = (x * 2.3 + (z * 1.9).sin() * 1.2).sin() * (z * 2.6 + (x * 1.4).sin() * 1.1).sin();
+    let dry = (0.42 + 0.55 * wide + 0.30 * small).clamp(0.0, 1.0);
+    (dry, clump)
+}
+
 /// One side of a stretch of road.
 struct Verge {
     stretch: i32,
@@ -137,7 +149,7 @@ impl Verge {
             let patch =
                 0.5 + 0.5 * (p.x * 0.19 + (p.z * 0.13).sin() * 2.0).sin() * (p.z * 0.17).cos();
             let ragged = self.dice(i, 2);
-            let sparse = 4.9 + 2.6 * ragged * ragged + 0.9 * patch;
+            let sparse = 4.75 + 1.7 * ragged * ragged + 0.7 * patch;
             if self.dice(i, 3) >= 0.35 * patch && lateral >= sparse {
                 self.tuft(&mut sheet, i, (p, woods), lateral, patch);
             }
@@ -169,15 +181,19 @@ impl Verge {
         let p = p - Vec3::Y * 0.04;
         // Low at the gravel, taller away from it.
         let rise = ((lateral - 4.6) / 4.5).clamp(0.0, 1.0);
+        let (dry, clump) = meadow(p.x, p.z);
         let size = (0.45 + 0.75 * r(5)) * (0.42 + 0.68 * rise) * (1.1 - 0.35 * patch);
+        let size = size * (1.0 + 0.30 * clump) * (1.0 + 0.15 * dry);
         let (sin, cos) = (r(4) * PI).sin_cos();
         let wide = Vec3::new(cos, 0.0, sin) * 0.60 * size;
         let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;
         let up = Vec3::Y * 0.72 * size + lean;
         // Which of the four tufts in the photograph.
         let cell = (r(7) * 4.0).floor().min(3.0);
-        let green = (unit(i, self.stretch as u32 ^ 99) * 0.5 + 0.75 * (1.0 - rise)).min(1.0);
-        let tint = 0.72 + 0.24 * r(6);
+        let own = unit(i, self.stretch as u32 ^ 99);
+        let green = (own * 0.35 + 0.5 * (1.0 - rise) + 0.75 * (1.0 - dry)).min(1.0);
+        // Last year's blades are pale, fresh ones in a thick clump are deep.
+        let tint = (0.66 + 0.24 * r(6)) * (1.0 + 0.22 * dry - 0.10 * clump);
         for [u, v] in CARD {
             let q = p + wide * (u * 2.0 - 1.0) + up * (1.0 - v) - self.middle;
             sheet.positions.push(q.to_array());
@@ -187,7 +203,7 @@ impl Verge {
                 .push([(cell + 0.01 + u * 0.98) * 0.25, 0.01 + v * 0.58]);
             sheet.more.push([(1.0 - v) * 0.5, self.sun]);
             sheet.colours.push([
-                tint * (1.0 - green * 0.42),
+                tint * (1.10 - green * 0.52),
                 tint,
                 tint * (1.08 - green * 0.35),
                 1.0 - 0.62 * v,
