@@ -204,3 +204,29 @@ pub fn roof(p: f32, k: f32) -> Vec3 {
     at.y += 0.062 * sin.powf(2.0 / 2.6);
     at
 }
+
+/// Where along the car its skin has corners: even steps, closer round the arches and at both ends.
+pub fn stations() -> Vec<f32> {
+    let mut zs: Vec<f32> = (0..=40).map(|i| -1.95 + 0.1 * i as f32).collect();
+    for axle in [-HALF_BASE, HALF_BASE] {
+        zs.retain(|z| (z - axle).abs() > ARCH + 0.02);
+        // Even steps round the arch, so that its sides are as smooth as its top.
+        zs.extend((0..=28).map(|i| axle - ARCH * (PI * i as f32 / 28.0).cos()));
+        zs.extend([axle - ARCH - 0.03, axle + ARCH + 0.03]);
+    }
+    zs.retain(|z| along(*z).abs() < 0.93);
+    for w in [
+        0.995, 0.98, 0.95, 0.91, 0.86, 0.80, 0.72, 0.62, 0.48, 0.32, 0.16, 0.0,
+    ] {
+        let u = round(w, PLAN);
+        zs.extend([MID - HALF_LENGTH * u, MID + HALF_LENGTH * u]);
+    }
+    // Between the grille and the lamps, where the skin is narrow.
+    for w in [0.50, 0.53, 0.55, 0.57, 0.59, 0.66, 0.69] {
+        zs.push(MID - HALF_LENGTH * round(w, PLAN));
+    }
+    zs.extend([MID - HALF_LENGTH * 0.935, MID + HALF_LENGTH * 0.935]);
+    zs.sort_by(f32::total_cmp);
+    zs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    zs
+}

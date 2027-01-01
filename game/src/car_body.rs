@@ -25,7 +25,7 @@ mod under;
 
 pub use coupe::BUMPERS;
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
-pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
+pub use parts::{Opened, OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{EYE, rim};
 pub use shape::{Shape, hex, round};
 pub use skin::headlight;
