@@ -368,7 +368,8 @@ impl Plot<'_> {
         if !stone || size < 0.5 {
             thing.insert(RenderLayers::layer(NOT_MIRRORED));
         }
-        if strewn.reach < 50.0 {
+        // Under the trees it's shady as it is.
+        if strewn.reach < 50.0 || under {
             thing.insert(NotShadowCaster);
         }
         Some(thing.id())
