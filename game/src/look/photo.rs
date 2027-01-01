@@ -92,6 +92,20 @@ fn slanted() -> u16 {
     if without_card { 1 } else { 8 }
 }
 
+/// For twigs: a fir's boughs lie nearly flat and are seen edge on. Without this the card takes a copy so
+/// small that the needles run together, and the twigs look like an oak's leaves.
+pub fn edge_on(image: &mut Image) {
+    // `?try=oldtwigs`: as it was. `sharptwigs`: as sharp as the road.
+    let most = if super::leaves_out("oldtwigs") {
+        1
+    } else if super::leaves_out("sharptwigs") {
+        8
+    } else {
+        4
+    };
+    image.sampler = sampler(false, slanted().min(most));
+}
+
 /// How bright the blotch at a whole number is, 0 to 1. They repeat after 64.
 pub fn blotch(x: i32, y: i32) -> f32 {
     let (x, y) = (x.rem_euclid(64) as u32, y.rem_euclid(64) as u32);

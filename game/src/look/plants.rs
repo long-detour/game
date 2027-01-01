@@ -258,7 +258,8 @@ impl Sprays {
         if let Some(there) = known.iter().find(|sprays| sprays.name == name) {
             return there.clone();
         }
-        let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+        let (mut image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+        photo::edge_on(&mut image);
         let new = Self {
             name,
             photo: images.add(image),
