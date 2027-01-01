@@ -51,7 +51,7 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 
 ## Your car, and how to add another
 
-Yours is the **Ironvale GT 1969**, modelled by TimBorozdin (licence and changes in [sources.md](sources.md)). `?car=concept` has Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
+Everybody starts with the **Iron Howl V8**, a pickup modelled by dark_igorek; another one can be chosen in the menu, and is kept (licences and changes in [sources.md](sources.md)). `?car=ironvale` has the Ironvale GT 1969 by TimBorozdin, `?car=concept` Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
 
 An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb game/assets/car/ironvale.bin`. That script
 
