@@ -52,7 +52,7 @@ const PUFFS: u32 = 220;
 const KEPT: usize = 4;
 /// Seconds that a puff lives at most: see `fire.wesl`.
 const LIVES: f32 = 0.28;
-/// Turns a minute, and below that unburnt petrol doesn't catch fire.
+/// Turns a minute of the coupe's engine, and below that unburnt petrol doesn't catch fire.
 const HOT: f32 = 4200.0;
 /// Seconds from one burst to the next: no more than three flashes a second, with the pops.
 const REST: f32 = 0.9;
@@ -253,7 +253,9 @@ fn light(
     }
     // For pictures: `burns` and `boosts` keep a flame alight.
     let (burns, boosts) = *kept.get_or_insert_with(|| (leaves_out("burns"), leaves_out("boosts")));
-    let lit = bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm);
+    // A slower engine is as hot in the same part of its range.
+    let rpm = car.rpm * car::COUPE.redline / car.make.redline;
+    let lit = bursts.step(dt, car.shifting > 0.0, car.throttle, rpm);
     if burns {
         bursts.all[0] = Burst {
             age: 0.12,

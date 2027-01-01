@@ -11,6 +11,7 @@ fn a_long_drive_with_anybody() {
         lane: 1.8,
         top: 22.0,
         bends: 2.5,
+        ..Style::default()
     };
     std::thread::scope(|scope| {
         for seed in [1, 2, 3, 4] {
