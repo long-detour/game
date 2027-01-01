@@ -217,15 +217,49 @@ struct Garden {
 }
 
 macro_rules! plant {
-    ($name:literal, $relief:literal) => {
+    ($name:literal, $sprays:literal) => {
         (
-            asset!(concat!("plants/", $name, ".webp")),
+            $sprays,
+            asset!(concat!("plants/", $sprays, ".webp")),
             asset!(concat!("plants/", $name, ".bin")),
             asset!(concat!("plants/", $name, "-far.webp")),
             asset!(concat!("plants/", $name, "-deep.webp")),
-            asset!(concat!("plants/", $relief, "-n.webp")),
+            asset!(concat!("plants/", $sprays, "-n.webp")),
         )
     };
+}
+
+/// The photograph several plants share.
+#[derive(Clone)]
+struct Sprays {
+    name: &'static str,
+    photo: Handle<Image>,
+    relief: Handle<Image>,
+    pixels: Vec2,
+}
+
+impl Sprays {
+    /// From those `known` so far, or unpacked and added to them.
+    fn shared(
+        known: &mut Vec<Self>,
+        name: &'static str,
+        webp: &[u8],
+        relief: &[u8],
+        images: &mut Assets<Image>,
+    ) -> Self {
+        if let Some(there) = known.iter().find(|sprays| sprays.name == name) {
+            return there.clone();
+        }
+        let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+        let new = Self {
+            name,
+            photo: images.add(image),
+            relief: images.add(photo::numbers(relief, photo::Tiles::plain(2, 2))),
+            pixels,
+        };
+        known.push(new.clone());
+        new
+    }
 }
 
 fn load(
@@ -237,7 +271,7 @@ fn load(
     mut fars: ResMut<Assets<Lit<Far>>>,
     live: Res<Live>,
 ) {
-    // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
+    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
         (plant!("pine", "pine"), 0.8, NEAR, 0.30),
         (plant!("fir", "fir"), 1.65, NEAR, 0.35),
@@ -249,13 +283,13 @@ fn load(
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
     let barks = barks(&mut images);
+    let mut sprays = vec![];
     let species = kinds
         .into_iter()
         .enumerate()
         .map(
-            |(i, ((webp, bin, far, deep, relief), size, reach, through))| {
-                let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
-                let photo = images.add(image);
+            |(i, ((name, webp, bin, far, deep, relief), size, reach, through))| {
+                let of = Sprays::shared(&mut sprays, name, webp, relief, &mut images);
                 let Model {
                     mesh,
                     shadow,
@@ -264,7 +298,7 @@ fn load(
                 let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
                 let kind = if i < BUSH { 0.0 } else { 0.25 };
                 let form = Form {
-                    leaf: Vec4::new(through, pixels.x, pixels.y, kind),
+                    leaf: Vec4::new(through, of.pixels.x, of.pixels.y, kind),
                     crown: shape.crown.extend(shape.tall),
                     far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
                 };
@@ -272,9 +306,9 @@ fn load(
                     mesh: meshes.add(mesh),
                     shadow: meshes.add(shadow),
                     near: leaves.add(live.lit(Leaves {
-                        photo,
+                        photo: of.photo,
                         form: form.clone(),
-                        relief: Some(images.add(photo::numbers(relief, photo::Tiles::plain(2, 2)))),
+                        relief: Some(of.relief),
                         bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
                     })),
                     far: fars.add(live.lit(Far {

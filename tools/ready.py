@@ -1,5 +1,6 @@
 """ready.py NAME PACK.glb OUT: a tree that somebody made for games, as plant.py would have written it:
-NAME.webp, .bin, -far.webp and -deep.webp."""
+NAME.webp, .bin, -far.webp and -deep.webp. Trees from one pack share their photograph: fir's is also fir2's and
+young's, birch's also birch2's, so throw the others' NAME.webp away."""
 import io,json,os,struct,sys;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
