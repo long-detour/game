@@ -143,7 +143,12 @@ impl Parts {
             .panels
             .each_ref()
             .map(|panel| hung(panel, &paints, meshes));
-        let holes = apart.open().map(|shape| meshes.add(shape.mesh()));
+        // Nothing opens on an artist's car yet, so there's no second copy of it to keep.
+        let holes = if model::chosen() {
+            own.skins()
+        } else {
+            apart.open().map(|shape| meshes.add(shape.mesh()))
+        };
         Self {
             skins: [own.skins(), holes],
             panels,

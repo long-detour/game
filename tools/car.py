@@ -2,12 +2,15 @@
 """Turns an artist's car (a .glb) into game/assets/car/*.bin: a few meshes, one for each of our
 materials, in the car's own frame, with the shade the artist painted in kept in each corner.
 
-    python3 -I tools/car.py CarConcept.glb game/assets/car/concept.bin
+    python3 tools/car.py CarConcept.glb game/assets/car/concept.bin
 
-Needs numpy and Pillow. What goes where is in MADE_OF, and the format is in car_body/model.rs."""
-import io, json, struct, sys
+Needs numpy, Pillow and fast-simplification. What goes where is in MADE_OF, and the format is in car_body/model.rs."""
+import io, json, struct
+import sys
+import fast_simplification
 import numpy as np
 from PIL import Image
+from car_tail import dress
 
 # The model's own sizes: where its axles are along it, and how far its wheels are from the middle.
 FRONT, REAR, RADIUS, SIDE = 1.486, -1.313, 0.384, 0.98
@@ -120,6 +123,35 @@ def pane(at):
     return (0.0, middle[1], 0.0, np.sign(middle[2]))
 
 
+# How much of its triangles each of our meshes keeps: what's far too fine, or behind glass, less.
+KEEPS = {"paint": 0.55, "matte": 0.35, "glass": 0.5, "tyre": 0.55, "rim": 0.8}
+
+
+def fewer(at, normals, faces, open_, keep):
+    """The same surface with fewer triangles, flat parts first. Its normals and its shade are those of
+    the nearest corner that faces the same way, so it's still as smooth in the light."""
+    spots, to = np.unique(np.round(at, 5), axis=0, return_inverse=True)
+    joined = to.reshape(-1)[faces]
+    joined = joined[(joined[:, 0] != joined[:, 1]) & (joined[:, 1] != joined[:, 2]) & (joined[:, 0] != joined[:, 2])]
+    if len(joined) < 60:
+        return at, normals, faces, open_
+    out, tri = fast_simplification.simplify(spots.astype(np.float32), joined.astype(np.int32), 1 - keep, agg=3)
+    # Each corner of each triangle looks for its own, as an edge has two normals in one spot.
+    flat = np.cross(out[tri[:, 1]] - out[tri[:, 0]], out[tri[:, 2]] - out[tri[:, 0]])
+    flat /= np.linalg.norm(flat, axis=1, keepdims=True).clip(1e-12)
+    spot, face = out[tri].reshape(-1, 3), np.repeat(flat, 3, axis=0)
+    best = np.empty(len(spot), int)
+    for start in range(0, len(spot), 2000):
+        s, f = spot[start : start + 2000], face[start : start + 2000]
+        away = ((s[:, None] - at[None]) ** 2).sum(2)
+        away += 4e-4 * (1 - f @ normals.T)
+        best[start : start + 2000] = away.argmin(1)
+    # Corners in one spot that found the same normal are one corner again.
+    key = np.column_stack([tri.reshape(-1), best])
+    _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return spot[first], normals[best[first]], back.reshape(-1, 3), open_[best[first]]
+
+
 def simpler(at, normals, faces, open_, size):
     """Corners within `size` metres that face the same way become one: for what's far too fine."""
     axis = np.abs(normals).argmax(1)
@@ -171,6 +203,9 @@ def convert(model):
         for fine, size in (("Wipers", 0.008), ("BrakePad", 0.006)):
             if fine in name:
                 at, normals, faces, open_ = simpler(at, normals, faces, open_, size)
+        if "nterior" in path and mesh == "matte":
+            # The painted shade knows the cabin, but not that it lies behind dark glass and under a roof.
+            open_ = open_ * 0.55
         if wheel:
             mesh = "rim" if mesh == "chrome" else "tyre"
         if mesh == "glass" and "Side" in name:
@@ -180,6 +215,16 @@ def convert(model):
             continue
         look = pane(at) if mesh == "glass" else (*colour, 1.0 + 2.0 * stuff)
         meshes[mesh].append((at, normals, faces, look, None if mesh == "glass" else open_))
+    return meshes
+
+
+def thinned(meshes):
+    for name, keep in KEEPS.items():
+        pieces = []
+        for at, normals, faces, look, open_ in meshes[name]:
+            *piece, thin = fewer(at, normals, faces, np.ones(len(at)) if open_ is None else open_, keep)
+            pieces.append((*piece, look, None if open_ is None else thin))
+        meshes[name] = pieces
     return meshes
 
 
@@ -208,4 +253,4 @@ def write(meshes, path):
 
 
 if __name__ == "__main__":
-    write(convert(Model(sys.argv[1])), sys.argv[2])
+    write(dress(thinned(convert(Model(sys.argv[1])))), sys.argv[2])

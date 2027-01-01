@@ -46,6 +46,7 @@ pub struct BendPlugin;
 
 impl Plugin for BendPlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "around.wesl");
         load_shader_library!(app, "bent.wesl");
         load_shader_library!(app, "stuff.wesl");
         embedded_asset!(app, "bent_car.wesl");
