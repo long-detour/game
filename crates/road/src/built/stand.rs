@@ -103,10 +103,14 @@ impl Built {
     fn plant(&self, props: &mut Vec<Prop>) {
         const GRID: f32 = 6.5;
         let mut kept: Vec<Vec2> = props.iter().map(|p| Vec2::new(p.pos.x, p.pos.z)).collect();
+        let mut barns: Vec<Vec2> = vec![];
         // Nothing grows into the wires, a fence or a wall.
         for row in self.rows() {
             if let [alone] = row.points[..] {
                 kept.push(Vec2::new(alone.x, alone.z));
+                if row.along == Along::Barn {
+                    barns.push(Vec2::new(alone.x, alone.z));
+                }
             }
             for ends in row.points.windows(2) {
                 let pieces = (ends[0].distance(ends[1]) / 3.0).ceil();
@@ -138,6 +142,10 @@ impl Built {
                     continue;
                 }
                 let place = Vec2::new(x, z);
+                // One sees a barn from the road, and it has a yard.
+                if barns.iter().any(|b| b.distance(place) < 15.0) {
+                    continue;
+                }
                 if clear < 12.0 && kept.iter().any(|k| k.distance(place) < 3.5) {
                     continue;
                 }

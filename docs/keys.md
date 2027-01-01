@@ -1,5 +1,7 @@
 # All the keys
 
+The game shows these too: Esc, then Keys.
+
 On foot and in the boat, the keys you drive with walk and row. On foot the mouse looks around, Shift runs and Space jumps.
 
 ## Keyboard and gamepad
@@ -20,8 +22,9 @@ On foot and in the boat, the keys you drive with walk and row. On foot the mouse
 | Horn | H | press the left stick |
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
-| Settings: how good the picture is | O | Start |
+| [Menu](menu.md): the game stands still | Esc | Start |
+| Settings: picture, sound, full screen | O | |
 
 ## Phone and tablet
 
-On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`).
+On a phone or tablet your left thumb steers and your right one has the pedals; the small buttons above press the keys in the table (`web/touch.js`). Menu is at the top right.

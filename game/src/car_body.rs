@@ -27,10 +27,10 @@ mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
-pub use model::chosen as from_artist;
+pub use model::empty as from_artist;
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
-pub use seat::{EYE, rim};
+pub use seat::{OURS, Seat, seat};
 pub use shape::{Shape, hex, round};
 pub use skin::headlight;
 
@@ -150,7 +150,7 @@ fn spawn(
     bends: Res<Bends>,
 ) {
     let paints = Paints::new(&mut materials, &mut glasses, &bends);
-    let parts = Parts::new(
+    let mut parts = Parts::new(
         paints,
         &mut meshes,
         &mut materials,
@@ -183,9 +183,9 @@ fn spawn(
             }
             car.spawn((Quarter, parts.quarter()));
             hang_panels(car, &parts);
-            // An artist's car has a cabin of its own.
-            if !model::chosen() {
-                seat::furnish(car, &parts, glow, &mut meshes);
+            // Nobody sits in the CarConcept yet.
+            if !from_artist() {
+                seat::furnish(car, &mut parts, glow, &mut meshes);
             }
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))

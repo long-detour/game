@@ -10,6 +10,11 @@ From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`
 - Plants: [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) and [02](https://polyhaven.com/a/grass_medium_02), [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium).
 - Beside the road where the trip begins: [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), [Rock 09](https://polyhaven.com/a/rock_09), [Namaqualand Boulder 04](https://polyhaven.com/a/namaqualand_boulder_04), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), [Tree Stump 01](https://polyhaven.com/a/tree_stump_01), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Fern 02](https://polyhaven.com/a/fern_02), [Shrub 03](https://polyhaven.com/a/shrub_03), [Weed Plant 02](https://polyhaven.com/a/weed_plant_02), [Nettle Plant](https://polyhaven.com/a/nettle_plant), [Dandelion 01](https://polyhaven.com/a/dandelion_01), [Grass Bermuda 01](https://polyhaven.com/a/grass_bermuda_01).
 
+By other artists, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller by `tools/landmark.py`, with the shade put into the colour:
+
+- [Red Barn](https://sketchfab.com/3d-models/red-barn-906b74a1b8d7443eb66545dcc8a1b1c7) by volvor, without its decorations.
+- [Old Boat](https://sketchfab.com/3d-models/none-a9ce4ca0cac14f448c72bb94ad193437) by donnichols.
+
 ## Your car
 
 **CarConcept**, © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Khronos' glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). It's based on [Free Concept Car 004](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) by Unity Fan, public domain (CC0).

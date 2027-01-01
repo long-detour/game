@@ -2,13 +2,14 @@
 //!
 //! The first mile keeps its low sun. It sets in the second, the last one is driven in the dark,
 //! and back at the start it's morning. N makes it night at once, and N again gives the road its
-//! own time back.
+//! own time back. An hour that's chosen in the menu stays for the whole drive.
 
 use crate::{
     camera::MainCamera,
     car_body::{Parts, headlight},
     dents::broken,
     drive::{Drive, DriveSet},
+    front::{Front, Light},
     look::{CarMaterial, Weather},
     shot::Shot,
     world::TheRoad,
@@ -63,17 +64,25 @@ fn smooth(t: f32) -> f32 {
 }
 
 fn fall(
-    time: Res<Time<Virtual>>,
-    drive: Res<Drive>,
-    road: Res<TheRoad>,
+    (time, real): (Res<Time<Virtual>>, Res<Time<Real>>),
+    (front, light): (Res<Front>, Res<Light>),
+    (drive, road): (Res<Drive>, Res<TheRoad>),
     keys: Res<ButtonInput<KeyCode>>,
     mut weather: ResMut<Weather>,
     mut now: Local<Option<f32>>,
     mut always: Local<bool>,
 ) {
-    // Photo mode has stopped time, and the hour is its own.
-    if time.is_paused() {
+    // In the menu one wants to see what one chooses, though time may stand still.
+    let most = if *front != Front::Driving {
+        1.4 * real.delta_secs().min(0.1)
+    } else if time.is_paused() {
+        // Photo mode has stopped it, and the hour is its own.
         return;
+    } else {
+        0.35 * time.delta_secs()
+    };
+    if light.is_changed() {
+        *always = false;
     }
     if keys.just_pressed(KeyCode::KeyN) {
         *always = !*always;
@@ -81,12 +90,11 @@ fn fall(
     let wanted = if *always {
         1.0
     } else {
-        night_at(drive.s, road.0.len())
+        light.night(night_at(drive.s, road.0.len()))
     };
     // Put back on the road somewhere else, or N pressed: a few seconds, not a jump.
     let before = now.unwrap_or(wanted);
-    let step = 0.35 * time.delta_secs();
-    let night = before + (wanted - before).clamp(-step, step);
+    let night = before + (wanted - before).clamp(-most, most);
     *now = Some(night);
     weather.night = night;
 }
@@ -96,7 +104,7 @@ struct Beam(f32);
 /// What's left of the sky's light on the car, so that you still see what you drive. Only Bevy's own
 /// materials take it: the cars.
 #[derive(Component)]
-struct Fill;
+pub struct Fill;
 /// Lumens at night, or under a black cloud.
 const FILL: f32 = 2.4e5;
 

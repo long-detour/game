@@ -7,8 +7,10 @@ const BUTTONS = [
   ['View', 'KeyC'], ['Horn', 'KeyH'], ['Radio', 'KeyE'], ['Road', 'KeyR'], ['Again', 'KeyT'],
 ];
 /** Only there after a tap on MORE, as they'd be in the way. */
-const RARE = [['Night', 'KeyN'], ['Ghost', 'KeyG'], ['Photo', 'KeyP'], ['Settings', 'KeyO']];
+const RARE = [['Night', 'KeyN'], ['Ghost', 'KeyG'], ['Photo', 'KeyP']];
 const MORE = 'More';
+/** In the corner of its own, also on a phone held upright. */
+const MENU = ['Menu', 'Escape'];
 /** In photo mode, where a thumb anywhere else moves round the car. */
 const SHOOT = [
   ['Nearer', 'KeyZ'], ['Earlier', 'Digit1'], ['Fair', 'Digit3'], ['Save', 'Enter'],
@@ -38,6 +40,7 @@ const STYLE = `
   #thumbs .wheel { left: 24px; bottom: 60px; width: 190px; height: 64px; border-radius: 32px; pointer-events: none; }
   #thumbs .knob { left: 67px; top: 4px; width: 56px; height: 56px; border-radius: 50%; background: #fff6e688; pointer-events: none; }
   #thumbs .small { top: 10px; left: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; pointer-events: none; }
+  #thumbs .menu { top: 10px; right: 14px; z-index: 1; }
   #thumbs .pedals { right: 20px; bottom: 74px; display: flex; gap: 14px; }
   #thumbs .hand { right: 20px; bottom: 188px; }
   #thumbs .hand button { width: 182px; }
@@ -57,7 +60,7 @@ const STYLE = `
   #thumbs .pedals button { width: 84px; height: 104px; border-radius: 18px; font-size: 17px; }
   #thumbs .turn { display: none; inset: auto 0 30% 0; text-align: center; font-size: 18px; text-shadow: 0 1px 4px #000; }
   @media (orientation: portrait) and (max-width: 600px) {
-    #thumbs > div:not(.turn) { display: none !important; }
+    #thumbs > div:not(.turn, .menu) { display: none !important; }
     #thumbs > .turn { display: block; }
   }
   #thumbs button.down { background: #fff6e6b0; color: #1a1210; }`;
@@ -139,13 +142,17 @@ finger(view, event => { eye = [event.clientX, event.clientY]; }, event => {
   eye = [event.clientX, event.clientY];
 }, () => {});
 
-/** A button, and what presses its key (`keydown`) or lets it go (`keyup`). */
+/** Presses a key of the game (`keydown`) or lets it go (`keyup`), by its code. */
+export const key = (type, code) =>
+  canvas.dispatchEvent(new KeyboardEvent(type, { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true }));
+
+/** A button, and what does that with its key. */
 const button = (parent, [text, code]) => {
   const element = add(parent, 'button', '', text);
   element.tabIndex = -1;
   const press = type => {
     element.classList.toggle('down', type === 'keydown');
-    canvas.dispatchEvent(new KeyboardEvent(type, { code, key: code.at(-1).toLowerCase(), bubbles: true, cancelable: true }));
+    key(type, code);
   };
   return { element, press };
 };
@@ -165,6 +172,7 @@ const open = on => {
 };
 open(false);
 finger(more, () => open(rare[0].hidden), () => {}, () => {});
+single(MENU, add(thumbs, 'div', 'menu'));
 const watch = single(WATCH);
 watch.hidden = true;
 window.longDetourOffer = replay => { watch.hidden = !replay; };
@@ -220,6 +228,10 @@ window.longDetourPhoto = on => {
 };
 add(thumbs, 'div', 'turn', 'Turn your phone sideways to drive');
 canvas.parentElement.after(thumbs);
+
+/** Out of the car, and in photo mode: the game says so, above. */
+export const afoot = () => thumbs.classList.contains('foot');
+export const photographs = () => thumbs.classList.contains('photo');
 
 const show = on => {
   shown = on;
