@@ -6,7 +6,7 @@ mod trace;
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
     Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface, cafe,
-    mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid},
+    mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid},
     noise::{lerp, smoothstep},
 };
 use glam::{Quat, Vec2, Vec3};
@@ -68,6 +68,22 @@ impl Built {
                     a: ends[0],
                     b: ends[1],
                     radius: 0.12,
+                    wall: false,
+                });
+            }
+        }
+        for row in self.rows() {
+            let (radius, alone) = match row.along {
+                Along::Poles => (0.17, true),
+                Along::Fence => (0.10, false),
+                Along::Wall => (0.28, false),
+            };
+            for (i, &a) in row.points.iter().enumerate() {
+                let next = if alone { None } else { row.points.get(i + 1) };
+                self.add_solid(Solid {
+                    a,
+                    b: next.copied().unwrap_or(a),
+                    radius,
                     wall: false,
                 });
             }
@@ -142,6 +158,24 @@ impl Built {
                 .collect()
         };
         self.mile.rails.iter().map(line).collect()
+    }
+
+    /// The poles, fences and walls.
+    pub fn rows(&self) -> Vec<Row> {
+        let row = |&(along, from, to, lateral): &(Along, f32, f32, f32)| {
+            let many = ((to - from) / along.step()) as i32;
+            let point = |i| {
+                let s = from + i as f32 * along.step();
+                self.stand(Kind::Post, s, lateral, 0.0).pos
+            };
+            let points = (0..=many).map(point).collect();
+            Row {
+                along,
+                from,
+                points,
+            }
+        };
+        self.mile.rows.iter().map(row).collect()
     }
 
     fn rail_at(&self, s: f32, side: Side) -> f32 {

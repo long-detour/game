@@ -134,6 +134,37 @@ pub(crate) struct LayBy {
     pub width: f32,
 }
 
+/// What people have put along the road, piece after piece.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Along {
+    /// Wooden poles with wires from one to the next.
+    Poles,
+    /// Posts with rails of split wood.
+    Fence,
+    /// Stones laid on each other without mortar.
+    Wall,
+}
+
+impl Along {
+    /// Metres from one pole, post or piece of wall to the next.
+    pub fn step(self) -> f32 {
+        match self {
+            Along::Poles => 36.0,
+            Along::Fence => 2.6,
+            Along::Wall => 0.8,
+        }
+    }
+}
+
+/// A row of one kind: its points are on the ground, in the mile's own coordinates.
+#[derive(Clone, Debug)]
+pub struct Row {
+    pub along: Along,
+    /// How far along the mile the first point is; the others follow by `Along::step`.
+    pub from: f32,
+    pub points: Vec<Vec3>,
+}
+
 type LandFn = Box<dyn Fn(Land) -> f32 + Send + Sync>;
 
 /// What a mile's file describes.
@@ -148,6 +179,7 @@ pub struct Mile {
     pub(crate) trees: LandFn,
     pub(crate) lay_bys: Vec<LayBy>,
     pub(crate) rails: Vec<(f32, f32, Side)>,
+    pub(crate) rows: Vec<(Along, f32, f32, f32)>,
     pub(crate) placed: Vec<(Kind, f32, f32)>,
     pub(crate) storm: Option<(f32, f32)>,
     pub(crate) puddles: Vec<Puddle>,
@@ -185,6 +217,7 @@ impl Mile {
             trees: Box::new(|_| 0.0),
             lay_bys: vec![],
             rails: vec![],
+            rows: vec![],
             placed: vec![],
             storm: None,
             puddles: vec![],
@@ -234,6 +267,12 @@ impl Mile {
 
     pub fn rail(mut self, from: f32, to: f32, side: Side) -> Self {
         self.rails.push((from, to, side));
+        self
+    }
+
+    /// Poles, a fence or a wall between two distances, metres to the right of the middle.
+    pub fn row(mut self, along: Along, from: f32, to: f32, lateral: f32) -> Self {
+        self.rows.push((along, from, to, lateral));
         self
     }
 
