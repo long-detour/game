@@ -131,20 +131,26 @@ fn seen(night: f32) -> f32 {
     0.12 + 0.88 * smooth((night - 0.1) / 0.45)
 }
 
+const PLACES: u32 = 512;
+
 /// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
-/// and was half a megabyte of buffers made anew every frame.
+/// and was half a megabyte of buffers made anew every frame. Every camera needs this one, as each has
+/// a grid of its own, even in a frame in which it draws nothing.
+pub fn small_grid() -> ClusterConfig {
+    ClusterConfig::FixedZ {
+        total: PLACES,
+        z_slices: 8,
+        z_config: ClusterZConfig::default(),
+        dynamic_resizing: false,
+    }
+}
+
 fn few_lamps(
     mut all: ResMut<GlobalClusterSettings>,
     camera: Single<Entity, With<MainCamera>>,
     mut commands: Commands,
 ) {
-    const PLACES: u32 = 512;
-    commands.entity(*camera).insert(ClusterConfig::FixedZ {
-        total: PLACES,
-        z_slices: 8,
-        z_config: ClusterZConfig::default(),
-        dynamic_resizing: false,
-    });
+    commands.entity(*camera).insert(small_grid());
     if let Some(card) = &mut all.gpu_clustering {
         // Every lamp in every place, and room to spare.
         card.initial_index_list_capacity = PLACES as usize * 8;

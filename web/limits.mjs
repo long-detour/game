@@ -14,10 +14,15 @@ export const MEASURES = {
     advice: "Don't rewrite a mesh or a picture every frame: let a shader move it, as the rain in game/src/storm.rs does.",
   },
   buffers: {
-    name: 'buffers made anew',
+    name: 'buffers of 4 kB and more made anew',
     advice: 'A mesh rewritten every frame makes one each time, and each cost up to 7 ms on a real card. Let a shader move it, as the rain in game/src/storm.rs does.',
     // It grows by whole meshes from a small number, so a share of it says little.
     step: 0.9,
+  },
+  anew: {
+    name: 'buffers of any size made anew',
+    // What a tiny one costs, nobody has measured. So they have room, but not without end.
+    advice: 'Keep a buffer and write into it again, instead of making one every frame.',
   },
   solid: {
     name: 'whole pictures painted solid',

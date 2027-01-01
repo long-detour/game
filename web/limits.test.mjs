@@ -7,10 +7,11 @@ import { MEASURES, tooMuch } from './limits.mjs';
 import { scenes } from './scenes.js';
 
 // Those of that day: today's can be tightened without this being wrong.
-const limits = { draws: 350, triangles: 500_000, bytes: 750_000, buffers: 10, solid: 8.5, blended: 3.5, download: 15 };
+const limits = { draws: 350, triangles: 500_000, bytes: 750_000, buffers: 10, anew: 16, solid: 8.5, blended: 3.5, download: 15 };
 const todays = JSON.parse(await readFile(new URL('speed.json', import.meta.url), 'utf8'));
 const good = { draws: 232, triangles: 364_426, bytes: 595_681, buffers: 7.08, solid: 5.06, blended: 2.35 };
 const spray = { ...good, blended: 2.35 + 7.1 };
+const crumbs = { ...good, anew: 17 };
 const splashes = { ...good, bytes: 595_681 + 47_000, buffers: 7.08 + 1 };
 const judge = (counted, more = {}) =>
   tooMuch({ place: 'storm', counted, main: good, limits, mainLimits: limits, ...more });
@@ -23,6 +24,7 @@ assert.deepEqual(judge(good), []);
 assert.equal(judge(spray).length, 1);
 assert.match(judge(spray)[0], /blended/);
 assert.equal(judge(splashes).length, 1);
+assert.match(judge(crumbs)[0], /any size/);
 // Without main, the limits still hold.
 assert.equal(judge(spray, { main: undefined }).length, 1);
 // A little more is fine; a lot more isn't, even under the limit, unless the limit was raised for it.
