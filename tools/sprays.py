@@ -3,7 +3,7 @@ it, where and how it grew."""
 import numpy as np,cv2
 import scipy.sparse as sp,scipy.sparse.csgraph as cg
 from scipy.spatial import cKDTree
-# The four large sprays in the scan's photograph: its box, and where the stem begins, in 500ths.
+# The four large sprays in the scan's photograph: its box, and where the stem begins, in parts of 500.
 BOXES=[((95,18,213,158),153),((326,18,471,186),405),((152,198,323,390),242),((317,225,480,416),395)]
 def pictures(photo,R):
     """Four tiles of `R` pixels: the spray's foot in the middle below. And how wide each is for its height."""
