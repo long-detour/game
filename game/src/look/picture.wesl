@@ -277,7 +277,8 @@ fn beside(uv: vec2<f32>) -> f32 {
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
-fn streaked(uv: vec2<f32>, pixel: vec2<f32>, d: f32) -> vec3<f32> {
+fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
+    let d = depth_at(uv);
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
@@ -310,31 +311,15 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>, d: f32) -> vec3<f32> {
     return sum / all_;
 }
 
-struct Corner {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-    /// How much of the sun nothing hides. It's the same all over the picture, so it's worked out here,
-    /// three times, and not for each pixel.
-    @location(1) @interpolate(flat) seen: f32,
-}
-
-/// One triangle over the whole picture, as Bevy has it.
-@vertex
-fn corner(@builtin(vertex_index) i: u32) -> Corner {
-    var out: Corner;
-    out.uv = vec2<f32>(f32(i >> 1u), f32(i & 1u)) * 2.0;
-    out.position = vec4<f32>(out.uv * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0), 0.0, 1.0);
-    if (u.sun.z <= 0.0) { return out; }
-    for (var k = 0; k < 9; k++) {
-        let at = u.sun.xy + (vec2<f32>(f32(k % 3), f32(k / 3)) - 1.0) * 0.008;
-        if (all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0))) { out.seen += f32(depth_at(at) <= 0.0) / 9.0; }
-    }
-    return out;
-}
-
 /// What the lens makes of the sun: a wide thin streak, and its own glasses mirrored on a line
 /// through the middle.
-fn flare(uv: vec2<f32>, seen: f32) -> vec3<f32> {
+fn flare(uv: vec2<f32>) -> vec3<f32> {
+    if (u.sun.z <= 0.0) { return vec3<f32>(0.0); }
+    var seen = 0.0;
+    for (var i = 0; i < 9; i++) {
+        let at = u.sun.xy + (vec2<f32>(f32(i % 3), f32(i / 3)) - 1.0) * 0.008;
+        if (all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0))) { seen += f32(depth_at(at) <= 0.0) / 9.0; }
+    }
     if (seen <= 0.0) { return vec3<f32>(0.0); }
     let wide = vec2<f32>(u.lens.w, 1.0);
     let to = (uv - u.sun.xy) * wide;
@@ -355,7 +340,9 @@ const LAYER: f32 = 2.2;
 
 /// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
 /// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
-fn misty(c: vec3<f32>, p: vec3<f32>, far: f32) -> vec3<f32> {
+fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let p = place(uv, depth_at(uv));
+    let far = length(p);
     let way = p / far;
     let rise = dot(way, u.up.xyz);
     // Level, the formula would divide by nothing.
@@ -372,12 +359,9 @@ fn misty(c: vec3<f32>, p: vec3<f32>, far: f32) -> vec3<f32> {
 }
 
 @fragment
-fn finish(in: Corner) -> @location(0) vec4<f32> {
+fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    let d = depth_at(uv);
-    let p = place(uv, d);
-    let far = length(p);
-    var c = misty(max(streaked(uv, in.position.xy, d), vec3<f32>(0.0)), p, far) * u.look.z + flare(uv, in.seen);
+    var c = misty(max(streaked(uv, in.position.xy), vec3<f32>(0.0)), uv) * u.look.z + flare(uv);
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -395,6 +379,6 @@ fn finish(in: Corner) -> @location(0) vec4<f32> {
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
     // How much of the sun's shafts stands between us and it: they're added next, from the engine.
     var share = 1.0;
-    if (u.sun.z > 0.0) { share = 1.0 - exp(-far / 40.0); }
+    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(place(uv, depth_at(uv))) / 40.0); }
     return vec4<f32>(c, share);
 }
