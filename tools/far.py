@@ -6,7 +6,7 @@ import numpy as np,cv2,struct,sys
 from PIL import Image
 SIDES=16
 # pixels high: as many as it has on the screen where it takes over, or a few more
-ROWS=dict(pine=448,pine2=448,oak=256,leafy=256,shrub=128,scrub=128)
+ROWS=dict(pine=448,pine2=448,fir=448,fir2=384,oak=256,leafy=256,shrub=128,scrub=128)
 def card(a,cut=.42): return a>cut
 def side(leaf,wood,atlas,yaw,wide,tall,w,h,ss=3):
     """leaf, wood: vertices (rows of ten, as in the .bin) and triangles. Metres `wide` to each side, `tall` from the ground up."""

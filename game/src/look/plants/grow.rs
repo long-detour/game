@@ -111,7 +111,12 @@ impl<'a> Plot<'a> {
                 let sun = lie.sun(road, p.x, p.z);
                 let more = (prop.variety > 0.5) as usize;
                 match prop.kind {
-                    Kind::Pine => self.tree(PINE + more, i, prop, p, (sun, lie), 0.0),
+                    Kind::Pine => {
+                        // One pine, then firs with branches down to the ground.
+                        let which = (prop.variety * 4.0).floor().min(3.0) as usize;
+                        let species = PINE + [0, 1, 1, 2][which];
+                        self.tree(species, i, prop, p, (sun, lie), 0.0);
+                    }
                     Kind::Broadleaf => {
                         let leafy = (prop.variety > 0.6) as usize;
                         self.tree(OAK + leafy, i, prop, p, (sun, lie), 0.0);
