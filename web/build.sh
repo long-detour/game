@@ -3,6 +3,7 @@
 # Needs: rustup target wasm32-unknown-unknown. Fetches wasm-bindgen and
 # wasm-opt into target/web-tools the first time.
 set -euo pipefail
+NAMES=1
 cd "$(dirname "$0")/.."
 
 BINARYEN=version_133
