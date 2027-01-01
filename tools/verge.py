@@ -19,14 +19,16 @@ def read(file):
         return np.frombuffer(view(a['bufferView']),NUMBERS[a['componentType']],a['count']*WIDE[a['type']],a.get('byteOffset',0)).reshape(-1,WIDE[a['type']])
     p=g['meshes'][0]['primitives'][0];at=p['attributes']
     mesh=[numbers(at[k]).astype('f4') for k in('POSITION','NORMAL','TEXCOORD_0')]+[numbers(p['indices']).ravel().astype('u4')]
-    return mesh,{i['name'].split('_',1)[1]:Image.open(io.BytesIO(view(i['bufferView']))) for i in g['images']}
+    # How dark each corner is, at its foot and within: 0 to 1, in whole numbers.
+    shade=numbers(at['COLOR_0']);shade=shade[:,:3]/(1 if shade.dtype.kind=='f' else np.iinfo(shade.dtype).max)
+    return mesh,shade,{i['name'].split('_',1)[1]:Image.open(io.BytesIO(view(i['bufferView']))) for i in g['images']}
 if __name__=='__main__':
     glbs,out=sys.argv[1:3]
     for name,many in KINDS.items():
         body=b'';note=[]
         for level in(1,2):
             for seed in range(1,many+1):
-                mesh,pictures=read(f'{glbs}/{name}_{seed}_{level}.glb');mesh[3]=fewer(*mesh,MOST[level],True);body+=pack(*mesh);note.append(len(mesh[3])//3)
+                mesh,shade,pictures=read(f'{glbs}/{name}_{seed}_{level}.glb');mesh[3]=fewer(*mesh,MOST[level],True);body+=pack(*mesh,shade);note.append(len(mesh[3])//3)
         open(f'{out}/{name}.bin','wb').write(np.array([many*2],'<u4').tobytes()+body)
         color=pictures['color'].convert('RGBA');w,h=size=color.size
         color.save(f'{out}/{name}.webp',quality=62,alpha_quality=70,method=6,exact=True)
