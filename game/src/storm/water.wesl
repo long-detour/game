@@ -78,7 +78,8 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let mist = water.going.xyz * 0.25 + own * vec3<f32>(2.4, 1.2, 2.4) + vec3<f32>(0.0, 1.25, 0.0);
     let pushed = water.going.xyz * 0.55 + side * hand * (3.2 + 3.0 * own.x) + vec3<f32>(0.0, 1.5 + 1.6 * own.y, 0.0);
     let drift = mix(mist, pushed, wave) * (1.0 - exp(-1.8 * t)) / 1.8 - vec3<f32>(0.0, 4.9 * wave * t * t, 0.0);
-    let size = mix(0.12 + 0.46 * sqrt(age) * (0.7 + 0.6 * seed.z), 0.10 + 0.24 * sqrt(age), wave);
+    // Wide from the start: a small young one would be seen as a ball.
+    let size = mix(0.30 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z), 0.10 + 0.24 * sqrt(age), wave);
     let from_ = was + side * hand * 0.14 * wave + own * mix(0.25, 0.10, wave);
     let at = from_ + drift + vec3<f32>(0.0, 0.05 + size * 0.45, 0.0);
 
@@ -90,8 +91,10 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let beside = smoothstep(0.98, 1.20, abs(dot(at - axle, side)));
     // A front wheel's wave is gone before the door behind that wheel: across the paint it looks like scratches.
     let off_door = max(1.0 - smoothstep(0.35, 0.75, dot(wheel.xyz - at, along)), smoothstep(0.2, 0.8, left));
-    let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside) * mix(1.0, off_door, wave);
-    let strong = mix(0.30, 0.9, wave);
+    // Mist is drawn out forwards too: it starts as much further back, or it would dull the tail's paint.
+    let reach = (1.0 - wave) * size * 1.1;
+    let fade = (1.0 - age) * min(age * mix(4.0, 10.0, wave), 1.0) * max(smoothstep(0.9, 1.5, left - reach), beside * mix(0.3, 1.0, wave)) * mix(1.0, off_door, wave);
+    let strong = mix(0.24, 0.9, wave);
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
     return Placed(wave, at, size * mix(1.3, 1.7, wave), size * 1.3, age, some * strong * sqrt(wheel.w) * fade * clear, own.x + 0.5);
@@ -110,8 +113,18 @@ fn vertex(v: Vertex) -> Drop {
     } else {
         p = burst(v.position);
     }
-    let right = view.world_from_view[0].xyz;
-    let up = select(vec3<f32>(0.0, 1.0, 0.0), view.world_from_view[1].xyz, sprays);
+    var right = view.world_from_view[0].xyz;
+    var up = select(vec3<f32>(0.0, 1.0, 0.0), view.world_from_view[1].xyz, sprays);
+    if (sprays && p.wave < 0.5) {
+        // Mist is drawn out the way the car goes, as far as that's across the view: one trail, not single puffs.
+        let pull = water.going.xyz / (length(water.going.xyz) + 4.0);
+        let across = vec2<f32>(dot(pull, right), dot(pull, up));
+        let long = length(across);
+        let way = across / max(long, 0.001);
+        let first = right;
+        right = (first * way.x + up * way.y) * (1.0 + 1.3 * long);
+        up = up * way.x - first * way.y;
+    }
     let raised = select(corner.y, corner.y - 0.5, sprays);
     let world = p.at + right * corner.x * p.wide + up * raised * p.high;
     // Spray is flat, and a wheel or a rail in it would cut it along a hard line. So it's drawn in
