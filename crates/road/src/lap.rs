@@ -55,6 +55,8 @@ pub struct Edges {
 
 /// A kerb's full width.
 const KERB: f32 = 1.3;
+/// Behind it lie stones with holes for the grass, so many times as wide. As hard as the road.
+const STONES: f32 = 3.5 / KERB;
 /// Where a gravel bed begins and ends, metres past the asphalt.
 pub const GRAVEL: (f32, f32) = (6.0, 24.0);
 
@@ -224,8 +226,7 @@ fn surface(p: &Sample, lateral: f32) -> Surface {
     let side = usize::from(lateral > 0.0);
     let out = lateral.abs() - p.half;
     let edges = edges(p.bend);
-    if out <= edges.kerb[side] {
-        // A kerb is as hard as the road.
+    if out <= edges.kerb[side] * (1.0 + STONES) {
         Surface::Asphalt
     } else if edges.gravel[side] > 0.5 && (GRAVEL.0..GRAVEL.1).contains(&out) {
         Surface::Gravel

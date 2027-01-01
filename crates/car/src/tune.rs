@@ -33,7 +33,6 @@ pub(crate) const SHIFT_TIME: f32 = 0.22;
 pub(crate) const SHIFT_REST: f32 = 0.7;
 
 // Air: half the density times area times coefficient, per kilogram-free newton.
-pub(crate) const DOWNFORCE: f32 = 0.15;
 
 // Brakes.
 pub(crate) const BRAKE_FRONT: f32 = 0.62;
@@ -47,9 +46,7 @@ pub(crate) const BRAKE_DOWN: f32 = 0.08;
 
 // Steering.
 pub(crate) const MAX_LOCK: f32 = 0.58;
-/// Full keyboard lock asks for this many g of turning...
-pub(crate) const STEER_G: f32 = 1.07;
-/// ...plus this much slip of the front tyres.
+/// Full keyboard lock asks for this much slip of the front tyres, over what `Make::steer_g` takes.
 pub(crate) const STEER_SLIP: f32 = 0.045;
 /// The share of full steering a key gives at once, and the seconds held until it gives all.
 pub(crate) const KEY_FIRST: f32 = 0.35;

@@ -176,10 +176,14 @@ pub fn load(
     live: Res<Live>,
     road: Res<TheRoad>,
 ) {
-    let colours =
+    let mut colours =
         ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
-    let bumps =
+    let mut bumps =
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
+    if road.0.lap().is_some() {
+        colours[0] = asset!("track/asphalt.webp");
+        bumps[0] = asset!("track/asphalt_n.webp");
+    }
     let mirror = images.add(super::mirror::nothing(UVec2::ONE));
     let ground = GroundMaterial {
         colours: images.add(photo::layers(&colours, true, true)),
