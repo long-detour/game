@@ -9,7 +9,7 @@ from scipy.cluster.vq import kmeans2
 from PIL import Image
 S=dict(oak=('jacaranda_tree','',95,1500,1.0,.7),leafy=('tree_small_02','',70,1100,1.0,.62),
  pine=('pine_tree_01','_a_LOD0',190,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',165,560,1.0,.9),
- fir=('fir_sapling_medium','_b_LOD0',360,350,1.0,.9),fir2=('fir_sapling_medium','_a_LOD0',400,350,1.0,.9),
+ fir=('fir_sapling_medium','_b_LOD0',270,350,1.0,.9),fir2=('fir_sapling_medium','_a_LOD0',300,350,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 needles='pine' in name or 'fir' in name

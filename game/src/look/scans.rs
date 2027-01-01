@@ -147,9 +147,9 @@ fn load(
     live: Res<Live>,
 ) {
     let all = scans![
-        "rock_moss_set_01" strewn(1.6, (6.0, 28.0, 1.3), (0.15, 1.3), 120.0, (0.0, 0.0)),
+        "rock_moss_set_01" strewn(2.0, (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0)),
         "rock_09" strewn(0.5, (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0)),
-        "namaqualand_boulder_04" strewn(0.12, (9.0, 28.0, 1.0), (0.3, 1.0), 120.0, (0.0, 0.0)),
+        "namaqualand_boulder_04" strewn(0.35, (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0)),
         "dead_tree_trunk_02" strewn(0.06, (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
         "tree_stump_01" strewn(0.05, (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
         "dry_branches_medium_01" strewn(0.5, (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
@@ -158,8 +158,8 @@ fn load(
         "weed_plant_02" strewn(3.0, (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05)),
         "nettle_plant" strewn(2.0, (5.2, 12.0, 1.3), (3.0, 5.0), 42.0, (0.5, 0.3)),
         "dandelion_01" strewn(2.5, (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05)),
-        "grass_medium_01" strewn(8.0, (4.3, 9.0, 1.5), (1.4, 2.6), 36.0, (0.6, 0.3)),
-        "grass_bermuda_01" strewn(9.0, (4.05, 8.5, 1.5), (0.9, 1.5), 32.0, (0.6, 0.2)),
+        "grass_medium_01" strewn(7.0, (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3)),
+        "grass_bermuda_01" strewn(6.0, (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2)),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway) = strewn.leaf;
@@ -249,7 +249,7 @@ fn lay(
                 road: &road.0,
                 stretch,
                 kind,
-                more: quality.has().grass,
+                more: quality.has().grass.sqrt(),
             };
             let things = plot.strew(&kinds.0[kind], &mut lie, &mut commands);
             laid.0.insert((stretch, kind), things);
@@ -298,7 +298,7 @@ impl Plot<'_> {
         }
         let stone = strewn.leaf.0 == 0.0;
         // Small ones are many, and the large ones lie well away from the road.
-        let far_out = ((out - 7.0) / 8.0).clamp(0.15, 1.0);
+        let far_out = ((out - 7.0) / 12.0).clamp(0.12, 1.4);
         let grown = if stone {
             dice(3).powi(2) * far_out
         } else {
@@ -310,9 +310,10 @@ impl Plot<'_> {
             .filter(|_| out > 16.0)
             .map_or(ground.height, |(height, _)| height);
         let lean = Quat::from_rotation_arc(Vec3::Y, Vec3::Y.lerp(ground.normal, 0.7).normalize());
-        let at = Transform::from_translation(p.with_y(height - if stone { 0.06 * size } else { 0.02 }))
-            .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
-            .with_scale(Vec3::splat(size));
+        let at =
+            Transform::from_translation(p.with_y(height - 0.02))
+                .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
+                .with_scale(Vec3::splat(size));
         let model = (dice(5) * kind.models.len() as f32) as usize;
         let sun = lie.sun(self.road, p.x, p.z);
         let woods = lie.woods(p.x, height + 0.2, p.z, 2.0);
@@ -324,9 +325,12 @@ impl Plot<'_> {
             MeshTag::new(u32::from_le_bytes(tag)),
             at,
         ));
-        // Too small for anyone to miss in a puddle.
+        // Too small for anyone to miss in a puddle, and most of them for their shadows to be missed.
+        if !stone || size < 0.5 {
+            thing.insert(RenderLayers::layer(NOT_MIRRORED));
+        }
         if strewn.reach < 50.0 {
-            thing.insert((RenderLayers::layer(NOT_MIRRORED), NotShadowCaster));
+            thing.insert(NotShadowCaster);
         }
         Some(thing.id())
     }

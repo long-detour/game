@@ -132,7 +132,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.80, 0.84, 0.86) * (0.52 + 0.75 * tufts), beyond);
         grassy = 1.0;
         // Rain makes it green again.
-        land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.92, 0.55), wet() * (1.0 - 0.4 * beyond));
+        land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.92, 0.55), wet());
         // Each photograph is read only where it shows.
         let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
         if (leafy > 0.0) {
@@ -237,7 +237,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let low = track * 0.10 + 0.10 * smoothstep(3.0, 3.7, side);
         let puddle = max(in.color.b, 0.0) * paved + (noise(vec2<f32>(lat * 1.7, s * 0.9) + 30.0) - 0.5) * 0.12;
         let deep = max(hollows + low - 0.56, (puddle - 0.16) * 0.8) * 5.0 - k.h * 0.55 + (soaked - 1.0);
-        pool = smoothstep(0.0, 0.10, deep) * mix(smoothstep(0.55, 0.75, hollows) * 0.6, 1.0, paved);
+        pool = smoothstep(0.0, 0.22, deep) * mix(smoothstep(0.55, 0.75, hollows) * 0.6, 1.0, paved);
         // Round each puddle the stones are soaked, further away only damp.
         let damp = smoothstep(-0.9, 0.0, deep);
         k.c *= mix(1.0, mix(0.80, mix(0.66, 0.48, damp), paved), soaked) * (1.0 - 0.35 * pool);
@@ -292,7 +292,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         var stands = vec4<f32>(0.0);
         if (weather.mirror.y == 2.0) { stands = mirrored(in.world_position.xyz, V, flat_, k.r, dist, in.position.xy); }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
-        shown = max(stands.rgb, vec3<f32>(0.0)) * strong;
+        // Dark water under it takes some of the red away.
+        shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);
     }
     c += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.02), R.z))) * Fe * hard * (0.35 + 0.65 * sun) * (0.6 + gloss) * (1.0 - film);
 

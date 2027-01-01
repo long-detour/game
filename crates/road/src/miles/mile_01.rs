@@ -127,8 +127,8 @@ fn trees(l: Land) -> f32 {
     let open = if l.across < 0.0 {
         gap(430.0, 500.0) + gap(690.0, 960.0) + gap(1110.0, 1230.0)
     } else {
-        // And a meadow on the hill's side.
-        gap(190.0, 280.0) * (1.0 - smoothstep(60.0, 110.0, l.across))
+        // And a clearing on the hill's side, with single trees in it.
+        gap(190.0, 280.0) * (1.0 - smoothstep(30.0, 60.0, l.across)) * 0.78
     };
     ((woods + 0.75 * clumps) * (1.0 - open)).clamp(0.0, 0.9)
 }
