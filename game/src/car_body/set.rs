@@ -64,9 +64,10 @@ impl Set {
     ) -> Self {
         let (tyre, rim) = wheel;
         let (chrome, matte) = (&paints.chrome, &paints.matte);
+        let dull = shapes.dull();
         let mut fixed = vec![
             (add(&shapes.chrome), chrome.clone()),
-            (add(&shapes.matte), matte.clone()),
+            (add(&dull), matte.clone()),
         ];
         if !shapes.cream.positions.is_empty() {
             fixed.push((add(&shapes.cream), paints.cream.clone()));

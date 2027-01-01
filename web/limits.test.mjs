@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { MEASURES, tooMuch } from './limits.mjs';
+import { scenes } from './scenes.js';
 
 // Those of that day: today's can be tightened without this being wrong.
 const limits = { draws: 350, triangles: 500_000, bytes: 750_000, buffers: 10, solid: 8.5, blended: 3.5, download: 15 };
@@ -14,7 +15,10 @@ const splashes = { ...good, bytes: 595_681 + 47_000, buffers: 7.08 + 1 };
 const judge = (counted, more = {}) =>
   tooMuch({ place: 'storm', counted, main: good, limits, mainLimits: limits, ...more });
 
-assert.deepEqual(Object.keys(todays), Object.keys(MEASURES));
+const { at = {}, ...everywhere } = todays;
+assert.deepEqual(Object.keys(everywhere), Object.keys(MEASURES));
+// A limit for one place has to be for a place there is, or it holds nothing.
+for (const place of Object.keys(at)) assert.ok(scenes(1).some(({ name }) => name === place), place);
 assert.deepEqual(judge(good), []);
 assert.equal(judge(spray).length, 1);
 assert.match(judge(spray)[0], /blended/);
@@ -26,4 +30,10 @@ assert.deepEqual(judge({ ...good, triangles: 400_000 }), []);
 const many = { ...good, triangles: 480_000 };
 assert.equal(judge(many).length, 1);
 assert.deepEqual(judge(many, { limits: { ...limits, triangles: 520_000 } }), []);
+// One place may have a limit of its own, and the others keep theirs.
+const crash = { ...good, triangles: 530_000 };
+const own = { limits: { ...limits, at: { crash: { triangles: 550_000 } } } };
+assert.equal(judge(crash, own).length, 1);
+assert.deepEqual(judge(crash, { ...own, place: 'crash' }), []);
+assert.equal(judge({ ...crash, triangles: 560_000 }, { ...own, place: 'crash' }).length, 1);
 console.log('limits: all good');

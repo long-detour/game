@@ -3,6 +3,7 @@
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
 mod bays;
+mod cabin;
 mod camper;
 mod coupe;
 mod doors;
