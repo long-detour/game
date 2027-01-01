@@ -150,8 +150,6 @@ pub enum Along {
     Tyre,
     /// A large red barn.
     Barn,
-    /// An old rowing boat, pulled up on the shore.
-    Boat,
     /// A gate that stands open, between two posts: `Row::leaf`.
     Gate,
     Letterbox,

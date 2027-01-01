@@ -39,7 +39,7 @@ struct Surfaces([Handle<Lit<Scan>>; 3]);
 
 /// What's scanned as a whole.
 #[derive(Resource)]
-struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 4]);
+struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 3]);
 
 fn load(
     mut commands: Commands,
@@ -68,16 +68,11 @@ fn load(
         asset!("landmarks/red-barn.webp"),
         asset!("landmarks/red-barn_n.webp"),
     );
-    let boat = surface(
-        asset!("landmarks/old-boat.webp"),
-        asset!("landmarks/old-boat_n.webp"),
-    );
     let mut model = |bin| meshes.add(models(bin).remove(0));
     commands.insert_resource(Whole([
         (Along::Barrel, model(asset!("scans/barrel_03.bin")), barrel),
         (Along::Tyre, model(asset!("scans/old_tyre.bin")), tyre),
         (Along::Barn, model(asset!("landmarks/red-barn.bin")), barn),
-        (Along::Boat, model(asset!("landmarks/old-boat.bin")), boat),
     ]));
     let all = [
         (asset!("made/wood.webp"), asset!("made/wood_n.webp")),
@@ -198,7 +193,7 @@ impl Plan {
                         yard::letterbox(&mut parts, points[i], way);
                     }
                     // They're models: `Whole`.
-                    Along::Barrel | Along::Tyre | Along::Boat => {}
+                    Along::Barrel | Along::Tyre => {}
                 }
             }
         }
