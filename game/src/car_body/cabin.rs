@@ -86,7 +86,7 @@ fn wall(z: f32, y: f32) -> f32 {
 
 /// A point on it, `up` from 0 to 1: it ends under the body's skin.
 fn beside(z: f32, up: f32) -> Vec3 {
-    let top = (deck_at(z, WIDE).y - 0.02).min(0.855);
+    let top = (deck_at(z, WIDE).y - 0.035).min(0.845);
     let y = 0.27 + (top - 0.27) * up;
     Vec3::new(wall(z, y), y, z)
 }
@@ -151,9 +151,9 @@ fn walls(s: &mut Shape, side: f32) {
     // The shelf under the rear window, and the trim along the windows' lower edge.
     s.colour = cloth(LINING);
     facing(s, [5, 9], |r, c| {
-        let edge = super::skin::cabin(4.0 - 0.95 * c, 0.0);
+        let edge = super::skin::cabin(4.0 - 0.95 * c, 0.0) * Vec3::new(0.96, 1.0, 0.985);
         let front = Vec3::new(0.70 * c, 0.835, 1.17);
-        (edge.with_y(0.872) + (front - edge.with_y(0.872)) * r) * flip
+        (edge.with_y(0.856) + (front - edge.with_y(0.856)) * r) * flip
     });
 }
 

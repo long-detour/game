@@ -3,10 +3,10 @@
 use super::{
     camper,
     coupe::{self, Shapes},
-    doors::Door,
     ends,
     hazard::blinker,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
+    panels::{PANELS, Panel},
     set::{Look, Set},
     shape::Shape,
     simple::{beam_mesh, ghost_mesh, shade_mesh, whole},
@@ -31,10 +31,10 @@ type Flat = Handle<StandardMaterial>;
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
-    /// Paint, matte, chrome and glass of yours: with the doors in them, and without.
+    /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
     skins: [[Handle<Mesh>; 4]; 2],
     /// The same four of its left and its right door.
-    doors: [[Look; 4]; 2],
+    panels: [[Look; 4]; PANELS],
     /// Its rear window on the left, which goes down.
     quarter: Handle<Mesh>,
     /// Coupe and camper.
@@ -82,14 +82,16 @@ fn from_far(
         .collect()
 }
 
-/// A door as parts of its own: see `skin` for the order.
-fn hung(door: &Door, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] {
+/// A panel as parts of its own: see `skin` for the order.
+fn hung(panel: &Panel, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] {
     let mut mesh = |shape: &Shape| meshes.add(shape.clone().mesh());
+    let mut matte = panel.matte.clone();
+    matte.join(&panel.under);
     [
-        Look::Metal(mesh(&door.paint), paints.all[0].clone()),
-        Look::Metal(mesh(&door.matte), paints.matte.clone()),
-        Look::Metal(mesh(&door.chrome), paints.chrome.clone()),
-        Look::Glass(mesh(&door.glass), paints.glass.clone()),
+        Look::Metal(mesh(&panel.paint), paints.all[0].clone()),
+        Look::Metal(mesh(&matte), paints.matte.clone()),
+        Look::Metal(mesh(&panel.chrome), paints.chrome.clone()),
+        Look::Glass(mesh(&panel.glass), paints.glass.clone()),
     ]
 }
 
@@ -127,15 +129,14 @@ impl Parts {
         let own = Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
-        let doors = apart
-            .doors
+        let panels = apart
+            .panels
             .each_ref()
-            .map(|door| hung(door, &paints, meshes));
-        let holes = [&apart.paint, &apart.dull(), &apart.chrome, &apart.glass]
-            .map(|shape| meshes.add(shape.clone().mesh()));
+            .map(|panel| hung(panel, &paints, meshes));
+        let holes = apart.open().map(|shape| meshes.add(shape.mesh()));
         Self {
             skins: [own.skins(), holes],
-            doors,
+            panels,
             quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
             yours: own,
@@ -210,14 +211,14 @@ impl Parts {
         }
     }
 
-    /// The mesh for a [`Skin`] of your car, with holes for the doors or with the doors in it.
+    /// The mesh for a [`Skin`] of your car, with holes for what opens, or with all of it shut.
     pub fn skin(&self, which: usize, holes: bool) -> Option<Handle<Mesh>> {
         self.skins[usize::from(holes)].get(which).cloned()
     }
 
-    /// Your left door, 0, or your right one: paint, matte, chrome and glass.
-    pub fn door(&self, side: usize) -> [Look; 4] {
-        self.doors[side].clone()
+    /// One of your panels, see `car_body/panels.rs`: paint, matte, chrome and glass.
+    pub fn panel(&self, which: usize) -> [Look; 4] {
+        self.panels[which].clone()
     }
 
     /// The window of yours that goes down.

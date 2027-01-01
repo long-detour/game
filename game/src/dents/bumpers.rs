@@ -91,21 +91,16 @@ impl Loose {
 }
 
 impl Loose {
-    /// A door with its middle `at`, off the left side of `car`, -1, or the right one, 1.
-    pub fn door(car: &Car, at: Vec3, side: f32) -> Self {
-        let out = car.rot * Vec3::X * side;
+    /// A panel with its middle `at`, which `car` throws `out`, in the car's frame. It touches the
+    /// road with its `corners`.
+    pub fn panel(car: &Car, at: Vec3, out: Vec3, corners: [Vec3; 5]) -> Self {
+        let away = car.rot * out.normalize_or(Vec3::Y);
+        let turns = Vec3::Y.cross(out.normalize_or(Vec3::X)) * 2.5 + Vec3::X;
         Self {
-            corners: [
-                (-0.45, -0.3),
-                (-0.45, 0.25),
-                (0.45, -0.3),
-                (0.45, 0.25),
-                (0.1, 0.55),
-            ]
-            .map(|(z, y)| Vec3::new(0.0, y, z)),
+            corners,
             body: Body {
-                vel: (car.vel + car.ang.cross(at - car.pos)) * 0.85 + out * 1.8 + Vec3::Y * 1.2,
-                ang: car.ang + car.rot * Vec3::new(1.0, 2.5 * side, -1.5 * side),
+                vel: (car.vel + car.ang.cross(at - car.pos)) * 0.85 + away * 1.8 + Vec3::Y * 1.2,
+                ang: car.ang + car.rot * turns,
                 still: 0.0,
             },
         }

@@ -140,7 +140,8 @@ pub fn deck_at(z: f32, x: f32) -> Vec3 {
 
 /// The middle of the right headlight's glass.
 pub fn headlight() -> Vec3 {
-    Vec3::new(0.59, 0.605, skin_z(true, 0.52, 0.605) - 0.008)
+    // As far back as the middle of its well: the nose bends away there.
+    Vec3::new(0.58, 0.605, skin_z(true, 0.58, 0.605) + 0.012)
 }
 
 /// Where a line along the car at `x` and `y` leaves it.

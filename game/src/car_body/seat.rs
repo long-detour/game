@@ -3,7 +3,7 @@
 
 use super::{
     Body,
-    cabin::{DIAL_Y, DIAL_Z, DIALS, points, scales},
+    cabin::{DIAL_Y, DIAL_Z, DIALS, STEEL, points, scales},
     coupe::BLACK,
     paint::WARM,
     parts::{Material, Parts},
@@ -42,19 +42,33 @@ pub fn wheel() -> Shape {
     let at = |turn: f32, r: f32| Vec3::new(r * turn.sin(), r * turn.cos(), 0.0);
     // Made lying down and then stood up: a tube that climbs has a seam where it's steepest.
     // It overlaps itself by a piece at each end.
-    let rim: Vec<Vec3> = (-1..=41)
-        .map(|i| at(TAU * i as f32 / 40.0, RIM))
-        .map(|p| Vec3::new(p.x, 0.0, -p.y))
-        .collect();
-    s.tube(&rim, 0.0115, 8);
-    for corner in s.positions.iter_mut().chain(&mut s.normals) {
-        *corner = [corner[0], -corner[2], corner[1]];
-    }
-    s.ellipsoid(Vec3::ZERO, Vec3::new(0.034, 0.034, 0.014));
-    s.colour = hex(0x8d8f92);
+    let ring = |s: &mut Shape, r: f32, thick: f32, sides: usize| {
+        let first = s.positions.len();
+        let round: Vec<Vec3> = (-1..=41)
+            .map(|i| at(TAU * i as f32 / 40.0, r))
+            .map(|p| Vec3::new(p.x, 0.0, -p.y))
+            .collect();
+        s.tube(&round, thick, sides);
+        let (places, normals) = (&mut s.positions[first..], &mut s.normals[first..]);
+        for corner in places.iter_mut().chain(normals) {
+            *corner = [corner[0], -corner[2], corner[1]];
+        }
+    };
+    ring(&mut s, RIM, 0.0125, 10);
+    s.ellipsoid(Vec3::ZERO, Vec3::new(0.036, 0.036, 0.017));
+    s.colour = hex(STEEL);
+    ring(&mut s, 0.037, 0.003, 6);
     // One sees by them how far it's turned. Two point a little up: the lower half is out of sight.
     for turn in [0.19, 0.5, 0.81] {
-        s.tube(&[at(TAU * turn, 0.02), at(TAU * turn, RIM)], 0.006, 6);
+        // Each is a pair of wires, closer together at the hub.
+        for side in [-1.0, 1.0] {
+            let aside = at(TAU * (turn + 0.25), side);
+            let ends = [
+                at(TAU * turn, 0.034) + aside * 0.006,
+                at(TAU * turn, RIM) + aside * 0.010,
+            ];
+            s.tube(&ends, 0.0036, 6);
+        }
     }
     s
 }
