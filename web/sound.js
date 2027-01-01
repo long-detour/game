@@ -4,7 +4,9 @@ let context, port, player, latest;
 let station = 0;
 let muted = false;
 
+// While it's silent nothing is sent: it would pile up, and all be heard at once.
 const send = (...message) => {
+  if (context?.state !== 'running') return;
   if (port) port.postMessage(message);
   else player?.[message[0]](...message.slice(1));
 };
@@ -25,8 +27,15 @@ window.longDetourRadio = number => {
   send('tune', number);
 };
 
+function catchUp() {
+  if (latest) send('set', ...latest);
+  send('tune', station);
+}
+
 async function start() {
   context = new AudioContext({ latencyHint: 'interactive' });
+  context.onstatechange = catchUp;
+  if (document.hidden) context.suspend();
   const bytes = await (await fetch('./sound.wasm')).arrayBuffer();
   let node;
   if (context.audioWorklet) {
@@ -49,15 +58,22 @@ async function start() {
       }
     };
   }
-  if (latest) window.longDetourSound(...latest);
-  window.longDetourRadio(station);
+  catchUp();
   node.connect(context.destination);
 }
 
+// Making it takes the browser over 100 ms, which would be a hitch just as somebody sets off. So it's
+// made early, while the page waits for the game.
+const make = () => {
+  if (!context) start().catch(error => console.warn('No sound:', error));
+};
+if (window.requestIdleCallback) requestIdleCallback(make, { timeout: 2000 });
+else setTimeout(make, 300);
+
 // A browser stays silent until the page is touched.
 function wake() {
-  if (!context) start().catch(error => console.warn('No sound:', error));
-  else if (context.state === 'suspended' && !document.hidden && !muted) context.resume();
+  make();
+  if (context?.state === 'suspended' && !document.hidden && !muted) context.resume();
 }
 for (const type of ['keydown', 'pointerdown', 'touchend']) {
   window.addEventListener(type, wake, { capture: true, passive: true });
