@@ -6,6 +6,7 @@ use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
     early::{Early, Turn},
+    front::Light,
     glow::{Glow, shape},
     look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
@@ -145,15 +146,21 @@ fn tell(storm: Res<Storm>, mut around: ResMut<Around>) {
 
 /// The storm's part of the light. The cloud reaches further than the rain, so that one sees it
 /// coming; the road is wet where it rains.
-fn darken(storm: Res<Storm>, drive: Res<Drive>, road: Res<TheRoad>, mut weather: ResMut<Weather>) {
+fn darken(
+    storm: Res<Storm>,
+    drive: Res<Drive>,
+    (road, light): (Res<TheRoad>, Res<Light>),
+    mut weather: ResMut<Weather>,
+) {
     weather.cloud = road
         .0
         .storm(drive.s + 150.0)
         .max(road.0.storm(drive.s - 60.0));
     // Where the trip begins it has just rained, and the sun is back.
     let fresh = 1.0 - ((drive.s - DRY_FROM) / 400.0).clamp(0.0, 1.0);
-    weather.cloud = weather.cloud.max(0.22 * fresh);
-    weather.wet = (storm.rain * 1.6).min(1.0).max(fresh);
+    let (cloud, wet) = light.day(0.22 * fresh, fresh);
+    weather.cloud = weather.cloud.max(cloud);
+    weather.wet = (storm.rain * 1.6).min(1.0).max(wet);
     weather.flash = storm.flash;
 }
 
