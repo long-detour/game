@@ -159,12 +159,12 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     if (s > LINE && s < LINE + 1.8) {
         let square = floor(vec2<f32>(t.lat, s - LINE) / 0.9);
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
-        // Every car crosses it: soot drawn out along the way, most of all where they drive, and bare spots.
-        let streaks = noise(vec2<f32>(t.lat * 5.0, s * 0.5) + 70.0) * 0.55 + noise(vec2<f32>(t.lat * 17.0, s * 1.3)) * 0.45;
-        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.9, 2.0));
-        let soot = smoothstep(0.38, 0.68, streaks + 0.14 * driven);
-        paint = mix(0.95, worn, 0.55) * (1.0 - 0.35 * rubber);
-        colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.38, soot), step(0.5, white));
+        // Every car crosses it: blotches of dirt, and a little soot drawn out along the way where they drive.
+        let blotch = noise(vec2<f32>(t.lat, s) * 7.0 + 70.0) * 0.6 + noise(vec2<f32>(t.lat * 23.0, s * 9.0)) * 0.4;
+        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.5, 2.0)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
+        let soot = smoothstep(0.45, 0.75, blotch) * 0.6 + driven * 0.7;
+        paint = mix(0.95, worn, 0.35) * (1.0 - 0.35 * rubber);
+        colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.45, min(soot, 1.0)), step(0.5, white));
     }
     a.c = mix(a.c, colour, paint);
     a.r = mix(min(a.r, 1.0) + rubber, 0.5, paint); // Over 1 is rubber: see ground.wesl.
