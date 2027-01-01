@@ -1,7 +1,7 @@
 // The road and the land. uv: metres right of the road's middle (99 where there's no road), metres along.
 // colour: sun past the hills, sun past the woods, how wooded (below 0 for a lay-by's gravel; on the asphalt, how deep a puddle), height over the water / 10.
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::view};
-import long_detour::look::light::{SUN, sun_light, SHADOWS_END, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
+import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, horizon, sky_light, soft_sunshine, hazed, hash, wet, lamps};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
@@ -198,7 +198,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let nv = max(dot(n, V), 0.02);
 
     // Off the road, shadows of twigs get finer than a pixel and break into dots: stop them sooner.
-    let shaded_to = mix(SHADOWS_END, 31.0, smoothstep(6.0, 16.0, side));
+    let end = shadows_end();
+    let shaded_to = mix(end, end * 0.4, smoothstep(6.0, 16.0, side));
     let sun = in.color.r * soft_sunshine(in.world_position, N, in.position.xy, in.color.g, shaded_to);
     let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy);
     let shade = 1.0 - 0.45 * max(in.color.b, 0.0) * (1.0 - paved);

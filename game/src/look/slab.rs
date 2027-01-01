@@ -1,7 +1,7 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
 use super::{
-    ground::{SLAB, Skins, TILE, WIDE, reaches},
+    ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
 use bevy::platform::collections::HashMap;
@@ -83,18 +83,9 @@ impl Site<'_, '_, '_> {
     }
 
     fn spawn_water(&mut self, at: Vec3) -> Entity {
-        let mesh = Plane3d::default()
-            .mesh()
-            .size(WIDE * 2.0, SLAB)
-            .build()
-            .with_removed_attribute(Mesh::ATTRIBUTE_UV_0);
+        let water = water(self.skins, self.meshes);
         self.commands
-            .spawn((
-                Mesh3d(self.meshes.add(mesh)),
-                MeshMaterial3d(self.skins.water.clone()),
-                Transform::from_translation(at),
-                NotShadowCaster,
-            ))
+            .spawn((water, Transform::from_translation(at)))
             .id()
     }
 }

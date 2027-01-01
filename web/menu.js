@@ -1,7 +1,7 @@
 // The settings: O, Start on a gamepad, More and then Settings with thumbs, or the button that shows
 // while the mouse moves. The game stands still meanwhile (game/src/quality.rs), and what's chosen
 // shows at once behind it. It's the browser's own dialog, with its own keys: arrows, and Esc to close.
-import { NAMES, quality, choose } from './quality.js';
+import { NAMES, quality, choose, byItself } from './quality.js';
 
 const WORDS = {
   low: 'for phones and older laptops',
@@ -70,7 +70,8 @@ function count(now) {
   if (now - since >= 1000) {
     const pixels = Math.round(window.longDetourPace().wanted * 100);
     speed.textContent = `${Math.round(frames * 1000 / (now - since))} frames a second`
-      + (pixels < 100 ? `, in ${pixels}% of the sharpness to keep up` : '');
+      + (pixels < 100 ? `, in ${pixels}% of the sharpness to keep up` : '')
+      + (byItself() ? '. The game chose low, as normal was too slow here.' : '');
     [since, frames] = [now, 0];
   }
   requestAnimationFrame(count);

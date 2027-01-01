@@ -8,13 +8,13 @@ use crate::{
     camera::MainCamera,
     drive::{Drive, DriveSet},
     early::{Early, Turn},
-    look::{Lit, Live, Weather, leaves_out},
+    look::{Lit, Live, NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
-    camera::visibility::NoFrustumCulling,
+    camera::visibility::{NoFrustumCulling, RenderLayers},
     light::NotShadowCaster,
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -316,6 +316,8 @@ fn spawn(
         Mesh3d(meshes.add(sparks())),
         MeshMaterial3d(skins.add(live.lit(Sparks { now }))),
         Transform::default(),
+        // They bring their own mirror image.
+        RenderLayers::layer(NOT_MIRRORED),
         NoFrustumCulling,
         NotShadowCaster,
     ));

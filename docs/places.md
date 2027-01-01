@@ -22,6 +22,12 @@ Near each boat there's a tent and a fire, on the most even ground the shore has.
 
 A rowing boat lies at the nearest shore of every mile with water: on mile 1 below the bench, on mile 4 by the fjord. `F` beside it, and the keys you walk with are the oars. A wooden jetty with a lantern leads to it (`walk/jetty.rs`), as long as the shore needs. A new mile with `.water(…)` gets both by itself. It's in `game/src/walk/boat.rs`; `--speed 0 --row 40,10,-14` takes a picture from it, 40 m out.
 
+## What the lake mirrors
+
+![At night, from the boat: green northern lights, stars and the lights of villages stand over the fjord and once more in its water](mirror.jpg)
+
+With the graphics settings on high or ultra (`O`) every lake mirrors what stands round it and the sky above, and the ripples tear the image. A second camera, as far below the water as you are above, draws it, only while there's water in view: `game/src/look/mirror.rs`. The water looks it up in `game/src/look/water.wesl`. On low and normal it mirrors a photograph of the sky. **Whatever you add to the world is mirrored by itself;** what shouldn't be gets `RenderLayers::layer(NOT_MIRRORED)`, and a material with a shader of its own has to be a `Lit` one, or the mirror sees its back. For a picture: `--at 5925 --speed 0 --row 30,0,2 --weather 1,0,0,0 --quality high`. In the browser `?quality=high&at=5925&try=boat` starts in the rowing boat. By mighty-raven-66.
+
 ## The lighthouse
 
 ![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
@@ -72,5 +78,15 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 - **One dissolves into the other** between 38 and 49 metres: first the picture comes, then the model goes. Its shadow on the ground comes and goes the same way.
 - **The picture knows its depth.** Between two of its sides it's turned by that, and one side blends into the next.
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.
+
+**The graphics settings** change how far that goes (`Has` in `game/src/quality.rs`):
+
+| | low | normal | high | ultra |
+|---|---|---|---|---|
+| a tree is a model up to | 35 m | 50 m | 85 m | 140 m |
+| shadows are drawn up to | 60 m | 80 m | 160 m | 300 m |
+| grass | 0.6 times | as now | twice | three times |
+
+From high on, the low sun lays the trees' shadows across the road.
 
 If you change a plant, or how one is lit, take two pictures of the same place: one with `LONG_DETOUR_TRY=branches2` (models only) and one with `LONG_DETOUR_TRY=branches0` (far pictures only). They should look alike; `tools/check.sh trees` measures whether they do.

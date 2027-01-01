@@ -1,8 +1,9 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_detour::look::light::{SUN, PI, left, cloud, lightning, windows, night, sun_light, exposed, horizon, hazed, hash, noise, sky_light, weather};
+import long_detour::look::light::{SUN, PI, left, cloud, lightning, windows, night, sun_light, exposed, horizon, haze, hash, noise, sky_light, weather};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var mirror: texture_2d<f32>;
 
 fn slope(p: vec2<f32>) -> vec2<f32> {
     let i = floor(p);
@@ -49,6 +50,31 @@ fn foam(p: vec2<f32>, t: f32) -> f32 {
     return smoothstep(wide, wide * 0.35, thread) * fine * min(weather.ahead.w * 1.6, 1.0) * smoothstep(0.0, 0.75, near) * 0.85;
 }
 
+/// What the water at `p` mirrors, already lit, hazed and exposed, and 1 if there's an image of it at all:
+/// else it mirrors the sky's photograph. A ripple turns the look aside, more so for what stands further off.
+fn shore(p: vec3<f32>, w: vec2<f32>, dist: f32) -> vec4<f32> {
+    if (weather.mirror.y == 0.0 || abs(p.y - weather.mirror.x) > 0.05) { return vec4<f32>(0.0); }
+    let along = normalize(p.xz - view.world_position.xz + vec2<f32>(0.0, 0.0001));
+    let flat = normalize(p - view.world_position);
+    let far = clamp(dist * 0.6, 4.0, 60.0);
+    // Ripples finer than a pixel draw everything out towards us.
+    let fine = 0.012 * smoothstep(8.0, 120.0, dist) + 0.002;
+    var sum = vec4<f32>(0.0);
+    for (var i = 0; i < 4; i++) {
+        let tilt = w + along * (f32(i) - 1.5) * fine;
+        let n = normalize(vec3<f32>(-tilt.x, 1.0, -tilt.y));
+        // Where that look ends, below the water as we see it.
+        let up = reflect(flat, n);
+        let seen = vec3<f32>(up.x, -abs(up.y) - 0.004, up.z);
+        let clip = view.clip_from_world * vec4<f32>(p + seen * far, 1.0);
+        let uv = clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5;
+        // The sun itself comes as glitter, further down.
+        let one = textureSampleLevel(mirror, photo_sampler, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0);
+        sum += vec4<f32>(one.rgb * min(1.0, 2.0 / max(max(one.r, max(one.g, one.b)), 0.001)), one.a);
+    }
+    return sum * 0.25;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let p = in.world_position.xz;
@@ -67,7 +93,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     R.y = abs(R.y) + 0.004;
     R = normalize(R);
     let F = 0.02 + 0.98 * pow(1.0 - max(dot(n, V), 0.0), 5.0);
-    var c = mix(vec3<f32>(0.018, 0.032, 0.036) * left(), sky(R), clamp(F, 0.0, 1.0));
+    let stands = shore(in.world_position.xyz, w * gust, dist);
+    let hidden = clamp(stands.a, 0.0, 1.0);
+    var c = mix(vec3<f32>(0.018, 0.032, 0.036) * left(), sky(R) * (1.0 - hidden), clamp(F, 0.0, 1.0));
     // The far shore's windows, drawn out towards us by the ripples.
     if (night() > 0.35) {
         let window = windows(atan2(-V.x, V.z) + w.x * 0.05);
@@ -78,9 +106,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let spread = 0.0022 + 0.004 * gust;
     let tilt = length(H.xz / H.y - vec2<f32>(-w.x, -w.y) * -0.5 * gust);
     let sparkle = 0.35 + 1.5 * step(0.72, hash(floor(p * 2.2) + floor(t * 7.0)));
-    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(sparkle, 1.0, smoothstep(60.0, 260.0, dist));
+    c += sun_light() * exp(-tilt * tilt / spread) * 1.1 * F * mix(1.0, sparkle, smoothstep(14.0, 50.0, dist) * (1.0 - smoothstep(60.0, 260.0, dist)));
     if (weather.ahead.w > 0.0) {
         c = mix(c, (sky_light(vec3<f32>(0.0, 1.0, 0.0)) + sun_light() / PI * SUN.y) * 0.8, foam(p, t));
     }
-    return vec4<f32>(exposed(hazed(c, in.world_position.xyz)), 1.0);
+    // The mirrored shore has its haze already, all the way from there.
+    let air = haze(in.world_position.xyz);
+    return vec4<f32>(exposed(c * air.a + air.rgb * (1.0 - hidden * F)) + max(stands.rgb, vec3<f32>(0.0)) * F, 1.0);
 }

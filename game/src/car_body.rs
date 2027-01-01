@@ -29,6 +29,7 @@ use self::paint::Paints;
 use crate::{
     dents::{Battered, Lamp, Metal, hang_doors},
     drive::{Drive, DriveSet},
+    glow::Glow,
     look::{Bends, CarMaterial, GlassMaterial},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -135,10 +136,18 @@ fn spawn(
     mut materials: ResMut<Assets<CarMaterial>>,
     mut glasses: ResMut<Assets<GlassMaterial>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
+    mut glows: ResMut<Assets<Glow>>,
     bends: Res<Bends>,
 ) {
     let paints = Paints::new(&mut materials, &mut glasses, &bends);
-    let parts = Parts::new(paints, &mut meshes, &mut materials, &mut plain, &bends);
+    let parts = Parts::new(
+        paints,
+        &mut meshes,
+        &mut materials,
+        &mut plain,
+        &mut glows,
+        &bends,
+    );
     let glow = materials.add(bends.on(seat::glowing()));
     commands
         .spawn((

@@ -6,6 +6,7 @@ mod fireflies;
 mod glass;
 mod ground;
 mod lie;
+mod mirror;
 mod photo;
 mod plants;
 mod sky;
@@ -14,6 +15,7 @@ mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
 pub use glass::{Cracks, GlassMaterial};
+pub use mirror::NOT_MIRRORED;
 pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use weather::{Lit, Live, Weather, WeatherSet};
 
@@ -32,6 +34,7 @@ impl Plugin for LookPlugin {
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
             glass::GlassPlugin,
+            mirror::MirrorPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);
@@ -72,7 +75,7 @@ fn from_disk(app: &mut App) {
 /// measuring what a part of the picture costs: `noshafts`, `nobloom`, `nomsaa`, `noshadow`,
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
-/// a wet road). `fireworks` has them at once by the fjord. `ghost` adds one: a ghost right ahead all the time.
+/// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;

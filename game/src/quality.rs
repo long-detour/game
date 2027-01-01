@@ -20,19 +20,58 @@ pub enum Quality {
 /// road, cars and people are there in every setting.
 #[derive(Clone, Copy, Debug)]
 pub struct Has {
-    /// Pixels along each side of the sun's shadow map.
+    /// Pixels along each side of the sun's shadow map, how many maps there are, one behind the
+    /// other, and how far the last one goes, metres.
     pub shadows: usize,
+    pub maps: usize,
+    pub shaded: f32,
+    /// Trees have all their branches so many times as far as in `Normal`. Below 1, their far
+    /// pictures also turn from side to side in steps, which costs half as much: `look/far.wesl`.
+    pub branches: f32,
+    /// So many times as much grass grows.
+    pub grass: f32,
+    /// How large the image is that the lake mirrors its shore from, as a part of the window's width
+    /// and height. 0: it mirrors only the sky.
+    pub mirror: f32,
 }
 
 impl Quality {
     pub const ALL: [Self; 4] = [Self::Low, Self::Normal, Self::High, Self::Ultra];
 
     pub fn has(self) -> Has {
+        const NORMAL: Has = Has {
+            shadows: 4096,
+            maps: 1,
+            shaded: 80.0,
+            branches: 1.0,
+            grass: 1.0,
+            mirror: 0.0,
+        };
         match self {
-            Self::Low => Has { shadows: 2048 },
-            Self::Normal => Has { shadows: 4096 },
-            Self::High => Has { shadows: 4096 },
-            Self::Ultra => Has { shadows: 8192 },
+            Self::Low => Has {
+                shadows: 2048,
+                shaded: 60.0,
+                branches: 0.7,
+                grass: 0.6,
+                ..NORMAL
+            },
+            Self::Normal => NORMAL,
+            Self::High => Has {
+                maps: 2,
+                shaded: 160.0,
+                branches: 1.7,
+                grass: 2.0,
+                mirror: 0.5,
+                ..NORMAL
+            },
+            Self::Ultra => Has {
+                maps: 3,
+                shaded: 300.0,
+                branches: 2.8,
+                grass: 3.0,
+                mirror: 1.0,
+                ..NORMAL
+            },
         }
     }
 
@@ -134,7 +173,12 @@ mod tests {
     #[test]
     fn a_higher_one_never_has_less() {
         for pair in Quality::ALL.windows(2) {
-            assert!(pair[0].has().shadows <= pair[1].has().shadows);
+            let [less, more] = [pair[0].has(), pair[1].has()];
+            assert!(less.shadows <= more.shadows && less.maps <= more.maps);
+            assert!(less.shaded <= more.shaded && less.branches <= more.branches);
+            assert!(less.grass <= more.grass && less.mirror <= more.mirror);
+            // A tree with branches casts a shadow, so it has to stand within the map.
+            assert!(less.branches * 53.0 < less.shaded && more.branches * 53.0 < more.shaded);
         }
     }
 }

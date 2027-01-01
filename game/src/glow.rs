@@ -22,7 +22,7 @@ impl Plugin for GlowPlugin {
     }
 }
 
-/// Times the colour of each corner. For a mesh from `shape`, in the world's own metres.
+/// Times the colour of each corner. For a mesh from `shape`.
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 pub struct Glow {
     #[uniform(0)]

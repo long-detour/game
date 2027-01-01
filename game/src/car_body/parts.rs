@@ -14,6 +14,7 @@ use super::{
 use crate::{
     dents::{Lamp, Metal},
     drivers::{DRIVERS, Place, who},
+    glow::Glow,
     look::{Bends, CarMaterial},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
@@ -42,7 +43,7 @@ pub struct Parts {
     pub paints: Paints,
     shade: (Handle<Mesh>, Flat),
     /// The light of the others' headlamps on the road.
-    beam: (Handle<Mesh>, Flat),
+    beam: (Handle<Mesh>, Handle<Glow>),
     ghost: (Handle<Mesh>, Flat),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
     far: [Vec<Handle<Mesh>>; 2],
@@ -97,6 +98,7 @@ impl Parts {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<CarMaterial>,
         plain: &mut Assets<StandardMaterial>,
+        glows: &mut Assets<Glow>,
         bends: &Bends,
     ) -> Self {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
@@ -144,7 +146,12 @@ impl Parts {
             })),
             far_bulbs: meshes.add(coupe.bulbs.simpler(0.03).mesh()),
             far_lens: meshes.add(coupe.lens.simpler(0.05).mesh()),
-            beam: (meshes.add(beam_mesh()), plain.add(paint::beam())),
+            beam: (
+                meshes.add(beam_mesh()),
+                glows.add(Glow {
+                    colour: LinearRgba::BLACK,
+                }),
+            ),
             // Of the same kind as the shade, so there is no other shader to get ready.
             ghost: (
                 meshes.add(ghost_mesh(&coupe, &wheel)),
@@ -232,12 +239,7 @@ impl Parts {
     }
 
     /// Lights the others' lamps for the night, 0 to 1, and all tail lamps with them.
-    pub fn light(
-        &self,
-        materials: &mut Assets<CarMaterial>,
-        plain: &mut Assets<StandardMaterial>,
-        night: f32,
-    ) {
+    pub fn light(&self, materials: &mut Assets<CarMaterial>, glows: &mut Assets<Glow>, night: f32) {
         let mut glow = |material: &Material, glow: LinearRgba| {
             if let Some(mut material) = materials.get_mut(material) {
                 material.base.emissive = glow;
@@ -251,8 +253,8 @@ impl Parts {
                 TAIL_GLOW * (idle + (lit - idle) * on),
             );
         }
-        if let Some(mut beam) = plain.get_mut(&self.beam.1) {
-            beam.base_color = Color::linear_rgb(0.20 * on, 0.165 * on, 0.11 * on);
+        if let Some(mut beam) = glows.get_mut(&self.beam.1) {
+            beam.colour = LinearRgba::rgb(0.20 * on, 0.165 * on, 0.11 * on);
         }
     }
 
