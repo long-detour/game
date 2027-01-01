@@ -8,6 +8,7 @@ use crate::{
     hitch::Near,
     look::{Weather, WeatherSet},
     quality::Quality,
+    stand::placed,
     traffic::Others,
 };
 use bevy::{
@@ -187,15 +188,7 @@ impl Shot {
             "--view" => self.view = view(value),
             "--hud" => self.hud = value == "yes",
             "--photo" => self.photo = value == "yes",
-            "--cam" => {
-                let [x, y, z, yaw, pitch] = numbers(value);
-                self.camera = Some(Transform::from_xyz(x, y, z).with_rotation(Quat::from_euler(
-                    EulerRot::YXZ,
-                    yaw.to_radians(),
-                    pitch.to_radians(),
-                    0.0,
-                )));
-            }
+            "--cam" => self.camera = placed(&numbers::<5>(value)),
             "--orbit" => {
                 let [yaw, pitch, far] = numbers(value);
                 self.orbit = Some(Vec3::new(yaw.to_radians(), pitch.to_radians(), far));
