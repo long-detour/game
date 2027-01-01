@@ -15,7 +15,7 @@ pub const FRONT: f32 = 2.5;
 /// The panels under the names.
 const TEAL: Paint = [0.05, 0.095, 0.1];
 /// The roof from below.
-const UNDER: Paint = [0.012, 0.02, 0.022];
+const UNDER: Paint = [0.045, 0.1, 0.125];
 const DIM: Paint = [0.038, 0.05, 0.052];
 
 /// Where a row's floor begins, and how high it is.
@@ -119,7 +119,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     let ground = high - RISE;
     out.face(
         wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE.map(|c| c * 4.0),
+        SHADE.map(|c| c * 7.5),
     );
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),

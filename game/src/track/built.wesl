@@ -76,7 +76,7 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
         base *= c.rgb * select(4.63, 1.0, (in.stuff >= BOARD && in.stuff < NET) || in.stuff > RAIL) * mix(1.0, old, 0.45);
         r = b.z;
         // Washed by the rain: no more than a trace of its rust.
-        if (in.stuff == RAIL) { base = mix(base, in.paint * vec3<f32>(0.9, 1.0, 1.12), 0.6); }
+        if (in.stuff == RAIL) { base = mix(base, in.paint * vec3<f32>(0.9, 1.0, 1.12), 0.6) * 0.65; }
     }
     // Water darkens what it soaks into, and lies as a film on what looks up.
     let soaked = wet() * smoothstep(-0.3, 0.4, N.y);
