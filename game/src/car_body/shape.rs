@@ -56,6 +56,8 @@ pub struct Shape {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
     pub colours: Vec<[f32; 4]>,
+    /// Where each corner is on the picture, for a car that its maker painted; else empty.
+    pub places: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
     pub colour: LinearRgba,
 }
@@ -66,6 +68,7 @@ impl Default for Shape {
             positions: vec![],
             normals: vec![],
             colours: vec![],
+            places: vec![],
             indices: vec![],
             colour: LinearRgba::WHITE,
         }
@@ -128,20 +131,30 @@ impl Shape {
             self.vertex(Vec3::ZERO, Vec3::Y);
             self.indices = vec![0; 3];
         }
-        Mesh::new(
+        let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             // Kept at hand too, for the dents.
             RenderAssetUsages::default(),
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colours)
-        .with_inserted_indices(Indices::U32(self.indices))
+        );
+        if !self.places.is_empty() {
+            self.places.resize(self.positions.len(), [0.0; 2]);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.places);
+        }
+        mesh.with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+            .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colours)
+            .with_inserted_indices(Indices::U32(self.indices))
     }
 
     /// Adds all of another one.
     pub fn join(&mut self, other: &Shape) {
         let first = self.positions.len() as u32;
+        if !(self.places.is_empty() && other.places.is_empty()) {
+            self.places.resize(self.positions.len(), [0.0; 2]);
+            self.places.extend(&other.places);
+            let all = self.positions.len() + other.positions.len();
+            self.places.resize(all, [0.0; 2]);
+        }
         self.positions.extend(&other.positions);
         self.normals.extend(&other.normals);
         self.colours.extend(&other.colours);

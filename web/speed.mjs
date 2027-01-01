@@ -96,7 +96,7 @@ async function filesOf(folder) {
   const wasm = await readFile(join(folder, 'game_bg.wasm'));
   // A player gets one of the cars: see beside.js. Counted is the one everybody starts with.
   const { FILES = {} } = await import(pathToFileURL(resolve(folder, 'beside-list.js'))).catch(() => ({}));
-  const others = Object.entries(FILES).filter(([name]) => name.startsWith('car/') && name !== 'car/ironvale.bin');
+  const others = Object.entries(FILES).filter(([name]) => name.startsWith('car/') && !name.startsWith('car/ironvale'));
   const left = new Set(others.map(([, [file]]) => file));
   const names = (await readdir(join(folder, 'beside')).catch(() => [])).filter(name => !left.has(name));
   const beside = names.map(async name => [name, (await stat(join(folder, 'beside', name))).size]);
