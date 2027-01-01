@@ -1,7 +1,14 @@
-//! Steam from under a bonnet that's folded into the engine: yours, and those near you.
+//! Steam from under a bonnet that's folded into the engine: yours, and those near you. And what your
+//! exhaust breathes out in the cold and wet.
 
 use super::puffs::Puffs;
-use crate::{drive::Drive, traffic::Others};
+use crate::{
+    car_body::pipes,
+    drive::Drive,
+    look::{Weather, leaves_out},
+    traffic::Others,
+    world::TheRoad,
+};
 use bevy::prelude::*;
 use car::Car;
 use wreck::Wreck;
@@ -52,9 +59,53 @@ fn puff(puffs: &mut Puffs, car: &Car, wreck: &Wreck) {
     puffs.rise(at, car.vel);
 }
 
+/// Breaths a second out of both pipes, at this speed in m/s: the wind soon tears them apart.
+fn breaths(speed: f32) -> f32 {
+    26.0 * (1.0 - speed / 14.0).clamp(0.0, 1.0)
+}
+
+/// What the exhaust breathes out, seen while the car stands or rolls in wet air.
+pub fn breath(
+    (drive, road, weather): (Res<Drive>, Res<TheRoad>, Res<Weather>),
+    time: Res<Time>,
+    mut puffs: ResMut<Puffs>,
+    (mut due, mut left): (Local<f32>, Local<bool>),
+    mut without: Local<Option<bool>>,
+) {
+    let wet = weather.wet.max(road.0.storm(drive.s));
+    let car = &drive.car;
+    let rate = breaths(car.vel.length());
+    if drive.empty || wet < 0.3 || rate <= 0.0 {
+        return;
+    }
+    if *without.get_or_insert_with(|| leaves_out("nobreath")) {
+        return;
+    }
+    *due += rate * time.delta_secs().min(0.1);
+    let pose = drive.pose();
+    let (pipe, out) = pipes();
+    while *due >= 1.0 {
+        *due -= 1.0;
+        *left = !*left;
+        let side = Vec3::new(if *left { -1.0 } else { 1.0 }, 1.0, 1.0);
+        puffs.breathe(
+            pose.transform_point(pipe * side),
+            pose.rotation * (out * side),
+            car.vel,
+            0.20 + 0.15 * car.throttle,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_exhaust_is_seen_standing_and_not_at_speed() {
+        assert!(breaths(0.0) > 20.0);
+        assert!(breaths(30.0) <= 0.0);
+    }
 
     #[test]
     fn a_worse_wreck_steams_more_and_a_whole_car_not_at_all() {

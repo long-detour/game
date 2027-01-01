@@ -2,7 +2,7 @@
 // Nothing is drawn, so it's only the game's own work. Waiting for the drawing counts, too: without a
 // graphics card most of `writeBuffer` is that. `--card` draws with the computer's card, without a limit.
 // node web/profile.mjs DIST [--card] [--quality high] [--try nomirror] [--at 60] [--seconds 20]
-//   [--size 1920x1080] [--lines 45] [--save x.cpuprofile]
+//   [--size 1920x1080] [--lines 45] [--save x.cpuprofile] [--also 'place=track&car=racer']
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { open, serve, wait } from './browser.mjs';
@@ -13,7 +13,7 @@ const { values, positionals: [dist] } = parseArgs({
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' },
     at: { type: 'string', default: '60' }, seconds: { type: 'string', default: '20' },
     size: { type: 'string', default: '960x540' }, card: { type: 'boolean', default: false },
-    save: { type: 'string' },
+    save: { type: 'string' }, also: { type: 'string', default: '' },
     lines: { type: 'string', default: '45' },
   },
 });
@@ -58,7 +58,7 @@ try {
     window.frames_ = 0;
     window.draw_?.(false);
     (function tick() { window.frames_++; requestAnimationFrame(tick); })();` });
-  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto`;
+  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto&${values.also}`;
   await browser.call('Page.navigate', { url: `${site.address}?${asks}` });
   await wait(0.5);
   if (!await browser.started()) throw new Error('The game did not start');

@@ -109,7 +109,7 @@ fn given() -> Vec<(String, String)> {
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
-/// `farmirror`: the wet road mirrors what's far off as well.
+/// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;

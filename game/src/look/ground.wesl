@@ -260,7 +260,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // How deep water stands, in parts of the stones' height. The highest stick out of it.
         @if(TRACK) let hollows = standing(edge, s);
         @if(!TRACK) let hollows = noise(vec2<f32>(lat * 0.8, s * 0.16) + 60.0) * 0.6 + noise(vec2<f32>(lat * 1.9, s * 0.55) + 80.0) * 0.3 + noise(vec2<f32>(lat * 6.0, s * 3.0) + 20.0) * 0.1;
-        @if(TRACK) let low = 0.13;
+        @if(TRACK) let low = 0.06;
         @if(!TRACK) let low = track * 0.10 + 0.10 * smoothstep(3.0, 3.7, side);
         let puddle = max(in.color.b, 0.0) * paved + (noise(vec2<f32>(lat * 1.7, s * 0.9) + 30.0) - 0.5) * 0.12;
         let deep = max(hollows + low - 0.56, (puddle - 0.16) * 0.8) * 5.0 - mix(k.h, 0.5, LEVEL) * 0.55 + (soaked - 1.0);
@@ -282,7 +282,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(MANY.y, MANY.z, dist);
-        let water = max(pool, sheet);
+        let water = pool + sheet;
         if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, MANY.x, cloud()), RINGS.z, globals.time) * close * water * RINGS.y; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
         let waved = 1.0 - smoothstep(NEAR.x, NEAR.y, dist);
@@ -336,7 +336,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(!TRACK) let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
         // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
         // behind the car, too, and not only towards the sun.
-        @if(TRACK) let least = mix(0.02, FILM.y, max(sheet, 0.6 * pool));
+        @if(TRACK) let least = mix(0.02, FILM.y, sheet + 0.75 * pool);
         @if(!TRACK) let least = mix(0.02, FILM.y, sheet);
         let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 5.0);
         // Seen flat, even a rough film shines: the asphalt ahead is pale with sky.
@@ -350,8 +350,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
             stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
         }
-        // Only its puddles are mirrors: the film between them shows pale sky, and the walls faintly.
-        @if(TRACK) { stands *= 1.0 - 0.6 * sheet; }
+        // Only its puddles are mirrors, and only seen flat: the film between them shows pale sky, and the
+        // walls faintly. At one's feet a puddle is as dark and grey as the rest.
+        let shining = pool * (1.0 - smoothstep(0.06, 0.25, nv));
+        @if(TRACK) { stands *= 1.0 - 0.6 * (sheet + pool - shining); }
         // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
         // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
         // water mustn't: lit all over, the road looks like wet sand.
@@ -371,8 +373,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
-        // Far ahead, standing water shines with the sky. At one's feet it's as dark and grey as the rest.
-        let shining = pool * (1.0 - smoothstep(0.06, 0.25, nv));
         @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(vec3<f32>(0.95, 0.91, 0.85), vec3<f32>(1.55, 1.52, 1.46), shining);
         @if(!TRACK) let above = horizon(reflect(-V, flat_));
         c += above * strong * (1.0 - min(stands.a, 1.0));

@@ -75,10 +75,12 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
 fn standing(t: Track, s: f32) -> f32 {
-    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.44 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.40;
+    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.30 + noise(vec2<f32>(t.lat * 0.60, s * 0.15) + 40.0) * 0.44
+        + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.26;
     // Most of it where the cars have pressed the road down.
     let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
-    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.16 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
+    // Apart from each other, with the road dark between them.
+    return 0.5 + (wide - 0.5) * 1.5 + worn - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
 
 /// A band from -`half` to `half`, soft by a pixel.
@@ -131,12 +133,13 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
     let s = uv.y;
     var a = skin(ASPHALT, uv, rx, ry, 0.50);
-    let old = skin(WORN, uv + vec2<f32>(0.4, 0.0), rx, ry, 0.55);
     // Laid in one piece, without joints: older and newer patches run into each other.
     let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
-    a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
+    // Soaked, a fiftieth of it would be seen: too little for reading another photograph.
+    let soaked = smoothstep(0.55, 1.0, wet());
+    if (soaked < 0.95) { a = blend(a, skin(WORN, uv + vec2<f32>(0.4, 0.0), rx, ry, 0.55), smoothstep(0.45, 0.7, age) * 0.18); }
     a.c *= mix(0.95, 1.35, age);
-    a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * smoothstep(0.55, 1.0, wet()));
+    a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * soaked);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
@@ -159,12 +162,12 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     if (s > LINE && s < LINE + 1.8) {
         let square = floor(vec2<f32>(t.lat, s - LINE) / 0.9);
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
-        // Every car crosses it: soot drawn out along the way, most of all where they drive, and bare spots.
-        let streaks = noise(vec2<f32>(t.lat * 5.0, s * 0.5) + 70.0) * 0.55 + noise(vec2<f32>(t.lat * 17.0, s * 1.3)) * 0.45;
-        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.9, 2.0));
-        let soot = smoothstep(0.38, 0.68, streaks + 0.14 * driven);
-        paint = mix(0.95, worn, 0.55) * (1.0 - 0.35 * rubber);
-        colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.38, soot), step(0.5, white));
+        // Every car crosses it: blotches of dirt, and a little soot drawn out along the way where they drive.
+        let blotch = noise(vec2<f32>(t.lat, s) * 7.0 + 70.0) * 0.6 + noise(vec2<f32>(t.lat * 23.0, s * 9.0)) * 0.4;
+        let driven = exp(-pow((abs(t.lat - ideal) - 0.8) / 0.5, 2.0)) * noise(vec2<f32>(t.lat * 11.0, s * 0.7));
+        let soot = smoothstep(0.45, 0.75, blotch) * 0.6 + driven * 0.7;
+        paint = mix(0.95, worn, 0.35) * (1.0 - 0.35 * rubber);
+        colour = mix(vec3<f32>(0.015), vec3<f32>(1.15, 1.12, 1.05) * mix(1.0, 0.45, min(soot, 1.0)), step(0.5, white));
     }
     a.c = mix(a.c, colour, paint);
     a.r = mix(min(a.r, 1.0) + rubber, 0.5, paint); // Over 1 is rubber: see ground.wesl.

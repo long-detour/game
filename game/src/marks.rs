@@ -30,7 +30,12 @@ impl Plugin for MarksPlugin {
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
-                (mark, (rewind, throw, steam::steam, show).chain(), rest).after(DriveSet),
+                (
+                    mark,
+                    (rewind, throw, steam::steam, steam::breath, show).chain(),
+                    rest,
+                )
+                    .after(DriveSet),
             );
     }
 }
