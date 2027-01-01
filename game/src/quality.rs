@@ -25,6 +25,8 @@ pub struct Has {
     pub shadows: usize,
     pub maps: usize,
     pub shaded: f32,
+    /// How much of a further map's width and height is used: `look/far_map.rs`.
+    pub far_map: f32,
     /// Trees have all their branches so many times as far as in `Normal`. Below 1, their far
     /// pictures also turn from side to side in steps, which costs half as much: `look/far.wesl`.
     pub branches: f32,
@@ -48,6 +50,7 @@ impl Quality {
             shadows: 4096,
             maps: 1,
             shaded: 80.0,
+            far_map: 1.0,
             branches: 1.0,
             grass: 0.85,
             blades: 0.55,
@@ -68,6 +71,7 @@ impl Quality {
             Self::High => Has {
                 maps: 2,
                 shaded: 160.0,
+                far_map: 0.66,
                 branches: 1.7,
                 grass: 1.3,
                 blades: 1.0,
