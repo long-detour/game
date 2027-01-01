@@ -273,7 +273,7 @@ fn flare(uv: vec2<f32>) -> vec3<f32> {
 }
 
 /// How high the mist reaches before it's a third as thick. Metres.
-const LAYER: f32 = 2.6;
+const LAYER: f32 = 2.2;
 
 /// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
 /// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
@@ -284,9 +284,9 @@ fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let rise = dot(way, u.up.xyz);
     // Level, the formula would divide by nothing.
     let climb = select(rise, select(-0.0005, 0.0005, rise >= 0.0), abs(rise) < 0.0005);
-    // None right before us: that's where the car is.
+    // None near us: it would only take the colour from the car and the grass.
     let long = min(far, 420.0);
-    let near = min(long, 9.0);
+    let near = min(long, 24.0);
     let fall = climb / LAYER;
     let amount = u.sunward.w * exp(-max(u.up.w, 0.0) / LAYER) * (exp(-near * fall) - exp(-long * fall)) / fall;
     let clear = exp(-min(amount, 0.9));

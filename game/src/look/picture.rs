@@ -155,7 +155,7 @@ fn mist(weather: &Weather, eye: &GlobalTransform, high: f32) -> (Vec4, Vec4, Vec
     let thick = if super::leaves_out("nomist") {
         0.0
     } else {
-        0.016 * (0.35 + 0.65 * weather.wet)
+        0.021 * (0.35 + 0.65 * weather.wet)
     };
     let left = (Vec3::new(-4.1, -3.5, -2.75) * weather.night).exp();
     let fair = Vec3::new(0.300, 0.285, 0.330);
