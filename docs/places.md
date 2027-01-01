@@ -90,6 +90,10 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 - **The picture knows its depth.** Between two of its sides it's turned by that, and one side blends into the next.
 - **Light doesn't jump.** Up close the shadow map says where sun gets through a crown. From 18 metres on, what's worked out beforehand for the picture takes over bit by bit.
 
+**A model gets simpler in two steps** (by mighty-raven-66), in the normal setting at 24 and 36 metres: first half its sprays, each larger, then a quarter, and of the wood only what goes up by more than a fifth of the tree's height. Its shadow is simpler by a step from the start. `?try=twigs` leaves out the second step, to compare.
+
+**No two stretches of wood are the same height** (by mighty-raven-66). Three in ten trees are young, and one in eight is old and stands above the others: a pine or fir up to 1.7 times its usual height, a birch up to 1.3, because one that towers over firs looks like a palm (`aged` in `crates/road/src/built/stand.rs`). Where light reaches the ground, beside the road and where few trees stand, a fir keeps its boughs down to the grass; deep in the woods it shows its bare trunk (`in_the_light` in `game/src/look/plants/grow.rs`).
+
 **The graphics settings** change how far that goes (`Has` in `game/src/quality.rs`):
 
 | | low | normal | high | ultra |
