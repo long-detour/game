@@ -14,7 +14,6 @@ pub mod noise;
 pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
 use built::Built;
-pub use built::Drive;
 use glam::{Vec2, Vec3};
 use std::sync::OnceLock;
 
@@ -247,9 +246,12 @@ impl<'a> Placed<'a> {
         self.built.rows()
     }
 
-    /// Its gravel drives, in its own coordinates.
-    pub fn drives(&self) -> &'a [Drive] {
-        self.built.drives()
+    /// Where places in the world are beside a gravel drive of this mile: metres to the right of its
+    /// middle, and past its end. `None` if it has none near any of them.
+    pub fn beside_drive(&self, places: impl Iterator<Item = Vec2>) -> Option<Vec<Vec2>> {
+        let origin = Vec2::new(self.origin.x, self.origin.z);
+        let places: Vec<_> = places.map(|p| p - origin).collect();
+        self.built.beside_drive(&places)
     }
 
     /// Metres to the right of the road's middle, for a place in the world.

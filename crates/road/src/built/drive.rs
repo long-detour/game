@@ -9,15 +9,14 @@ const HALF: f32 = 1.35;
 
 /// A drive as a line seen from above, in its mile's own coordinates.
 #[derive(Clone, Copy, Debug)]
-pub struct Drive {
-    pub points: [Vec2; Drive::POINTS],
+pub(crate) struct Drive {
+    points: [Vec2; Drive::POINTS],
     low: Vec2,
     high: Vec2,
 }
 
 impl Drive {
-    /// So few that the ground's shader can have them all.
-    pub const POINTS: usize = 12;
+    const POINTS: usize = 12;
 
     /// A smooth line through these places.
     fn new(through: &[Vec2]) -> Self {
@@ -48,17 +47,31 @@ impl Drive {
         }
     }
 
+    fn is_near(&self, at: Vec2) -> bool {
+        at.cmpge(self.low).all() && at.cmple(self.high).all()
+    }
+
     /// How far its middle is from a place, if that's near.
     fn distance(&self, at: Vec2) -> Option<f32> {
-        if at.cmplt(self.low).any() || at.cmpgt(self.high).any() {
-            return None;
+        self.is_near(at).then(|| self.beside(at).0.abs())
+    }
+
+    /// Metres to the right of its middle, and past its nearer end.
+    fn beside(&self, at: Vec2) -> (f32, f32) {
+        let mut best = (f32::MAX, 0.0);
+        for (i, ends) in self.points.windows(2).enumerate() {
+            let way = ends[1] - ends[0];
+            let long = way.length();
+            let t = (at - ends[0]).dot(way) / (long * long);
+            let off = at - ends[0] - way * t.clamp(0.0, 1.0);
+            if off.length() < best.0.abs() {
+                let before = if i == 0 { -t } else { 0.0 };
+                let after = if i + 2 == Self::POINTS { t - 1.0 } else { 0.0 };
+                let right = if way.perp_dot(off) < 0.0 { -1.0 } else { 1.0 };
+                best = (off.length() * right, before.max(after).max(0.0) * long);
+            }
         }
-        let to = |ends: &[Vec2]| {
-            let along = ends[1] - ends[0];
-            let t = (at - ends[0]).dot(along) / along.length_squared();
-            at.distance(ends[0] + along * t.clamp(0.0, 1.0))
-        };
-        self.points.windows(2).map(to).reduce(f32::min)
+        best
     }
 }
 
@@ -76,8 +89,13 @@ impl Built {
         self.mile.drives.iter().map(drive).collect()
     }
 
-    pub fn drives(&self) -> &[Drive] {
-        &self.drives
+    /// For each of these places the metres to the right of a drive's middle and past its end, if
+    /// one is near any of them. Between places it may be interpolated.
+    pub fn beside_drive(&self, places: &[Vec2]) -> Option<Vec<Vec2>> {
+        let drives = self.drives.iter();
+        let mut drives = drives.filter(|drive| places.iter().any(|&p| drive.is_near(p)));
+        let drive = drives.next()?;
+        Some(places.iter().map(|&p| drive.beside(p).into()).collect())
     }
 
     fn to_drive(&self, x: f32, z: f32) -> f32 {

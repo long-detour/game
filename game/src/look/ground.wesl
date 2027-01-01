@@ -21,30 +21,6 @@ fn noise(p: vec2<f32>) -> f32 {
     return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
 }
 
-/// Metres to the right of the gravel drive's middle, and how far outside its ends; far off, 99.
-fn on_drive(p: vec2<f32>) -> vec2<f32> {
-    let first = weather.drive[0].xy;
-    let last = weather.drive[5].zw;
-    if (distance(p, (first + last) * 0.5) > distance(first, last) * 0.5 + 6.0) { return vec2<f32>(99.0); }
-    var best = vec2<f32>(99.0);
-    var near = 99.0;
-    for (var i = 0; i < 11; i++) {
-        let two = weather.drive[i / 2];
-        let a = select(two.zw, two.xy, i % 2 == 0);
-        let b = select(weather.drive[(i + 1) / 2].xy, two.zw, i % 2 == 0);
-        let way = b - a;
-        let t = dot(p - a, way) / dot(way, way);
-        let off = p - a - way * clamp(t, 0.0, 1.0);
-        let d = length(off);
-        if (d < near) {
-            near = d;
-            let past = max(select(0.0, -t, i == 0), select(0.0, t - 1.0, i == 10)) * length(way);
-            best = vec2<f32>(d * sign(off.y * way.x - off.x * way.y), past);
-        }
-    }
-    return best;
-}
-
 struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
 
 fn skin(layer: i32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, k: f32) -> Skin {
@@ -178,7 +154,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
         // A drive: two bare tracks where the wheels go, and short, trodden grass between them.
-        let drive = on_drive(p);
+        // Only the slabs with a drive know of it: metres to the right of its middle, and past its end.
+        var drive = vec2<f32>(99.0);
+        @if(VERTEX_UVS_B) { drive = in.uv_b; }
         let off = abs(drive.x);
         var tracks = 0.0;
         if (off < 3.0) {

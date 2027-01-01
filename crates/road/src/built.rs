@@ -5,7 +5,7 @@ mod solid;
 mod stand;
 mod trace;
 
-pub use self::drive::Drive;
+use self::drive::Drive;
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
     Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface,
