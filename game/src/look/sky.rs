@@ -16,7 +16,7 @@ use bevy::{
         Hdr,
         visibility::{NoFrustumCulling, RenderLayers},
     },
-    core_pipeline::tonemapping::Tonemapping,
+    core_pipeline::{core_3d::OnePass, tonemapping::Tonemapping},
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, NotShadowReceiver, ShadowFilteringMethod,
@@ -140,6 +140,8 @@ fn dress_camera(
     };
     commands.entity(camera).insert((
         Hdr,
+        // Or the picture would go to memory and back between what's solid and what's see-through.
+        OnePass,
         // One look at the shadow map per pixel. The others take nine.
         ShadowFilteringMethod::Hardware2x2,
         Tonemapping::TonyMcMapface,
