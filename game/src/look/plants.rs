@@ -7,23 +7,21 @@
 mod grow;
 mod leaves;
 mod mow;
+mod near;
 
 pub use leaves::unit;
 
 use self::leaves::{Model, boulder, plant_mesh};
 use super::{
-    ground::{Built, GroundMaterial, SLAB, Skins},
+    ground::{Built, GroundMaterial, Skins},
     photo,
-    sky::ONLY_SHADOWS,
     weather::{Lit, Live},
 };
-use crate::{beside::asset, camera::MainCamera, quality::Quality};
+use crate::{beside::asset, quality::Quality};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
-    camera::visibility::RenderLayers,
-    light::NotShadowCaster,
-    mesh::{MeshTag, MeshVertexBufferLayoutRef},
+    mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{
@@ -52,7 +50,7 @@ impl Plugin for PlantsPlugin {
             (
                 further.run_if(resource_changed::<Quality>),
                 grow::grow,
-                come_near,
+                near::come_near,
                 mow::mow.run_if(mow::wanted),
             )
                 .chain()
@@ -161,10 +159,19 @@ struct Species {
     reach: f32,
 }
 
+impl Species {
+    /// Its mesh near by, or `light` from further off.
+    fn seen(&self, light: bool) -> Handle<Mesh> {
+        if light { &self.shadow } else { &self.mesh }.clone()
+    }
+}
+
 const PINE: usize = 0;
-const OAK: usize = 3;
-const BUSH: usize = 5;
-const ROCK: usize = 7;
+/// A young fir.
+const YOUNG: usize = 3;
+const OAK: usize = 4;
+const BUSH: usize = 6;
+const ROCK: usize = 8;
 /// Trees are meshes up to here; it has to be within the shadow map.
 const NEAR: f32 = 50.0;
 
@@ -201,7 +208,8 @@ impl Plant {
 #[derive(Resource, Default)]
 struct Garden {
     slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
-    near: HashMap<(i32, usize), Entity>,
+    /// And whether it's the light model.
+    near: HashMap<(i32, usize), (Entity, bool)>,
     /// `Has::grass` as it was sown.
     sown: f32,
     /// Grass, by stretch of road.
@@ -209,15 +217,49 @@ struct Garden {
 }
 
 macro_rules! plant {
-    ($name:literal, $relief:literal) => {
+    ($name:literal, $sprays:literal) => {
         (
-            asset!(concat!("plants/", $name, ".webp")),
+            $sprays,
+            asset!(concat!("plants/", $sprays, ".webp")),
             asset!(concat!("plants/", $name, ".bin")),
             asset!(concat!("plants/", $name, "-far.webp")),
             asset!(concat!("plants/", $name, "-deep.webp")),
-            asset!(concat!("plants/", $relief, "-n.webp")),
+            asset!(concat!("plants/", $sprays, "-n.webp")),
         )
     };
+}
+
+/// The photograph several plants share.
+#[derive(Clone)]
+struct Sprays {
+    name: &'static str,
+    photo: Handle<Image>,
+    relief: Handle<Image>,
+    pixels: Vec2,
+}
+
+impl Sprays {
+    /// From those `known` so far, or unpacked and added to them.
+    fn shared(
+        known: &mut Vec<Self>,
+        name: &'static str,
+        webp: &[u8],
+        relief: &[u8],
+        images: &mut Assets<Image>,
+    ) -> Self {
+        if let Some(there) = known.iter().find(|sprays| sprays.name == name) {
+            return there.clone();
+        }
+        let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+        let new = Self {
+            name,
+            photo: images.add(image),
+            relief: images.add(photo::numbers(relief, photo::Tiles::plain(2, 2))),
+            pixels,
+        };
+        known.push(new.clone());
+        new
+    }
 }
 
 fn load(
@@ -229,28 +271,25 @@ fn load(
     mut fars: ResMut<Assets<Lit<Far>>>,
     live: Res<Live>,
 ) {
-    // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
+    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
-        (plant!("pine", "pine"), 0.85, NEAR, 0.30),
-        (plant!("fir", "fir"), 1.9, NEAR, 0.35),
-        (plant!("fir2", "fir"), 1.55, NEAR, 0.35),
-        (plant!("birch2", "birch"), 1.25, NEAR, 0.42),
-        (plant!("birch", "birch"), 1.35, NEAR, 0.42),
-        (plant!("shrub", "shrub"), 0.75, 42.0, 0.60),
+        (plant!("pine", "pine"), 0.8, NEAR, 0.30),
+        (plant!("fir", "fir"), 1.65, NEAR, 0.35),
+        (plant!("fir2", "fir"), 2.1, NEAR, 0.35),
+        (plant!("young", "fir"), 1.0, NEAR, 0.35),
+        (plant!("birch2", "birch2"), 0.9, NEAR, 0.42),
+        (plant!("birch", "birch"), 0.88, NEAR, 0.42),
+        (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
-    let barks = [
-        asset!("plants/conifer-bark.webp"),
-        asset!("plants/birch-bark.webp"),
-    ]
-    .map(|webp| images.add(photo::repeating(webp)));
+    let barks = barks(&mut images);
+    let mut sprays = vec![];
     let species = kinds
         .into_iter()
         .enumerate()
         .map(
-            |(i, ((webp, bin, far, deep, relief), size, reach, through))| {
-                let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
-                let photo = images.add(image);
+            |(i, ((name, webp, bin, far, deep, relief), size, reach, through))| {
+                let of = Sprays::shared(&mut sprays, name, webp, relief, &mut images);
                 let Model {
                     mesh,
                     shadow,
@@ -259,7 +298,7 @@ fn load(
                 let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
                 let kind = if i < BUSH { 0.0 } else { 0.25 };
                 let form = Form {
-                    leaf: Vec4::new(through, pixels.x, pixels.y, kind),
+                    leaf: Vec4::new(through, of.pixels.x, of.pixels.y, kind),
                     crown: shape.crown.extend(shape.tall),
                     far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
                 };
@@ -267,9 +306,9 @@ fn load(
                     mesh: meshes.add(mesh),
                     shadow: meshes.add(shadow),
                     near: leaves.add(live.lit(Leaves {
-                        photo,
+                        photo: of.photo,
                         form: form.clone(),
-                        relief: Some(images.add(photo::numbers(relief, photo::Tiles::plain(2, 2)))),
+                        relief: Some(of.relief),
                         bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
                     })),
                     far: fars.add(live.lit(Far {
@@ -290,6 +329,15 @@ fn load(
         rock: skins.land.clone(),
         grass: leaves.add(live.lit(grass(&mut images))),
     });
+}
+
+/// A conifer's, and a birch's.
+fn barks(images: &mut Assets<Image>) -> [Handle<Image>; 2] {
+    [
+        asset!("plants/conifer-bark.webp"),
+        asset!("plants/birch-bark.webp"),
+    ]
+    .map(|webp| images.add(photo::repeating(webp)))
 }
 
 fn grass(images: &mut Assets<Image>) -> Leaves {
@@ -321,68 +369,6 @@ fn further(
         // It's sown anew.
         for (_, grass) in garden.mown.drain() {
             grass.iter().for_each(|&e| commands.entity(e).despawn());
-        }
-    }
-}
-
-/// Puts the near ones there as we come, and takes them away behind us.
-fn come_near(
-    mut commands: Commands,
-    camera: Single<&Transform, With<MainCamera>>,
-    (nursery, further): (Res<Nursery>, Res<Branches>),
-    mut garden: ResMut<Garden>,
-) {
-    let further = further.0;
-    let eye = camera.translation;
-    let here = (-eye.z / SLAB).floor() as i32;
-    let Garden { slabs, near, .. } = &mut *garden;
-    near.retain(|&(slab, i), entity| {
-        let stays = slabs.get(&slab).is_some_and(|(plants, _)| {
-            let plant = &plants[i];
-            plant.at.translation.distance_squared(eye) < (plant.reach(further) + 5.0).powi(2)
-        });
-        if !stays {
-            commands.entity(*entity).despawn();
-        }
-        stays
-    });
-    for slab in here - 2..=here + 2 {
-        let Some((plants, _)) = slabs.get(&slab) else {
-            continue;
-        };
-        for (i, plant) in plants.iter().enumerate() {
-            // A little before the first of it is seen.
-            if plant.at.translation.distance_squared(eye) > (plant.reach(further) + 3.0).powi(2)
-                || near.contains_key(&(slab, i))
-            {
-                continue;
-            }
-            let entity = if plant.species >= ROCK {
-                commands
-                    .spawn((
-                        Mesh3d(nursery.rocks[plant.species - ROCK].clone()),
-                        MeshMaterial3d(nursery.rock.clone()),
-                        plant.at,
-                    ))
-                    .id()
-            } else {
-                let kind = &nursery.species[plant.species];
-                commands
-                    .spawn((
-                        Mesh3d(kind.mesh.clone()),
-                        MeshMaterial3d(kind.near.clone()),
-                        MeshTag::new(plant.tag),
-                        plant.at,
-                        NotShadowCaster,
-                        children![(
-                            Mesh3d(kind.shadow.clone()),
-                            MeshMaterial3d(kind.near.clone()),
-                            RenderLayers::layer(ONLY_SHADOWS),
-                        )],
-                    ))
-                    .id()
-            };
-            near.insert((slab, i), entity);
         }
     }
 }

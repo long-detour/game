@@ -3,6 +3,7 @@
 # somebody a seizure. What counts as one is in crates/flashes. Needs no graphics card, only a
 # Vulkan driver such as Mesa's (mesa-vulkan-drivers).
 #   tools/flashes.sh [the game, target/debug/long-detour if left out]
+# PART=2/3 does every third drive, from the second on, so that three computers can share them.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 game=${1:-target/debug/long-detour}
@@ -49,7 +50,11 @@ $(tail -n 8 <<<"$said" | sed "s/^/    $1 said: /")"
 }
 export -f one
 
-out=$(drives | xargs -P "${JOBS:-$(nproc)}" -L1 bash -c 'one "$@"' "$game")
+IFS=/ read -r part parts <<<"${PART:-1/1}"
+[[ $part =~ ^[1-9][0-9]*$ && $parts =~ ^[1-9][0-9]*$ && $part -le $parts ]] || { echo "PART is like 2/3, not ${PART:-}" >&2; exit 1; }
+mine=$(drives | awk -v part="$part" -v parts="$parts" 'NR % parts == part % parts')
+[ -n "$mine" ] || { echo "Nothing to drive in part ${PART:-}" >&2; exit 1; }
+out=$(xargs -P "${JOBS:-$(nproc)}" -L1 bash -c 'one "$@"' "$game" <<<"$mine")
 sort -sV -t: -k1,1 <<<"$out"
 # Three or more fail, and so does a drive that ended without an answer.
 ! grep -qvE ': at most [0-2] in a second' <<<"$out"
