@@ -117,6 +117,28 @@ pub struct Skies {
     pub grey: (Handle<Image>, Handle<Image>),
 }
 
+fn skies(images: &mut Assets<Image>) -> Skies {
+    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
+    let mut pair = |diffuse: &[u8], specular: &[u8]| {
+        (
+            images.add(photo::cube(diffuse, 8, 1)),
+            images.add(photo::cube(specular, 64, 7)),
+        )
+    };
+    Skies {
+        fair: pair(diffuse, specular),
+        grey: if crate::track::asked() {
+            let (diffuse, specular) = (
+                asset!("track/sky_diffuse.bin"),
+                asset!("track/sky_specular.bin"),
+            );
+            pair(diffuse, specular)
+        } else {
+            pair(&photo::grey(diffuse), &photo::grey(specular))
+        },
+    }
+}
+
 fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
@@ -128,25 +150,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
-    let mut pair = |diffuse: &[u8], specular: &[u8]| {
-        (
-            images.add(photo::cube(diffuse, 8, 1)),
-            images.add(photo::cube(specular, 64, 7)),
-        )
-    };
-    let skies = Skies {
-        fair: pair(diffuse, specular),
-        grey: if crate::track::asked() {
-            let (diffuse, specular) = (
-                asset!("track/sky_diffuse.bin"),
-                asset!("track/sky_specular.bin"),
-            );
-            pair(diffuse, specular)
-        } else {
-            pair(&photo::grey(diffuse), &photo::grey(specular))
-        },
-    };
+    let skies = skies(&mut images);
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.
