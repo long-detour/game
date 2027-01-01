@@ -37,7 +37,20 @@ A mile driven from its start to its end has a time, and your best drive comes ba
 
 A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`). An Android phone buzzes when you leave the road or hit something.
 
-## Parts of the body
+## Your car, and how to add another
+
+Yours is the **Ironvale GT 1969**, modelled by TimBorozdin (licence and changes in [sources.md](sources.md)). `?car=concept` has Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
+
+An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb game/assets/car/ironvale.bin`. That script
+
+- turns each part into one of our materials: paint, chrome, glass, lamps, or matte with a stuff such as leather or rubber. So the car bends, gets dirty and loses its glass like the one made in code, and its colour can be changed;
+- keeps its painted shade in the corners, so there are no textures;
+- looks at it from seventy sides and leaves out what nobody can see. What only shows when something is open, such as the engine, is kept apart and drawn only then;
+- takes away triangles where nobody misses them. Yours may have about 100,000, with its wheels.
+
+For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, steering wheel, dials), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
+
+## Parts of the coupe's body
 
 `crates/coach` is a small kit for car bodies, and knows nothing of the game or the engine:
 
