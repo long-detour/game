@@ -1,6 +1,6 @@
 """ready.py NAME PACK.glb OUT: a tree that somebody made for games, as plant.py would have written it:
 NAME.webp, .bin, -far.webp and -deep.webp. Trees from one pack share their photograph: fir's is also fir2's and
-young's, birch's also birch2's, so throw the others' NAME.webp away."""
+young's, so throw the others' NAME.webp away."""
 import io,json,os,struct,sys;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
@@ -8,8 +8,7 @@ import far
 from bake import bleed
 from scan import fewer
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
-TREES=dict(birch=('Birch_LOD1_Birch_Atlas_0','Birch_LOD1_Birch_bark_0',2600,900),
- birch2=('Birch_2_LOD1_Birch_Atlas_0','Birch_2_LOD1_Birch_bark_0',2442,900),
+TREES=dict(birch=('grown','',0,0),birch2=('grown','',0,0),
  fir=('Christmas tree_2_LOD1_Brunches_Mat_0','Christmas tree_2_LOD1_Bark_Mat_0',3000,500),
  fir2=('Christmas tree_6_LOD1_Brunches_Mat_0','Christmas tree_6_LOD1_Bark_Mat_0',3200,500),
  shrub=('Bush_big_002_LOD1_Brunch_material_0','Bush_big_002_LOD1_Bark_material_0',715,300),
@@ -60,7 +59,7 @@ low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).conv
 T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=np.asarray(im.crop(box).resize((768,768),Image.LANCZOS),'f4')/255
 # an evening's green, not a toy's
 if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74]
-if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.66)*[1.10,.94,.84]
+if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.78)*[1.04,.95,.84]
 Image.fromarray((np.clip(bleed(a),0,1)*255+.5).astype('u1')).save(f'{out}/{name}.webp',quality=70,alpha_quality=75,method=6,exact=True)
 ctr=np.array([0,np.percentile(P[:,1],40),0]);rr=np.percentile(np.abs(P-ctr),97,axis=0);rr[[0,2]]=rr[[0,2]].mean();rad=np.abs(P[:,[0,2]]).max()
 def rows(P,idx,rest):
