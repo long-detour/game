@@ -106,6 +106,16 @@ fn tread(at: vec3<f32>, pixel: f32) -> f32 {
     return mix(1.0, worn, sharp);
 }
 
+/// How much more of the light from all round there is, seen from in here. The cabin's shade is made to be
+/// looked at from outside, past the glass; whoever sits in it has eyes that are used to it.
+fn from_the_seat(at: vec3<f32>, i: u32) -> f32 {
+    let world = mesh_functions::get_world_from_local(i);
+    let eye = (view.world_position - world[3].xyz) * mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz);
+    let sits = all(abs(eye - vec3<f32>(0.0, 0.95, 0.1)) < vec3<f32>(0.6, 0.25, 0.5));
+    // Not the bonnet: that's out in the light.
+    return mix(1.0, select(1.0, 8.0, sits), smoothstep(-0.74, -0.62, at.z));
+}
+
 @fragment
 fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var v: VertexOutput;
@@ -191,6 +201,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
     }
+    if (in.on.w > 0.5) { pbr.diffuse_occlusion *= from_the_seat(in.on.xyz, in.instance); }
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
         // Only tail lamps are so red.

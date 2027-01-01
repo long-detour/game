@@ -17,7 +17,7 @@ mod nose;
 mod paint;
 mod panels;
 mod parts;
-mod seat;
+pub mod seat;
 mod set;
 mod shape;
 mod simple;

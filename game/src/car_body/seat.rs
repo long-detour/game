@@ -98,6 +98,12 @@ const RIM: f32 = 0.155;
 const GEARING: f32 = 5.0;
 
 impl Seat {
+    /// Where the lamp of the dials is, before them and a little over them, and what it's aimed at.
+    pub fn lamp(&self) -> [Vec3; 2] {
+        let middle = self.dials[0].0.midpoint(self.dials[1].0);
+        [middle + Vec3::new(0.0, 0.05, 0.10), middle]
+    }
+
     /// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
     pub fn rim(&self, steer: f32, most: f32) -> Transform {
         let turn = (steer * GEARING).clamp(-most, most);
