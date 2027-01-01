@@ -9,6 +9,7 @@ import bevy_pbr::render::{
 };
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
+import long_detour::look::beads::beads;
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -155,10 +156,27 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.clearcoat *= 1.0 - most;
     }
     let chrome = pbr.material.metallic > 0.9 && pbr.material.clearcoat < 0.5;
+    // From further away than a few metres a bead is smaller than a pixel.
+    let near = (1.0 - smoothstep(0.0022, 0.0045, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+@if(STANDARD_MATERIAL_CLEARCOAT) {
+    if (near > 0.0) {
+        let world = mesh_functions::get_world_from_local(in.instance);
+        let axes = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz);
+        let water = beads(in.on.xyz, normalize(in.world_normal) * axes, pixel);
+        let there = water.w * near;
+        pbr.clearcoat_N = normalize(pbr.clearcoat_N + axes * water.xyz * there);
+        // The far side of a drop is where the light comes out.
+        let lit = dot(water.xyz, vec3<f32>(0.0, -1.0, 0.0)) * 0.5;
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(1.0, 0.8 + lit, there), pbr.material.base_color.a);
+    }
+}
     pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
     pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
-        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)), select(0.0, 1.0, chrome));
+        var facing_out = normalize(in.world_normal);
+@if(STANDARD_MATERIAL_CLEARCOAT)
+        facing_out = pbr.clearcoat_N;
+        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, facing_out), select(0.0, 1.0, chrome));
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
