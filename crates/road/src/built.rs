@@ -201,9 +201,9 @@ impl Built {
             return (self.wild(x, z), s, lateral);
         }
         let p = hermite(&self.samples, s);
-        // The verge drops a little into a ditch, and from there the land takes over.
+        // The verge drops into a ditch, and from its bottom on the land takes over.
         let tilt = -bank(p.curvature) * lateral.clamp(-bench, bench);
-        let ditch = -0.38 * smoothstep(bench, bench + 2.6, d) * (1.0 - self.filled(x, z));
+        let ditch = ditch(d - bench, s) * (1.0 - self.filled(x, z));
         let made = p.y + tilt + ditch;
         if d <= bench + 2.6 {
             return (made, s, lateral);
@@ -248,6 +248,15 @@ impl Built {
             lateral,
         }
     }
+}
+
+/// How high the ground is in the ditch, `out` metres from where the gravel ends. Nobody dug it with
+/// a ruler, so it's deeper in some places along the road, `s`, than in others. Any steeper and cars that
+/// left the road don't get out again.
+fn ditch(out: f32, s: f32) -> f32 {
+    let deep = 0.56 + 0.07 * (s * 0.071).sin() + 0.04 * (s * 0.193 + 1.0).sin();
+    let bank = 0.22;
+    bank * smoothstep(2.8, 5.6, out) - deep * smoothstep(0.0, 2.8, out)
 }
 
 /// How far a lay-by that ends at `to` has closed again, 0 to 1. It takes its time: a rail along it
