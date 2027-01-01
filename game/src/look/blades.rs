@@ -69,7 +69,7 @@ const LEVELS: [Level; 6] = [
     level(8.0, 0.44, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
     level(11.5, 0.29, &[0.0, 0.55], &[0.0, 0.74, 0.84]),
     level(15.0, 0.21, &[0.0], &[0.0, 0.74, 0.84]),
-    level(21.0, 0.14, &[0.0], &[0.0, 0.84]),
+    level(21.0, 0.14, &[0.0], &[0.0, 0.74, 0.84]),
 ];
 /// One blade in so many is a stalk with a seed head, where they grow thickest.
 const STALKS: u32 = 10;
