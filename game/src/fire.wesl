@@ -116,8 +116,8 @@ fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let n = 0.65 * clouds(q) + 0.35 * clouds(q * 2.3);
     let heat = clamp((1.0 - far) * 1.5 - in.age * 0.55 + (n - 0.5) * (0.5 + 1.3 * in.age), 0.0, 1.0);
     // Blue at the pipe, then white-yellow where it's hottest, orange, and dark red where it ends.
-    let fire = mix(vec3<f32>(0.9, 0.10, 0.015), mix(vec3<f32>(1.6, 0.52, 0.08), vec3<f32>(2.2, 1.5, 0.75), smoothstep(0.55, 1.0, heat)), smoothstep(0.05, 0.5, heat));
-    let cold = mix(vec3<f32>(0.25, 0.06, 0.9), mix(vec3<f32>(0.35, 0.40, 2.0), vec3<f32>(1.5, 1.6, 2.4), smoothstep(0.55, 1.0, heat)), smoothstep(0.05, 0.5, heat));
+    let fire = mix(vec3<f32>(0.9, 0.10, 0.015), mix(vec3<f32>(1.25, 0.36, 0.05), vec3<f32>(1.7, 0.95, 0.35), smoothstep(0.6, 1.0, heat)), smoothstep(0.05, 0.5, heat));
+    let cold = mix(vec3<f32>(0.25, 0.06, 0.9), mix(vec3<f32>(0.22, 0.30, 1.9), vec3<f32>(0.9, 1.1, 2.3), smoothstep(0.6, 1.0, heat)), smoothstep(0.05, 0.5, heat));
     let colour = mix(vec3<f32>(0.16, 0.34, 1.5), mix(fire, cold, in.blue), smoothstep(0.02, 0.2, in.age));
-    return vec4<f32>(exposed(colour * heat * in.strength * 1.1), 0.0);
+    return vec4<f32>(exposed(colour * heat * in.strength * 0.62), 0.0);
 }
