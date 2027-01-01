@@ -19,6 +19,11 @@ struct Car {
     /// Where on the car, metres, before it was bent; 1 on yours.
     @location(3) on: vec4<f32>,
     @location(4) @interpolate(flat) instance: u32,
+    // Painted by an artist: see car_body/model.rs.
+@if(VERTEX_UVS_A)
+    @location(5) uv: vec2<f32>,
+@if(VERTEX_TANGENTS)
+    @location(6) tangent: vec4<f32>,
 }
 
 @vertex
@@ -33,6 +38,10 @@ fn vertex(packed: Vertex) -> Car {
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
     out.instance = i;
+@if(VERTEX_UVS_A)
+    out.uv = v.uv;
+@if(VERTEX_TANGENTS)
+    out.tangent = mesh_functions::mesh_tangent_local_to_world(world, v.tangent, i);
     // Bumpers are made round their own middle.
     let tag = mesh_functions::get_tag(i);
     let part = (tag >> 8u) & 255u;
@@ -67,6 +76,10 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     v.world_position = in.world_position;
     v.world_normal = in.world_normal;
     v.color = in.color;
+@if(VERTEX_UVS_A)
+    v.uv = in.uv;
+@if(VERTEX_TANGENTS)
+    v.world_tangent = in.tangent;
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     v.instance_index = in.instance;
     var pbr = pbr_input_from_standard_material(v, is_front);

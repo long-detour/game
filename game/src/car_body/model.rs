@@ -1,7 +1,7 @@
 //! A car made by an artist, as `tools/car.py` packs it into `assets/car/`: one mesh for each of our
 //! materials, in the car's own frame. So it bends, gets dirty and lights up like one made in code.
 //!
-//! `LONG_DETOUR_CAR=ours`, or `?car=ours` in the browser, has the coupe made in code instead.
+//! `LONG_DETOUR_CAR=ironvale`, or `?car=ironvale` in the browser, says which one: see [`Which`].
 
 use super::{coupe::Shapes, shape::Shape};
 use crate::beside::asset;
@@ -25,6 +25,10 @@ impl Stance {
         wide: 1.19,
         lift: 0.03,
     };
+    const IRONVALE: Self = Self {
+        wide: 0.965,
+        lift: -0.007,
+    };
 
     pub fn place(self, centre: Vec3) -> Vec3 {
         centre * Vec3::new(self.wide, 1.0, 1.0) + Vec3::Y * self.lift
@@ -38,22 +42,43 @@ pub struct Model {
     pub stance: Stance,
 }
 
-/// Whether your car is the artist's.
-pub fn chosen() -> bool {
+/// The cars you can have. In the browser they're known by their place here: `web/quality.js`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Which {
+    /// The coupe made in code.
+    Ours,
+    Concept,
+    Ironvale,
+}
+
+pub fn which() -> Which {
     #[cfg(target_arch = "wasm32")]
     {
         use wasm_bindgen::prelude::*;
         #[wasm_bindgen]
         extern "C" {
             #[wasm_bindgen(js_name = longDetourCar)]
-            fn car() -> bool;
+            fn car() -> u32;
         }
-        car()
+        match car() {
+            0 => Which::Ours,
+            1 => Which::Concept,
+            _ => Which::Ironvale,
+        }
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        std::env::var("LONG_DETOUR_CAR").as_deref() != Ok("ours")
+        match std::env::var("LONG_DETOUR_CAR").as_deref() {
+            Ok("ours") => Which::Ours,
+            Ok("concept") => Which::Concept,
+            _ => Which::Ironvale,
+        }
     }
+}
+
+/// Whether your car is an artist's.
+pub fn chosen() -> bool {
+    which() != Which::Ours
 }
 
 /// Reads what's packed, from its start to its end.
@@ -100,8 +125,17 @@ impl Packed {
     }
 }
 
-pub fn concept() -> Model {
-    let mut packed = Packed(asset!("car/concept.bin"));
+/// `None` for the one that's made in code.
+pub fn model() -> Option<Model> {
+    match which() {
+        Which::Ours => None,
+        Which::Concept => Some(unpack(asset!("car/concept.bin"), Stance::CONCEPT)),
+        Which::Ironvale => Some(unpack(asset!("car/ironvale.bin"), Stance::IRONVALE)),
+    }
+}
+
+fn unpack(file: &'static [u8], stance: Stance) -> Model {
+    let mut packed = Packed(file);
     // The order is that of MESHES in tools/car.py.
     let [paint, chrome, matte, glass, lens, bulbs, amber, tyre, rim] =
         std::array::from_fn(|_| packed.shape());
@@ -117,6 +151,6 @@ pub fn concept() -> Model {
             ..default()
         },
         wheel: (tyre, rim),
-        stance: Stance::CONCEPT,
+        stance,
     }
 }
