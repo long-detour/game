@@ -101,7 +101,8 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let lod = max(log2(step_ / form.crown.w * form.far.w * 0.25), 0.0);
     let side = floor(in.how.y) % SIDES;
     let between = fract(in.how.y);
-    let next = smoothstep(0.35, 0.65, between);
+    // A setting with fewer branches shows one side at a time: `Has::branches`.
+    let next = select(smoothstep(0.35, 0.65, between), step(0.5, between), weather.eye.w < 1.0);
     // Much of a picture is empty: where there's nothing even in a blurred one, that's all.
     let nearest = floor(in.how.y + 0.5) % SIDES;
     let rough = vec2<f32>(in.at.x / form.far.x * 0.5 + 0.5, 1.0 - in.at.y / form.crown.w);

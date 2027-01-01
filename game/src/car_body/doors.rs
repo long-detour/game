@@ -5,7 +5,7 @@ use super::{
     lids::Openings,
     nose::Holes,
     panels::Panel,
-    shape::{Shape, hex},
+    shape::{Shape, cloth, hex},
     skin::{cabin, flank, flank_x, shoulder},
 };
 use bevy::prelude::*;
@@ -158,7 +158,7 @@ pub fn right(cutout: &Cutout, window: Piece) -> Panel {
     let card = cut(COARSE, inside, None, within, |p| {
         cutout.skin(p) - FOLD.radius
     });
-    door.matte.colour = hex(SEAT);
+    door.matte.colour = cloth(SEAT);
     door.matte.sheet(&card.inner(FOLD.deep));
 
     // Round the window. The frame overlaps the skin at its lower end.

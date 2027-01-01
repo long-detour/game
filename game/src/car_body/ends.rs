@@ -3,7 +3,7 @@
 use super::{
     FRONT, HALF_WIDTH, REAR,
     coupe::{BLACK, BUMPERS, Shapes},
-    shape::{Shape, hex},
+    shape::{Shape, hex, rubber},
     skin::{ring, skin_z},
 };
 use bevy::prelude::*;
@@ -123,7 +123,7 @@ pub fn wheel() -> (Shape, Shape) {
 fn tyre() -> Shape {
     let mut tyre = Shape::default();
     let r = WHEEL_RADIUS;
-    tyre.colour = hex(0x101011);
+    tyre.colour = rubber(0x101011);
     tyre.lathe(
         &[
             (-0.085, 0.205),

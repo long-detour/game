@@ -2,7 +2,7 @@
 
 use super::{
     lids::{BONNET, BOOT},
-    shape::{Shape, hex},
+    shape::{Shape, cloth, hex, plastic, rubber},
     skin::deck_at,
 };
 use bevy::prelude::*;
@@ -93,7 +93,7 @@ fn engine(matte: &mut Shape, chrome: &mut Shape) {
         Vec3::new(0.026, 0.010, 0.026),
     );
     // The filter, beside it over the carburettor.
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     puck(matte, Vec3::new(-0.20, 0.665, -1.16), 0.125, 0.030);
     puck(chrome, Vec3::new(-0.20, 0.700, -1.16), 0.132, 0.008);
     chrome.ellipsoid(
@@ -119,7 +119,7 @@ fn engine(matte: &mut Shape, chrome: &mut Shape) {
         );
     }
     // Leads to the plugs.
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     for i in 0..4 {
         let z = -1.40 + 0.133 * i as f32;
         matte.tube(
@@ -161,7 +161,7 @@ fn puck(shape: &mut Shape, at: Vec3, radius: f32, half: f32) {
 
 /// Radiator, battery, hoses, springs, brakes and washer water.
 fn round_the_engine(matte: &mut Shape, chrome: &mut Shape) {
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     matte.cuboid(Vec3::new(0.0, 0.52, -1.72), Vec3::new(0.62, 0.32, 0.045));
     matte.colour = hex(STEEL);
     matte.cuboid(Vec3::new(0.0, 0.685, -1.72), Vec3::new(0.64, 0.035, 0.06));
@@ -176,7 +176,7 @@ fn round_the_engine(matte: &mut Shape, chrome: &mut Shape) {
         let blade = [0.02, 0.07, 0.125].map(|y| Vec3::new(0.0, 0.52, -1.60) + turn * (Vec3::Y * y));
         matte.ribbon(&blade, 0.010, 0.026);
     }
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     let hoses = [
         [
             Vec3::new(-0.22, 0.66, -1.70),
@@ -202,7 +202,7 @@ fn round_the_engine(matte: &mut Shape, chrome: &mut Shape) {
         chrome.ellipsoid(Vec3::new(x, 0.66, -1.275), Vec3::new(0.022, 0.014, 0.022));
     }
     // What helps you brake, before whoever drives.
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     matte.ellipsoid(
         Vec3::new(-0.31, 0.735, -0.76),
         Vec3::new(0.085, 0.085, 0.05),
@@ -213,16 +213,16 @@ fn round_the_engine(matte: &mut Shape, chrome: &mut Shape) {
         Vec3::new(-0.31, 0.735, -0.94),
     ];
     matte.tube(&pump, 0.020, 8);
-    matte.colour = hex(0xd9d6c8);
+    matte.colour = plastic(0xd9d6c8);
     matte.cuboid(Vec3::new(-0.31, 0.775, -0.89), Vec3::new(0.06, 0.05, 0.09));
     // Washer water.
-    matte.colour = hex(0x9fb7bf);
+    matte.colour = plastic(0x9fb7bf);
     matte.cuboid(Vec3::new(0.39, 0.56, -1.56), Vec3::new(0.12, 0.20, 0.16));
 }
 
 fn battery(matte: &mut Shape) {
     let at = Vec3::new(0.355, 0.56, -1.05);
-    matte.colour = hex(0x141416);
+    matte.colour = plastic(0x141416);
     matte.cuboid(at, Vec3::new(0.21, 0.18, 0.19));
     matte.colour = hex(0xc8c4b4);
     matte.cuboid(at + Vec3::Y * 0.095, Vec3::new(0.20, 0.014, 0.18));
@@ -245,9 +245,9 @@ fn battery(matte: &mut Shape) {
 
 /// Somebody is on a long way: a spare wheel, a suitcase, a blanket and a box of tools.
 fn luggage(matte: &mut Shape, chrome: &mut Shape) {
-    matte.colour = hex(0x2a2522);
+    matte.colour = cloth(0x2a2522);
     matte.cuboid(Vec3::new(0.0, 0.428, 1.69), Vec3::new(0.94, 0.012, 0.52));
-    matte.colour = hex(RUBBER);
+    matte.colour = rubber(RUBBER);
     let wheel = Vec3::new(-0.245, 0.50, 1.685);
     let tyre: Vec<Vec3> = (0..=32)
         .map(|i| (TAU * i as f32 / 32.0).sin_cos())
@@ -274,7 +274,7 @@ fn luggage(matte: &mut Shape, chrome: &mut Shape) {
     matte.tube(&grip, 0.007, 6);
     // Rolled up on top of it.
     for (i, colour) in [0x8c2f26, 0xb9a98a, 0x8c2f26].into_iter().enumerate() {
-        matte.colour = hex(colour);
+        matte.colour = cloth(colour);
         let x = 0.02 + 0.107 * i as f32;
         let roll = [Vec3::new(x, 0.675, 1.62), Vec3::new(x + 0.107, 0.675, 1.62)];
         matte.tube(&roll, 0.058, 14);

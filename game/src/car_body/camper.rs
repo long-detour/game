@@ -6,7 +6,7 @@ use super::{
     ARCH, HALF_BASE,
     coupe::{BLACK, SEAM, SEAT, Shapes},
     ends::coupe_bumpers,
-    shape::{Shape, hex},
+    shape::{Shape, cloth, hex},
     skin::ring,
 };
 use crate::drivers::Place;
@@ -215,7 +215,7 @@ fn underside(matte: &mut Shape) {
 fn inside(matte: &mut Shape) {
     matte.colour = hex(0x2a2018);
     matte.cuboid(Vec3::new(0.0, 0.90, 0.04), Vec3::new(1.52, 0.10, 3.45));
-    matte.colour = hex(SEAT);
+    matte.colour = cloth(SEAT);
     for x in [-0.40, 0.40] {
         matte.ellipsoid(Vec3::new(x, 1.12, -0.86), Vec3::new(0.24, 0.27, 0.08));
     }

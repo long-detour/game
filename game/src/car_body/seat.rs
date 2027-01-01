@@ -6,7 +6,7 @@ use super::{
     coupe::{BLACK, surround},
     paint::WARM,
     parts::{Material, Parts},
-    shape::{Shape, hex, round},
+    shape::{Shape, cloth, hex, plastic, round},
 };
 use crate::{
     camera::{Fixed, MainCamera, View},
@@ -74,11 +74,11 @@ pub fn wheel() -> Shape {
 /// The roof and the pillars from inside, and the dashboard.
 pub fn cabin() -> Shape {
     let mut s = Shape {
-        colour: hex(0x4a443d),
+        colour: cloth(0x4a443d),
         ..default()
     };
     surround(&mut s, -0.018);
-    s.colour = hex(0x1b1a19);
+    s.colour = plastic(0x1b1a19);
     // From the windscreen back, over the edge and down: how far, and how high.
     const PROFILE: [(f32, f32); 8] = [
         (0.0, 0.885),

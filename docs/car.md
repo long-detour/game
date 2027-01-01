@@ -52,3 +52,11 @@ Your car is its first user. What opens on it is listed in `game/src/car_body/pan
 A car's shadow comes from a simple copy of it that only the sun sees (`shadow` in `game/src/car_body/simple.rs`), so a fine part is drawn once in a frame, not twice.
 
 To see the doors open: `--open 0,1,0,0` (left door, right door, bonnet, boot lid) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).
+
+## What it's made of
+
+A part says its material together with its colour: `s.colour = rubber(0x101011)`. There are `rubber`, `cloth` and `plastic`, and `hex` for anything smooth and dull. What each looks like is in `game/src/look/stuff.wesl`; for a new one, add a word in `game/src/car_body/shape.rs` and its look there. The patterns have no pictures to load: they're worked out from where a point is on the car, and fade before a thread or a grain gets smaller than a pixel, so nothing flickers from further away.
+
+The paint has small metal flakes that catch the sun one by one, and its colour gets deeper towards the edges.
+
+The materials are by silver-cocoa-53.

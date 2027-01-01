@@ -14,6 +14,25 @@ pub fn hex(c: u32) -> LinearRgba {
     Color::srgb_u8((c >> 16) as u8, (c >> 8) as u8, c as u8).to_linear()
 }
 
+/// What a part of `Paints::matte` is made of goes with its colour: `s.colour = rubber(0x101011)`.
+/// `look/stuff.wesl` says what that looks like. With `hex` it's smooth and dull.
+pub fn rubber(c: u32) -> LinearRgba {
+    made_of(1.0, c)
+}
+/// Woven: seats, a headliner, a carpet.
+pub fn cloth(c: u32) -> LinearRgba {
+    made_of(2.0, c)
+}
+/// Grained: a dashboard, a handle, a seal round a window.
+pub fn plastic(c: u32) -> LinearRgba {
+    made_of(3.0, c)
+}
+
+/// Alpha says how open to the light a corner is, 0 to 1, and two more for each stuff.
+fn made_of(stuff: f32, c: u32) -> LinearRgba {
+    hex(c).with_alpha(1.0 + 2.0 * stuff)
+}
+
 /// 1 inside, falling to 0 at the ends of -1..1: how a panel rounds off. A higher `n` is boxier.
 pub fn round(u: f32, n: f32) -> f32 {
     (1.0 - u.abs().min(1.0).powf(n)).max(0.0).powf(1.0 / n)
@@ -117,10 +136,10 @@ impl Shape {
             .extend(sheet.positions.iter().map(|p| p.to_array()));
         self.normals
             .extend(sheet.normals.iter().map(|n| n.to_array()));
-        let [r, g, b, _] = self.colour.to_f32_array();
+        let [r, g, b, stuff] = self.colour.to_f32_array();
         // `look/bent_car.wesl` darkens it.
         self.colours
-            .extend(sheet.open.iter().map(|&open| [r, g, b, open]));
+            .extend(sheet.open.iter().map(|&open| [r, g, b, stuff - 1.0 + open]));
         self.indices.extend(sheet.indices.iter().map(|i| i + first));
     }
 

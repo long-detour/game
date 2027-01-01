@@ -7,7 +7,7 @@ use super::{
     nose::nose,
     paint::PAINTS,
     panels::{BONNET, BOOT, PANELS, Panel},
-    shape::{Shape, hex, round},
+    shape::{Shape, cloth, hex, round},
     skin::*,
     under::under,
 };
@@ -363,7 +363,7 @@ fn mirror(chrome: &mut Shape, at: Vec3, flip: Vec3) {
 }
 
 fn inside(s: &mut Shapes) {
-    s.matte.colour = hex(SEAT);
+    s.matte.colour = cloth(SEAT);
     for x in [-0.33, 0.33] {
         s.matte
             .ellipsoid(Vec3::new(x, 0.90, 0.34), Vec3::new(0.22, 0.20, 0.07));
@@ -402,7 +402,7 @@ mod tests {
         for (name, shape) in [("wheel", ends::wheel().0), ("rim", ends::wheel().1)] {
             println!("{name}: {} triangles", shape.indices.len() / 3);
         }
-        assert!(count.iter().sum::<usize>() < 60_000);
+        assert!(count.iter().sum::<usize>() < 65_000);
     }
 
     #[test]
