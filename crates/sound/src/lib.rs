@@ -5,6 +5,7 @@
 mod around;
 mod bang;
 mod bark;
+mod big;
 mod cabin;
 mod crash;
 mod door;
@@ -15,7 +16,9 @@ mod feet;
 mod fire;
 mod lake;
 mod limp;
+mod pipes;
 mod radio;
+mod revs;
 mod road_noise;
 mod splash;
 mod thunder;
@@ -27,6 +30,7 @@ mod web;
 pub use around::Around;
 use around::Surroundings;
 use bark::Bark;
+use big::Big;
 use cabin::Cabin;
 use crash::Crash;
 pub use crash::Smash;
@@ -36,8 +40,10 @@ use engine::Engine;
 use evening::Evening;
 use feet::Feet;
 use limp::Limp;
+use pipes::Pipes;
 pub use radio::STATIONS;
 use radio::{Jukebox, Radio};
+use revs::Revs;
 use road_noise::{Tyres, Wind};
 use ting::Ting;
 
@@ -72,6 +78,10 @@ pub struct Drive {
     pub rub: f32,
     /// 0..1: how much of its pull the engine has lost. It misses some of its beats.
     pub weak: f32,
+    /// 0..1: how much the boost pushes.
+    pub pushed: f32,
+    /// 0..1: an orange flame bursts out of the exhaust this frame, so strong.
+    pub burst: f32,
 }
 
 /// How loud each part is. For tests, and for somebody who wants to hear one alone.
@@ -101,11 +111,15 @@ impl Default for Mix {
 }
 
 pub struct Synth {
+    rate: f32,
     pub mix: Mix,
     now: Drive,
     near: Around,
     surroundings: Surroundings,
     engine: Engine,
+    /// The engine of a car that has its own loops, in place of the six.
+    big: Option<Big>,
+    pipes: Pipes,
     tyres: Tyres,
     wind: Wind,
     evening: Evening,
@@ -128,11 +142,14 @@ pub struct Synth {
 impl Synth {
     pub fn new(sample_rate: f32) -> Self {
         Self {
+            rate: sample_rate,
             mix: Mix::default(),
             now: Drive::default(),
             near: Around::default(),
             surroundings: Surroundings::new(sample_rate),
             engine: Engine::new(sample_rate),
+            big: None,
+            pipes: Pipes::new(sample_rate),
             tyres: Tyres::new(sample_rate),
             wind: Wind::new(sample_rate),
             evening: Evening::new(sample_rate),
@@ -159,7 +176,20 @@ impl Synth {
         if drive.bump > 0.05 {
             self.thump.hit(drive.bump.min(1.0));
         }
+        if drive.burst > 0.0 {
+            self.pipes.burst(drive.burst);
+        }
         self.now = drive;
+    }
+
+    /// Gives the car the engine in this file, see `revs.rs`. Says whether it was one.
+    pub fn engine(&mut self, file: &[u8]) -> bool {
+        let revs = Revs::read(file);
+        let read = revs.is_some();
+        if let Some(revs) = revs {
+            self.big = Some(Big::new(self.rate, revs));
+        }
+        read
     }
 
     pub fn around(&mut self, around: Around) {
@@ -194,7 +224,12 @@ impl Synth {
     /// Fills `left` and `right`, which are equally long.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
         for (l, r) in left.iter_mut().zip(right) {
-            let engine = self.engine.next(&self.now).map(|s| s * self.mix.engine);
+            let note = match &mut self.big {
+                Some(big) => big.next(&self.now),
+                None => self.engine.next(&self.now),
+            };
+            let pipes = self.pipes.next(&self.now);
+            let engine = [0, 1].map(|i| (note[i] + pipes[i]) * self.mix.engine);
             let tyres = self.tyres.next(&self.now);
             let wind = self.wind.next(&self.now);
             let evening = self.evening.next(&self.now);
