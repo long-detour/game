@@ -1,6 +1,8 @@
 // Which WebGPU commands a frame sends, by kind, and how many of them set what's already set.
 // Chrome checks each one on a single thread of its own. Nothing is drawn meanwhile.
 // node web/commands.mjs DIST [--quality high] [--try nomirror] [--at 60] [--frames 200]
+//   [--also 'place=track&car=racer']
+// `write`: what goes into which buffer, and how much of it was there already, byte for byte.
 import { parseArgs } from 'node:util';
 import { open, serve, wait } from './browser.mjs';
 
@@ -9,6 +11,7 @@ const { values, positionals: [dist] } = parseArgs({
   options: {
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' },
     at: { type: 'string', default: '60' }, frames: { type: 'string', default: '200' },
+    also: { type: 'string', default: '' },
   },
 });
 if (!dist) throw new Error('node web/commands.mjs DIST');
@@ -19,13 +22,28 @@ const watch = () => {
   const count = (name, by = 1) => { sent[name] = (sent[name] ?? 0) + by; };
   const kinds = [GPUQueue, GPUDevice, GPUTexture, GPUCommandEncoder, GPURenderPassEncoder, GPUComputePassEncoder];
   const labels = new WeakMap();
+  const held = new WeakMap();
+  const written = (buffer, offset, data, from = 0, size = undefined) => {
+    const each = data.BYTES_PER_ELEMENT ?? 1;
+    const bytes = new Uint8Array(data.buffer ?? data, (data.byteOffset ?? 0) + from * each, size === undefined ? undefined : size * each)
+      .subarray(0, size === undefined ? data.byteLength - from * each : undefined);
+    const sum = bytes.reduce((sum, byte) => Math.imul(sum ^ byte, 16777619), 2166136261);
+    const was = held.get(buffer) ?? held.set(buffer, new Map()).get(buffer);
+    const place = `${offset} ${bytes.length}`;
+    const name = `  write: ${buffer.label || '(no name)'}`;
+    count('bytes written', bytes.length);
+    count(name);
+    count(`${name}, bytes`, bytes.length);
+    if (was.get(place) === sum) { count('bytes written that were there', bytes.length); count(`${name}, was there`); }
+    was.set(place, sum);
+  };
   for (const kind of kinds) {
     for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(kind.prototype))) {
       if (typeof value !== 'function' || name === 'constructor') continue;
       kind.prototype[name] = function (...a) {
         const what = `${kind.name.slice(3)}.${name}`;
         count(what);
-        if (name === 'writeBuffer') count('bytes written', a[4] ?? a[2].byteLength);
+        if (name === 'writeBuffer') written(...a);
         if (/^begin/.test(name)) count(`  pass: ${a[0]?.label || '(no name)'}`);
         if (/^set(BindGroup|Pipeline|VertexBuffer|IndexBuffer)$/.test(name)) {
           const was = labels.get(this) ?? labels.set(this, {}).get(this);
@@ -50,7 +68,7 @@ try {
     window.draw_(false);
     (${watch})();
     (function tick() { window.frames_++; requestAnimationFrame(tick); })();` });
-  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto`;
+  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto&${values.also}`;
   await browser.call('Page.navigate', { url: `${site.address}?${asks}` });
   await wait(0.5);
   if (!await browser.started()) throw new Error('The game did not start');

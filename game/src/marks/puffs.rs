@@ -21,6 +21,8 @@ struct Puff {
     life: f32,
     /// 0 for dust that hangs in the air, 1 for mud that falls in small pieces.
     heavy: f32,
+    /// How large, beside dust from a wheel.
+    wide: f32,
 }
 
 #[derive(Resource)]
@@ -63,6 +65,7 @@ impl Puffs {
             heavy: dirt.heavy,
             age: 0.0,
             life: dirt.life * (1.0 + self.random() * 0.5),
+            wide: 1.0,
         };
         self.next = (self.next + 1) % PUFFS;
     }
@@ -78,6 +81,23 @@ impl Puffs {
             age: 0.0,
             life: 2.0 + self.random(),
             heavy: 0.0,
+            wide: 1.0,
+        };
+        self.next = (self.next + 1) % PUFFS;
+    }
+
+    /// A breath out of an exhaust that points this way: in cold, wet air one sees it.
+    pub fn breathe(&mut self, at: Vec3, out: Vec3, vel: Vec3, strength: f32) {
+        let jitter = Vec3::new(self.random(), self.random() * 0.5, self.random());
+        self.all[self.next] = Puff {
+            at,
+            going: vel + out * (1.5 + self.random()) + jitter * 0.35 + Vec3::Y * 0.3,
+            colour: Vec3::splat(0.80),
+            strength,
+            age: 0.0,
+            life: 1.1 + self.random() * 0.6,
+            heavy: 0.0,
+            wide: 0.28,
         };
         self.next = (self.next + 1) % PUFFS;
     }
@@ -94,6 +114,7 @@ impl Puffs {
                 age: 0.0,
                 life: 0.8 + self.random() * 0.4,
                 heavy: 0.0,
+                wide: 1.0,
             };
             self.next = (self.next + 1) % PUFFS;
         }
@@ -221,7 +242,7 @@ pub fn show(
         puff.at += puff.going * dt;
         puff.going *= 1.0 - (1.8 * (1.0 - 0.7 * puff.heavy) * dt).min(1.0);
         puff.going.y -= 9.8 * puff.heavy * dt;
-        let size = (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
+        let size = puff.wide * (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
         let (right, up) = (camera.right() * size, camera.up() * size);
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
