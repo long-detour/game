@@ -7,23 +7,21 @@
 mod grow;
 mod leaves;
 mod mow;
+mod near;
 
 pub use leaves::unit;
 
 use self::leaves::{Model, boulder, plant_mesh};
 use super::{
-    ground::{Built, GroundMaterial, SLAB, Skins},
+    ground::{Built, GroundMaterial, Skins},
     photo,
-    sky::ONLY_SHADOWS,
     weather::{Lit, Live},
 };
-use crate::{beside::asset, camera::MainCamera, quality::Quality};
+use crate::{beside::asset, quality::Quality};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
-    camera::visibility::RenderLayers,
-    light::NotShadowCaster,
-    mesh::{MeshTag, MeshVertexBufferLayoutRef},
+    mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{
@@ -52,7 +50,7 @@ impl Plugin for PlantsPlugin {
             (
                 further.run_if(resource_changed::<Quality>),
                 grow::grow,
-                come_near,
+                near::come_near,
                 mow::mow.run_if(mow::wanted),
             )
                 .chain()
@@ -161,6 +159,13 @@ struct Species {
     reach: f32,
 }
 
+impl Species {
+    /// Its mesh near by, or `light` from further off.
+    fn seen(&self, light: bool) -> Handle<Mesh> {
+        if light { &self.shadow } else { &self.mesh }.clone()
+    }
+}
+
 const PINE: usize = 0;
 /// A young fir.
 const YOUNG: usize = 3;
@@ -203,7 +208,8 @@ impl Plant {
 #[derive(Resource, Default)]
 struct Garden {
     slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
-    near: HashMap<(i32, usize), Entity>,
+    /// And whether it's the light model.
+    near: HashMap<(i32, usize), (Entity, bool)>,
     /// `Has::grass` as it was sown.
     sown: f32,
     /// Grass, by stretch of road.
@@ -329,68 +335,6 @@ fn further(
         // It's sown anew.
         for (_, grass) in garden.mown.drain() {
             grass.iter().for_each(|&e| commands.entity(e).despawn());
-        }
-    }
-}
-
-/// Puts the near ones there as we come, and takes them away behind us.
-fn come_near(
-    mut commands: Commands,
-    camera: Single<&Transform, With<MainCamera>>,
-    (nursery, further): (Res<Nursery>, Res<Branches>),
-    mut garden: ResMut<Garden>,
-) {
-    let further = further.0;
-    let eye = camera.translation;
-    let here = (-eye.z / SLAB).floor() as i32;
-    let Garden { slabs, near, .. } = &mut *garden;
-    near.retain(|&(slab, i), entity| {
-        let stays = slabs.get(&slab).is_some_and(|(plants, _)| {
-            let plant = &plants[i];
-            plant.at.translation.distance_squared(eye) < (plant.reach(further) + 5.0).powi(2)
-        });
-        if !stays {
-            commands.entity(*entity).despawn();
-        }
-        stays
-    });
-    for slab in here - 2..=here + 2 {
-        let Some((plants, _)) = slabs.get(&slab) else {
-            continue;
-        };
-        for (i, plant) in plants.iter().enumerate() {
-            // A little before the first of it is seen.
-            if plant.at.translation.distance_squared(eye) > (plant.reach(further) + 3.0).powi(2)
-                || near.contains_key(&(slab, i))
-            {
-                continue;
-            }
-            let entity = if plant.species >= ROCK {
-                commands
-                    .spawn((
-                        Mesh3d(nursery.rocks[plant.species - ROCK].clone()),
-                        MeshMaterial3d(nursery.rock.clone()),
-                        plant.at,
-                    ))
-                    .id()
-            } else {
-                let kind = &nursery.species[plant.species];
-                commands
-                    .spawn((
-                        Mesh3d(kind.mesh.clone()),
-                        MeshMaterial3d(kind.near.clone()),
-                        MeshTag::new(plant.tag),
-                        plant.at,
-                        NotShadowCaster,
-                        children![(
-                            Mesh3d(kind.shadow.clone()),
-                            MeshMaterial3d(kind.near.clone()),
-                            RenderLayers::layer(ONLY_SHADOWS),
-                        )],
-                    ))
-                    .id()
-            };
-            near.insert((slab, i), entity);
         }
     }
 }
