@@ -97,7 +97,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let strip = floor((t.lat / t.half + 1.0) * 1.5);
     let age = noise(vec2<f32>(strip * 7.3, s * 0.011)) * 0.6 + noise(vec2<f32>(t.lat * 0.5, s * 0.05)) * 0.4;
     a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
-    a.c *= mix(0.80, 1.15, age);
+    a.c *= mix(0.95, 1.35, age);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
