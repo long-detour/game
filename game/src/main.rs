@@ -106,7 +106,11 @@ fn main() {
 /// Everything there is in the world, each a plugin of its own. A group holds 15 at most.
 fn game(app: &mut App) {
     app.add_plugins((
-        (world::WorldPlugin, quality::QualityPlugin),
+        (
+            world::WorldPlugin,
+            quality::QualityPlugin,
+            early::EarlyPlugin,
+        ),
         drive::DrivePlugin,
         camera::CameraPlugin,
         hud::HudPlugin,

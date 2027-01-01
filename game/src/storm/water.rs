@@ -7,12 +7,12 @@ use crate::{
     camera::MainCamera,
     drive::Drive,
     early::{Early, Turn},
-    look::{Lit, Live, leaves_out},
+    look::{Lit, Live, NOT_MIRRORED, leaves_out},
     world::TheRoad,
 };
 use bevy::{
     asset::embedded_asset,
-    camera::visibility::NoFrustumCulling,
+    camera::visibility::{NoFrustumCulling, RenderLayers},
     light::{NotShadowCaster, NotShadowReceiver},
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -115,6 +115,7 @@ fn spawn(
         WaterMesh,
         Mesh3d(meshes.add(drawn)),
         MeshMaterial3d(waters.add(live.lit(Water { now }))),
+        RenderLayers::layer(NOT_MIRRORED),
         (NoFrustumCulling, NotShadowCaster, NotShadowReceiver),
     ));
 }
