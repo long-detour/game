@@ -3,7 +3,6 @@
 
 use super::Picture;
 use bevy::{
-    asset::load_embedded_asset,
     core_pipeline::{
         FullscreenShader,
         schedule::{Core3d, Core3dSystems},
@@ -114,7 +113,7 @@ fn set_up(
             ..default()
         }),
         corners: corners.clone(),
-        shader: load_embedded_asset!(assets.as_ref(), "../picture.wesl"),
+        shader: assets.load("embedded://long_detour/look/picture.wesl"),
     });
 }
 
