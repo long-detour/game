@@ -16,7 +16,7 @@ fn dice3(p: vec3<f32>) -> vec3<f32> {
 }
 
 /// How much of a pattern with parts of `size` metres is left where a pixel is `pixel` metres wide.
-fn seen(size: f32, pixel: f32) -> f32 { return 1.0 - smoothstep(0.35, 1.1, pixel / size); }
+fn seen(size: f32, pixel: f32) -> f32 { return 1.0 - smoothstep(0.25, 0.8, pixel / size); }
 
 /// Thin flakes of metal, each lying a little differently: which way they turn the light at `at`.
 fn flakes(at: vec3<f32>, pixel: f32) -> vec3<f32> {
@@ -54,5 +54,5 @@ fn grain(at: vec3<f32>, pixel: f32) -> vec3<f32> {
     const SIZE: f32 = 0.0016;
     let left = seen(SIZE, pixel);
     if (left <= 0.0) { return vec3<f32>(0.0); }
-    return (dice3(floor(at / SIZE)) - 0.5) * 0.35 * left;
+    return (dice3(floor(at / SIZE)) - 0.5) * 0.10 * left;
 }

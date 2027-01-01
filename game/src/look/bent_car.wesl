@@ -107,8 +107,8 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.reflectance = vec3<f32>(0.08);
     } else if (made.kind == 3u) {
         pbr.N = normalize(pbr.N + grain(in.on.xyz, pixel));
-        pbr.material.perceptual_roughness = 0.52;
-        pbr.material.reflectance = vec3<f32>(0.45);
+        pbr.material.perceptual_roughness = 0.82;
+        pbr.material.reflectance = vec3<f32>(0.20);
     }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
