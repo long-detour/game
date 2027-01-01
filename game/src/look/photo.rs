@@ -92,14 +92,18 @@ fn slanted() -> u16 {
     if without_card { 1 } else { 8 }
 }
 
+/// How bright the blotch at a whole number is, 0 to 1. They repeat after 64.
+pub fn blotch(x: i32, y: i32) -> f32 {
+    let (x, y) = (x.rem_euclid(64) as u32, y.rem_euclid(64) as u32);
+    let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+    ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+}
+
 /// A square of soft blotches, 64 to a side, that repeats without a seam.
 fn soft_noise(size: u32) -> Vec<u8> {
-    let cell = |x: u32, y: u32| {
-        let mut h = (x % 64).wrapping_mul(0x9E37_79B1) ^ (y % 64).wrapping_mul(0x85EB_CA77);
-        h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
-        h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
-        ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
-    };
+    let cell = |x: u32, y: u32| blotch(x as i32, y as i32);
     let step = size / 64;
     let mut data = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
