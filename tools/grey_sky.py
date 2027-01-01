@@ -24,6 +24,10 @@ INTENSITY = 0.8
 GIVEN = 1.5
 
 
+# How much brighter it gets down to the horizon: twice and a half as bright.
+LOW = 1.4
+
+
 def graded(sky):
     """The photograph's light in the game's units."""
     band = sky[int(len(sky) * 45 / 180) : int(len(sky) * 85 / 180)]
@@ -34,7 +38,10 @@ def graded(sky):
     want = np.exp(np.interp(np.log(light), at, to))
     # The clouds keep some of their own colours, no sunset.
     colour = 1 + (sky / light - 1) * 0.35
-    return colour * want * TINT
+    # Towards the horizon one looks through ever more bright rain. Measured beside Project Endurance.
+    up = np.radians(90 - (np.arange(len(sky)) + 0.5) / len(sky) * 180)[:, None, None]
+    low = 1 + LOW * np.exp(-((np.maximum(up, 0) / 0.25) ** 2))
+    return colour * want * TINT * low
 
 
 def looked(sky, az, el):
