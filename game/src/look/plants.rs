@@ -79,6 +79,10 @@ struct Leaves {
     /// Which way each leaf looks, and how much light comes through it. Grass has none.
     #[texture(3)]
     relief: Option<Handle<Image>>,
+    /// What's laid over its wood: a linear quarter leaves that as it is.
+    #[texture(4)]
+    #[sampler(5)]
+    bark: Option<Handle<Image>>,
 }
 
 impl Material for Leaves {
@@ -235,6 +239,11 @@ fn load(
         (plant!("shrub", "shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
+    let [conifer, birch] = [
+        asset!("plants/conifer-bark.webp"),
+        asset!("plants/birch-bark.webp"),
+    ]
+    .map(|webp| images.add(photo::repeating(webp)));
     let species = kinds
         .into_iter()
         .enumerate()
@@ -261,6 +270,11 @@ fn load(
                         photo,
                         form: form.clone(),
                         relief: Some(images.add(photo::numbers(relief, photo::Tiles::plain(2, 2)))),
+                        bark: Some(if (OAK..BUSH).contains(&i) {
+                            birch.clone()
+                        } else {
+                            conifer.clone()
+                        }),
                     })),
                     far: fars.add(live.lit(Far {
                         photo: images.add(image),
@@ -286,6 +300,7 @@ fn load(
                 ..default()
             },
             relief: None,
+            bark: None,
         })),
     });
 }

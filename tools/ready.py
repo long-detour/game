@@ -7,8 +7,8 @@ import far
 from bake import bleed
 from scan import fewer
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
-TREES=dict(birch=('Birch_LOD2_Birch_Atlas_0','Birch_LOD2_Birch_bark_0',1572,900),
- birch2=('Birch_5_LOD2_Birch_Atlas_0','Birch_5_LOD2_Birch_bark_0',1976,1100))
+TREES=dict(birch=('Birch_LOD1_Birch_Atlas_0','Birch_LOD1_Birch_bark_0',2600,900),
+ birch2=('Birch_2_LOD1_Birch_Atlas_0','Birch_2_LOD1_Birch_bark_0',2442,900))
 name,pack,out=sys.argv[1:4];leaves,wood,many,more=TREES[name]
 b=open(pack,'rb').read();n=struct.unpack('<I',b[12:16])[0];g=json.loads(b[20:20+n]);B=b[28+n:]
 def acc(i):
@@ -46,8 +46,9 @@ def leaf(k):
     ao=np.clip(.28+.72*((d/1.15)**1.6)*(.75+.25*np.clip(q[:,1:2]+.4,0,1)),.2,1);sway=.15+.85*np.clip(np.linalg.norm(P[k][:,[0,2]],axis=1,keepdims=True)/rad,0,1)*P[k][:,1:2]/H
     return np.hstack([P[k],n,T[k],ao,sway])
 bark=np.asarray(picture(wm).convert('RGB').resize((512,512),Image.LANCZOS),'f4')/255
-def stem(k):
-    uv=QT[k]%1;c=bark[(uv[:,1]*511).astype(int),(uv[:,0]*511).astype(int)]**2.2;return np.hstack([Q[k],QN[k],c,.12*Q[k][:,1:2]/H])
+# the game lays the bark's photograph over it (NAME-bark.webp, see bark.py), so here it has only its average
+def stem(k): return np.hstack([Q[k],QN[k],np.tile((bark**2.2).mean((0,1))*.8,(len(k),1)),.12*Q[k][:,1:2]/H])
+Image.fromarray((bark*255+.5).astype('u1')).save(f'{out}/{name}-raw.png')
 with open(f'{out}/{name}.bin','wb') as f:
     f.write(struct.pack('<7f',H,0,0,ctr[1],rr[0],rr[1],rad))
     for V,i in(rows(P,I,leaf),rows(Q,J,stem)): f.write(struct.pack('<2I',len(V),len(i))+V.astype('<f4').tobytes()+i.astype('<u2').tobytes())

@@ -8,6 +8,8 @@ import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> form: Form;
 /// Which way a leaf looks (right, up), and how much light comes through it.
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var relief: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var bark: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(5) var bark_sampler: sampler;
 
 /// Light and haze are worked out at the corners: these cover each other many times over, so each
 /// pixel does only what it must.
@@ -109,6 +111,16 @@ fn vertex(packed: Vertex) -> Lit {
     return out;
 }
 
+/// The bark around a trunk or a branch: once round, and as high as that is wide on a grown tree.
+/// `dx`, `dy`: how the normal and the height change to the next pixel.
+fn barked(n: vec3<f32>, y: f32, dx: vec4<f32>, dy: vec4<f32>) -> vec3<f32> {
+    let flat = max(dot(n.xz, n.xz), 0.02);
+    // By hand, as the angle jumps once around.
+    let gx = vec2<f32>((n.z * dx.x - n.x * dx.z) / flat / 6.2831853, dx.w / 1.3);
+    let gy = vec2<f32>((n.z * dy.x - n.x * dy.z) / flat / 6.2831853, dy.w / 1.3);
+    return textureSampleGrad(bark, bark_sampler, vec2<f32>(atan2(n.x, n.z) / 6.2831853, -y / 1.3), gx, gy).rgb * 4.0;
+}
+
 struct Needle { sun: vec3<f32>, sky: f32 }
 
 /// What each leaf or needle makes of the light its spray gets: how much more or less of it, and a
@@ -142,6 +154,8 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     let found = textureSample(relief, photo_sampler, in.uv).xyz;
     let pw = mat2x3<f32>(dpdx(in.world.xyz), dpdy(in.world.xyz));
     let pt = mat2x2<f32>(dpdx(in.uv), dpdy(in.uv));
+    let bx = vec4<f32>(dpdx(in.normal), pw[0].y);
+    let by = vec4<f32>(dpdy(in.normal), pw[1].y);
     var base = vec3<f32>(1.0);
     var alpha = 1.0;
     // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
@@ -154,6 +168,8 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
         alpha = clamp((a - 0.42) / edge + 0.5, 0.0, 1.0);
+    } else {
+        base = barked(in.normal, in.world.y, bx, by);
     }
     alpha = partly(alpha, 1.0 - in.shade.z, in.position.xy);
     if (alpha < 0.02) { discard; }

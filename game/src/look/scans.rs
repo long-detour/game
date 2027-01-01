@@ -321,6 +321,12 @@ impl Plot<'_> {
         if under && lie.wooded(p.x, p.z) < 0.05 {
             return None;
         }
+        // Nor in a wall, a fence or a tree.
+        let mut solids = vec![];
+        self.road.solids_near(p.x, p.z, 1.0, &mut solids);
+        if solids.iter().any(|solid| solid.distance(p.xz()) < 0.35) {
+            return None;
+        }
         let stone = strewn.leaf.0 == 0.0;
         // Small ones are many, and the large ones lie well away from the road.
         let far_out = ((out - 7.0) / 12.0).clamp(0.12, 1.4);

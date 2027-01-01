@@ -57,6 +57,8 @@ for y in range(2):
 if fir:
     tiles,wide_s=sprays.pictures(leaf[0][4],R-16)
     for j,t in enumerate(tiles): a=np.zeros((R,R,4),'f4');a[8:-8,8:-8]=t;atlas[(j//2)*R:(j//2+1)*R,(j%2)*R:(j%2+1)*R]=bleed(a)
+# these two were scanned in a dry season
+atlas[...,:3]*=dict(pine=[1.25,1.42,1.28],scrub=[1.03,1.30,1.35]).get(name,[1,1,1])
 im=Image.fromarray((np.clip(atlas,0,1)*255+.5).astype('u1'))
 im=im.resize((512,512) if name in('shrub','scrub') else (640,640),Image.LANCZOS)
 im.save(f'{out}/{name}.webp',quality=66,alpha_quality=70,method=6,exact=True)
