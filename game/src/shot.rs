@@ -36,8 +36,8 @@ pub struct Shot {
     pub row: Option<[f32; 3]>,
     /// How much dust and mud is on the car.
     pub dirt: Option<[f32; 2]>,
-    /// How far your doors are open, left and right, 0 to 1.
-    pub doors: Option<[f32; 2]>,
+    /// How far your doors, left and right, bonnet and boot lid are open, 0 to 1.
+    pub open: Option<[f32; 4]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -101,7 +101,7 @@ impl Shot {
             walk: None,
             row: None,
             dirt: None,
-            doors: None,
+            open: None,
             slide: false,
             others: 150.0,
             looks: None,
@@ -175,7 +175,7 @@ impl Shot {
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
             "--dirt" => self.dirt = Some(numbers(value)),
-            "--doors" => self.doors = Some(numbers(value)),
+            "--open" => self.open = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
             _ => self.see(flag, value),
         }
@@ -255,7 +255,7 @@ fn usage() -> ! {
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --dirt dust,mud              on the car, each 0 to 1\n\
-         \x20   --doors left,right          how far they're open, each 0 to 1\n\
+         \x20   --open left,right,bonnet,boot  how far they're open, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --quality Q                 low, normal, high or ultra\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\

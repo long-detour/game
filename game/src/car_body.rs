@@ -2,12 +2,17 @@
 //!
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
+mod bays;
 mod camper;
 mod coupe;
 mod doors;
 mod ends;
 mod hazard;
+mod lids;
+mod mirror;
+mod nose;
 mod paint;
+mod panels;
 mod parts;
 mod seat;
 mod set;
@@ -17,7 +22,7 @@ mod skin;
 mod under;
 
 pub use coupe::BUMPERS;
-pub use doors::hinge;
+pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{EYE, rim};
 pub use shape::{Shape, hex, round};
@@ -25,7 +30,7 @@ pub use skin::headlight;
 
 use self::paint::Paints;
 use crate::{
-    dents::{Battered, Lamp, Metal, hang_doors},
+    dents::{Battered, Lamp, Metal, hang_panels},
     drive::{Drive, DriveSet},
     glow::Glow,
     look::{Bends, CarMaterial, GlassMaterial},
@@ -170,7 +175,7 @@ fn spawn(
                 ));
             }
             car.spawn((Quarter, parts.quarter()));
-            hang_doors(car, &parts);
+            hang_panels(car, &parts);
             seat::furnish(car, &parts, glow, &mut meshes);
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))

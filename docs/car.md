@@ -17,7 +17,7 @@ The first prints what a driver would notice: acceleration, braking, how fast it 
 
 Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`crates/wreck`) with bars that give way: a harder hit folds more, takes up more of the blow, and leaves a car that drives like it. The graphics card bends the fine metal, and its shadow, along with the cage (`game/src/look/bend.rs`). A car nobody has hit skips all of that. A bumper hangs after a knock and falls off after a harder one. Metal that scrapes throws sparks (`game/src/sparks.rs`). R puts you back on the road in a whole car. That's `game/src/dents.rs`; to look at one, add `--crash tree --after 5` (or `rail`, or `car`) to the picture command above. The physics is by tidy-pepper-76, drawing it by silver-cocoa-53.
 
-The doors open when you get in or out. A crash that bends the frame round one, or folds the wing against it, springs its latch: then it swings with every move of the car. A worse one tears it off, and so does a tree that catches an open door (`game/src/dents/doors.rs`, by tidy-pepper-76).
+The doors open when you get in or out. A crash that bends the frame round a door, the bonnet or the boot lid, or folds the metal against it, springs its latch: then it swings with every move of the car. The wind gets under a sprung bonnet: from about 80 km/h it stands up before the windscreen, and at 110 it flies off. A worse crash tears any of them off, and so does a tree that catches an open door (`game/src/dents/panels.rs`, by tidy-pepper-76).
 
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
 
@@ -47,11 +47,11 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 
 How strong the doors are: `springs` and `tears` in `hinge`, in the file below. To look at it: `--at 300 --crash car --after 5`, and with `--harder 2` it hits that car twice as fast.
 
-Your car is its first user. `game/src/car_body/doors.rs` cuts the right door out of the skin and the cabin, and the left one is its mirror image. For another part, begin with a copy of that file. While nothing is open, the whole car is still one mesh for each material: a part is drawn by itself only from the moment it moves.
+Your car is its first user. What opens on it is listed in `game/src/car_body/panels.rs`. `doors.rs` beside it cuts the right door out of the skin and the cabin, and the left one is its mirror image; `lids.rs` cuts the bonnet and the boot lid. For another part, begin with one of those two and add it to the list. What lies under the lids is in `bays.rs`, and the lamps and the grille are in `nose.rs`. While nothing is open, the whole car is still one mesh for each material: a part is drawn by itself only from the moment it moves.
 
 A car's shadow comes from a simple copy of it that only the sun sees (`shadow` in `game/src/car_body/simple.rs`), so a fine part is drawn once in a frame, not twice.
 
-To see the doors open: `--doors 0,1` (left, right) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).
+To see the doors open: `--open 0,1,0,0` (left door, right door, bonnet, boot lid) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).
 
 ## What it's made of
 
