@@ -30,6 +30,25 @@ export function sum(frames) {
   };
 }
 
+/**
+ * How unevenly the car moves, cm: how much further or less far it goes from one frame to the next,
+ * among frames that came on time. Half of them are below the first number, 19 of 20 below the second.
+ * An average of 60 says nothing about it, but one sees it: the road beside the car trembles.
+ */
+export function uneven(frames) {
+  const onTime = ({ gap }) => Math.abs(gap - 1000 / 60) < 1;
+  const jumps = [];
+  for (let i = 3; i < frames.length; i += 1) {
+    const four = frames.slice(i - 3, i + 1);
+    const [a, b, c] = four.slice(-3).map(({ where }) => where);
+    const jump = Math.abs((c - b) - (b - a));
+    // Put back on the road somewhere else: no movement at all.
+    if (four.every(onTime) && jump < 2) jumps.push(jump * 100);
+  }
+  jumps.sort((a, b) => a - b);
+  return [0.5, 0.95].map(share => jumps[Math.floor(jumps.length * share)] ?? NaN);
+}
+
 /** What happened in a late frame that could be the reason. */
 export function reason({ gap, own, shaders, buffers, textures }) {
   const made = [[shaders, 'shader'], [textures, 'texture'], [buffers, 'buffer']]
@@ -62,6 +81,7 @@ export function report(frames, about) {
   const lines = [
     `**${average.toFixed(1)} frames a second, ${slowest.toFixed(1)} in the slowest 1 %.** ` +
       `${late} of ${frames.length} frames came late (over ${LATE} ms), ${stutters} of them over ${STUTTER} ms; the longest took ${longest.toFixed(0)} ms.`,
+    `From one frame on time to the next the car's way changes by ${uneven(frames).map(cm => cm.toFixed(1)).join(' cm, and by ')} cm in the worst twentieth. Even is below 0.5.`,
     about,
     '',
     '| from, s | average | slowest 1 % | late | our own code, ms | graphics card, ms | memory, MB |',
