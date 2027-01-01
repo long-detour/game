@@ -82,11 +82,11 @@ const HOWL: Seat = Seat {
     lean: -0.2618,
     rim: 0.170,
     dials: [
-        (Vec3::new(-0.421, 0.727, -0.545), 300.0),
-        (Vec3::new(-0.211, 0.727, -0.545), 8000.0),
+        (Vec3::new(-0.421, 0.729, -0.539), 240.0),
+        (Vec3::new(-0.211, 0.729, -0.539), 8000.0),
     ],
-    needle: 0.95,
-    // Read off its own faces.
+    needle: 1.24,
+    // As `tools/dials.py` draws its faces.
     sweeps: Some([[-1.867, 1.856], [-1.826, 2.238]]),
     tilt: 0.265,
     knees: 0.05,

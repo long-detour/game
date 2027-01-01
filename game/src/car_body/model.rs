@@ -202,7 +202,10 @@ pub fn sheets() -> Option<[&'static [u8]; 2]> {
 fn painted(file: &'static [u8], stance: Stance) -> Model {
     let mut packed = Packed(file);
     let mut all: [Shape; 11] = std::array::from_fn(|_| packed.shape());
-    for shape in &mut all {
+    let mut panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
+    let mut bays = [packed.shape(), packed.shape()];
+    let opens = panels.iter_mut().flat_map(Panel::shapes);
+    for shape in all.iter_mut().chain(opens).chain(&mut bays) {
         let places = packed.many(shape.positions.len() * 2, |b| {
             f32::from(u16::from_le_bytes(b)) / 65535.0
         });
@@ -231,6 +234,8 @@ fn painted(file: &'static [u8], stance: Stance) -> Model {
             bulbs,
             amber,
             wheel,
+            panels,
+            bays,
             ..default()
         },
         wheel: (tyre, rim),
