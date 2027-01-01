@@ -11,7 +11,6 @@ pub const DARK: Paint = [0.007, 0.008, 0.01];
 pub(super) const STEEL: Paint = [0.16, 0.18, 0.2];
 pub(super) const PALE: Paint = [0.42, 0.43, 0.44];
 pub(super) const CONCRETE: Paint = [0.2, 0.2, 0.195];
-pub(super) const GREEN: Paint = [0.012, 0.06, 0.035];
 pub(super) const SHADE: Paint = [0.05, 0.055, 0.06];
 /// Thin white cloth that the sky shines through: brighter than any paint by day, and dark at night.
 const CLOTH: Paint = [3.6, 3.6, 3.6];
