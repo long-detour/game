@@ -88,7 +88,10 @@ fn dress(
     }
 }
 
-/// One near and one far, soon after the start, as small as a grain of sand: before and behind the car, where
+/// A camper and a car.
+const KINDS: [u32; 2] = [0, 6];
+
+/// One near and one far of each kind, soon after the start, as small as a grain of sand: before and behind the car, where
 /// the picture and the mirror see them.
 #[derive(Component)]
 struct Grain(f32);
@@ -109,8 +112,10 @@ fn get_ready(
                     Visibility::default(),
                 ))
                 .with_children(|car| {
-                    parts.near(car, 0);
-                    parts.far(car, 0);
+                    for looks in KINDS {
+                        parts.near(car, looks);
+                        parts.far(car, looks);
+                    }
                     car.spawn(parts.shade());
                 });
         }
@@ -221,5 +226,13 @@ fn light(
     };
     for mut beam in &mut beams {
         beam.set_if_neq(show);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_car_of_each_kind_gets_ready() {
+        assert_eq!(super::KINDS.map(::traffic::camper), [true, false]);
     }
 }
