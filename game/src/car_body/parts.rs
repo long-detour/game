@@ -93,8 +93,8 @@ fn hung(panel: &Panel, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] 
     let mut matte = panel.matte.clone();
     matte.join(&panel.under);
     [
-        Look::Metal(mesh(&panel.paint), paints.all[0].clone()),
-        Look::Metal(mesh(&matte), paints.matte.clone()),
+        Look::Metal(mesh(&panel.paint), paints.yours[0].clone()),
+        Look::Metal(mesh(&matte), paints.yours[1].clone()),
         Look::Metal(mesh(&panel.chrome), paints.chrome.clone()),
         Look::Glass(mesh(&panel.glass), paints.glass.clone()),
     ]
@@ -118,9 +118,9 @@ impl Parts {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let wheel = ends::wheel();
-        let (apart, your_wheel, stance) = model::model().map_or_else(
-            || (coupe.clone(), wheel.clone(), Stance::OURS),
-            |model| (model.shapes, model.wheel, model.stance),
+        let (apart, your_wheel, rear, stance) = model::model().map_or_else(
+            || (coupe.clone(), wheel.clone(), None, Stance::OURS),
+            |model| (model.shapes, model.wheel, model.rear, model.stance),
         );
         coupe = coupe.shut();
         coupe.cabin = coupe.cabin.simpler(FROM_OUTSIDE);
@@ -131,14 +131,26 @@ impl Parts {
         let places = [Place::coupe(0.0), Place::camper()];
         let drivers = places.each_ref().map(|place| seated(place, meshes));
         let mut close = |shape: &Shape| meshes.add(shape.simpler(CLOSE_BY).mesh());
-        let theirs = [&coupe, &camper]
-            .map(|shapes| Set::new(shapes, &wheel, &paints, &paints.lens, &mut close));
+        let theirs = [&coupe, &camper].map(|shapes| {
+            Set::new(
+                shapes,
+                &wheel,
+                &paints,
+                [&paints.lens, &paints.matte],
+                &mut close,
+            )
+        });
         // From far away they are a part of the car.
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
-        let own = Set::new(&yours, &your_wheel, &paints, &paints.your_lens, |shape| {
+        let made_of = [&paints.your_lens, &paints.yours[1]];
+        let mut own = Set::new(&yours, &your_wheel, &paints, made_of, |shape| {
             meshes.add(shape.clone().mesh())
+        });
+        own.rear = rear.map(|(tyre, rim)| {
+            let whole = (meshes.add(tyre.mesh()), paints.yours[1].clone());
+            [whole, (meshes.add(rim.mesh()), paints.chrome.clone())]
         });
         let hang = |panel| hung(panel, &paints, meshes);
         let panels = apart.panels.each_ref().map(hang);

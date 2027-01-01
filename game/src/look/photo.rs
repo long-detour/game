@@ -259,6 +259,17 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
     image
 }
 
+/// The picture wrapped around a model. Its parts lie close together on it, so the smallest copies,
+/// where they'd run into each other, are left out.
+pub fn sheet(webp: &[u8], srgb: bool) -> Image {
+    let (w, h, data) = unpack(webp);
+    let levels = w.min(h).ilog2() - 4;
+    let data = with_mips(w, h, data, srgb, levels);
+    let mut image = image(w, h, 1, data, srgb, levels);
+    image.sampler = sampler(false, 8);
+    image
+}
+
 /// One picture as it is.
 pub fn plain(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);

@@ -10,7 +10,7 @@ mod ground;
 mod lie;
 mod made;
 mod mirror;
-mod photo;
+pub mod photo;
 mod picture;
 mod plants;
 mod scans;

@@ -8,6 +8,7 @@ const FIGURES = [['136 kW', 'power'], ['1150 kg', 'weight'], ['6.7 s', '0 to 100
 export const CARS = [
   { id: 'ironvale', name: 'Ironvale GT', by: 'A muscle coupe from 1969, modelled by TimBorozdin', figures: FIGURES },
   { id: 'concept', name: 'Concept 004', by: 'Modelled by Eric Chadwick, after a free concept car by Unity Fan', figures: FIGURES },
+  { id: 'howl', name: 'Iron Howl V8', by: 'A worn pickup with its engine out in the open, modelled by dark_igorek', figures: FIGURES },
 ];
 
 /** The one on the road; none if the address asks for one that isn't listed. */
