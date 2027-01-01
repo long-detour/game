@@ -2,7 +2,8 @@
   "draws": 430,
   "triangles": 620000,
   "bytes": 400000,
-  "buffers": 10,
+  "buffers": 8,
+  "anew": 16,
   "solid": 9.5,
   "blended": 4,
   "download": 21
