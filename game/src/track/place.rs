@@ -22,6 +22,8 @@ pub enum What {
     Stand(u32),
     Garages,
     PitWall,
+    /// The ground from there to the garages.
+    PitLane,
     /// These stand alone. The first two reach so many metres across the track.
     Gantry(f32),
     Flags(f32),
@@ -66,6 +68,7 @@ pub const STRAIGHT: &[Row] = &[
     row(What::Fence, -440.0, 340.0, -12.5),
     row(What::Net, -440.0, 340.0, -12.5),
     row(What::Stand(26), -328.0, 336.0, -19.0),
+    row(What::PitLane, -320.0, 264.0, 10.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
     row(What::Garages, -320.0, 264.0, 23.0),
     row(What::Rail, 264.0, 344.0, 13.0),
@@ -99,9 +102,7 @@ pub fn put_up(
     let models = Models::load();
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
-            let list = STRAIGHT
-                .iter()
-                .filter(|row| (row.what == What::Net) == open);
+            let list = list.iter().filter(|row| (row.what == What::Net) == open);
             let Some((origin, shape)) = build(list, &models, &road.0, stretch) else {
                 continue;
             };
@@ -133,6 +134,7 @@ impl Row {
             What::Stand(rows) => stand::stand(rows, [0.55, 0.56, 0.56], number),
             What::Garages => pieces::garage(number),
             What::PitWall => pieces::pit_wall(number),
+            What::PitLane => pieces::pit_lane(),
             What::Gantry(across) => pieces::gantry(across),
             What::Flags(across) => pieces::flags(across),
             What::Tower => pieces::tower(),

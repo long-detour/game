@@ -150,6 +150,18 @@ pub fn garage(number: u32) -> Shape {
     out
 }
 
+/// The pits' ground, from the track's edge under the wall to the garages, and a line a car stays behind.
+pub fn pit_lane() -> Shape {
+    let mut out = Shape::default();
+    let mut slab = |x0: f32, x1: f32, y: f32, paint: Paint| {
+        let at = |x: f32, z: f32| vec3(x, y, z);
+        out.face([at(x0, 0.0), at(x0, BAY), at(x1, BAY), at(x1, 0.0)], paint);
+    };
+    slab(-3.2, 13.2, 0.03, CONCRETE.map(|c| c * 0.55));
+    slab(7.0, 7.15, 0.035, WHITE);
+    out
+}
+
 /// The wall between the pits and the track, and on it the dark screens people stand behind.
 pub fn pit_wall(number: u32) -> Shape {
     let mut out = Shape::default();

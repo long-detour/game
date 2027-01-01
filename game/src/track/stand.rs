@@ -57,8 +57,16 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
             sit(&mut out, vec3(x + 0.42, y, z), luck(1) < 0.55, seats, luck);
         }
     }
-    let (back, high) = (0.6 + rows as f32 * DEPTH, front + rows as f32 * RISE);
-    let wall = high + 4.6;
+    roof(
+        &mut out,
+        0.6 + rows as f32 * DEPTH,
+        front + rows as f32 * RISE + 4.6,
+    );
+    out
+}
+
+/// The wall at the `back`, and from its top at `wall` a roof on girders, out over the front.
+fn roof(out: &mut Shape, back: f32, wall: f32) {
     out.of(Stuff::Ribs);
     out.sheet(
         [
@@ -105,7 +113,6 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
         vec3(back - 0.1, wall, 0.4),
         STEEL,
     );
-    out
 }
 
 /// A seat, empty or with somebody in it: a body, a head, and nothing one can't see from the track.
