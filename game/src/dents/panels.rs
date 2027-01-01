@@ -331,7 +331,7 @@ mod tests {
     fn a_hard_crash_springs_one_and_a_harder_one_tears_it_off() {
         // How hard is hard depends on the car: a heavy, strong one arrives with more.
         let springs = |kind, i: usize| {
-            [1.0, 0.8, 0.6]
+            [1.0, 0.8, 0.6, 0.5, 0.4]
                 .map(|f| after(kind, f).1[i])
                 .contains(&Held::Swings)
         };

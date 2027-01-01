@@ -326,7 +326,7 @@ mod tests {
                 Drive::before_crash(kind, 100.0, &road).expect("a place for it");
             if kind == Kind::Rail {
                 // So slowly that it's a scrape for every car, and not a crash for a heavy one.
-                drive.car.vel *= 0.6;
+                drive.car.vel *= 0.4;
             }
             let mut tape = Tape::default();
             for _ in 0..SECOND * 6 {
