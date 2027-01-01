@@ -156,7 +156,12 @@ impl Material for Fire {
         "embedded://long_detour/fire.wesl".into()
     }
     fn alpha_mode(&self) -> AlphaMode {
-        AlphaMode::Add
+        // A burst hides what's behind it; the boost and the light on the road only add to it.
+        AlphaMode::Premultiplied
+    }
+    /// After what lies on the road: the car's shadow (20) and tyre marks (40) would darken it.
+    fn depth_bias(&self) -> f32 {
+        60.0
     }
     fn enable_prepass() -> bool {
         false
@@ -223,6 +228,7 @@ fn light(
     }
     // For pictures: `burns` and `boosts` keep a flame alight.
     let (burns, boosts) = *kept.get_or_insert_with(|| (leaves_out("burns"), leaves_out("boosts")));
+    let lit = bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm);
     if burns {
         bursts.all[0] = Burst {
             age: 0.12,
@@ -231,23 +237,25 @@ fn light(
         };
     }
     bursts.push(dt, if boosts { 1.0 } else { car.pushed });
-    if bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm) {
+    if lit || burns {
+        // Some stay near the car and are seen, others fall behind.
+        let count = if burns { 30.0 * dt } else { 7.0 };
         let pose = drive.pose();
         let (pipe, out) = pipes();
         for side in [Vec3::new(-1.0, 1.0, 1.0), Vec3::ONE] {
             let at = pose.transform_point(pipe * side);
-            let going = car.vel + pose.rotation * (out * side) * 5.0;
-            sparks.throw(at, going, pose.translation.y, 2.5);
+            let going = car.vel * 1.5 + pose.rotation * (out * side) * 5.0;
+            sparks.throw(at, going, pose.translation.y, count);
         }
     }
 }
 
 fn burn(
     (drive, bursts, early): (Res<Drive>, Res<Bursts>, Early),
-    drawn: Single<(&MeshMaterial3d<Fire>, &mut Visibility), With<Flames>>,
+    drawn: Single<(&MeshMaterial3d<Fire>, &mut Visibility, &mut Transform), With<Flames>>,
     (fires, queue): (Res<Assets<Fire>>, Res<RenderQueue>),
 ) {
-    let (material, mut visible) = drawn.into_inner();
+    let (material, mut visible, mut place) = drawn.into_inner();
     let burns = bursts.burns();
     visible.set_if_neq(if burns || early.getting_ready(Turn::Fire) {
         Visibility::Visible
@@ -261,6 +269,8 @@ fn burn(
         return;
     }
     let pose = drive.pose();
+    // The shader knows where each puff is. This is for the order in which see-through things are drawn.
+    place.translation = pose.translation;
     let (pipe, out) = pipes();
     let mirrored = Vec3::new(-1.0, 1.0, 1.0);
     let mut now = [Vec4::ZERO; NUMBERS];

@@ -71,19 +71,23 @@ fn vertex(v: Vertex) -> Puff {
         let a = hash(vec2<f32>(floor(turn), v.position.y * 517.0));
         let b = hash(vec2<f32>(v.position.z * 311.0, floor(turn)));
         let t = age * lives;
-        // It leaves with the car's own speed and some more; the air stops both.
-        let speed = flames.going.xyz + out * mix(5.0, 8.0, a) + across * (b - 0.5) * 1.1 + vec3<f32>(0.0, (fract(a * 7.0) - 0.4) * 1.0, 0.0);
-        let at = pipe - flames.going.xyz * t + speed * (1.0 - exp(-DRAG * t)) / DRAG + vec3<f32>(0.0, 1.6 * t * t, 0.0);
+        let burns = burnt(t);
+        // It leaves with the car's own speed and some more; the air stops both. A burst stays in the air
+        // that the car drags along, and billows there; the boost's jet is torn away.
+        let wind = flames.going.xyz * mix(0.3, 1.0, burns.y);
+        let speed = wind + out * mix(5.0, 8.0, a) + across * (b - 0.5) * 1.1 + vec3<f32>(0.0, (fract(a * 7.0) - 0.4) * 1.0, 0.0);
+        let at = pipe - wind * t + speed * (1.0 - exp(-DRAG * t)) / DRAG + vec3<f32>(0.0, 1.6 * t * t, 0.0);
         // Seen from the car, which most cameras move along with, it's drawn out along its way.
-        let way = speed * exp(-DRAG * t) - flames.going.xyz;
-        let size = mix(0.045, 0.125, sqrt(age)) * mix(0.8, 1.2, b) * smoothstep(1.0, 0.55, age);
+        let way = speed * exp(-DRAG * t) - wind;
+        let billow = mix(0.06, 0.2, sqrt(age)) * mix(0.7, 1.3, b) * smoothstep(1.0, 0.7, age);
+        let size = mix(billow, mix(0.045, 0.125, sqrt(age)) * mix(0.8, 1.2, b) * smoothstep(1.0, 0.55, age), burns.y);
         let look = normalize(at - view.world_position);
         let along = way - look * dot(way, look);
         let up = normalize(along + vec3<f32>(0.0, 0.0001, 0.0));
         let right = normalize(cross(look, up));
-        let long_ = size + 0.016 * length(along);
-        let burns = burnt(t);
-        puff.strength = burns.x;
+        let long_ = size + mix(0.004, 0.016, burns.y) * length(along);
+        // Fewer and larger ones in a burst, so that it's lumpy.
+        puff.strength = burns.x * select(1.0, 0.0, burns.y < 0.5 && v.position.y > 0.5);
         puff.blue = burns.y;
         puff.age = age;
         puff.own = a;
@@ -115,9 +119,14 @@ fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let q = vec2<f32>(in.uv.x * 2.1, in.uv.y * 1.5 + in.age * 3.0) + in.own * 91.0;
     let n = 0.65 * clouds(q) + 0.35 * clouds(q * 2.3);
     let heat = clamp((1.0 - far) * 1.5 - in.age * 0.55 + (n - 0.5) * (0.5 + 1.3 * in.age), 0.0, 1.0);
-    // Blue at the pipe, then white-yellow where it's hottest, orange, and dark red where it ends.
-    let fire = mix(vec3<f32>(0.9, 0.10, 0.015), mix(vec3<f32>(1.25, 0.36, 0.05), vec3<f32>(1.7, 0.95, 0.35), smoothstep(0.6, 1.0, heat)), smoothstep(0.05, 0.5, heat));
+    let young = smoothstep(0.02, 0.2, in.age);
+    if (in.blue < 0.5) {
+        // A burst hides what's behind it, so that many puffs don't add up to white: red at its ragged edge,
+        // then orange, and yellow where it's hottest. Blue at the pipe.
+        let there = smoothstep(0.06, 0.2, heat) * min(in.strength, 1.0);
+        let fire = mix(mix(vec3<f32>(0.85, 0.07, 0.01), vec3<f32>(1.15, 0.30, 0.035), smoothstep(0.1, 0.35, heat)), vec3<f32>(1.35, 0.68, 0.17), smoothstep(0.4, 0.95, heat));
+        return vec4<f32>(exposed(mix(vec3<f32>(0.16, 0.30, 1.5), fire, young)) * there, there * mix(0.2, 0.85, young));
+    }
     let cold = mix(vec3<f32>(0.25, 0.06, 0.9), mix(vec3<f32>(0.22, 0.30, 1.9), vec3<f32>(0.9, 1.1, 2.3), smoothstep(0.6, 1.0, heat)), smoothstep(0.05, 0.5, heat));
-    let colour = mix(vec3<f32>(0.16, 0.34, 1.5), mix(fire, cold, in.blue), smoothstep(0.02, 0.2, in.age));
-    return vec4<f32>(exposed(colour * heat * in.strength * 0.62), 0.0);
+    return vec4<f32>(exposed(mix(vec3<f32>(0.16, 0.34, 1.5), cold, young) * heat * in.strength * 0.62), 0.0);
 }
