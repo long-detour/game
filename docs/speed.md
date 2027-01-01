@@ -23,13 +23,15 @@ pip install flip-evaluator pillow
 python3 tools/same.py target/still/before/meadow.png target/still/after/meadow.png -o seen.png
 ```
 
-`seen.png` has both, and beside them in red where an eye would find something when the two take turns. The measure is [FLIP](https://github.com/NVlabs/flip) by NVIDIA: it knows how fine an eye sees from 70 cm. 0 is the same, 1 is black against white. Taken twice from one build, pictures give 0, so whatever is found is from the change. `--try nomirror` takes one build without one of its parts, which shows what that part is worth.
+`seen.png` has both, and beside them in red where an eye would find something when the two take turns. The measure is [FLIP](https://github.com/NVlabs/flip) by NVIDIA: it knows how fine an eye sees from 70 cm. 0 is the same, 1 is black against white. Taken twice from one build with `&cam=`, pictures are alike to the last byte, so whatever is found is from the change. Behind the moving car the spray at the rear wheels still differs: give such a second picture of *before* as `--noise`. `--try nomirror` takes one build without one of its parts, which shows what that part is worth.
 
 On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in both builds and a picture of each does the same (`game/src/stand.rs`). By silver-cocoa-53.
 
 ## Is it smooth?
 
 Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
+
+It also says how evenly the car moves from one frame to the next. Frames can all come on time and the road beside the car still tremble, if the game moves on by a little too much and then by a little too little. So it goes by the time the browser gives each frame, and not by the clock at the moment the code runs: `game/src/clock.rs`. `?try=owntime` leaves that out, to compare.
 
 ## Fewer things made, fewer hitches
 

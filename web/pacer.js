@@ -9,6 +9,9 @@ const SOFT = 0.7;
 const WINDOW = 60;
 // 60 frames a second is 16.7 ms; this is about 54.
 const SLOW = 18.5;
+// So many slow seconds in a row. Another size makes every picture-sized texture anew, and one sees
+// that as a hitch (75 ms on an M5), so a few busy seconds aren't worth it.
+const LASTS = 4;
 
 export function pacer() {
   let share = 1;
@@ -18,20 +21,19 @@ export function pacer() {
   // The pace before the first step down, to see whether going down helped at all.
   let before = 0;
   let stay = false;
-  // Twice it tries the full picture again, in case it was only a busy moment.
+  // Once it tries the full picture again, in case it was only a busy moment, and only while the car
+  // stands still, where nobody sees the hitch.
   let from = 0;
   let trying = 0;
-  let wait = 20;
-  let tries = 2;
+  let tries = 1;
 
   const step = mean => {
     slow = 0;
     good = 0;
     if (trying) {
-      // It was no busy moment. Back to what worked, and ask less often.
+      // It was no busy moment. Back to what worked, and stay there.
       share = from;
       trying = 0;
-      wait *= 2;
       next.tooMuch = share < SOFT;
       return;
     }
@@ -47,9 +49,9 @@ export function pacer() {
     share = Math.max(LEAST, share * Math.max(0.7, Math.min(0.9, Math.sqrt(16.7 / mean))));
   };
 
-  // Takes the milliseconds since the last frame, gives the share of the width and height to draw.
+  // Takes the milliseconds since the last frame, and whether the car stands still, gives the share of the width and height to draw.
   // `next.tooMuch` says that it's lastingly too much for this computer, and no busy moment.
-  const next = gap => {
+  const next = (gap, still = false) => {
     if (stay) return share;
     // A quarter of a second is another tab or a hiccup, not the graphics card.
     if (gap < 250) gaps.push(gap);
@@ -60,13 +62,12 @@ export function pacer() {
     gaps = [];
     if (mean > SLOW) {
       good = 0;
-      // Twice in a row, so that one busy second doesn't blur the game.
-      if (++slow === 2) step(mean);
+      if (++slow === (trying ? 2 : LASTS)) step(mean);
     } else {
       slow = 0;
       good++;
       if (trying && good >= 5) trying = 0;
-      if (share < 1 && tries > 0 && good >= wait) {
+      if (share < 1 && tries > 0 && still && good >= 3) {
         tries--;
         good = 0;
         from = share;
