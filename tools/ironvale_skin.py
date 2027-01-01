@@ -55,49 +55,63 @@ class Bonnet:
         return at, normals
 
 
-def outline(at, normals, faces, steps=180):
-    """The edge of a door seen from its side, from its belt down and up again: where, and which way is out."""
-    side = np.sign(at[:, 0].mean())
-    flat = faces[(normals[faces].mean(1)[:, 0] * side > 0.6)]
-    spots = at[flat].reshape(-1, 3)
-    # Along the edges of its triangles too, or a long one would cut a corner.
+# How wide the joint round a panel is, and how far its line stands out, metres.
+GAP, PROUD = 0.0045, 0.0008
+
+
+def outline(at, normals, faces, axis, steps=240):
+    """The edge of a panel, looked at along `axis`: where it is, and which way is out."""
+    side = np.sign(normals[faces].mean((0, 1))[axis])
+    flat = faces[normals[faces].mean(1)[:, axis] * side > 0.6]
+    # All along the edges of its triangles, or a long one would cut a corner.
     ends = at[flat[:, [0, 1, 1, 2, 2, 0]]].reshape(-1, 2, 3)
     spots = np.concatenate([ends[:, 0] * (1 - t) + ends[:, 1] * t for t in np.linspace(0, 1, 12)])
     middle = (spots.min(0) + spots.max(0)) / 2
-    y, z = (spots - middle)[:, 1:].T
-    turn, out = np.arctan2(z, -y), np.hypot(y, z)
+    u, v = [other for other in range(3) if other != axis]
+    turn, out = np.arctan2(*(spots - middle)[:, [v, u]].T), np.hypot(*(spots - middle)[:, [u, v]].T)
     path = []
     for one in np.linspace(-np.pi, np.pi, steps, endpoint=False):
         near = np.flatnonzero(np.abs((turn - one + np.pi) % (2 * np.pi) - np.pi) < 0.02)
         if not len(near):
             continue
-        rim = near[out[near].argmax()]
+        rim = out[near].max()
         # The sheet turns in at its very edge: as high as it is just before.
-        flush = near[out[near] > out[rim] - 0.012]
-        path.append([side * np.abs(spots[flush, 0]).max(), *(middle[1:] + out[rim] * np.array([-np.cos(one), np.sin(one)]))])
+        flush = near[out[near] > rim - 0.012]
+        spot = middle.copy()
+        spot[[u, v]] += rim * np.array([np.cos(one), np.sin(one)])
+        spot[axis] = side * (spots[flush, axis] * side).max()
+        path.append(spot)
     path = np.array(path)
-    path = path[path[:, 1] < BELT]
-    along = np.gradient(path[:, 1:], axis=0)
-    along /= np.linalg.norm(along, axis=1)[:, None]
-    away = np.column_stack([np.zeros(len(path)), -along[:, 1], along[:, 0]])
-    inwards = (away[:, 1:] * (path - middle)[:, 1:]).sum(1) < 0
-    away[inwards] *= -1
+    along = np.roll(path, -1, axis=0) - np.roll(path, 1, axis=0)
+    away = np.zeros_like(path)
+    away[:, u], away[:, v] = along[:, v], -along[:, u]
+    away /= np.linalg.norm(away, axis=1)[:, None]
     return path, away, side
 
 
-# Where a door ends and its window begins; how wide its joint is, and how far it stands out, metres.
-BELT, GAP, PROUD = 0.735, 0.0045, 0.0008
-
-
-def joint(at, normals, faces):
-    """The dark line round a door. The gap is there without it, but from some metres away it's thinner
-    than a pixel and breaks into dots. This has normals across it, and the shader widens it along them."""
-    path, away, side = outline(at, normals, faces)
-    path = path + away * GAP / 2 + [side * PROUD, 0, 0]
-    n, i = len(path), np.arange(len(path) - 1)
-    faces = np.concatenate([np.column_stack([i, i + 1, i + n]), np.column_stack([i + 1, i + n + 1, i + n])])
+def joint(at, normals, faces, axis, below=np.inf):
+    """The dark line round a panel, as far as that is lower than `below`. The gap is there without it,
+    but from some metres away it's thinner than a pixel and breaks into dots. This has normals across
+    it, and the shader widens it along them."""
+    path, away, side = outline(at, normals, faces, axis)
+    path = path + away * GAP / 2
+    path[:, axis] += side * PROUD
+    n, i = len(path), np.arange(len(path))
+    i = i[(path[i, 1] < below) & (path[(i + 1) % n, 1] < below)]
+    j = (i + 1) % n
+    faces = np.concatenate([np.column_stack([i, j, i + n]), np.column_stack([j, j + n, i + n])])
     line = np.concatenate([path - away * GAP / 2, path + away * GAP / 2])
     a, b, c = (line[faces[:, k]] for k in range(3))
-    back = np.cross(b - a, c - a)[:, 0] * side < 0
+    back = np.cross(b - a, c - a)[:, axis] * side < 0
     faces[back] = faces[back][:, ::-1]
-    return line, np.concatenate([-away, away]), faces
+    used, corners = np.unique(faces, return_inverse=True)
+    return line[used], np.concatenate([-away, away])[used], corners.reshape(-1, 3)
+
+
+def slim(at, faces):
+    """Whether it's trim: long, and so thin that it's less than a pixel from some metres away."""
+    a, b, c = (at[faces[:, i]] for i in range(3))
+    across = np.cross(b - a, c - a)
+    volume = np.abs((across * (a - at[faces].mean((0, 1)))).sum()) / 6
+    half = 2 * volume / (np.linalg.norm(across, axis=1).sum() / 2)
+    return half < 0.0055 and np.ptp(at[faces].reshape(-1, 3), axis=0).max() > 0.08

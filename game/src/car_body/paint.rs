@@ -54,9 +54,9 @@ impl Paints {
         };
         Self {
             all: PAINTS
-                .map(|(r, g, b)| add(lacquer(Color::srgb(r, g, b), 0.45)))
+                .map(|(r, g, b)| add(metallic(Color::srgb(r, g, b))))
                 .to_vec(),
-            cream: add(lacquer(CREAM, 0.0)),
+            cream: add(lacquer(CREAM)),
             chrome: add(StandardMaterial {
                 base_color: Color::srgb(0.90, 0.90, 0.91),
                 perceptual_roughness: 0.05,
@@ -98,15 +98,29 @@ impl Paints {
     }
 }
 
-/// Metal flakes under a clear, glossy coat.
-fn lacquer(base_color: Color, metallic: f32) -> StandardMaterial {
+/// Plain colour under a clear, glossy coat.
+fn lacquer(base_color: Color) -> StandardMaterial {
     StandardMaterial {
         base_color,
         perceptual_roughness: 0.38,
-        metallic,
         clearcoat: 1.0,
         clearcoat_perceptual_roughness: 0.06,
         ..default()
+    }
+}
+
+/// With metal flakes. Nearly all its light comes back off them, so it's bright where it mirrors the
+/// sky and dark elsewhere. With less metal in it, it looks like plastic.
+fn metallic(colour: Color) -> StandardMaterial {
+    // Light goes through the pigment twice, which makes it deeper.
+    let deep = |c: f32| c.powf(1.15) * 0.95;
+    let LinearRgba {
+        red, green, blue, ..
+    } = colour.to_linear();
+    StandardMaterial {
+        metallic: 0.8,
+        perceptual_roughness: 0.30,
+        ..lacquer(Color::linear_rgb(deep(red), deep(green), deep(blue)))
     }
 }
 

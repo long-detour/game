@@ -32,13 +32,14 @@ struct Car {
 }
 
 /// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
-/// door would be thinner than a pixel from some metres away, and break into dots. Never by so much
+/// panel would be thinner than a pixel from some metres away, and break into dots. Never by so much
 /// that one could see it grow.
 fn thicker(at: vec3<f32>, kind: u32) -> f32 {
     let joint = kind == 7u;
     if (!joint && (material.metallic < 0.9 || material.clearcoat > 0.5)) { return 0.0; }
+    let thin = joint || kind == 8u;
     let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.viewport.w);
-    return min(pixel * select(0.35, 0.5, joint), select(0.0025, 0.004, joint));
+    return min(pixel * select(0.35, 0.5, thin), select(0.0025, 0.004, thin));
 }
 
 @vertex
@@ -126,6 +127,9 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
+        // What faces the road gets little light from the sky.
+        let low = mix(0.35, 1.0, smoothstep(-0.5, 0.35, normalize(in.world_normal).y));
+        pbr.diffuse_occlusion = min(pbr.diffuse_occlusion, vec3<f32>(low));
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
         // Wet rubber is nearly black, and shines a little.
@@ -168,6 +172,9 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // No light comes back out of it.
         pbr.material.perceptual_roughness = 1.0;
         pbr.material.reflectance = vec3<f32>(0.0);
+    } else if (made.kind == 8u) {
+        // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
     }
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
