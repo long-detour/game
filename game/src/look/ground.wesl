@@ -183,11 +183,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         var tracks = 0.0;
         if (off < 3.0) {
             let fades = 1.0 - smoothstep(0.0, 1.6, drive.y + ragged);
-            tracks = (1.0 - smoothstep(0.22, 0.62, abs(off - 0.74) + (small - 0.5) * 0.28 + (medium - 0.5) * 0.25)) * fades;
+            tracks = (1.0 - smoothstep(0.16, 0.50, abs(off - 0.76) + (small - 0.5) * 0.28 + (medium - 0.5) * 0.25)) * fades;
             let trodden = (1.0 - smoothstep(0.9, 2.1, off + ragged * 0.3)) * fades;
             land.c = mix(land.c, land.c * vec3<f32>(0.84, 0.80, 0.66), trodden);
             // Loose stones have rolled in among the grass.
-            tracks = max(tracks, trodden * 0.42);
+            // At the road, where everybody turns, nothing grows at all.
+            let turning = 1.0 - smoothstep(6.5, 11.0, side + ragged);
+            tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
         }
         k = land;
         if (shore + beside + tracks > 0.0) {

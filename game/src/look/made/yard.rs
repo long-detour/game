@@ -101,6 +101,7 @@ pub fn letterbox(parts: &mut Three, foot: Vec3, way: Vec3) {
         Vec2::new(0.09, 0.014),
     );
     let steel = &mut parts[Steel as usize];
+    let first = steel.colours.len();
     const ROUND: usize = 8;
     // Straight walls, and half a circle over them.
     let (half, wall) = (0.088, 0.10);
@@ -123,6 +124,9 @@ pub fn letterbox(parts: &mut Three, foot: Vec3, way: Vec3) {
             side(steel, corners, uvs, out);
         }
     }
+    // Painted a pale blue once.
+    steel.colours[first..].fill([1.25, 1.75, 2.2, 1.0]);
+    let first = steel.colours.len();
     // The flag that says there's post.
     let hinge = base + across * (half + 0.006) + Vec3::Y * 0.09 + way * 0.05;
     board(
@@ -131,6 +135,7 @@ pub fn letterbox(parts: &mut Three, foot: Vec3, way: Vec3) {
         hinge + Vec3::new(0.0, 0.19, 0.001),
         Vec2::new(0.004, 0.012),
     );
+    steel.colours[first..].fill([2.2, 0.35, 0.2, 1.0]);
 }
 
 /// How far the barn's floor is over the ground in its middle.

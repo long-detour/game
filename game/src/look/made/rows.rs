@@ -223,6 +223,26 @@ pub fn fence(parts: &mut Three, points: &[Vec3], i: usize) {
 /// How high the wall's layers go, and half its width there.
 const LAYERS: [(f32, f32); 4] = [(-0.3, 0.36), (0.25, 0.31), (0.55, 0.27), (0.82, 0.23)];
 
+/// Where a wall ends one sees how thick it is.
+fn wall_end(stones: &mut Parts, corner: impl Fn(usize, f32) -> Vec3, out: Vec3) {
+    for (k, two) in LAYERS.windows(2).enumerate() {
+        let corners = [
+            corner(k, -1.0),
+            corner(k, 1.0),
+            corner(k + 1, 1.0),
+            corner(k + 1, -1.0),
+        ];
+        let uv = |(up, half): (f32, f32), hand: f32| [hand * half / 1.6, -up / 1.6];
+        let uvs = [
+            uv(two[0], -1.0),
+            uv(two[0], 1.0),
+            uv(two[1], 1.0),
+            uv(two[1], -1.0),
+        ];
+        side(stones, corners, uvs, out);
+    }
+}
+
 /// Piece `i` of a dry stone wall, with the stones that lie on top of it.
 pub fn wall(parts: &mut Three, points: &[Vec3], i: usize) {
     let stones = &mut parts[Stone as usize];
@@ -253,6 +273,11 @@ pub fn wall(parts: &mut Three, points: &[Vec3], i: usize) {
         }
     }
     let way = (points[i + 1] - points[i]).normalize();
+    for (end, out) in [(0, -way), (last, way)] {
+        if end == i || end == i + 1 {
+            wall_end(stones, |k, hand| corner(end, k, hand), out);
+        }
+    }
     for k in 0..3u32 {
         let t = (k as f32 + 0.5 + 0.15 * dice(i, k)) / 3.0;
         let at = points[i].lerp(points[i + 1], t) + Vec3::Y * (0.87 + 0.03 * dice(i, k + 3));
