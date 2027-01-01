@@ -82,6 +82,8 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
         // Moss on what looks up, and grass grown up its foot.
         let fuzz = c.g * 2.0 - 0.5;
         let moss = clamp(smoothstep(0.55, 0.95, n.y + fuzz * 0.5) * 0.65 + smoothstep(0.30, 0.02, in.tag.w + fuzz * 0.15), 0.0, 1.0);
+        // Granite, whatever colour the scan's had.
+        base = mix(vec3<f32>(dot(base, vec3<f32>(0.35, 0.5, 0.15))), base, 0.22) * vec3<f32>(0.98, 1.0, 1.02);
         base = mix(base * 1.25, vec3<f32>(0.085, 0.125, 0.030) * (0.55 + 1.6 * c.g), moss * 0.85);
         r = mix(r, 0.95, moss);
         base *= 1.0 - 0.36 * soaked; r = mix(r, r * 0.55, soaked); }

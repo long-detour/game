@@ -9,7 +9,7 @@ from scipy.cluster.vq import kmeans2
 from PIL import Image
 S=dict(oak=('jacaranda_tree','',95,1500,1.0,.7),leafy=('tree_small_02','',70,1100,1.0,.62),
  pine=('pine_tree_01','_a_LOD0',190,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',165,560,1.0,.9),
- fir=('fir_sapling_medium','_b_LOD0',540,500,1.0,.9),fir2=('fir_sapling_medium','_a_LOD0',620,500,1.0,.9),
+ fir=('fir_sapling_medium','_b_LOD0',700,500,1.0,.9),fir2=('fir_sapling_medium','_a_LOD0',800,500,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 needles='pine' in name or 'fir' in name
@@ -115,6 +115,11 @@ for k,(P,T,UV,N,X) in enumerate(wood):
     nn/=np.linalg.norm(nn,axis=1)[:,None]+1e-9;b=len(WV)
     for p,n,cc in zip(vv,nn,col): WV.append([*p,*n,cc[0],cc[1],cc[2],.12*p[1]/H])
     WI+=(ff+b).ravel().tolist()
+if fir:
+    # A young tree's trunk, for a tall one: thicker, most of all at the foot.
+    for v in WV:
+        r=np.hypot(v[0],v[2])
+        if r<.22: k=1.45+1.1*np.exp(-v[1]/.35);v[0]*=k;v[2]*=k
 import struct
 with open(f'{out}/{name}.bin','wb') as f:
     f.write(struct.pack('<7f',H,0,0,ctr[1],rr[0],rr[1],rad))

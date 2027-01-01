@@ -226,8 +226,8 @@ fn load(
         (plant!("pine"), 0.85, NEAR, 0.30),
         (plant!("fir"), 1.9, NEAR, 0.35),
         (plant!("fir2"), 1.55, NEAR, 0.35),
-        (plant!("oak"), 0.58, NEAR, 0.55),
-        (plant!("leafy"), 1.95, NEAR, 0.60),
+        (plant!("birch2"), 1.25, NEAR, 0.60),
+        (plant!("birch"), 1.35, NEAR, 0.60),
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];

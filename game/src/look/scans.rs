@@ -139,7 +139,7 @@ const UNTIL: f32 = 800.0;
 /// The furthest any of them is there.
 const FURTHEST: f32 = 120.0;
 /// Metres from the road's middle, where the woods have undergrowth.
-const UNDER: (f32, f32) = (17.0, 52.0);
+const UNDER: (f32, f32) = (12.0, 50.0);
 
 #[derive(Resource, Default)]
 struct Laid(HashMap<(i32, usize), Vec<Entity>>);
@@ -158,10 +158,10 @@ fn load(
         "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
         "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
         "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
-        "fern_02" strewn((2.5, 8.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25)),
-        "shrub_03" strewn((2.0, 3.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3)),
+        "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25)),
+        "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3)),
         "weed_plant_02" strewn((3.0, 0.0), (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05)),
-        "nettle_plant" strewn((2.0, 3.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3)),
+        "nettle_plant" strewn((2.0, 8.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3)),
         "dandelion_01" strewn((2.5, 0.0), (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05)),
         "grass_medium_01" strewn((7.0, 0.0), (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3)),
         "grass_bermuda_01" strewn((6.0, 0.0), (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2)),
@@ -307,7 +307,7 @@ impl Plot<'_> {
         let strewn = &kind.strewn;
         let side = if dice(0) < 0.5 { -1.0 } else { 1.0 };
         let out = if under {
-            UNDER.0 + (UNDER.1 - UNDER.0) * dice(1)
+            UNDER.0 + (UNDER.1 - UNDER.0) * dice(1).powf(1.7)
         } else {
             strewn.from + (strewn.to - strewn.from) * dice(1).powf(strewn.crowd)
         };
@@ -318,18 +318,20 @@ impl Plot<'_> {
         if ground.surface != Surface::Grass && out > 5.2 {
             return None;
         }
-        if under && lie.wooded(p.x, p.z) < 0.08 {
+        if under && lie.wooded(p.x, p.z) < 0.05 {
             return None;
         }
         let stone = strewn.leaf.0 == 0.0;
         // Small ones are many, and the large ones lie well away from the road.
         let far_out = ((out - 7.0) / 12.0).clamp(0.12, 1.4);
+        let taller = if under { 1.35 } else { 1.0 };
         let grown = if stone {
             dice(3).powi(2) * far_out
         } else {
             dice(3)
         };
         let size = strewn.size.0 + (strewn.size.1 - strewn.size.0) * grown;
+        let size = size * taller;
         let height = lie
             .drawn(p.x, p.z)
             .filter(|_| out > 16.0)
@@ -341,7 +343,7 @@ impl Plot<'_> {
         let simple = strewn.under > 0.0;
         let models = kind.models.len() / if simple { 2 } else { 1 };
         let model = ((dice(5) * models as f32) as usize).min(models - 1);
-        let model = if simple && out > UNDER.0 {
+        let model = if simple && (under || out > 17.0) {
             model + models
         } else {
             model
