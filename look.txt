@@ -1,0 +1,3 @@
+build lap59
+behind place=track&car=racer&at=60
+bend place=track&car=racer&at=850&auto
