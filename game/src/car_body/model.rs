@@ -83,8 +83,8 @@ fn asked() -> Which {
         match car() {
             0 => Which::Ours,
             1 => Which::Concept,
-            3 => Which::Howl,
-            _ => Which::Ironvale,
+            2 => Which::Ironvale,
+            _ => Which::Howl,
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -92,8 +92,8 @@ fn asked() -> Which {
         match std::env::var("LONG_DETOUR_CAR").as_deref() {
             Ok("ours") => Which::Ours,
             Ok("concept") => Which::Concept,
-            Ok("howl") => Which::Howl,
-            _ => Which::Ironvale,
+            Ok("ironvale") => Which::Ironvale,
+            _ => Which::Howl,
         }
     }
 }

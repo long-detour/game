@@ -162,7 +162,7 @@ function made(page) {
 
 /** In the order of the menu, under Drive. */
 export const SCREENS = [
-  ...(car ? [{ id: 'car', name: 'Car', fill: show }] : []),
+  ...(car ? [{ id: 'car', name: 'Choose a car', fill: show }] : []),
   { id: 'light', name: 'Light', fill: light },
   { id: 'settings', name: 'Settings', fill: settings },
   { id: 'keys', name: 'Keys', fill: keys },

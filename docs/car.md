@@ -51,7 +51,7 @@ A gamepad rumbles on gravel and grass, when the tyres slide and when you hit som
 
 ## Your car, and how to add another
 
-Yours is the **Ironvale GT 1969**, modelled by TimBorozdin (licence and changes in [sources.md](sources.md)). `?car=concept` has Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
+Everybody starts with the **Iron Howl V8**, a pickup modelled by dark_igorek; another one can be chosen in the menu, and is kept (licences and changes in [sources.md](sources.md)). `?car=ironvale` has the Ironvale GT 1969 by TimBorozdin, `?car=concept` Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
 
 An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb game/assets/car/ironvale.bin`. That script
 
@@ -64,7 +64,7 @@ An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.g
 
 **Thin lines.** Trim of chrome, and the joint round a door or the bonnet, are thinner than a pixel from a few metres away, and would break into dots. `thicker` in `look/bent_car.wesl` pushes them out along their normals until they fill about one, by 4 mm at most. The joint is a dark line of its own in the model, with its normals across it. Trim that's thin also spreads its glints from further away (`TRIM`), and drops of rain narrower than two pixels aren't drawn.
 
-**A car its maker painted.** `?car=howl` is the Iron Howl, a worn pickup by dark_igorek. Its rust and scratches are pictures, so it has coordinates in its meshes and two sheets beside them: colour (`howl.webp`), and how open, rough and metallic it is (`howl_orm.webp`). `tools/painted.py MODEL.glb NAME` packs it, and any other car by the same maker. It has its own two materials, `Paints::yours`, and its rear wheels are others than its front ones. Nothing opens on it so far, and nobody sits in it.
+**A car its maker painted.** `?car=howl` is the Iron Howl, a worn pickup by dark_igorek. Its rust and scratches are pictures, so it has coordinates in its meshes and two sheets beside them: colour (`howl.webp`), and how open, rough and metallic it is (`howl_orm.webp`). `tools/painted.py MODEL.glb NAME` packs it, and any other car by the same maker. It has its own two materials, `Paints::yours`, and its rear wheels are others than its front ones. Nothing opens on it so far.
 
 For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, steering wheel, dials), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
 
