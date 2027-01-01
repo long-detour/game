@@ -2,6 +2,7 @@
 
 use super::{
     around,
+    light::Cuts,
     models::{Model, Models},
     pieces,
     shape::Shape,
