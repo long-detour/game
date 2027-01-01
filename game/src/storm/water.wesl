@@ -24,7 +24,7 @@ const BURST: f32 = 0.16;
 const HANGS: f32 = 0.95;
 /// How soon the air stops it, and how much one rag of it hides.
 const DRAG: f32 = 2.7;
-const STRONG: f32 = 0.21;
+const STRONG: f32 = 0.16;
 const PI: f32 = 3.14159265;
 /// Half the car's body, in metres, how high its middle is over the road, and how far from it the
 /// spray begins to fade: what's flat would be cut off by the doors along a hard line.
@@ -144,7 +144,7 @@ fn vertex(v: Vertex) -> Drop {
     let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
     out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own + sun_light() * glow / 1.6, world));
     // Too faint to see: not drawn at all.
-    if (p.strength < select(0.01, 0.03, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (p.strength < select(0.01, 0.015, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
@@ -165,8 +165,8 @@ fn rag(p: vec2<f32>, own: f32, age: f32) -> f32 {
     let bent = vec2<f32>(clouds(q + 3.1), clouds(q + 17.7)) - 0.5;
     let n = 0.5 * clouds(q * 1.4 + bent * 1.8) + 0.3 * clouds(q * 3.1 + bent * 2.5) + 0.2 * clouds(q * 6.7);
     let far = length(p);
-    let torn = smoothstep(-0.10, 0.85, 0.62 - far * 0.75 + (n - 0.5) * 1.7 - age * 0.12);
-    return torn * smoothstep(1.0, 0.45, far) * (0.35 + 0.95 * n);
+    let torn = smoothstep(-0.20, 1.05, 0.66 - far * 0.75 + (n - 0.5) * 1.5 - age * 0.12);
+    return torn * smoothstep(1.0, 0.25, far) * (0.35 + 0.95 * n);
 }
 
 @fragment
@@ -187,5 +187,5 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
     let p = vec2<f32>(x, in.uv.y * 2.0 - 1.0);
     let shape = mix(splash * 0.6, rag(p, in.own, in.age), in.spray);
     let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
-    return vec4<f32>(in.light * mix(1.7, 1.25, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
+    return vec4<f32>(in.light * mix(1.7, 1.1, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
 }

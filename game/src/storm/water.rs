@@ -148,6 +148,10 @@ pub fn water(
     let Some(water) = waters.get(&material.0).filter(|_| wet > 0.0) else {
         return;
     };
+    // While time stands still, so does all the water.
+    if time.delta_secs() == 0.0 {
+        return;
+    }
     let mut now = [Vec4::ZERO; NUMBERS];
     let dt = time.delta_secs().clamp(0.001, 0.1);
     let soon = (dt * 8.0).min(1.0);
