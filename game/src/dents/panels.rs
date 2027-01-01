@@ -10,7 +10,7 @@ use super::{
     bumpers::{Leaving, Loose},
 };
 use crate::{
-    car_body::{BONNET, DOORS, PANELS, Parts, corners, hinge},
+    car_body::{BONNET, DOORS, Opened, PANELS, Parts, corners, hinge},
     drive::Drive,
     look::{Part, bent_tag},
     replay::Tape,
@@ -150,6 +150,18 @@ impl Panels {
         }
     }
 
+    fn opened(&self) -> Opened {
+        let apart = |panels: &[Moving]| panels.iter().any(Moving::apart);
+        let (doors, lids) = self.each.split_at(DOORS.len());
+        if apart(lids) {
+            Opened::Lids
+        } else if apart(doors) {
+            Opened::Doors
+        } else {
+            Opened::Nothing
+        }
+    }
+
     /// Opens one for whoever has just got in or out.
     fn open(&mut self, drive: &Drive, afoot: Option<Vec3>) {
         self.seen = afoot.or(self.seen);
@@ -217,8 +229,7 @@ pub fn swing(
     }
 }
 
-/// Which of the body's meshes it is, for the ones that have two shapes: with everything shut, and
-/// with holes.
+/// Which of the body's meshes it is, for the ones that have a shape for each `Opened`.
 #[derive(Component)]
 pub struct Skin(pub usize);
 
@@ -229,13 +240,13 @@ pub fn show(
     parts: Res<Parts>,
     mut leaves: Query<(&Leaf, &mut Transform, &mut Visibility)>,
     mut skins: Query<(&Skin, &mut Mesh3d)>,
-    mut open: Local<bool>,
+    mut open: Local<Opened>,
 ) {
-    let apart = panels.each.iter().any(Moving::apart);
-    if *open != apart {
-        *open = apart;
+    let opened = panels.opened();
+    if *open != opened {
+        *open = opened;
         for (skin, mut mesh) in &mut skins {
-            if let Some(other) = parts.skin(skin.0, apart) {
+            if let Some(other) = parts.skin(skin.0, opened) {
                 mesh.0 = other;
             }
         }
@@ -243,7 +254,7 @@ pub fn show(
             *visible = Visibility::Hidden;
         }
     }
-    if !apart {
+    if opened == Opened::Nothing {
         return;
     }
     for (leaf, mut at, mut visible) in &mut leaves {
