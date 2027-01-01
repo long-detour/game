@@ -24,7 +24,8 @@ On foot and in the boat, the keys you drive with walk and row. On foot the mouse
 | Sound off and on | M | |
 | Photo mode: stop time, frame and save a picture | P | Select |
 | [Menu](menu.md): the game stands still | Esc | Start |
-| Settings: picture, sound, full screen | O | |
+| How it runs: frames a second, late frames, the graphics card's time | I | |
+| Settings: picture, sound, frame rate, full screen | O | |
 
 ## Phone and tablet
 

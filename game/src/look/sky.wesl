@@ -115,7 +115,7 @@ fn overcast(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
     let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
     let v = min(textureSampleLevel(photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.985));
-    return mix(v / (1.0 - v), horizon(d) * 1.8, exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
+    return mix(v / (1.0 - v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
 @fragment

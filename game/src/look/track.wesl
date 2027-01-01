@@ -6,6 +6,12 @@ import long_detour::look::light::hash;
 
 /// The start line's near edge, metres along.
 const LINE: f32 = 0.0;
+/// Where the metres along jump back by a whole lap (game/src/track/ground.rs): they end at the first
+/// and go on from the second. The asphalt may have a joint there, a puddle mayn't be cut in two.
+const JOINT: vec2<f32> = vec2<f32>(4642.15, -504.58);
+
+/// 1 at the joint, 0 from 14 metres on.
+fn jointed(s: f32) -> f32 { return smoothstep(14.0, 2.0, min(abs(s - JOINT.x), abs(s - JOINT.y))); }
 
 /// Half the asphalt's width, how it bends there (1/m, to the right), and metres right of the middle.
 struct Track { half: f32, bend: f32, lat: f32 }
@@ -39,7 +45,7 @@ fn standing(t: Track, s: f32) -> f32 {
     let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.62 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.26;
     // Most of it where the cars have pressed the road down.
     let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
-    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.12 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0);
+    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.12 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
 
 /// A band from -`half` to `half`, soft by a pixel.
@@ -86,7 +92,7 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
         let middle = ideal * 0.8 + (hash(one + 5.0) - 0.5) * 5.0 + (hash(one + 9.0) - 0.5) * 5.0 * t * t;
         sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.35 + 0.65 * hash(one + 11.0));
     }
-    return min(sum, 1.0) * clamp(0.5 / max(soft, 0.1), 0.0, 1.0);
+    return min(sum, 1.0) * (1.0 - jointed(s)) * clamp(0.5 / max(soft, 0.1), 0.0, 1.0);
 }
 
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
@@ -101,8 +107,8 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
-    a.c *= mix(0.70, 1.30, clumps.h) * mix(0.80, 1.20, dirt);
-    a.r += (clumps.h - 0.5) * 0.2;
+    a.c *= mix(0.85, 1.15, clumps.h) * mix(0.88, 1.12, dirt);
+    a.r += (clumps.h - 0.5) * 0.1;
     let soft = fine.x * 0.7 + 0.004;
     let seam = line(abs(t.lat) - t.half / 3.0, 0.012, soft) * clamp(0.03 / max(fine.x, 0.01), 0.0, 1.0);
     a.c *= 1.0 - 0.5 * seam;

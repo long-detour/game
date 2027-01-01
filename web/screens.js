@@ -75,7 +75,7 @@ const KEYS = [
   ]],
   ['The rest', [
     ['Next station', 'E', 'D-pad right'], ['Radio off', 'Q', 'D-pad left'], ['Sound', 'M'],
-    ['Settings', 'O'], ['Menu', 'Esc', 'Start'],
+    ['How it runs: frames a second', 'I'], ['Settings', 'O'], ['Menu', 'Esc', 'Start'],
   ]],
 ];
 const THUMBS = [

@@ -11,8 +11,11 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(!TRACK) const RINGS: vec2<f32> = vec2<f32>(1.0, 0.10);
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
-/// the stones' bumps it fills, and its waves. A race track's open asphalt drains: it shines less.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.26, 0.07, 0.70, 0.05);
+/// the stones' bumps it fills, and its waves. A race track's is satin: even, pale, and no mirror.
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.26, 0.20, 0.88, 0.05);
+/// How far the tallest stones stand out of it: roughness.
+@if(TRACK) const STONY: f32 = 0.10;
+@if(!TRACK) const STONY: f32 = 0.30;
 @if(!TRACK) const FILM: vec4<f32> = vec4<f32>(0.13, 0.10, 0.8, 0.16);
 
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
@@ -280,9 +283,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Between the puddles a film of water runs over the whole road. It fills what lies between the
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
         sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
-        k.r = mix(k.r, FILM.x + (k.h - 0.5) * 0.3, sheet * 0.97);
+        k.r = mix(k.r, FILM.x + (k.h - 0.5) * STONY, sheet * 0.97);
         k.n *= 1.0 - FILM.z * sheet;
         k.c *= 1.0 - 0.3 * sheet;
+        // As measured beside Project Endurance's: grey, not blue, under a grey sky.
+        @if(TRACK) { k.c *= mix(vec3<f32>(1.0), vec3<f32>(1.08, 1.00, 0.87), paved); }
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
         let water = max(pool, sheet);
@@ -307,7 +312,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let end = shadows_end();
     let shaded_to = mix(end, end * 0.4, smoothstep(6.0, 16.0, side));
     let sun = in.color.r * soft_sunshine(in.world_position, N, in.position.xy, in.color.g, shaded_to);
-    let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy);
+    let hollow = mix(1.0, 0.55 + 0.45 * smoothstep(0.1, 0.6, k.h), 0.7 * bumpy * (1.0 - 0.6 * sheet));
     let shade = 1.0 - 0.45 * max(in.color.b, 0.0) * (1.0 - paved);
 
     // Grass stands up: low sun lights its blades from the side, and shines through them.
@@ -351,6 +356,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
             stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
         }
+        // Only its puddles are mirrors: the film between them shows pale sky, and the walls faintly.
+        @if(TRACK) { stands *= 1.0 - 0.6 * sheet; }
         // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
         // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
         // water mustn't: lit all over, the road looks like wet sand.
