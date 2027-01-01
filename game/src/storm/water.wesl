@@ -2,7 +2,7 @@
 // Nothing is kept from frame to frame: where each one is follows from its number and the time.
 // position: its own random numbers, 0 to 1. uv: which corner. uv.x beyond 2 is spray.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_detour::look::light::{exposed, sky_light, hazed, hash, night};
+import long_detour::look::light::{exposed, sky_light, hazed, hash, night, SUN, sun_light};
 
 struct Water {
     /// How the car moves, m/s; how much rain, 0 to 1.
@@ -40,9 +40,11 @@ struct Drop {
     @location(5) @interpolate(flat) own: f32,
     /// Where it's drawn, from the middle of the car's body: to its right, up, and ahead.
     @location(6) beside: vec3<f32>,
+    /// 1 for the wave at a tyre's side.
+    @location(7) @interpolate(flat) wave: f32,
 }
 
-struct Placed { at: vec3<f32>, wide: f32, high: f32, age: f32, strength: f32, own: f32 }
+struct Placed { wave: f32, at: vec3<f32>, wide: f32, high: f32, age: f32, strength: f32, own: f32 }
 
 /// Each time it comes round it bursts somewhere else, and stays there while it does.
 fn burst(seed: vec3<f32>) -> Placed {
@@ -56,13 +58,13 @@ fn burst(seed: vec3<f32>) -> Placed {
         + mix(water.edge[i].xyz, water.edge[i + 1u].xyz, t) * (place.y * 2.0 - 1.0);
     let size = (0.025 + 0.045 * sqrt(age)) * (0.65 + 0.7 * place.y);
     let falls = step(seed.y, water.going.w);
-    return Placed(at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)), place.x);
+    return Placed(0.0, at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)), place.x);
 }
 
 /// It left its wheel a moment ago, where the wheel was then, and slows down in the air. Two kinds, as on
 /// a real road: the tread throws up fine mist behind it, and the tyre pushes a low wave out to its side.
 fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
-    let wave = step(0.5, fract(seed.z * 7.31));
+    let wave = step(0.72, fract(seed.z * 7.31));
     let hangs = mix(HANGS, 0.42, wave);
     let turn = globals.time / hangs + seed.x;
     let age = fract(turn);
@@ -73,10 +75,10 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let side = normalize(water.wheels[1].xyz - water.wheels[0].xyz);
     let axle = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
     let hand = sign(dot(wheel.xyz - axle, side));
-    let mist = water.going.xyz * 0.25 + own * vec3<f32>(3.0, 0.5, 3.0) + vec3<f32>(0.0, 0.45, 0.0);
+    let mist = water.going.xyz * 0.25 + own * vec3<f32>(2.4, 1.2, 2.4) + vec3<f32>(0.0, 1.25, 0.0);
     let pushed = water.going.xyz * 0.55 + side * hand * (3.2 + 3.0 * own.x) + vec3<f32>(0.0, 1.5 + 1.6 * own.y, 0.0);
     let drift = mix(mist, pushed, wave) * (1.0 - exp(-1.8 * t)) / 1.8 - vec3<f32>(0.0, 4.9 * wave * t * t, 0.0);
-    let size = mix(0.10 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z), 0.07 + 0.26 * sqrt(age), wave);
+    let size = mix(0.12 + 0.46 * sqrt(age) * (0.7 + 0.6 * seed.z), 0.10 + 0.24 * sqrt(age), wave);
     let from_ = was + side * hand * 0.14 * wave + own * mix(0.25, 0.10, wave);
     let at = from_ + drift + vec3<f32>(0.0, 0.05 + size * 0.45, 0.0);
 
@@ -86,10 +88,10 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let left = dot(axle - at, normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0)));
     let beside = smoothstep(0.98, 1.20, abs(dot(at - axle, side)));
     let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside);
-    let strong = mix(0.75, 0.95, wave);
+    let strong = mix(0.30, 0.9, wave);
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
-    let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.25);
-    return Placed(at, size * mix(1.3, 1.7, wave), size * 1.3, age, some * strong * sqrt(wheel.w) * fade * clear, own.x + 0.5);
+    let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
+    return Placed(wave, at, size * mix(1.3, 1.7, wave), size * 1.3, age, some * strong * sqrt(wheel.w) * fade * clear, own.x + 0.5);
 }
 
 @vertex
@@ -117,6 +119,7 @@ fn vertex(v: Vertex) -> Drop {
     out.uv = corner;
     out.age = p.age;
     out.own = p.own;
+    out.wave = p.wave;
     out.strength = p.strength;
     out.spray = select(0.0, 1.0, sprays);
     // By night the sky gives next to nothing: then it's the car's own lamps that show the water,
@@ -131,9 +134,12 @@ fn vertex(v: Vertex) -> Drop {
     let near = 1.0 / (1.0 + 0.04 * dot(world - car, world - car));
     let behind = 1.0 / (1.0 + 0.7 * dot(world - back, world - back));
     let own = dark * (vec3<f32>(0.10, 0.11, 0.13) * near + vec3<f32>(0.16, 0.014, 0.010) * behind);
-    out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own, world));
+    // Fine drops send most of the light on the way it was going: towards the sun they glow.
+    let towards = max(dot(normalize(world - view.world_position), SUN), 0.0);
+    let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
+    out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own + sun_light() * glow / 1.6, world));
     // Too faint to see: not drawn at all.
-    if (p.strength < select(0.01, 0.05, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (p.strength < select(0.01, 0.03, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
@@ -148,12 +154,19 @@ fn clouds(p: vec2<f32>) -> f32 {
     );
 }
 
-/// A cloud of drops: torn, with single ones thrown out of it, and thinner as it grows.
-fn torn(uv: vec2<f32>, ball: f32, own: f32, age: f32) -> f32 {
-    let p = uv * 3.0 + vec2<f32>(own * 97.0, own * 53.0 - age * 1.5);
-    let cloud = 0.65 * clouds(p) + 0.35 * clouds(p * 2.7);
-    let drops = smoothstep(0.80, 0.95, clouds(uv * 15.0 + own * 31.0));
-    return sqrt(ball) * (1.3 * smoothstep(0.38, 0.80, cloud) + 0.7 * drops * (1.0 - age));
+/// Mist is soft through and through, only thicker here and thinner there: a hard edge or a hole in it
+/// looks like foam. Many faint ones together make the cloud.
+fn mist(uv: vec2<f32>, ball: f32, own: f32, age: f32) -> f32 {
+    let p = uv * 1.7 + vec2<f32>(own * 97.0, own * 53.0 - age * 1.2);
+    let thick = 0.7 * clouds(p) + 0.3 * clouds(p * 2.3);
+    return ball * (0.35 + 1.1 * thick);
+}
+
+/// The wave at a tyre's side: single drops, close together where it's young.
+fn drops(uv: vec2<f32>, ball: f32, own: f32, age: f32) -> f32 {
+    let q = uv * mix(9.0, 15.0, age) + own * 31.0;
+    let fine = smoothstep(0.62, 0.95, clouds(q)) + 0.6 * smoothstep(0.66, 0.95, clouds(q * 1.9 + 7.0));
+    return ball * (0.22 * (1.0 - age) + fine);
 }
 
 @fragment
@@ -173,7 +186,9 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
         let off = vec2<f32>(x - (a - 0.5) * (0.3 + 1.7 * in.age), in.uv.y - up);
         splash = max(splash, smoothstep(0.07 + 0.07 * b, 0.03, length(off)) * step(0.4, fract(a * 7.0 + b)) * step(0.0, t));
     }
-    let cloud = torn(vec2<f32>(x, in.uv.y * 2.0 - 1.0), ball * ball * (3.0 - 2.0 * ball), in.own, in.age);
+    let soft = ball * ball * (3.0 - 2.0 * ball);
+    let p = vec2<f32>(x, in.uv.y * 2.0 - 1.0);
+    let cloud = mix(mist(p, soft, in.own, in.age), drops(p, soft, in.own, in.age), in.wave);
     let shape = mix(splash * 0.6, cloud, in.spray);
     let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
     return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
