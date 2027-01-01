@@ -1,0 +1,5 @@
+build paint1
+behind place=track&car=racer&at=60
+meadow at=45&car=ironvale
+storm at=3860&auto&car=ironvale
+dusk at=2300&auto&car=ironvale
