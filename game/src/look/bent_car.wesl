@@ -8,6 +8,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import long_detour::look::bent::{bend, bent};
+import long_detour::look::stuff::{stuff, flakes, weave, grain};
 
 struct Car {
     @builtin(position) position: vec4<f32>,
@@ -85,6 +86,30 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     v.instance_index = in.instance;
     var pbr = pbr_input_from_standard_material(v, is_front);
     pbr.material.base_color = alpha_discard(pbr.material.flags, pbr.material.alpha_cutoff, pbr.material.base_color);
+    let made = stuff(in.color.a);
+    let pixel = max(length(dpdx(in.on.xyz)), length(dpdy(in.on.xyz)));
+    let facing = max(dot(pbr.N, pbr.V), 0.0);
+    if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
+        // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
+        // pigment than metal in the way, so the colour is deeper.
+        pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
+    } else if (made.kind == 1u) {
+        pbr.material.perceptual_roughness = 0.72;
+        pbr.material.reflectance = vec3<f32>(0.32);
+    } else if (made.kind == 2u) {
+        let thread = weave(in.on.xyz, in.world_normal, pixel);
+        pbr.N = normalize(pbr.N + thread.xyz);
+        // Loose fibres catch the light round the edge.
+        let fuzz = 1.0 + 1.6 * pow(1.0 - facing, 3.0);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * (1.15 - 0.6 * thread.w) * fuzz, pbr.material.base_color.a);
+        pbr.material.perceptual_roughness = 1.0;
+        pbr.material.reflectance = vec3<f32>(0.08);
+    } else if (made.kind == 3u) {
+        pbr.N = normalize(pbr.N + grain(in.on.xyz, pixel));
+        pbr.material.perceptual_roughness = 0.52;
+        pbr.material.reflectance = vec3<f32>(0.45);
+    }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
         let dirt = soiled(in.on.xyz);
@@ -102,7 +127,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         out.color = pbr.material.base_color;
     }
     // Hardly any light gets into the gaps between the panels.
-    out.color = vec4<f32>(out.color.rgb * in.color.a, out.color.a);
+    out.color = vec4<f32>(out.color.rgb * made.open, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
