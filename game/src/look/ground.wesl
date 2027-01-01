@@ -240,7 +240,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         pool = smoothstep(0.0, 0.10, deep) * mix(smoothstep(0.55, 0.75, hollows) * 0.6, 1.0, paved);
         // Round each puddle the stones are soaked, further away only damp.
         let damp = smoothstep(-0.9, 0.0, deep);
-        k.c *= mix(1.0, mix(0.72, mix(0.50, 0.34, damp), paved), soaked) * (1.0 - 0.35 * pool);
+        k.c *= mix(1.0, mix(0.80, mix(0.66, 0.48, damp), paved), soaked) * (1.0 - 0.35 * pool);
         k.r = mix(k.r, mix(k.r * 0.85, mix(k.r * 0.62, 0.30, damp), paved), soaked);
         k.r = mix(k.r, 0.04, pool);
         k.n *= 1.0 - 0.97 * pool;
