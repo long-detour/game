@@ -72,11 +72,16 @@ impl Shapes {
         all
     }
 
-    /// What's left of the body when something is open: paint, matte, chrome and glass.
-    pub fn open(&self) -> [Shape; 4] {
+    /// What's left of the body when something is open: paint, matte, chrome and glass. The engine
+    /// and the luggage are in it only when `lids` are open, too.
+    pub fn open(&self, lids: bool) -> [Shape; 4] {
         let [mut matte, mut chrome] = [&self.matte, &self.chrome].map(Shape::clone);
-        matte.join(&self.bays[0]);
-        chrome.join(&self.bays[1]);
+        if lids {
+            matte.join(&self.bays[0]);
+            chrome.join(&self.bays[1]);
+        } else {
+            matte.join(&self.filler);
+        }
         [self.paint.clone(), matte, chrome, self.glass.clone()]
     }
 }
@@ -370,10 +375,16 @@ mod tests {
 
     #[test]
     fn it_has_no_more_corners_than_one_sees() {
-        let shut = build().shut();
+        let all = build();
+        let shut = all.shut();
         let parts = [&shut.paint, &shut.matte, &shut.chrome, &shut.glass];
         let count = parts.map(|shape| shape.indices.len() / 3);
         println!("paint, matte, chrome, glass: {count:?} triangles");
+        let count = |lids| -> usize {
+            let parts = all.open(lids);
+            parts.iter().map(|shape| shape.indices.len() / 3).sum()
+        };
+        println!("with holes: {}, and bays: {}", count(false), count(true));
         // It's always near, so this is in every frame.
         assert!(count.iter().sum::<usize>() < 65_000);
     }

@@ -30,8 +30,8 @@ type Flat = Handle<StandardMaterial>;
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
-    /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
-    skins: [[Handle<Mesh>; 4]; 2],
+    /// Paint, matte, chrome and glass of yours: as `Opened` counts them.
+    skins: [[Handle<Mesh>; 4]; 3],
     /// The same four of its left and its right door.
     panels: [[Look; 4]; PANELS],
     /// Its rear window on the left, which goes down.
@@ -50,6 +50,17 @@ pub struct Parts {
     far_material: Material,
     far_lens: Handle<Mesh>,
     far_bulbs: Handle<Mesh>,
+}
+
+/// How much of your car is open. What nobody can see then isn't drawn.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
+pub enum Opened {
+    #[default]
+    Nothing,
+    /// Doors only: there's a hole for each panel, and nothing under the lids.
+    Doors,
+    /// The bonnet or the boot lid as well, so the engine and the luggage are there.
+    Lids,
 }
 
 /// Which of `theirs` it is.
@@ -132,9 +143,10 @@ impl Parts {
             .panels
             .each_ref()
             .map(|panel| hung(panel, &paints, meshes));
-        let holes = apart.open().map(|shape| meshes.add(shape.mesh()));
+        let mut holes = |lids| apart.open(lids).map(|shape| meshes.add(shape.mesh()));
+        let (doors, lids) = (holes(false), holes(true));
         Self {
-            skins: [own.skins(), holes],
+            skins: [own.skins(), doors, lids],
             panels,
             quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
@@ -215,9 +227,9 @@ impl Parts {
         }
     }
 
-    /// The mesh for a [`Skin`] of your car, with holes for what opens, or with all of it shut.
-    pub fn skin(&self, which: usize, holes: bool) -> Option<Handle<Mesh>> {
-        self.skins[usize::from(holes)].get(which).cloned()
+    /// The mesh for a [`Skin`] of your car, with as much as is open.
+    pub fn skin(&self, which: usize, opened: Opened) -> Option<Handle<Mesh>> {
+        self.skins[opened as usize].get(which).cloned()
     }
 
     /// One of your panels, see `car_body/panels.rs`: paint, matte, chrome and glass.
