@@ -60,7 +60,7 @@ T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=
 # an evening's green, not a toy's
 if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.78)*[1.04,.95,.84]
-Image.fromarray((np.clip(bleed(a),0,1)*255+.5).astype('u1')).save(f'{out}/{name}.webp',quality=70,alpha_quality=75,method=6,exact=True)
+Image.fromarray((np.clip(bleed(a),0,1)*255+.5).astype('u1')).save(f'{out}/{name}.webp',quality=64,alpha_quality=50,method=6,exact=True)
 ctr=np.array([0,np.percentile(P[:,1],40),0]);rr=np.percentile(np.abs(P-ctr),97,axis=0);rr[[0,2]]=rr[[0,2]].mean();rad=np.abs(P[:,[0,2]]).max()
 def rows(P,idx,rest):
     used,i=np.unique(idx,return_inverse=True);return rest(used),i.ravel()
