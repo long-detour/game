@@ -156,6 +156,8 @@ fn dress_camera(
             threshold: 3.0,
             source_radius: 0.35,
             length: 0.6,
+            // `picture.wesl` says how much, by how far off it is: there's little air before the car.
+            share_in_alpha: true,
             ..default()
         },
         // For what Bevy's own materials draw: the same haze as `hazed` in light.wesl, near enough.

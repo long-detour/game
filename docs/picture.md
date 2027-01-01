@@ -11,6 +11,7 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
    - **Shade.** Only the sky's light is missing there, so what the sun or a lamp shines on stays bright.
    - **Blur at speed.** Each place is smeared along the way it went since the picture before, as long as a shutter of 1/45 s is open. Your car stays sharp, because the camera goes along with it. The longer the streak, the more looks.
    - **Sharpness.** The game is drawn smaller than it's shown, so what isn't smeared is made a little sharper, as AMD's CAS does it.
+   - **Mist after the rain,** thickest on the ground and gone a few metres up, glowing towards the sun. It begins 24 m away. How much of it a look goes through has an exact answer, so nothing is searched for (Inigo Quilez, [Better fog](https://iquilezles.org/articles/fog/)). `?try=nomist` goes without it.
    - **Flare,** where the sun can be seen.
    - **An eye that adapts.** With the sun behind you the picture is up to a third brighter. Towards the sun it stays as it is: darker, the sky has more colour, but the road and your car get lost.
    - **Contrast and colour.** Bright is brighter and a little warm, dark is darker and a little blue. What's in the shade can still be read. By night there's less contrast, or nothing would be left.

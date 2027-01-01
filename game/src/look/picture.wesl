@@ -13,6 +13,9 @@ struct Picture {
     from_car: mat4x4<f32>,
     hubs: array<vec4<f32>, 4>,
     axles: array<vec4<f32>, 4>,
+    up: vec4<f32>,
+    sunward: vec4<f32>,
+    mist: vec4<f32>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -319,10 +322,33 @@ fn flare(uv: vec2<f32>) -> vec3<f32> {
     return sum * seen * u.sun.z;
 }
 
+/// How high the mist reaches before it's a third as thick. Metres.
+const LAYER: f32 = 2.2;
+
+/// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
+/// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
+fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let p = place(uv, depth_at(uv));
+    let far = length(p);
+    let way = p / far;
+    let rise = dot(way, u.up.xyz);
+    // Level, the formula would divide by nothing.
+    let climb = select(rise, select(-0.0005, 0.0005, rise >= 0.0), abs(rise) < 0.0005);
+    // None near us: it would only take the colour from the car and the grass.
+    let long = min(far, 420.0);
+    let near = min(long, 24.0);
+    let fall = climb / LAYER;
+    let amount = u.sunward.w * exp(-max(u.up.w, 0.0) / LAYER) * (exp(-near * fall) - exp(-long * fall)) / fall;
+    let clear = exp(-min(amount, 0.9));
+    let away = acos(clamp(dot(way, u.sunward.xyz), -1.0, 1.0));
+    let sun = vec3<f32>(2.05, 1.32, 0.70) * exp(-away * 2.1) + vec3<f32>(3.0, 1.7, 0.6) * exp(-away * 8.0);
+    return c * clear + (u.mist.rgb + sun * u.mist.w) * (1.0 - clear);
+}
+
 @fragment
 fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    var c = max(streaked(uv, in.position.xy), vec3<f32>(0.0)) * u.look.z + flare(uv);
+    var c = misty(max(streaked(uv, in.position.xy), vec3<f32>(0.0)), uv) * u.look.z + flare(uv);
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -338,5 +364,8 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let out = (uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
-    return vec4<f32>(c, 1.0);
+    // How much of the sun's shafts stands between us and it: they're added next, from the engine.
+    var share = 1.0;
+    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(place(uv, depth_at(uv))) / 40.0); }
+    return vec4<f32>(c, share);
 }

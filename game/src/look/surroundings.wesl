@@ -15,7 +15,7 @@ fn seen(r: vec3<f32>) -> vec4<f32> {
     let ahead = bent.dirt.zw;
     let flat_ = vec2<f32>(dot(r.xz, vec2<f32>(-ahead.y, ahead.x)), dot(r.xz, ahead));
     // Right below is the car's own shade, and there's no picture of that.
-    let low = -0.38 * max(abs(flat_.x), abs(flat_.y));
+    let low = -0.85 * max(abs(flat_.x), abs(flat_.y));
     let there = textureSampleLevel(round_it, round_it_sampler, vec3<f32>(flat_.x, max(r.y, low), flat_.y), 0.0);
     let shade = mix(1.0, 0.25, smoothstep(0.3, 0.9, -r.y));
     return vec4<f32>(there.rgb * shade, there.a);

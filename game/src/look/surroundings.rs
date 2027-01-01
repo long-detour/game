@@ -39,9 +39,10 @@ pub const WITH_BRANCHES: usize = 3;
 pub const YOURS: usize = 4;
 /// Metres. What stands further off is a hair on the paint.
 const FAR: f32 = 300.0;
-/// Which sides it draws, as in `CUBE_MAP_FACES`, and how near to the middle of the car what's in them
-/// may be. That leaves the car itself out.
-const SIDES: [(usize, f32); 5] = [(0, 1.08), (4, 2.35), (1, 1.08), (2, 1.0), (5, 2.35)];
+/// Which sides it draws, as in `CUBE_MAP_FACES`.
+const SIDES: [usize; 5] = [0, 4, 1, 2, 5];
+/// What's nearer isn't in it: whoever drives. Metres.
+const NEAR: f32 = 0.9;
 /// The middle of the cube, over the road.
 const HIGH: f32 = 0.9;
 /// The first of the numbers under which Bevy knows the sides.
@@ -52,10 +53,6 @@ pub struct SurroundingsPlugin;
 impl Plugin for SurroundingsPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(First, mark_yours)
-            .add_systems(
-                PostUpdate,
-                count.after(bevy::camera::visibility::VisibilitySystems::CheckVisibility),
-            )
             .add_systems(PostStartup, spawn)
             .add_systems(
                 PostUpdate,
@@ -179,7 +176,7 @@ fn look_round(
         *turn = 0;
         return;
     }
-    let (side, near) = SIDES[*turn % SIDES.len()];
+    let side = SIDES[*turn % SIDES.len()];
     *turn += 1;
     *target = RenderTarget::TextureView(ManualTextureViewHandle(VIEWS + side as u32));
     *place = towards(side, at + Vec3::Y * HIGH, ahead);
@@ -187,8 +184,8 @@ fn look_round(
     *lens = Projection::Perspective(PerspectiveProjection {
         fov: std::f32::consts::FRAC_PI_2,
         aspect_ratio: 1.0,
-        near,
-        near_clip_plane: Vec4::new(0.0, 0.0, -1.0, -near),
+        near: NEAR,
+        near_clip_plane: Vec4::new(0.0, 0.0, -1.0, -NEAR),
         far: FAR,
     });
     // The same as yours, so that not one shader has to be made for it.
@@ -287,7 +284,7 @@ mod tests {
             // As `seen` in surroundings.wesl does it.
             let right = Vec3::new(-ahead.z, 0.0, ahead.x);
             let (side, at) = looked_up(Vec3::new(way.dot(right), way.y, way.dot(ahead)));
-            assert!(SIDES.iter().any(|one| one.0 == side), "{side}");
+            assert!(SIDES.iter().any(|one| *one == side), "{side}");
             let seen = towards(side, Vec3::ZERO, ahead)
                 .to_matrix()
                 .inverse()
@@ -299,61 +296,5 @@ mod tests {
                 "{way} on {side}: {drawn}, {at}"
             );
         }
-    }
-}
-
-fn count(
-    views: Query<(
-        Has<Round>,
-        &bevy::camera::visibility::VisibleEntities,
-        &Camera,
-    )>,
-    things: Query<(&Mesh3d, &GlobalTransform, Option<&RenderLayers>)>,
-    mut sizes: Local<bevy::platform::collections::HashMap<AssetId<Mesh>, usize>>,
-    meshes: Res<Assets<Mesh>>,
-    eye: Single<&GlobalTransform, With<MainCamera>>,
-) {
-    for (id, m) in meshes.iter() {
-        if sizes.contains_key(&id) {
-            continue;
-        }
-        let n = match m.try_indices() {
-            Ok(i) => i.len() / 3,
-            Err(_) => 0,
-        };
-        if n > 0 {
-            sizes.insert(id, n);
-        }
-    }
-    for (round, seen, camera) in &views {
-        if !camera.is_active {
-            continue;
-        }
-        let mut all = vec![];
-        let mut far = [0usize; 4];
-        for &e in seen.iter(std::any::TypeId::of::<Mesh3d>()) {
-            let Ok((mesh, at, _)) = things.get(e) else {
-                continue;
-            };
-            let n = sizes.get(&mesh.0.id()).copied().unwrap_or(0);
-            let d = at.translation().distance(eye.translation());
-            far[if d < 60.0 {
-                0
-            } else if d < 300.0 {
-                1
-            } else if d < 1000.0 {
-                2
-            } else {
-                3
-            }] += 1;
-            all.push((n, d as i32));
-        }
-        all.sort();
-        let sum: usize = all.iter().map(|a| a.0).sum();
-        println!(
-            "COUNT round={round} things {} triangles {sum} by distance {far:?} largest {:?}",
-            all.len(),
-            &all[all.len().saturating_sub(12)..]
-        );
     }
 }
