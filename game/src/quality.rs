@@ -30,6 +30,9 @@ pub struct Has {
     pub branches: f32,
     /// So many times as much grass grows.
     pub grass: f32,
+    /// How large the image is that the lake mirrors its shore from, as a part of the window's width
+    /// and height. 0: it mirrors only the sky.
+    pub mirror: f32,
 }
 
 impl Quality {
@@ -42,6 +45,7 @@ impl Quality {
             shaded: 80.0,
             branches: 1.0,
             grass: 1.0,
+            mirror: 0.0,
         };
         match self {
             Self::Low => Has {
@@ -57,6 +61,7 @@ impl Quality {
                 shaded: 160.0,
                 branches: 1.7,
                 grass: 2.0,
+                mirror: 0.5,
                 ..NORMAL
             },
             Self::Ultra => Has {
@@ -64,6 +69,7 @@ impl Quality {
                 shaded: 300.0,
                 branches: 2.8,
                 grass: 3.0,
+                mirror: 1.0,
                 ..NORMAL
             },
         }
@@ -170,7 +176,7 @@ mod tests {
             let [less, more] = [pair[0].has(), pair[1].has()];
             assert!(less.shadows <= more.shadows && less.maps <= more.maps);
             assert!(less.shaded <= more.shaded && less.branches <= more.branches);
-            assert!(less.grass <= more.grass);
+            assert!(less.grass <= more.grass && less.mirror <= more.mirror);
             // A tree with branches casts a shadow, so it has to stand within the map.
             assert!(less.branches * 53.0 < less.shaded && more.branches * 53.0 < more.shaded);
         }

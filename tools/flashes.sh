@@ -33,6 +33,9 @@ drives() {
     # The same tree again in slow motion: the picture jumps to the roadside and back.
     echo "replay --at 300 --crash tree --after 5 --again 0 --frames 330"
     echo "photo --at 3700 --photo yes --frames 60"
+    # On high the lake mirrors the shore, the sky and the fireworks: from the road, and from the boat.
+    echo "mirror --at 5300 --speed 24 --quality high --frames 500"
+    echo "boat --at 5925 --speed 0 --row 60,70,0 --weather 1,0,0,0 --quality high --frames 400"
 }
 
 one() {

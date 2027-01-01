@@ -7,6 +7,7 @@ use super::{
     shape::Shape,
     skin::ring,
 };
+use crate::glow;
 use bevy::prelude::*;
 use car::WHEEL_RADIUS;
 use std::f32::consts::{PI, TAU};
@@ -142,5 +143,5 @@ pub fn beam_mesh() -> Mesh {
             *colour = [k, k, k, 1.0];
         }
     }
-    shape.mesh()
+    glow::shape(shape.positions, shape.colours, shape.indices)
 }

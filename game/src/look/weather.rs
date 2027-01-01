@@ -1,19 +1,25 @@
 //! What the light is like, and how our shaders learn of it.
 
 use super::{
+    mirror::Mirror,
     plants::Branches,
     sky::{Skies, UNIT},
 };
 use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
 use bevy::{
     ecs::system::SystemParamItem,
-    pbr::{ExtendedMaterial, MaterialExtension},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{
+        ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline,
+        MeshPipelineKey,
+    },
     post_process::light_shafts::LightShafts,
     prelude::*,
     render::{
         render_resource::{
             AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
-            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, ShaderStages,
+            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, Face,
+            RenderPipelineDescriptor, ShaderStages, SpecializedMeshPipelineError,
             UnpreparedBindingResource,
         },
         renderer::{RenderDevice, RenderQueue},
@@ -64,7 +70,7 @@ pub type Lit<M> = ExtendedMaterial<M, Live>;
 const LAMPS: usize = 2;
 /// The weather, then for each lamp: place and reach, direction and cone, colour and cone. Then your
 /// car and where we look from, for the plants.
-const NUMBERS: usize = CAR + 20;
+const NUMBERS: usize = CAR + 24;
 const CAR: usize = 4 + LAMPS * 12;
 
 /// One small buffer that all our materials share. Writing to it touches no material, so changing
@@ -81,7 +87,25 @@ impl Live {
     }
 }
 
-impl MaterialExtension for Live {}
+impl MaterialExtension for Live {
+    /// In a mirror every triangle is the wrong way round. Bevy's own material sees to that itself,
+    /// ours have it from here.
+    fn specialize(
+        _: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if key.mesh_key.contains(MeshPipelineKey::INVERT_CULLING) {
+            let side = &mut descriptor.primitive.cull_mode;
+            *side = side.map(|side| match side {
+                Face::Front => Face::Back,
+                Face::Back => Face::Front,
+            });
+        }
+        Ok(())
+    }
+}
 
 impl AsBindGroup for Live {
     type Data = ();
@@ -139,7 +163,12 @@ fn send(
         Query<(&SpotLight, &GlobalTransform)>,
         Single<&GlobalTransform, With<MainCamera>>,
     ),
-    (drive, lake, tree, branches): (Res<Drive>, Res<Stirred>, Res<Shaken>, Res<Branches>),
+    (drive, lake, (tree, mirror), branches): (
+        Res<Drive>,
+        Res<Stirred>,
+        (Res<Shaken>, Res<Mirror>),
+        Res<Branches>,
+    ),
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
@@ -170,7 +199,10 @@ fn send(
     numbers[CAR + 4..CAR + 8].copy_from_slice(&car.forward().extend(lake.foam).to_array());
     numbers[CAR + 8..CAR + 12].copy_from_slice(&lake.ring());
     numbers[CAR + 12..CAR + 16].copy_from_slice(&tree.lean());
-    numbers[CAR + 16..].copy_from_slice(&eye.translation().extend(branches.0).to_array());
+    numbers[CAR + 16..CAR + 20].copy_from_slice(&eye.translation().extend(branches.0).to_array());
+    if let Some(level) = mirror.level {
+        numbers[CAR + 20..CAR + 22].copy_from_slice(&[level, 1.0]);
+    }
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }
