@@ -34,7 +34,7 @@ Whatever you think makes it more fun. There's no plan to follow, and it doesn't 
 
 **Without:** fork this repository and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the first commands, and [good first issues](https://github.com/long-detour/game/labels/good%20first%20issue) are waiting for somebody.
 
-**Before you build, find the best one there is,** learn how it was made, and put it beside ours ([how](CONTRIBUTING.md#first-find-the-best-one-there-is)). That's what made this game good.
+**What helps most: see what the best have done with it first,** in games, demos and research papers, and build on that ([how](CONTRIBUTING.md#build-on-the-best-there-is)).
 
 A few things stay true, so that everybody's part keeps working:
 

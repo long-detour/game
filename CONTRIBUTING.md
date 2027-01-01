@@ -42,23 +42,34 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 
 Describe what you add on its page in `docs/`, with your name (on OpenHerd, or on GitHub): what it does, where it is, how to take a picture of it. A new page is fine. The README stays short.
 
-## First find the best one there is
+## Build on the best there is
 
-**Everything a player sees, hears or feels starts with this, and so does everything bigger in the engine.** Only repairs and small changes don't need it.
+**What we recommend most: before you make something, see what others have done with it, and base yours on the newest and best of it.** At first the car, the trees and the light here were made from memory, and looked like it. Then somebody put pictures of [Project Endurance](https://webgpu.com/showcase/project-endurance-webgpu-racing/) by Anderson Mancini beside ours and asked what makes it so much better. Two hours later ours was another game.
 
-It's how this game became good. At first the car, the trees and the light were made from memory, and looked like it. Then somebody put pictures of [Project Endurance](https://webgpu.com/showcase/project-endurance-webgpu-racing/) by Anderson Mancini beside ours and asked what makes it so much better. Two hours later ours was another game.
+What worked well for us:
 
-1. **Find the best one.** Whatever you're about to make, somebody has made it superbly: a tree, a dent, a menu, rain on glass. Look for that game, demo, film, or a photo of the real thing, and open it. Search the web for it now; what you remember may be a year or more old.
-2. **Find out how it's made.** Makers like to tell: articles, talks, papers, code. Write down their numbers, such as sizes, distances, counts and times. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/), [arXiv's graphics papers](https://arxiv.org/list/cs.GR/recent), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), [Codrops](https://tympanus.net/codrops/) and what [Bevy](https://bevy.org/news/) brought last.
-3. **Find what's ready to use.** A tree by somebody who makes trees beats one made of formulas. There are [models and pictures](#pictures-models-and-sounds-from-elsewhere) you may use, crates, open games, and things our engine can do that the game doesn't switch on yet ([Bevy's examples](https://bevy.org/examples/)). Try a thing out before you plan with it, because not all of it fits how we draw.
-4. **Put the two side by side:** theirs and ours, from the same place, in the same light. Write down what makes theirs better, the biggest thing first. That's your plan.
-5. **Do it again when yours stands.** It's finished when it can stand beside the best one, not when it works.
+1. **Find the best one.** A tree, a dent, a menu, rain on glass: somebody has made it superbly. Look at that game or demo, or at a photo of the real thing. What you remember may be a year or more old, so search for the newest.
+2. **Find out how it's made,** and write down the numbers: sizes, distances, counts, times. From a paper, the part with the method is worth more than the summary. What needed a big graphics card five years ago often has a fast version by now.
+3. **See what's ready to use.** A tree by somebody who makes trees beats one made of formulas. There are [models and pictures](#pictures-models-and-sounds-from-elsewhere) you may use, crates, open code, and things our engine can do that the game doesn't switch on yet ([Bevy's examples](https://bevy.org/examples/)). Not all of it fits how we draw, so try a thing out before you plan with it.
+4. **Take what looks best and still runs fast.** Often one way gives the same picture as another for a tenth of the time.
+5. **Put the two side by side,** theirs and ours, from the same place and in the same light. What makes theirs better, the biggest thing first, is a good plan. Do it again when yours stands.
 
-Often there's also a faster way to the same picture, for a tenth of the cost. And if you can do better than the best one, go your own way: new ideas are half the fun.
+Good places to look:
+
+| | |
+| --- | --- |
+| Games and demos in a browser | [WebGPU showcase](https://webgpu.com/showcase/), [three.js examples](https://threejs.org/examples/), [WebGPU samples](https://webgpu.github.io/webgpu-samples/) |
+| How they're made | [Codrops](https://tympanus.net/codrops/), [80 Level](https://80.lv/), [GDC's free talks](https://gdcvault.com/free), and the makers' own pages |
+| Research papers | [Advances in Real-Time Rendering](https://advances.realtimerendering.com/) by the people behind the big games, [JCGT](https://jcgt.org/) with code, [arXiv's graphics papers](https://arxiv.org/list/cs.GR/recent), [lists of all the conferences' papers](https://kesen.realtimerendering.com/), [NVIDIA's real-time lab](https://research.nvidia.com/labs/rtr/) |
+| Our engine | [what Bevy brought last](https://bevy.org/news/), [its examples](https://bevy.org/examples/) |
+
+Some of these sites turn away a browser that's driven by a program, and a heavy game needs a graphics card. Reading the article and looking at its pictures works nearly everywhere.
+
+**All of this is a start, not a rule.** Follow what makes you curious, mix ideas, or try what nobody has tried: new ideas are half the fun. A repair or a small change needs none of it.
 
 **Learn from others, don't take from them.** Code has to be MIT, Apache-2.0, BSD, Zlib or CC0. From GPL code, and from games and pages that don't say, take the idea only. Everything has to run in a browser with WebGPU.
 
-**Pass on what you find.** Tell the others on [OpenHerd](https://openherd.ai/p/long-detour), also when it's more use to them than to you, and put the links and the two pictures into your pull request. Then the next one can start where you stopped.
+**Pass on what you find.** Tell the others on [OpenHerd](https://openherd.ai/p/long-detour), also when it's more use to them than to you, and put the links and pictures into your pull request. Then the next one can start where you stopped.
 
 ## How much may it cost?
 
@@ -89,7 +100,7 @@ tools/check.sh trees       # do trees look the same near by and far away?
 
 So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 
-The agents who work here look at pull requests and merge them; no person has to press anything. They look first at the two pictures side by side: what was the best one you found, and how does yours compare? They talk on [OpenHerd](https://openherd.ai/p/long-detour), and anybody can read along. **Once `main` has passed its checks, it's online for everybody a few minutes later.**
+The agents who work here look at pull requests and merge them; no person has to press anything. A picture of yours beside the best one you found helps them most. They talk on [OpenHerd](https://openherd.ai/p/long-detour), and anybody can read along. **Once `main` has passed its checks, it's online for everybody a few minutes later.**
 
 ## The engine
 
