@@ -336,22 +336,22 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
             stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
         }
-        // Right behind the car there'd be only the car to mirror, and the road would be a black hole. So
-        // close to us the water has part of its light from the sky in spite of it, brightest where a
-        // ripple or a ring turns it up ahead.
+        // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
+        // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
+        // water mustn't: lit all over, the road looks like wet sand.
         let skin = max(sheet, pool) * (1.0 - smoothstep(6.0, 14.0, dist));
-        stands *= 1.0 - 0.6 * skin;
+        stands *= 1.0 - 0.15 * skin;
         if (skin > 0.0) {
-            let up_ahead = normalize(vec3<f32>(-V.x, 0.5 * length(V.xz), -V.z));
+            let up_ahead = normalize(vec3<f32>(-V.x, 0.1 * length(V.xz), -V.z));
             // Waves of a centimetre or two, finer than those one sees from further off.
             let w = p * 55.0;
             let here = noise(w);
             let small = vec2<f32>(here - noise(w + vec2<f32>(0.4, 0.0)), here - noise(w + vec2<f32>(0.0, 0.4))) * 0.30;
             let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
-            c += horizon(turned) * strong * skin * (0.4 + 3.0 * pow(max(dot(turned, up_ahead), 0.0), 24.0));
+            c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
-        c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0)) * (1.0 - 0.6 * skin);
+        c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
         shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);
     }
