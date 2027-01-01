@@ -54,6 +54,25 @@ impl Sheet {
         out
     }
 
+    /// Without its twigs: what's wood stays only where it goes up by more than `least` metres.
+    fn with_tall_wood(mut self, least: f32) -> Self {
+        let mut kept = vec![];
+        let mut left = self.indices.as_slice();
+        while !left.is_empty() {
+            let (piece, others) = left.split_at(Self::hangs_together(left));
+            left = others;
+            let heights = || piece.iter().map(|&i| self.positions[i as usize][1]);
+            let (low, high) = heights().fold((f32::MAX, f32::MIN), |(low, high), y| {
+                (low.min(y), high.max(y))
+            });
+            if self.uvs[piece[0] as usize][0] >= 0.0 || high - low > least {
+                kept.extend(piece);
+            }
+        }
+        self.indices = kept;
+        self
+    }
+
     /// How many of `indices`, from the first on, are triangles that share corners with those before.
     fn hangs_together(indices: &[u32]) -> usize {
         let mut last = indices[..3].iter().copied().max().unwrap_or(0);
@@ -121,6 +140,8 @@ pub struct Model {
     /// What the sun sees of it: half the sprays of leaves, each larger to make up for it,
     /// and the wood if it's a tree. A bush's twigs are lost in the shade of its leaves.
     pub shadow: Mesh,
+    /// From far off, and its shadow there: a quarter of the sprays, and of the wood only what's tall.
+    pub distant: Mesh,
     pub shape: Shape,
 }
 
@@ -156,8 +177,16 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
                 .push(first + u16::from_le_bytes(r.take()) as u32);
         }
     }
+    let light = sheet.thinned(tree);
+    // `?try=twigs`, to compare: from far off it's no simpler than from a little way off.
+    let distant = if crate::look::leaves_out("twigs") {
+        light.clone()
+    } else {
+        light.thinned(tree).with_tall_wood(tall * 0.2)
+    };
     Model {
-        shadow: sheet.thinned(tree).mesh(),
+        distant: distant.mesh(),
+        shadow: light.mesh(),
         mesh: sheet.mesh(),
         shape,
     }
