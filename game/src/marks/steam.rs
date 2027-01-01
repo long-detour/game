@@ -1,7 +1,7 @@
 //! Steam from under a bonnet that's folded into the engine: yours, and those near you. And what your
 //! exhaust breathes out in the cold and wet.
 
-use super::puffs::Puffs;
+use super::puffs::{Breath, Puffs};
 use crate::{
     car_body::pipes,
     drive::Drive,
@@ -68,7 +68,7 @@ fn breaths(speed: f32) -> f32 {
 pub fn breath(
     (drive, road, weather): (Res<Drive>, Res<TheRoad>, Res<Weather>),
     time: Res<Time>,
-    mut puffs: ResMut<Puffs>,
+    mut breath: ResMut<Breath>,
     (mut due, mut left): (Local<f32>, Local<bool>),
     mut without: Local<Option<bool>>,
 ) {
@@ -90,7 +90,7 @@ pub fn breath(
         *due -= 1.0;
         *left = !*left;
         let side = Vec3::new(if *left { -1.0 } else { 1.0 }, 1.0, 1.0);
-        puffs.breathe(
+        breath.0.breathe(
             pose.transform_point(pipe * side),
             pose.rotation * (out * side),
             car.vel,
