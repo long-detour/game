@@ -23,6 +23,7 @@ It needs a browser with WebGPU: Chrome or Edge, Safari 26, or Firefox on Windows
 | Get out and walk, get back in | F | left button |
 | View | C | top button |
 | Back on the road | R | |
+| Menu: car, light, settings, all the keys | Esc | Start |
 
 [All the keys](docs/keys.md). On a phone, your left thumb steers and your right one has the pedals.
 
@@ -48,6 +49,7 @@ A few things stay true, so that everybody's part keeps working:
 | [What there is to find](docs/places.md) | the café, the boat, the lighthouse, the storm, night and light, birds |
 | [Who you meet](docs/people.md) | drivers, hitchhikers and the dog, and how to add one |
 | [The car](docs/car.md) | how it drives, dents, dirt, racing yourself |
+| [The menu](docs/menu.md) | the title screen, and how to add a car, a light or an entry |
 | [Add a mile](docs/add-a-mile.md) | one new file, no engine needed |
 | [The picture](docs/picture.md) | shade, blur at speed, contrast and colour |
 | [Speed](docs/speed.md) | how to tell whether a change made it slower |

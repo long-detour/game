@@ -64,15 +64,20 @@ fn through_crown(q: vec3<f32>, metres: vec2<f32>) -> f32 {
 
 struct Lights { sun: vec3<f32>, sky: vec3<f32> }
 
-/// The light on a leaf, or on `wood`, before any shade. `V`: to the eye. `open`: to the sky.
-fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f32) -> Lights {
-    // A crown lets light round and through: wrap it, and add what shines through towards us.
+/// How much of the sun a leaf that looks along `n` gives back to us, by colour: what falls on it, and
+/// what comes through it. A crown lets light round and through, so what falls on it is wrapped.
+fn facing(n: vec3<f32>, V: vec3<f32>, passes: f32, wood: f32) -> vec3<f32> {
     let nl = dot(n, SUN);
     let front = mix(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
     let into = max(dot(-V, SUN), 0.0);
     let through = passes * (0.45 + 3.4 * pow(into, 3.0)) * (1.0 - wood);
+    return front + through * vec3<f32>(1.12, 1.05, 0.62);
+}
+
+/// The light on a leaf, or on `wood`, before any shade. `V`: to the eye. `open`: to the sky.
+fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f32) -> Lights {
     var out: Lights;
-    out.sun = sun_light() / PI * (front + through * vec3<f32>(1.12, 1.05, 0.62)) * (0.35 + 0.65 * open);
+    out.sun = sun_light() / PI * facing(n, V, passes, wood) * (0.35 + 0.65 * open);
     // Leaves catch a lamp whichever way they hang.
     out.sky = sky_light(n) * open + lamps(p, V) * 0.75;
     // The sky shines through leaves as the sun does, and deep in a crown they light each other: without

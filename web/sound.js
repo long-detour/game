@@ -2,7 +2,9 @@
 // frame in the game doesn't crackle. The game calls window.longDetourSound(...) once a frame.
 let context, port, player, latest;
 let station = 0;
+const KEPT = 'long-detour muted';
 let muted = false;
+try { muted = !!localStorage.getItem(KEPT); } catch { /* It sounds, then. */ }
 
 // While it's silent nothing is sent: it would pile up, and all be heard at once.
 const send = (...message) => {
@@ -81,10 +83,16 @@ for (const type of ['keydown', 'pointerdown', 'touchend']) {
 // Pressing a gamepad's button doesn't count as touching the page everywhere, but where it does:
 window.addEventListener('gamepadconnected', wake);
 
+window.longDetourMuted = () => muted;
+/** Turns it off or on, also for the next time. M does, and the settings in the menu. */
+window.longDetourMute = off => {
+  muted = off;
+  try { muted ? localStorage.setItem(KEPT, 1) : localStorage.removeItem(KEPT); } catch { /* Only for now. */ }
+  if (muted) context?.suspend(); else wake();
+  dispatchEvent(new Event('long-detour-sound'));
+};
 window.addEventListener('keydown', event => {
-  if (event.code !== 'KeyM' || event.repeat || !context) return;
-  muted = !muted;
-  if (muted) context.suspend(); else context.resume();
+  if (event.code === 'KeyM' && !event.repeat) window.longDetourMute(!muted);
 }, { capture: true });
 
 document.addEventListener('visibilitychange', () => {
