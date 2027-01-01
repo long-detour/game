@@ -158,8 +158,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let trampled = (1.0 - smoothstep(5.6, 8.2, side + (medium - 0.5) * 2.0)) * step(-0.5, in.color.b);
         var strewn = 0.0;
         if (trampled > 0.0) {
-            let spots = noise(p * 2.1 + 17.0) * 0.6 + noise(p * 5.3 + 29.0) * 0.4;
-            strewn = trampled * smoothstep(0.44, 0.70, spots) * 0.62;
+            let spots = noise(p * 4.3 + 17.0) * 0.55 + noise(p * 11.0 + 29.0) * 0.45;
+            strewn = trampled * smoothstep(0.46, 0.72, spots) * 0.55;
             let straw = smoothstep(0.35, 0.65, noise(p * 1.3 + 41.0) * 0.7 + land.h * 0.3);
             land.c *= mix(vec3<f32>(1.0), mix(vec3<f32>(0.66, 0.74, 0.62), vec3<f32>(1.16, 0.96, 0.76), straw), trampled);
         }
