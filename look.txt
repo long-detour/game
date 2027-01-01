@@ -1,0 +1,7 @@
+build balloons
+stand place=track&at=0&cam=16.88,3.00,-2.62,-164.5,7.7
+start place=track&car=racer&at=0
+b1700 place=track&car=racer&at=1700
+trees place=track&car=racer&at=850
+b2700 place=track&car=racer&at=2700
+b3960 place=track&car=racer&at=3960
