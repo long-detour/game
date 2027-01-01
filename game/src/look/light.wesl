@@ -34,6 +34,9 @@ fn cloud() -> f32 { return weather.cloud; }
 fn dull() -> f32 { return weather.day.x; }
 /// How much more light comes through those.
 fn through() -> f32 { return 1.0 + 3.0 * dull(); }
+/// What stands under such clouds gets more light than they seem to have: as bright as that they'd be white
+/// in the picture. Measured beside Project Endurance. GIVEN in tools/grey_sky.py is the same for the cars.
+fn given() -> f32 { return 1.0 + 1.1 * dull(); }
 /// How wet everything is.
 fn wet() -> f32 { return weather.wet; }
 /// Lightning, 1 at its brightest.
@@ -113,7 +116,7 @@ fn sky_light(n: vec3<f32>) -> vec3<f32> {
     let down = vec3<f32>(0.25, 0.19, 0.12);
     let y = n.y * n.y;
     let fair = mix(side, select(down, up, n.y > 0.0), y) * left();
-    let grey = vec3<f32>(0.175, 0.200, 0.235) * (0.62 + 0.38 * n.y) * through() * left();
+    let grey = vec3<f32>(0.175, 0.200, 0.235) * (0.62 + 0.38 * n.y) * through() * given() * left();
     return mix(fair, grey, cloud()) + lightning() * (0.6 + 0.4 * n.y);
 }
 

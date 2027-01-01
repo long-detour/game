@@ -31,7 +31,7 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 /// Short, even and dark, with the broad bands a mower leaves.
 fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
-    return mix(c * 0.9, mix(vec3<f32>(0.046, 0.064, 0.016), vec3<f32>(0.120, 0.118, 0.036), smoothstep(0.3, 0.75, medium)), 0.72) * mix(0.88, 1.12, band);
+    return 0.6 * mix(c * 0.9, mix(vec3<f32>(0.046, 0.064, 0.016), vec3<f32>(0.120, 0.118, 0.036), smoothstep(0.3, 0.75, medium)), 0.72) * mix(0.88, 1.12, band);
 }
 
 /// How near the water is to standing on it, 0 to 1: wide, flat hollows, drawn out along the track.
