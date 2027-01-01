@@ -170,8 +170,22 @@ fn settle(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     }
     // Only the sky's light is missing there. What the sun or a lamp shines on stays bright.
     let light = dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-    let open = pow(sum / all_, 1.0 + 0.6 * u.look.y);
+    var open = pow(sum / all_, 1.0 + 0.6 * u.look.y);
+    if (on_car(in.uv, d) < 0.5) { open *= under_car(in.uv, d); }
     return vec4<f32>(c.rgb * mix(1.0, mix(open, 1.0, smoothstep(0.5, 2.5, light)), u.look.y), c.a);
+}
+
+/// How much of the sky your car leaves to the road at `uv`: almost none under it and where a tyre
+/// stands. The screen alone doesn't know that, as most of it is hidden behind the car.
+fn under_car(uv: vec2<f32>, d: f32) -> f32 {
+    let h = u.car * clip(uv, d);
+    let p = h.xyz / h.w;
+    if (p.y > 0.35 || abs(p.x) > 3.0 || abs(p.z) > 4.5) { return 1.0; }
+    let past = max(abs(p.xz) - vec2<f32>(0.70, 1.95), vec2<f32>(0.0));
+    let body = exp(-length(past) * 3.2) * 0.80;
+    let tyre = (abs(p.xz) - vec2<f32>(0.72, 1.275)) / vec2<f32>(0.17, 0.26);
+    let wheel = exp(-dot(tyre, tyre) * 0.9) * 0.85;
+    return 1.0 - (1.0 - (1.0 - body) * (1.0 - wheel)) * (1.0 - smoothstep(0.08, 0.35, abs(p.y)));
 }
 
 const TAPS: i32 = 12;
