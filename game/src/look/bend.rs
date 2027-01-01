@@ -102,7 +102,16 @@ fn bytes(numbers: &[Vec4]) -> Vec<u8> {
 }
 
 impl Bends {
-    pub fn on(&self, base: StandardMaterial) -> CarMaterial {
+    pub fn on(&self, mut base: StandardMaterial) -> CarMaterial {
+        // Only for measuring, not to be merged: `ior` is spare, as nothing here lets light through.
+        for (word, ior) in [("carflat", 10.0), ("carplain", 20.0), ("carunshaded", 30.0)] {
+            if super::leaves_out(word) {
+                base.ior = ior;
+            }
+        }
+        if super::leaves_out("carnocoat") {
+            base.clearcoat = 0.0;
+        }
         ExtendedMaterial {
             base,
             extension: self.clone(),
