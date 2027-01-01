@@ -2,7 +2,7 @@
 //! it still. It's them who come over after a crash, see `visit.rs`.
 
 use crate::{
-    car_body::{Shape, rim},
+    car_body::{OURS, Seat, Shape, seat},
     person::{self, Clothes, FINGERS, Hat, Pose},
 };
 use bevy::prelude::*;
@@ -75,11 +75,20 @@ pub struct Place {
 const REACH: f32 = 1.0;
 
 impl Place {
-    /// In a coupe such as yours, with the front wheels that far to the right.
+    /// In a coupe, with the front wheels that far to the right.
     pub fn coupe(steer: f32) -> Self {
+        Self::at(&OURS, steer)
+    }
+
+    /// In yours, whichever it is.
+    pub fn yours(steer: f32) -> Self {
+        Self::at(seat(), steer)
+    }
+
+    fn at(seat: &Seat, steer: f32) -> Self {
         Self {
-            seat: Vec3::new(-0.33, -0.51, 0.04),
-            rim: rim(steer, REACH),
+            seat: seat.feet,
+            rim: seat.rim(steer, REACH),
             knees: 0.35,
         }
     }
@@ -169,14 +178,15 @@ mod tests {
 
     #[test]
     fn whoever_drives_fits_in_the_car() {
-        for (place, roof) in [(Place::coupe(0.0), 1.29), (Place::camper(), 1.74)] {
+        let places = || [Place::coupe(0.0), Place::yours(0.0), Place::camper()];
+        for (place, roof) in places().into_iter().zip([1.29, 1.17, 1.74]) {
             for clothes in &DRIVERS {
                 let shape = place.taken(clothes);
                 let top = shape.positions.iter().map(|p| p[1]).fold(0.0, f32::max);
                 assert!(top < roof, "through the roof: {top}");
             }
         }
-        for place in [Place::coupe(0.0), Place::camper()] {
+        for place in places() {
             let heel = place.sits(Quat::IDENTITY).heel() + place.seat.y;
             assert!((0.15..0.45).contains(&heel), "not on the floor: {heel}");
         }

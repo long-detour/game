@@ -7,7 +7,7 @@ mod view;
 pub use view::View;
 
 use crate::{
-    car_body::EYE,
+    car_body::seat,
     drive::{Drive, DriveSet},
     world::TheRoad,
 };
@@ -130,7 +130,7 @@ impl Rig {
     /// a bend.
     fn seat(&self, pose: Transform, shake: Vec3) -> Transform {
         let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
-        let eye = pose.transform_point(EYE + sway.clamp_length_max(0.035));
+        let eye = pose.transform_point(seat().eye + sway.clamp_length_max(0.035));
         let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
         place.rotate_local_y(-self.lead * 0.5 - self.glance.now);
         place.rotate_local_x(-0.05);

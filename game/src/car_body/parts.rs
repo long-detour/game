@@ -34,6 +34,8 @@ type Flat = Handle<StandardMaterial>;
 pub struct Parts {
     pub yours: Set,
     pub stance: Stance,
+    /// The steering wheel of an artist's car, round its middle, until it's hung up.
+    pub steering: Option<Shape>,
     /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
     skins: [[Handle<Mesh>; 4]; 2],
     /// The same four of its left and its right door.
@@ -155,6 +157,8 @@ impl Parts {
             drivers,
             yours: own,
             stance,
+            steering: Some(apart.wheel)
+                .filter(|wheel| !wheel.positions.is_empty() && model::chosen()),
             theirs,
             far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
             far_material: materials.add(bends.on(StandardMaterial {

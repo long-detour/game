@@ -10,6 +10,7 @@ use super::{
 };
 use crate::beside::asset;
 use bevy::prelude::*;
+use std::sync::OnceLock;
 
 /// Where its wheels are, when the car's physics has them at `Wheel::centre`.
 #[derive(Clone, Copy)]
@@ -56,6 +57,11 @@ pub enum Which {
 }
 
 pub fn which() -> Which {
+    static WHICH: OnceLock<Which> = OnceLock::new();
+    *WHICH.get_or_init(asked)
+}
+
+fn asked() -> Which {
     #[cfg(target_arch = "wasm32")]
     {
         use wasm_bindgen::prelude::*;
@@ -83,6 +89,11 @@ pub fn which() -> Which {
 /// Whether your car is an artist's.
 pub fn chosen() -> bool {
     which() != Which::Ours
+}
+
+/// Whether nobody can sit in it yet.
+pub fn empty() -> bool {
+    which() == Which::Concept
 }
 
 /// Reads what's packed, from its start to its end.
@@ -155,11 +166,12 @@ fn unpack(file: &'static [u8], stance: Stance) -> Model {
     let [paint, chrome, matte, glass, lens, bulbs, amber, tyre, rim] =
         std::array::from_fn(|_| packed.shape());
     // Only where it opens.
-    let (panels, bays) = if packed.0.is_empty() {
+    let (panels, bays, wheel) = if packed.0.is_empty() {
         default()
     } else {
         let panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
-        (panels, [packed.shape(), packed.shape()])
+        let bays = [packed.shape(), packed.shape()];
+        (panels, bays, packed.shape())
     };
     Model {
         shapes: Shapes {
@@ -172,6 +184,7 @@ fn unpack(file: &'static [u8], stance: Stance) -> Model {
             amber,
             panels,
             bays,
+            wheel,
             ..default()
         },
         wheel: (tyre, rim),
