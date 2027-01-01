@@ -85,9 +85,12 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 0.8) / 1.2, 0.0, 1.0);
     // Beside the car, or once it has left its back: on that it would lie as a grey patch.
-    let left = dot(axle - at, normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0)));
+    let along = normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0));
+    let left = dot(axle - at, along);
     let beside = smoothstep(0.98, 1.20, abs(dot(at - axle, side)));
-    let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside);
+    // A front wheel's wave is gone before the door behind that wheel: across the paint it looks like scratches.
+    let off_door = max(1.0 - smoothstep(0.35, 0.75, dot(wheel.xyz - at, along)), smoothstep(0.2, 0.8, left));
+    let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside) * mix(1.0, off_door, wave);
     let strong = mix(0.30, 0.9, wave);
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
