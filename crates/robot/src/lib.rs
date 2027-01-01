@@ -3,7 +3,7 @@
 
 pub mod crash;
 
-use car::{Car, Hit, Input, STEP};
+use car::{COUPE, Car, Hit, Input, Make, STEP};
 use glam::{Vec2, Vec3};
 use road::{HALF_WIDTH, Road, Solid, Surface};
 use std::cell::RefCell;
@@ -82,12 +82,26 @@ pub fn solid(road: &Road, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
 /// How the robot drives.
 #[derive(Clone, Copy, Debug)]
 pub struct Style {
+    /// What it drives.
+    pub make: &'static Make,
     /// Metres right of the middle that it aims for.
     pub lane: f32,
     /// Never faster than this, m/s.
     pub top: f32,
     /// How hard it takes bends, m/s² sideways.
     pub bends: f32,
+}
+
+/// For `..Style::default()`: a coupe, out for a look at the view.
+impl Default for Style {
+    fn default() -> Self {
+        Self {
+            make: &COUPE,
+            lane: HALF_WIDTH / 2.0,
+            top: 17.0,
+            bends: 3.5,
+        }
+    }
 }
 
 /// What the keyboard does this step.
@@ -172,7 +186,7 @@ fn keep(worst: (&mut f32, &mut f32), now: f32, s: f32, worse: impl Fn(f32, f32) 
 /// Drives from `from` to `to`, metres along the road, or says where it gave up.
 pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report, String> {
     let f = track.0.at(from);
-    let mut car = Car::new(f.pos + f.right * style.lane, f.fwd, f.up);
+    let mut car = Car::of(style.make, f.pos + f.right * style.lane, f.fwd, f.up);
     let mut report = Report {
         slowest: f32::MAX,
         room: f32::MAX,

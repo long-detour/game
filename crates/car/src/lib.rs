@@ -9,6 +9,7 @@ mod controls;
 mod driver;
 mod gearbox;
 mod hits;
+mod make;
 mod tune;
 mod water;
 mod wheels;
@@ -16,6 +17,7 @@ mod wheels;
 pub use bent::{Bent, MOST_RUB};
 pub use driver::follow;
 pub use hits::{bump, crash};
+pub use make::{COUPE, Make, PICKUP};
 pub use tune::*;
 pub use water::Water;
 
@@ -126,6 +128,7 @@ pub struct Wheel {
 
 #[derive(Clone, Copy, Debug)]
 pub struct Car {
+    pub make: &'static Make,
     /// Centre of mass.
     pub pos: Vec3,
     pub rot: Quat,
@@ -183,18 +186,24 @@ const SUBSTEPS: usize = 4;
 pub const STEP: f32 = 1.0 / 120.0;
 
 impl Car {
-    /// A car at rest: `origin` is the point on the ground under its middle.
+    /// A coupe at rest: `origin` is the point on the ground under its middle.
     pub fn new(origin: Vec3, forward: Vec3, up: Vec3) -> Self {
+        Self::of(&COUPE, origin, forward, up)
+    }
+
+    /// The same for any make.
+    pub fn of(make: &'static Make, origin: Vec3, forward: Vec3, up: Vec3) -> Self {
         let right = forward.cross(up).normalize();
         let up = right.cross(forward).normalize();
         let rot = Quat::from_mat3(&glam::Mat3::from_cols(right, up, -forward.normalize()));
         let mut car = Self {
+            make,
             pos: origin + up * CG_HEIGHT,
             rot,
             vel: Vec3::ZERO,
             ang: Vec3::ZERO,
             wheels: [Wheel::default(); 4],
-            rpm: IDLE,
+            rpm: make.idle,
             gear: 1,
             shifting: 0.0,
             throttle: 0.0,
@@ -215,7 +224,7 @@ impl Car {
             follow: 0.0,
         };
         for (i, wheel) in car.wheels.iter_mut().enumerate() {
-            wheel.compression = STATIC_SAG;
+            wheel.compression = make.sag();
             wheel.centre = hub(i) + Vec3::Y * WHEEL_RADIUS;
         }
         car

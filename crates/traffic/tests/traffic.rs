@@ -84,6 +84,7 @@ fn leaves_a_careful_driver_alone() {
         lane: 1.8,
         top: 15.0,
         bends: 3.0,
+        ..Style::default()
     };
     let (seen, _) = watch(240.0, 6.0, |_, car, track| keys(car, &track.0, &style));
     println!(
@@ -113,6 +114,7 @@ fn dodge_a_madman() {
         lane: -1.8,
         top: 24.0,
         bends: 5.0,
+        ..Style::default()
     };
     let (seen, car) = watch(180.0, 6.0, |_, car, track| keys(car, &track.0, &style));
     println!(
@@ -162,6 +164,7 @@ fn keep_to_the_road_in_a_storm() {
         lane: 1.8,
         top: 15.0,
         bends: 2.5,
+        ..Style::default()
     };
     let start = 2.0 * road::MILE + 50.0;
     let (seen, car) = watch(110.0, start, |_, car, track| keys(car, &track.0, &style));
@@ -200,6 +203,7 @@ fn a_hoot_makes_room() {
             lane: 1.8,
             top: 14.0,
             bends: 3.0,
+            ..Style::default()
         };
         car.step(&keys(&car, &track.0, &style), &track);
         traffic.step((&mut car, &mut wreck), &track.0, &track);
@@ -217,7 +221,7 @@ fn a_hoot_makes_room() {
 fn somebody_shaken_stands_still() {
     let track = Track::default();
     let mut crash = Crash::find(Kind::Car, &track.0, 300.0).expect("nowhere to crash");
-    let mut you = crash.car(&track.0);
+    let mut you = crash.car(&track.0, &car::COUPE);
     let mut traffic = Traffic::new(&track.0, crash.from, 300.0, 11);
     traffic.stands(&track.0, crash.to);
     let mut wreck = Wreck::new();
@@ -252,7 +256,7 @@ fn somebody_stops_after_a_crash() {
         (Kind::Car, 3700.0),
     ] {
         let mut crash = Crash::find(kind, &track.0, at).expect("a place for it");
-        let (mut car, mut wreck) = (crash.car(&track.0), Wreck::new());
+        let (mut car, mut wreck) = (crash.car(&track.0, &car::COUPE), Wreck::new());
         let mut traffic = Traffic::new(&track.0, crash.from, 150.0, 11);
         if kind == Kind::Car {
             traffic.stands(&track.0, crash.to);
