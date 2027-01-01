@@ -21,7 +21,8 @@ impl Plugin for FrontPlugin {
             .init_resource::<Light>()
             .add_systems(First, listen)
             .add_systems(PreUpdate, stand_still.after(InputSystems))
-            .add_systems(Update, glide::glide.in_set(CameraSet).after(follow));
+            .add_systems(Update, glide::glide.in_set(CameraSet).after(follow))
+            .add_systems(PostUpdate, glide::light.before(TransformSystems::Propagate));
     }
 }
 

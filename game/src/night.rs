@@ -104,7 +104,7 @@ struct Beam(f32);
 /// What's left of the sky's light on the car, so that you still see what you drive. Only Bevy's own
 /// materials take it: the cars.
 #[derive(Component)]
-struct Fill;
+pub struct Fill;
 /// Lumens at night, or under a black cloud.
 const FILL: f32 = 2.4e5;
 

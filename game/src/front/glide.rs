@@ -6,6 +6,7 @@ use super::{Front, page};
 use crate::{
     camera::{Fixed, MainCamera},
     drive::Drive,
+    night::Fill,
     world::TheRoad,
 };
 use bevy::prelude::*;
@@ -15,8 +16,8 @@ use std::f32::consts::{PI, TAU};
 const FLIES: f32 = 1.5;
 /// Radians round the car, from behind it and to the right: the middle of its way in the title, how
 /// far it goes to each side of that, and seconds there and back.
-const MIDDLE: f32 = 0.78;
-const SWINGS: f32 = 0.34;
+const MIDDLE: f32 = 0.66;
+const SWINGS: f32 = 0.28;
 const LASTS: f32 = 76.0;
 /// Radians a second, all the way round.
 const SPIN: f32 = 0.11;
@@ -178,6 +179,22 @@ pub fn glide(
     let ground = |at: Vec3| road.0.height(at.x, at.z);
     let seen = glide.seen(drive.pose(), drives, lens.aspect_ratio, ground);
     (*place, lens.fov) = (seen.place, seen.fov);
+}
+
+/// At night a light behind the car shows what one drives (`night.rs`). When the camera goes round the
+/// car it comes along, or the side one looks at would be black.
+pub fn light(
+    glide: Res<Glide>,
+    drive: Res<Drive>,
+    camera: Single<&Transform, (With<MainCamera>, Without<Fill>)>,
+    mut fill: Single<&mut Transform, With<Fill>>,
+) {
+    if glide.share == 0.0 {
+        return;
+    }
+    let middle = About::new(drive.pose()).middle;
+    let beside = middle.lerp(camera.translation, 0.6) + camera.left() * 1.5 + Vec3::Y * 1.8;
+    fill.translation = fill.translation.lerp(beside, glide.share);
 }
 
 #[cfg(test)]
