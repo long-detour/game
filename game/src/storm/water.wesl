@@ -95,7 +95,9 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
     // Most of it is thin, and here and there a tyre throws up a thick one.
     let thick = 0.7 + 1.5 * c * c * c;
-    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, some * STRONG * thick * sqrt(wheel.w) * fade, a);
+    // The oldest are the largest, and cost the most to paint: what's nearly too thin to see fades out whole.
+    let strength = max(some * STRONG * thick * sqrt(wheel.w) * fade - 0.02, 0.0);
+    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, strength, a);
 }
 
 @vertex
@@ -148,7 +150,7 @@ fn vertex(v: Vertex) -> Drop {
     let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
     out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own + sun_light() * glow / 1.6, world));
     // Too faint to see: not drawn at all.
-    if (p.strength < select(0.01, 0.015, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (p.strength < select(0.01, 0.004, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
