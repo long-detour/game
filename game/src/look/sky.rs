@@ -7,6 +7,7 @@ use super::{
 use crate::{
     beside::asset,
     camera::MainCamera,
+    early::Early,
     quality::{Has, Quality},
 };
 use bevy::{
@@ -49,6 +50,7 @@ impl Plugin for SkyPlugin {
             .insert_resource(GlobalAmbientLight::NONE)
             .add_systems(Startup, (spawn_sun, spawn_dome, dress_camera))
             .add_systems(Update, sharpen.run_if(resource_changed::<Quality>))
+            .add_systems(Update, open_eyes.run_if(|early: Early| early.second()))
             .add_systems(
                 PostUpdate,
                 follow_camera.before(TransformSystems::Propagate),
@@ -109,9 +111,11 @@ pub struct Skies {
 
 fn dress_camera(
     mut commands: Commands,
-    camera: Single<Entity, With<MainCamera>>,
+    camera: Single<(Entity, &mut Camera), With<MainCamera>>,
     mut images: ResMut<Assets<Image>>,
 ) {
+    let (camera, mut eye) = camera.into_inner();
+    eye.is_active = false;
     let mut grading = ColorGrading::default();
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
@@ -127,7 +131,7 @@ fn dress_camera(
         fair: pair(diffuse, specular),
         grey: pair(&photo::grey(diffuse), &photo::grey(specular)),
     };
-    commands.entity(*camera).insert((
+    commands.entity(camera).insert((
         Hdr,
         // One look at the shadow map per pixel. The others take nine.
         ShadowFilteringMethod::Hardware2x2,
@@ -162,7 +166,7 @@ fn dress_camera(
         },
     ));
     commands.insert_resource(skies);
-    let mut camera = commands.entity(*camera);
+    let mut camera = commands.entity(camera);
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();
     }
@@ -172,6 +176,12 @@ fn dress_camera(
     if super::leaves_out("nomsaa") {
         camera.insert(Msaa::Off);
     }
+}
+
+/// The camera sees nothing in the very first frame: the sky's light isn't on the graphics card yet,
+/// and every material would have a shader made without it, for that frame alone.
+fn open_eyes(mut eye: Single<&mut Camera, With<MainCamera>>) {
+    eye.is_active = true;
 }
 
 /// The sky's photograph: the dome shows it and the water mirrors it.
