@@ -31,6 +31,7 @@ impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "lens.wesl");
         load_shader_library!(app, "enlarge.wesl");
+        load_shader_library!(app, "film.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(
@@ -80,7 +81,16 @@ struct Picture {
     mist: Vec4,
     /// What part of the picture's width and height the scene is drawn at, and that in pixels.
     scene: Vec4,
+    /// How the picture is developed: how much the shade is lifted, contrast, how bright its middle
+    /// grey becomes, how much it's sharpened.
+    film: Vec4,
 }
+
+/// The evening's: what lies in the shade can be read.
+const FAIR: Vec4 = Vec4::new(0.85, 1.28, 1.34, 0.13);
+/// An even grey day's: under a roof it's black, and a bright cloud is white. Worked out from how bright
+/// the same things are in another game's rain, through the film curve that comes after (Tony McMapface).
+const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
 const SHUTTER: f32 = 1.0 / 100.0;
@@ -160,10 +170,11 @@ fn follow(
         0.0
     };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
-    let shutter = shutter * (1.0 + 2.5 * drive.car.pushed);
+    let shutter = shutter * (1.0 + 1.5 * drive.car.pushed);
     let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);
     let flies = flies(storm.rain, drive.s, airflow, drive.car.pushed);
     axles.iter_mut().zip(flies).for_each(|(axle, w)| axle.w = w);
+    axles[3].w = if dt > 0.0 { drive.car.pushed } else { 0.0 };
     let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
@@ -184,6 +195,7 @@ fn follow(
         sunward,
         mist,
         scene: scene(camera.physical_viewport_size().unwrap_or(UVec2::ONE)),
+        film: FAIR.lerp(GREY, weather.dull),
     };
 }
 

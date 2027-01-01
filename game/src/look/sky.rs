@@ -24,7 +24,10 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
-    post_process::{bloom::Bloom, light_shafts::LightShafts},
+    post_process::{
+        bloom::{Bloom, BloomPrefilter},
+        light_shafts::LightShafts,
+    },
     prelude::*,
     render::{
         render_resource::{AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError},
@@ -159,9 +162,22 @@ fn dress_camera(
         ShadowFilteringMethod::Hardware2x2,
         Tonemapping::TonyMcMapface,
         grading,
-        Bloom {
-            intensity: 0.06,
-            ..Bloom::NATURAL
+        if crate::track::asked() {
+            // Only lamps glow. A share of the whole bright sky would lie on everything beside it, and
+            // nothing would be black.
+            Bloom {
+                intensity: 0.06,
+                prefilter: BloomPrefilter {
+                    threshold: 5.0,
+                    threshold_softness: 0.3,
+                },
+                ..Bloom::OLD_SCHOOL
+            }
+        } else {
+            Bloom {
+                intensity: 0.06,
+                ..Bloom::NATURAL
+            }
         },
         // From our own Bevy.
         LightShafts {

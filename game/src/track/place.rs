@@ -1,0 +1,222 @@
+//! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
+
+use super::{
+    around,
+    models::{Model, Models},
+    pieces,
+    shape::Shape,
+    stand,
+    surface::Surfaces,
+};
+use crate::world::TheRoad;
+use bevy::{light::NotShadowCaster, prelude::*};
+use road::Road;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum What {
+    Rail,
+    Fence,
+    /// The wire of the fence, which one looks through.
+    Net,
+    /// So many rows of seats.
+    Stand(u32),
+    Garages,
+    PitWall,
+    /// The ground from there to the garages.
+    PitLane,
+    /// These stand alone. The first two reach so many metres across the track.
+    Gantry(f32),
+    Flags(f32),
+    Tower,
+    /// A low concrete wall, some of it red.
+    Wall,
+    /// Old tyres in front of the rail, red and white by turns.
+    Tyres,
+    Hoarding,
+    /// What people brought with them.
+    Brought(Model),
+}
+
+/// Something from `from` to `to`, metres along, its front so far to the right of the middle.
+#[derive(Clone, Copy, Debug)]
+pub struct Row {
+    pub what: What,
+    pub from: f32,
+    pub to: f32,
+    pub lateral: f32,
+    /// And at its far end.
+    pub end: f32,
+}
+
+const fn row(what: What, from: f32, to: f32, lateral: f32) -> Row {
+    Row {
+        what,
+        from,
+        to,
+        lateral,
+        end: lateral,
+    }
+}
+
+const fn one(what: What, at: f32, lateral: f32) -> Row {
+    row(what, at, at, lateral)
+}
+
+/// The start and finish straight. The start line is at 0.
+pub const STRAIGHT: &[Row] = &[
+    row(What::Rail, -440.0, 340.0, -12.0),
+    row(What::Fence, -440.0, 340.0, -12.5),
+    row(What::Net, -440.0, 340.0, -12.5),
+    row(What::Stand(10), -328.0, 336.0, -19.0),
+    row(What::PitLane, -320.0, 264.0, 10.0),
+    row(What::PitWall, -320.0, 264.0, 10.0),
+    row(What::Garages, -320.0, 264.0, 23.0),
+    row(What::Rail, 264.0, 344.0, 13.0),
+    row(What::Fence, 264.0, 344.0, 13.5),
+    row(What::Net, 264.0, 344.0, 13.5),
+    one(What::Gantry(21.0), 3.0, 10.6),
+    one(What::Flags(21.0), 26.0, 10.6),
+    one(What::Flags(21.0), 74.0, 10.6),
+    one(What::Flags(21.0), 150.0, 10.6),
+    one(What::Tower, 272.0, 24.0),
+];
+
+/// Metres of track whose things are joined into one mesh: long enough for few draws, short enough
+/// that what's behind you isn't drawn.
+pub const STRETCH: f32 = 120.0;
+/// From before the start line to a lap's end, 5,144 metres.
+const STRETCHES: std::ops::Range<i32> = -4..41;
+
+/// Puts up everything beside the lap, before the first picture.
+pub fn put_up(
+    mut commands: Commands,
+    road: Res<TheRoad>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    surfaces: Res<Surfaces>,
+) {
+    let list: Vec<Row> = STRAIGHT
+        .iter()
+        .copied()
+        .chain(around::rows(&road.0))
+        .collect();
+    let models = Models::load();
+    for stretch in STRETCHES {
+        for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
+            let list = list.iter().filter(|row| (row.what == What::Net) == open);
+            let Some((origin, shape)) = build(list, &models, &road.0, stretch) else {
+                continue;
+            };
+            let mut stood = commands.spawn((
+                Mesh3d(meshes.add(shape.mesh())),
+                MeshMaterial3d(surface.clone()),
+                Transform::from_translation(origin),
+            ));
+            if open {
+                stood.insert(NotShadowCaster);
+            }
+        }
+    }
+}
+
+impl Row {
+    fn step(&self) -> f32 {
+        match self.what {
+            What::Rail | What::Fence | What::Net | What::Wall | What::Tyres => pieces::LENGTH,
+            _ => pieces::BAY,
+        }
+    }
+
+    fn piece(&self, number: u32, models: &Models) -> Shape {
+        match self.what {
+            What::Rail => pieces::rail(),
+            What::Fence => pieces::fence(),
+            What::Net => pieces::net(),
+            What::Stand(rows) => stand::stand(rows, [0.5, 0.5, 0.5], number),
+            What::Garages => pieces::garage(number),
+            What::PitWall => pieces::pit_wall(number),
+            What::PitLane => pieces::pit_lane(),
+            What::Gantry(across) => pieces::gantry(across),
+            What::Flags(across) => pieces::flags(across),
+            What::Tower => pieces::tower(),
+            What::Wall => around::wall(number),
+            What::Tyres => around::tyres(number),
+            What::Hoarding => around::hoarding(number),
+            What::Brought(model) => models.get(model).clone(),
+        }
+    }
+
+    /// Where its pieces begin that belong to the stretch between `low` and `high`.
+    fn within(&self, low: f32, high: f32) -> impl Iterator<Item = (u32, f32)> {
+        let many = (((self.to - self.from) / self.step()).round() as u32).max(1);
+        let all = (0..many).map(|i| (i, self.from + i as f32 * self.step()));
+        all.filter(move |&(_, s)| s >= low && s < high)
+    }
+}
+
+/// Everything of `list` that begins in this stretch, and the place it's counted from.
+pub fn build<'a>(
+    list: impl IntoIterator<Item = &'a Row>,
+    models: &Models,
+    road: &Road,
+    stretch: i32,
+) -> Option<(Vec3, Shape)> {
+    let (low, high) = (stretch as f32 * STRETCH, (stretch + 1) as f32 * STRETCH);
+    let origin = road.at((low + high) * 0.5).pos;
+    let mut all = Shape::default();
+    for row in list {
+        for (number, s) in row.within(low, high) {
+            let long = (row.to - row.from).max(1.0);
+            let lateral =
+                |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
+            // Alone in its row, it goes by where it stands.
+            let number = if row.to - row.from <= row.step() {
+                (s / row.step()) as u32
+            } else {
+                number
+            };
+            all.put(&row.piece(number, models), road, s, lateral, origin);
+        }
+    }
+    (all.triangles() > 0).then_some((origin, all))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// No piece is lost or doubled between two stretches, and nothing stands on the track.
+    #[test]
+    fn every_piece_once_and_none_in_the_way() {
+        let road = Road::track();
+        let list: Vec<Row> = STRAIGHT
+            .iter()
+            .copied()
+            .chain(around::rows(&road))
+            .collect();
+        let models = &Models::load();
+        let mut found = 0;
+        for stretch in STRETCHES {
+            let Some((origin, shape)) = build(&list, models, &road, stretch) else {
+                continue;
+            };
+            found += shape.triangles();
+            for p in shape.places.iter().map(|p| *p + origin) {
+                let (s, lateral) = road.nearest(p.x, p.z);
+                let frame = road.at(s);
+                let over = p.y - frame.pos.y > 4.0;
+                assert!(
+                    over || lateral.abs() > frame.half_width,
+                    "{p} is in the way at {s}, {lateral} to the side"
+                );
+            }
+        }
+        let each = |row: &Row| {
+            let pieces = row.within(f32::MIN, f32::MAX);
+            pieces
+                .map(|(number, _)| row.piece(number, models).triangles())
+                .sum::<usize>()
+        };
+        assert_eq!(found, list.iter().map(each).sum::<usize>());
+        println!("{found} triangles");
+    }
+}

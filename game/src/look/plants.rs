@@ -5,6 +5,7 @@
 //! `tools/plant.py` makes both from scanned trees.
 
 mod grow;
+mod lap;
 mod leaves;
 mod mow;
 mod near;
@@ -47,6 +48,7 @@ impl Plugin for PlantsPlugin {
         .init_resource::<Garden>()
         .init_resource::<Branches>()
         .add_systems(Startup, load.after(super::ground::load))
+        .add_systems(PostStartup, lap::plant)
         .add_systems(
             Update,
             (

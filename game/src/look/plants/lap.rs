@@ -1,0 +1,156 @@
+//! The trees round the race track. It closes on itself, so they don't come and go with the slabs of the
+//! long road: all of them are planted before the first picture. Near ones become models as ever.
+
+use super::{BUSH, FIR, Garden, Nursery, OAK, PINE, YOUNG, grow, leaves::unit};
+use crate::{look::ground::SLAB, world::TheRoad};
+use bevy::{platform::collections::HashMap, prelude::*};
+use road::Road;
+use std::f32::consts::TAU;
+
+/// From one tree to the next, before each goes a little astray; and how far past the lap they go.
+const APART: f32 = 8.0;
+const PAST: f32 = 260.0;
+/// Trees in so large a square have their far pictures together: fewer draws, more behind you.
+const PLOT: f32 = 400.0;
+/// Metres past the asphalt where the first may stand: behind the fence, and behind a bed of gravel.
+const CLEAR: f32 = 21.0;
+const BED: f32 = 17.0;
+/// How deep the wood is where it stands beside the track, and how much of it is beyond.
+const DEEP: f32 = 45.0;
+
+/// Where nothing grows: the stand and the pits, from and to along the lap, and how far to each side.
+fn built_up(s: f32, length: f32, lateral: f32) -> bool {
+    let s = if s > length * 0.5 { s - length } else { s };
+    (-470.0..400.0).contains(&s) && lateral.abs() < if lateral < 0.0 { 75.0 } else { 62.0 }
+}
+
+/// Soft patches some `wide` metres across, 0 to 1.
+fn patches(p: Vec2, wide: f32) -> f32 {
+    let q = p / wide;
+    let (cell, f) = (q.floor(), q.fract_gl());
+    let f = f * f * (3.0 - 2.0 * f);
+    let at = |x: i32, y: i32| {
+        let c = cell.as_ivec2() + IVec2::new(x, y);
+        unit(c.x as u32, c.y as u32 ^ 0x5A5A)
+    };
+    let (near, far) = (at(0, 0).lerp(at(1, 0), f.x), at(0, 1).lerp(at(1, 1), f.x));
+    near.lerp(far, f.y)
+}
+
+/// What grows there, if anything: its species, and how large it is.
+fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> {
+    let lap = road.lap()?;
+    let (s, lateral) = road.nearest(p.x, p.y);
+    if built_up(s, lap.length(), lateral) {
+        return None;
+    }
+    let bed = lap.edges(s).gravel[usize::from(lateral > 0.0)];
+    let out = lateral.abs() - road.at(s).half_width - CLEAR - BED * bed;
+    if out < 0.0 {
+        return None;
+    }
+    let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
+    // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
+    let dense = if out < DEEP { 0.9 } else { 0.35 };
+    if wood < 0.27 || by(1) > dense {
+        return None;
+    }
+    // Bushes and young firs at the edge, for the trunks not to stand bare.
+    if out < 10.0 && by(2) < 0.35 {
+        let bush = by(3) < 0.6;
+        return Some(if bush {
+            (BUSH + usize::from(by(4) < 0.4), 0.9 + 0.6 * by(5))
+        } else {
+            (YOUNG, 0.6 + 0.7 * by(5))
+        });
+    }
+    // Mostly birches here, in some patches firs.
+    let firs = patches(p + 400.0, 90.0);
+    let species = match by(6) {
+        x if x < firs * 0.75 => FIR + usize::from(by(7) < 0.7),
+        x if x > 0.92 => PINE,
+        _ => OAK + usize::from(by(7) < 0.5),
+    };
+    Some((species, 0.8 + 0.5 * by(8)))
+}
+
+pub fn plant(
+    mut commands: Commands,
+    road: Res<TheRoad>,
+    nursery: Res<Nursery>,
+    mut garden: ResMut<Garden>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let road = &road.0;
+    let Some(lap) = road.lap() else { return };
+    let places = (0..(lap.length() / 10.0) as i32).map(|i| road.at(i as f32 * 10.0).pos.xz());
+    let (low, high) = places.fold((Vec2::MAX, Vec2::MIN), |(low, high), p| {
+        (low.min(p - PAST), high.max(p + PAST))
+    });
+    let (low, high) = ((low / APART).as_ivec2(), (high / APART).as_ivec2());
+    let mut plots: HashMap<IVec2, grow::Plot> = HashMap::default();
+    for i in low.x..high.x {
+        for j in low.y..high.y {
+            let by = |salt: u32| unit((i * 7919 + j) as u32, salt + 500);
+            let astray = Vec2::new(by(20), by(21)) * 0.8;
+            let p = (IVec2::new(i, j).as_vec2() + astray) * APART;
+            let Some((species, scale)) = grows(road, p, by) else {
+                continue;
+            };
+            let plot = (p / PLOT).floor().as_ivec2();
+            let middle = (plot.as_vec2() + 0.5) * PLOT;
+            let plot = plots
+                .entry(plot)
+                .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
+            let tint = ((0.8 + 0.4 * by(9)) * 100.0).floor();
+            // A dull day: as much light for all, and less at their feet.
+            let foot = Vec3::new(p.x, road.height(p.x, p.y) - 0.2, p.y);
+            plot.stand(
+                species,
+                foot,
+                (scale, by(10) * TAU),
+                (tint, [1.0, 0.55, 1.0]),
+            );
+        }
+    }
+    for (_, plot) in plots {
+        let (middle, plants, sheets) = plot.grown();
+        grow::pictures(
+            middle,
+            [&sheets].into_iter(),
+            &nursery,
+            &mut meshes,
+            &mut commands,
+        );
+        // `near::come_near` looks for them by their slab.
+        for plant in plants {
+            let slab = (-plant.at.translation.z / SLAB).floor() as i32;
+            garden.slabs.entry(slab).or_default().0.push(plant);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A few thousand, and none of them where a car gets to.
+    #[test]
+    fn trees_stand_clear_of_the_track() {
+        let road = Road::track();
+        let mut many = 0;
+        for i in -200..200 {
+            for j in -200..200 {
+                let p = Vec2::new(i as f32, j as f32) * 8.0;
+                let by = |salt| unit((i * 7919 + j) as u32, salt + 500);
+                if grows(&road, p, by).is_some() {
+                    let (s, lateral) = road.nearest(p.x, p.y);
+                    assert!(lateral.abs() > road.at(s).half_width + 20.0);
+                    many += 1;
+                }
+            }
+        }
+        println!("{many} trees");
+        assert!((1500..12000).contains(&many), "{many}");
+    }
+}

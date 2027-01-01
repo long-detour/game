@@ -1,0 +1,195 @@
+//! What stands along the lap away from the start: rails and fences on both sides, walls and tyres
+//! where a car comes off, boards and light masts.
+
+use super::{
+    models::Model,
+    pieces::{CONCRETE, DARK, LENGTH, STEEL},
+    place::{Row, What},
+    shape::{Paint, Shape, unit},
+    surface::Stuff,
+};
+use bevy::math::{Vec3, vec3};
+use road::{Road, lap::Lap};
+
+const RED: Paint = [0.34, 0.02, 0.018];
+const WHITE: Paint = [0.5, 0.5, 0.49];
+
+/// Metres from the start line where the straight's own list ends, and from the lap's end where it begins.
+const STRAIGHT: (f32, f32) = (345.0, 440.0);
+/// How far past the asphalt the rail stands, and how much further behind a bed of gravel.
+const PAST: f32 = 9.0;
+const GRAVEL: f32 = 17.5;
+/// From this bend on, 1/m, there's a wall, and from that one on tyres.
+const WALL: f32 = 0.006;
+const TYRES: f32 = 0.0125;
+/// Up to here it's nearly straight.
+const GENTLE: f32 = 0.004;
+
+/// How much this side is the outside of a bend, 1/m.
+fn outside(lap: &Lap, s: f32, side: f32) -> f32 {
+    -lap.edges(s).bend * side
+}
+
+/// Metres right of the middle where the rail is.
+fn lateral(road: &Road, lap: &Lap, s: f32, side: f32) -> f32 {
+    let bed = ((outside(lap, s, side) - 0.003) / 0.0035).clamp(0.0, 1.0);
+    let bed = bed * bed * (3.0 - 2.0 * bed);
+    (road.at(s).half_width + PAST + GRAVEL * bed) * side
+}
+
+/// Whether the lap has no nearer part there, so that nothing stands on the track's other side.
+fn own(road: &Road, s: f32, lateral: f32) -> bool {
+    let frame = road.at(s);
+    let p = frame.pos + Vec3::new(frame.right.x, 0.0, frame.right.z).normalize() * lateral;
+    (road.nearest(p.x, p.z).1 - lateral).abs() < 0.4
+}
+
+pub fn rows(road: &Road) -> Vec<Row> {
+    let Some(lap) = road.lap() else {
+        return vec![];
+    };
+    let mut rows = vec![];
+    let many = ((lap.length() - STRAIGHT.0 - STRAIGHT.1) / LENGTH) as u32;
+    for side in [-1.0f32, 1.0] {
+        for i in 0..many {
+            let s = STRAIGHT.0 + i as f32 * LENGTH;
+            let (a, b) = (
+                lateral(road, lap, s, side),
+                lateral(road, lap, s + LENGTH, side),
+            );
+            if !own(road, s, a + side * 2.0) || !own(road, s + LENGTH, b + side * 2.0) {
+                continue;
+            }
+            let mut put = |what, out: f32| {
+                rows.push(Row {
+                    what,
+                    from: s,
+                    to: s + LENGTH,
+                    lateral: a + side * out,
+                    end: b + side * out,
+                });
+            };
+            let bend = outside(lap, s, side);
+            put(if bend > WALL { What::Wall } else { What::Rail }, 0.0);
+            if bend > TYRES {
+                put(What::Tyres, -0.75);
+            }
+            put(What::Fence, 0.5);
+            put(What::Net, 0.5);
+            // Boards in groups of four, where there's a straight to read them on.
+            let group = unit(i / 8, if side > 0.0 { 11 } else { 12 });
+            if group < 0.16 && i % 2 == 0 && bend.abs() < GENTLE {
+                put(What::Hoarding, 1.6);
+            }
+            // Camps behind the fence, before the trees begin, and every so often a marshal.
+            let camp = unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
+            if i % 90 == 40 {
+                put(What::Brought(Model::Tower), 3.2);
+            } else if camp && group >= 0.16 && i % 4 == 2 && bend < GENTLE {
+                let what = [
+                    Model::Motorhome,
+                    Model::Tent,
+                    Model::PaleMotorhome,
+                    Model::PaleLorry,
+                    Model::PaleMotorhome,
+                    Model::Lorry,
+                ][(unit(i, 23) * 5.99) as usize];
+                put(What::Brought(what), 6.0);
+            }
+            if i % 24 == 12 {
+                put(What::Brought(Model::Mast), 2.0);
+            }
+        }
+    }
+    rows
+}
+
+pub fn wall(number: u32) -> Shape {
+    let mut out = Shape::default();
+    let paint = if number % 2 == 0 {
+        RED
+    } else {
+        CONCRETE.map(|c| c * 1.3)
+    };
+    out.block(Vec3::ZERO, vec3(0.3, 1.1, LENGTH), paint);
+    out
+}
+
+/// Four tyres high, each stack round in front.
+pub fn tyres(number: u32) -> Shape {
+    const HIGH: f32 = 0.24;
+    const STACKS: u32 = 8;
+    let wide = LENGTH / STACKS as f32;
+    let paint = if number % 2 == 0 { RED } else { WHITE };
+    let mut out = Shape::default();
+    out.of(Stuff::Sheet);
+    for stack in 0..STACKS {
+        let middle = (stack as f32 + 0.5) * wide;
+        // From one side round the front to the other, seen from above.
+        let rim = |i: usize, r: f32| {
+            let (x, z) = [
+                (1.0, -1.0),
+                (0.3, -0.8),
+                (0.0, -0.3),
+                (0.0, 0.3),
+                (0.3, 0.8),
+                (1.0, 1.0),
+            ][i];
+            vec3(0.33 - (1.0 - x) * r, 0.0, middle + z * r)
+        };
+        for tyre in 0..4 {
+            let y = tyre as f32 * HIGH;
+            for i in 0..5 {
+                // Out to the tread and in again to the gap above it.
+                for (y0, r0, y1, r1, tone) in
+                    [(0.0, 0.25, 0.1, 0.32, 0.5), (0.1, 0.32, HIGH, 0.25, 1.0)]
+                {
+                    let at = |i, r, h: f32| rim(i, r) + Vec3::Y * (y + h);
+                    let face = [
+                        at(i, r0, y0),
+                        at(i + 1, r0, y0),
+                        at(i + 1, r1, y1),
+                        at(i, r1, y1),
+                    ];
+                    out.face(face, paint.map(|c| c * tone));
+                }
+            }
+        }
+        let top = Vec3::Y * 4.0 * HIGH;
+        let edge = |i| rim(i, 0.25) + top;
+        out.face(
+            [edge(1), edge(2), edge(3), edge(4)].map(|p| p),
+            paint.map(|c| c * 0.6),
+        );
+        out.face([edge(0), edge(1), edge(4), edge(5)], DARK);
+    }
+    out
+}
+
+/// A name on two posts, as high as the fence.
+pub fn hoarding(number: u32) -> Shape {
+    let mut out = Shape::default();
+    let (low, high) = (1.5, 3.7);
+    out.of(Stuff::Sheet);
+    out.block(vec3(0.0, low, 0.0), vec3(0.08, high, LENGTH * 1.8), DARK);
+    for z in [0.8, LENGTH * 1.8 - 0.8] {
+        out.block(
+            vec3(0.08, 0.0, z),
+            vec3(0.2, high, z + 0.12),
+            STEEL.map(|c| c * 0.6),
+        );
+    }
+    let at = |y: f32, z: f32| vec3(-0.01, y, z);
+    let far = (high - low) * 4.0;
+    out.board(
+        [
+            at(low, 0.1),
+            at(low, 0.1 + far),
+            at(high, 0.1 + far),
+            at(high, 0.1),
+        ],
+        number / 8 % 8,
+        0.95,
+    );
+    out
+}
