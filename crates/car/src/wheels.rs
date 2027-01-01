@@ -2,9 +2,9 @@
 
 use crate::{
     BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CLEAN_IN, Car, DIFF_LOCK, DRIVELINE,
-    GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR,
-    PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP, WHEEL_INERTIA,
-    WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
+    GRASS_DRAG, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP,
+    ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS,
+    WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -46,10 +46,18 @@ impl Car {
         force -= up * v * v * self.make.downforce;
         force += self.forward() * self.make.mass * self.boosted();
 
-        if self.speed() > 5.0 && !input.handbrake {
+        if self.speed() > 5.0 {
             let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;
-            torque -= up * self.catch() * self.make.inertia[1] * grounded;
-            torque += self.calm(up) * grounded;
+            // A slide one asked for is left alone, or held a little where the tyres let go at once.
+            let help = if input.handbrake {
+                self.make.handbrake[2]
+            } else {
+                1.0
+            };
+            torque -= up * self.catch() * self.make.inertia[1] * grounded * help;
+            if !input.handbrake {
+                torque += self.calm(up) * grounded;
+            }
         }
 
         self.moved_by(force, torque, dt);
@@ -124,17 +132,18 @@ impl Car {
             nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_FRONT,
         };
+        let [held, left, _] = if input.handbrake {
+            self.make.handbrake
+        } else {
+            [0.0, 1.0, 0.0]
+        };
         let rear = End {
             // A limited-slip differential: the faster wheel gives to the slower one.
             drive: engine * 0.5,
             brake: self.brake * self.make.brake_torque * (1.0 - BRAKE_FRONT),
-            handbrake: if input.handbrake {
-                HANDBRAKE_TORQUE
-            } else {
-                0.0
-            },
+            handbrake: held,
             inertia: WHEEL_INERTIA + self.engine_inertia(),
-            grip: self.make.grip_rear,
+            grip: self.make.grip_rear * left,
             nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_REAR,
         };
