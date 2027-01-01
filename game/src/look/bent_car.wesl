@@ -31,6 +31,8 @@ struct Car {
     @location(5) uv: vec2<f32>,
 @if(VERTEX_TANGENTS)
     @location(6) tangent: vec4<f32>,
+    /// How much more light from all round there is: see `from_the_seat`.
+    @location(7) more: f32,
 }
 
 /// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
@@ -69,6 +71,8 @@ fn vertex(packed: Vertex) -> Car {
     if (part == 1u) { at += vec3<f32>(0.0, bent.low.w, bent.low.z); }
     if (part == 2u) { at += vec3<f32>(0.0, bent.high.w, bent.high.z); }
     out.on = vec4<f32>(at, select(0.0, 1.0, (tag & 255u) == 1u));
+    out.more = 1.0;
+    if (out.on.w > 0.5) { out.more = from_the_seat(at, i); }
     return out;
 }
 
@@ -201,7 +205,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
     }
-    if (in.on.w > 0.5) { pbr.diffuse_occlusion *= from_the_seat(in.on.xyz, in.instance); }
+    pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
         // Only tail lamps are so red.

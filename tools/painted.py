@@ -14,9 +14,13 @@ from scipy.spatial import cKDTree
 
 WHEELBASE = 2.55
 # The sheet, in pixels, and where each of the car's own pictures is on it: left, top, side.
-SHEET = (3072, 2304)
+SHEET = (3072, 2496)
 TILES = {"body_two": (0, 0, 1536), "body_one": (1536, 0, 1536), "details_two": (0, 1536, 768), "details_one": (768, 1536, 768),
          "interior": (1536, 1536, 768), "wheels": (2304, 1536, 768)}
+# The dials lie in the interior's picture, and there they'd be too small to read. So they're below all that once more, larger:
+# what's taken (left, top, right, bottom, 0 to 1), and where it goes. Speed, then revolutions.
+TILT = 0.265  # how far they lean back, radians
+FACES = {(0.897, 0.746, 0.993, 0.842): (0, 2304, 192), (0.902, 0.544, 0.998, 0.640): (192, 2304, 192)}
 # How much of its triangles each keeps. One looks at the body, and through dark glass at the cabin.
 KEEPS = {"body_two": 0.45, "body_one": 0.4, "details_two": 0.35, "details_one": 0.25, "interior": 0.25, "wheels": 0.3}
 WHITE = (1.0, 1.0, 1.0, 1.0)
@@ -44,6 +48,12 @@ def sheets(model, name):
         for which, (left, top, side) in TILES.items():
             picture = model.picture(materials[which][texture]["index"]).convert("RGB")
             sheet.paste(picture.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
+            for box, (left, top, side) in FACES.items() if which == "interior" else ():
+                face = picture.crop([round(edge * picture.size[0]) for edge in box])
+                if not ending:
+                    # Thin lines in a dull colour, on black: lighter, or they drown.
+                    face = face.point(lambda light: min(255, round(light * 1.45)))
+                sheet.paste(face.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
         sheet.save(f"{name}{ending}.webp", quality=82, method=6)
 
 
@@ -153,8 +163,47 @@ def steering(part):
     wheel = (np.hypot(*(middle - WHEEL)[:, :2].T) < 0.12) & (middle[:, 2] > -0.475)
     near = np.any([np.linalg.norm(middle - dial, axis=1) < 0.035 for dial in DIALS], axis=0)
     needle = near & (size.max(1) < 0.035) & (np.median(size, axis=1) < 0.006)
+    # The fuel gauge keeps its own.
+    needle &= middle[:, 1] > DIALS[0, 1] - 0.01
     print(f"the steering wheel has {wheel.sum()} pieces; {needle.sum()} needles left out")
     return wheel[one], needle[one]
+
+
+def opened(at, faces):
+    """The dials, so that whoever drives can read them: the chrome round each is a deep funnel that covers
+    the numbers, and the hub in its middle covers the needle. Both, and the glass, become flatter, the
+    chrome narrower and the hub smaller. The faces themselves stay as they are."""
+    one, middle, size = pieces(at, faces)
+    at = at.copy()
+    back = np.array([0, np.sin(TILT), np.cos(TILT)])
+    for dial in DIALS:
+        close = np.hypot(*(middle - dial)[:, :2].T) < 0.012
+        for which in np.flatnonzero(close & (size[:, 0] > 0.03) & (size[:, 0] < 0.11)):
+            corners = np.unique(faces[one == which])
+            out = at[corners] - dial
+            high = out @ back
+            flat = out - high[:, None] * back
+            far = np.linalg.norm(flat, axis=1)
+            new = far
+            if size[which, 0] > 0.09:
+                new = np.interp(far, [0.028, 0.0505], [0.0395, 0.0505], left=0.0395)
+            elif size[which, 0] < 0.045:
+                new = far * 0.5
+            # A face lies flat already.
+            at[corners] = dial + flat * (new / far.clip(1e-6))[:, None] + (high * np.where(high > 0.001, 0.42, 1.0))[:, None] * back
+    return at
+
+
+def faces_of(part):
+    """The faces of the dials, each whole and on its larger picture."""
+    on = part["uv"][part["faces"]]
+    middle = part["at"][part["faces"]].mean(1)
+    for (box, (left, top, side)), dial in zip(FACES.items(), DIALS):
+        low, high = np.array(box[:2]), np.array(box[2:])
+        which = ((on > low) & (on < high)).all((1, 2)) & (np.linalg.norm(middle - dial, axis=1) < 0.05)
+        at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
+        print(f"a dial's face has {which.sum()} triangles")
+        yield which, (at, normals, faces, WHITE, None, ((uv - low) / (high - low) * side + (left, top)) / SHEET)
 
 
 def within(at, faces, clear, apart=0.03):
@@ -198,6 +247,9 @@ def convert(model):
     first = np.cumsum([0] + [len(p["at"]) for p in still])
     whole = (np.concatenate([p["at"] for p in still]), np.concatenate([p["faces"] + f for p, f in zip(still, first)]),
              np.concatenate([np.full(len(p["faces"]), kind(p) == "glass") for p in still]))
+    for part in still:
+        if kind(part) in ("interior", "glass"):
+            part["at"] = opened(part["at"], part["faces"])
     hit = seen(*whole)
     print(f"{hit.sum()} triangles seen from outside")
     hit |= within(*whole)
@@ -218,6 +270,9 @@ def convert(model):
                 at, normals, uv, faces = fewer(at, normals, uv, faces, 0.6)
                 meshes["steering"].append((upright(at), upright(normals), faces, WHITE, None, on_sheet(uv, faces, "interior")))
                 which = which & ~wheel & ~needle
+                for face, piece in faces_of(part):
+                    meshes["matte"].append(piece)
+                    which = which & ~face
             at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
             at, normals, uv, faces = fewer(at, normals, uv, faces, KEEPS[kind(part)])
             name = "paint" if "body" in kind(part) else "matte"
