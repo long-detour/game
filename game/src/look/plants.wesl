@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, leant, tinted, through_crown, lit, facing}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, rustle, leant, tinted, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -65,6 +65,7 @@ fn vertex(packed: Vertex) -> Lit {
     let sway = v.uv_b.x * wind(p.xyz);
     p.x += sway;
     p.z += sway * 0.5;
+    if (!grass && v.uv.x > -0.5) { p = vec4<f32>(p.xyz + rustle(p.xyz, p.xyz - world[3].xyz, v.uv_b.x, leaf.x), 1.0); }
     // Somebody ran into this one: the trunk bends more the higher up.
     let root = world[3].xyz;
     let lean = leant(root, p.y - root.y);
