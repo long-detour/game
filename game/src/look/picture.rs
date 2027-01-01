@@ -30,6 +30,7 @@ pub struct PicturePlugin;
 impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "lens.wesl");
+        load_shader_library!(app, "enlarge.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(

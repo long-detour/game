@@ -4,6 +4,7 @@
 // picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import long_detour::look::lens::{through, lines};
+import long_detour::look::enlarge::{as_drawn, enlarged};
 
 struct Picture {
     before: mat4x4<f32>,
@@ -205,34 +206,8 @@ fn shaded(c: vec3<f32>, open: f32) -> vec3<f32> {
     return c * mix(1.0, mix(open, 1.0, smoothstep(0.35, 1.6, light)), u.look.y);
 }
 
-/// The scene at `uv`. It may fill only a part of its texture, and nothing beside it may come in.
-fn scene_at(uv: vec2<f32>) -> vec3<f32> {
-    let half_ = 0.5 / u.scene.zw;
-    return textureSampleLevel(picture, smoothly, clamp(uv, half_, 1.0 - half_) * u.scene.xy, 0.0).rgb;
-}
-
-/// The scene at `uv`, made larger where it's smaller than the picture: by Catmull and Rom's curve through
-/// sixteen pixels, which keeps edges where a straight mix would blur them. Five looks do for that, as
-/// each falls between pixels (after Jorge Jimenez, "Filmic SMAA"). The corners hardly count.
-fn pixel_at(uv: vec2<f32>) -> vec3<f32> {
-    if (u.scene.x >= 1.0) { return textureLoad(picture, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * u.scene.zw), 0).rgb; }
-    let at = uv * u.scene.zw;
-    let middle = floor(at - 0.5) + 0.5;
-    let f = at - middle;
-    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
-    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
-    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
-    let w3 = f * f * (-0.5 + 0.5 * f);
-    let w12 = w1 + w2;
-    let a = (middle - 1.0) / u.scene.zw;
-    let b = (middle + w2 / w12) / u.scene.zw;
-    let c = (middle + 2.0) / u.scene.zw;
-    let all_ = w12.x * w12.y + (w0.x + w3.x) * w12.y + w12.x * (w0.y + w3.y);
-    let sum = scene_at(b) * (w12.x * w12.y)
-        + scene_at(vec2<f32>(a.x, b.y)) * (w0.x * w12.y) + scene_at(vec2<f32>(c.x, b.y)) * (w3.x * w12.y)
-        + scene_at(vec2<f32>(b.x, a.y)) * (w12.x * w0.y) + scene_at(vec2<f32>(b.x, c.y)) * (w12.x * w3.y);
-    return max(sum / all_, vec3<f32>(0.0));
-}
+fn scene_at(uv: vec2<f32>) -> vec3<f32> { return as_drawn(picture, smoothly, uv, u.scene); }
+fn pixel_at(uv: vec2<f32>) -> vec3<f32> { return enlarged(picture, smoothly, uv, u.scene); }
 
 /// A little sharper than it came, more where there's little contrast, as AMD's CAS does it: the
 /// game is drawn smaller than it's shown.
