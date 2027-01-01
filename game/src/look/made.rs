@@ -3,7 +3,6 @@
 
 mod rows;
 mod shapes;
-mod shed;
 
 use self::rows::Three;
 use super::{
@@ -93,6 +92,12 @@ fn lit(sun: f32, woods: f32) -> MeshTag {
     MeshTag::new(u32::from_le_bytes(parts.map(|n| n as u8)))
 }
 
+/// Not in line with the road: nobody put it there for that.
+fn aslant(road: &road::Road, at: Vec3) -> Quat {
+    let way = road.at(road.nearest(at.x, at.z).0).fwd;
+    Quat::from_rotation_y((-way.x).atan2(-way.z) + 0.45)
+}
+
 impl Whole {
     /// Puts up the models of a stretch.
     fn put(
@@ -113,10 +118,13 @@ impl Whole {
                 lie.woods(at.x, at.y + 0.5, at.z, 2.0),
             );
             let (mesh, look) = (Mesh3d(mesh.clone()), MeshMaterial3d(look.clone()));
-            // Not in line with the road: nobody put them there for it.
-            let way = road.at(road.nearest(at.x, at.z).0).fwd;
-            let turn = (-way.x).atan2(-way.z) + 0.45;
-            let place = Transform::from_translation(at).with_rotation(Quat::from_rotation_y(turn));
+            let over = if along == Along::Barn {
+                rows::FLOOR
+            } else {
+                0.0
+            };
+            let place =
+                Transform::from_translation(at + Vec3::Y * over).with_rotation(aslant(road, at));
             things.push(commands.spawn((mesh, look, light, place)).id());
         }
         things
@@ -178,9 +186,12 @@ impl Plan {
                     Along::Fence => rows::fence(&mut parts, points, i),
                     Along::Wall => rows::wall(&mut parts, points, i),
                     Along::Table => rows::table(&mut parts, points[i]),
-                    Along::Shed => shed::shed(&mut parts, points[i]),
+                    Along::Barn => {
+                        let turn = aslant(road, row.points[i] + self.origin);
+                        rows::foundation(&mut parts, points[i], turn);
+                    }
                     // They're models: `Whole`.
-                    Along::Barrel | Along::Tyre | Along::Barn | Along::Boat => {}
+                    Along::Barrel | Along::Tyre | Along::Boat => {}
                 }
             }
         }

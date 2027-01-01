@@ -143,9 +143,7 @@ pub enum Along {
     Fence,
     /// Stones laid on each other without mortar.
     Wall,
-    /// An old shed of boards with an iron roof. It stands alone, as do those below.
-    Shed,
-    /// A table with benches, for a lay-by.
+    /// A table with benches, for a lay-by. It stands alone, as do those below.
     Table,
     /// A rusty barrel, for litter.
     Barrel,
