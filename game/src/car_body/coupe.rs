@@ -246,13 +246,13 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
         let p = [p[0].max(0.0), p[1].min(4.0)];
         let all = Piece {
             p: [from, p[1]],
-            t: [0.0, 1.0],
+            // It goes on under the skin, so that nobody sees in between them.
+            t: [-0.15, 1.0],
         };
         for piece in all.without(Piece { p, t: *t }) {
             if piece.p[1] > piece.p[0] {
-                let wall = cutout.wall(piece);
-                half.sheet(&wall);
-                lining.sheet(&wall.inner(THICK));
+                half.sheet(&cutout.wall(piece));
+                lining.sheet(&cutout.lining(piece, THICK));
             }
         }
         from = p[1];
@@ -343,14 +343,7 @@ fn inside(s: &mut Shapes) {
         light.falls_on(&mut door.matte, 0);
     }
     // On the left, as where the traffic keeps right.
-    let ring: Vec<Vec3> = (0..=24)
-        .map(|i| {
-            let (sin, cos) = (TAU * i as f32 / 24.0).sin_cos();
-            Vec3::new(-0.33 + 0.18 * cos, 0.93 + 0.165 * sin, -0.12 - 0.06 * sin)
-        })
-        .collect();
-    s.wheel.colour = hex(BLACK);
-    s.wheel.tube(&ring, 0.013, 6);
+    s.wheel = super::seat::wheel_in_place();
     let middle = cabin::MIRROR - cabin::mirror_looks() * Vec3::Z;
     s.chrome.grid(2, 41, middle, |r, c| {
         cabin::mirror_at(TAU * c as f32 / 40.0, 0.97 * r as f32, 0.002)

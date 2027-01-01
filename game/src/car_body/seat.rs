@@ -7,7 +7,7 @@ use super::{
     coupe::BLACK,
     paint::WARM,
     parts::{Material, Parts},
-    shape::{Shape, hex},
+    shape::{Shape, hex, steel},
 };
 use crate::{
     camera::{Fixed, MainCamera, View},
@@ -56,7 +56,7 @@ pub fn wheel() -> Shape {
     };
     ring(&mut s, RIM, 0.0125, 10);
     s.ellipsoid(Vec3::ZERO, Vec3::new(0.036, 0.036, 0.017));
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     ring(&mut s, 0.037, 0.003, 6);
     // One sees by them how far it's turned. Two point a little up: the lower half is out of sight.
     for turn in [0.19, 0.5, 0.81] {
@@ -69,6 +69,18 @@ pub fn wheel() -> Shape {
             ];
             s.tube(&ends, 0.0036, 6);
         }
+    }
+    s
+}
+
+/// The same where it is in the car while that goes straight on, for those nobody looks out of.
+pub fn wheel_in_place() -> Shape {
+    let (mut s, at) = (wheel(), turned(0.0));
+    for p in &mut s.positions {
+        *p = (at * Vec3::from(*p)).to_array();
+    }
+    for n in &mut s.normals {
+        *n = (at.rotation * Vec3::from(*n)).to_array();
     }
     s
 }

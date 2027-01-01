@@ -15,7 +15,7 @@ pub use light::Light;
 
 use super::{
     ARCH,
-    shape::{Shape, cloth, hex, plastic},
+    shape::{Shape, carpet, cloth, leather, plastic, steel},
     skin::{deck_at, flank_x, from_wheel},
 };
 use bevy::prelude::*;
@@ -25,7 +25,7 @@ pub const LEATHER: u32 = 0x8a5630;
 pub const PLASTIC: u32 = 0x1b1a19;
 pub const CARPET: u32 = 0x2a2624;
 pub const LINING: u32 = 0x5d564c;
-pub const STEEL: u32 = 0x8d8f92;
+pub const STEEL: u32 = 0x9c9c98;
 
 /// The top of the carpet, and where the cabin ends: at the feet, and behind the back seat.
 const FLOOR: f32 = 0.280;
@@ -92,7 +92,7 @@ fn beside(z: f32, up: f32) -> Vec3 {
 }
 
 fn floor(s: &mut Shape) {
-    s.colour = cloth(CARPET);
+    s.colour = carpet(CARPET);
     // From under the dashboard down to the toes, along the floor, and up before the back seat.
     const PROFILE: [(f32, f32); 11] = [
         (-0.66, 0.74),
@@ -116,7 +116,7 @@ fn floor(s: &mut Shape) {
 fn walls(s: &mut Shape, side: f32) {
     let flip = Vec3::new(side, 1.0, 1.0);
     // Beside the feet.
-    s.colour = cloth(CARPET);
+    s.colour = carpet(CARPET);
     facing(s, [5, 6], |r, c| beside(FEET + 0.40 * c, r) * flip);
     // The sill, from under the door over its edge and down to the floor.
     s.colour = plastic(PLASTIC);
@@ -136,7 +136,7 @@ fn walls(s: &mut Shape, side: f32) {
         Vec3::new(out + (0.665 - out) * inwards, y, z) * flip
     });
     // Beside the back seat, and over the wheel.
-    s.colour = hex(LEATHER);
+    s.colour = leather(LEATHER);
     facing(s, [10, 15], |r, c| {
         beside(0.44 + (BOOT - 0.44) * c, r) * flip
     });
@@ -159,7 +159,7 @@ fn walls(s: &mut Shape, side: f32) {
 
 /// Over the gearbox, between the seats: with the lever and the handbrake.
 fn console(s: &mut Shape) {
-    s.colour = cloth(CARPET);
+    s.colour = carpet(CARPET);
     // How far back, how high, and how wide on each side.
     const ALONG: [(f32, f32, f32); 8] = [
         (-0.90, 0.60, 0.17),
@@ -178,7 +178,7 @@ fn console(s: &mut Shape) {
         Vec3::new(wide * boxy(cos), 0.27 + (high - 0.27) * boxy(sin), z)
     });
     // A plate of brushed metal round the lever's gaiter.
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     s.cuboid(Vec3::new(0.0, 0.463, -0.085), Vec3::new(0.125, 0.006, 0.17));
     s.colour = plastic(PLASTIC);
     s.grid(5, 21, Vec3::new(0.0, 0.47, -0.10), |r, c| {
@@ -188,7 +188,7 @@ fn console(s: &mut Shape) {
         let wide = 0.044 * (1.0 - up).powf(0.7) + 0.009 + 0.003 * (1.0 - r as f32 % 2.0);
         Vec3::new(wide * cos, 0.465 + 0.06 * up, -0.10 + wide * sin)
     });
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     let knob = Vec3::new(0.0, 0.625, -0.085);
     s.tube(&[Vec3::new(0.0, 0.50, -0.10), knob], 0.006, 8);
     s.colour = plastic(PLASTIC);
@@ -200,6 +200,6 @@ fn console(s: &mut Shape) {
         Vec3::new(0.035, 0.515, 0.13),
     ];
     s.tube(&brake, 0.013, 8);
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     ball(s, brake[2], Vec3::new(0.009, 0.009, 0.014));
 }

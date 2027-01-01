@@ -2,7 +2,7 @@
 
 use super::{PLASTIC, STEEL, ball, smooth};
 use crate::{
-    car_body::shape::{Shape, hex, plastic, round, rubber},
+    car_body::shape::{Shape, hex, plastic, round, rubber, steel},
     lettering::{glyph, text_width},
 };
 use bevy::prelude::*;
@@ -107,7 +107,7 @@ fn strip(s: &mut Shape, paint: &mut Shape) {
         let edge = [-0.003, 0.0, 0.002, 0.002, 0.0, -0.003][r];
         on(-0.715 + 1.43 * c as f32 / 32.0, y) + Vec3::Z * edge
     });
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     let line: Vec<Vec3> = (0..=32)
         .map(|i| on(-0.715 + 1.43 * i as f32 / 32.0, 0.811))
         .collect();
@@ -125,7 +125,7 @@ fn strip(s: &mut Shape, paint: &mut Shape) {
     for side in seam.windows(2) {
         s.tube(side, 0.0016, 4);
     }
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     ball(s, on(0.35, 0.788), Vec3::new(0.014, 0.005, 0.007));
 }
 
@@ -181,7 +181,7 @@ fn dial(s: &mut Shape, at: Vec3, size: f32) {
     s.grid(2, 33, at - Vec3::Z, |r, c| {
         at + round_about(TAU * c as f32 / 32.0, r as f32 * size)
     });
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     let ring = |r: f32, off: f32| -> Vec<Vec3> {
         (-1..=25)
             .map(|i| at + round_about(TAU * i as f32 / 24.0, r) + Vec3::Z * off)
@@ -203,7 +203,7 @@ fn vent(s: &mut Shape, at: Vec3) {
 }
 
 fn radio(s: &mut Shape) {
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     s.cuboid(RADIO, Vec3::new(0.190, 0.046, 0.010));
     s.colour = hex(0x08090a);
     s.cuboid(RADIO + Vec3::Z * 0.003, Vec3::new(0.110, 0.034, 0.010));
@@ -211,7 +211,7 @@ fn radio(s: &mut Shape) {
         let at = RADIO + Vec3::new(x, 0.0, 0.012);
         s.colour = plastic(PLASTIC);
         ball(s, at, Vec3::new(0.0135, 0.0135, 0.014));
-        s.colour = hex(STEEL);
+        s.colour = steel(STEEL);
         ball(s, at + Vec3::Z * 0.008, Vec3::new(0.008, 0.008, 0.007));
     }
 }
@@ -258,11 +258,11 @@ fn column(s: &mut Shape) {
         14,
         |i| Vec2::splat([0.022, 0.032, 0.036][i]),
     );
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     for side in [-1.0, 1.0] {
         let from = hub + away * 0.055 + Vec3::X * side * 0.03;
         let tip = from + Vec3::new(side * 0.085, 0.015, 0.015);
-        s.colour = hex(STEEL);
+        s.colour = steel(STEEL);
         s.tube(&[from, tip], 0.0035, 6);
         s.colour = plastic(PLASTIC);
         ball(s, tip, Vec3::new(0.016, 0.006, 0.006));
@@ -284,11 +284,11 @@ fn pedals(s: &mut Shape) {
     ];
     for (x, wide, high) in pads {
         let at = Vec3::new(x, 0.425, -0.835);
-        s.colour = hex(STEEL);
+        s.colour = steel(STEEL);
         s.tube(&[Vec3::new(x, 0.68, -0.74), at.with_y(0.50), at], 0.007, 6);
         s.colour = rubber(0x0e0e0f);
         s.cuboid(at + Vec3::Z * 0.008, Vec3::new(wide, high, 0.014));
-        s.colour = hex(STEEL);
+        s.colour = steel(STEEL);
         for rib in [-0.3, 0.0, 0.3] {
             s.cuboid(
                 at + Vec3::new(0.0, rib * high, 0.015),

@@ -1,7 +1,7 @@
 //! Seats: cushions with pleats and raised sides.
 
 use super::{FLOOR, LEATHER, PLASTIC, STEEL, ball, smooth};
-use crate::car_body::shape::{Shape, hex, plastic, round};
+use crate::car_body::shape::{Shape, leather, plastic, round, steel};
 use bevy::prelude::*;
 use std::f32::consts::FRAC_PI_2;
 
@@ -113,7 +113,7 @@ pub fn all(s: &mut Shape) {
 }
 
 fn front(s: &mut Shape, x: f32) {
-    s.colour = hex(LEATHER);
+    s.colour = leather(LEATHER);
     let pad = Pad {
         line: &[],
         x,
@@ -163,7 +163,7 @@ fn front(s: &mut Shape, x: f32) {
 
 /// The headrest's posts, the rails, and the hinge's cover.
 fn held(s: &mut Shape, x: f32) {
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     for out in [-0.05, 0.05] {
         let post = [
             Vec3::new(x + out, 0.93, 0.385),
@@ -189,7 +189,7 @@ fn held(s: &mut Shape, x: f32) {
 
 /// One bench, for two small people or a dog.
 fn back(s: &mut Shape) {
-    s.colour = hex(LEATHER);
+    s.colour = leather(LEATHER);
     for x in [-0.235, 0.235] {
         let pad = Pad {
             line: &[

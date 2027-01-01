@@ -2,7 +2,7 @@
 
 use super::{LEATHER, PLASTIC, STEEL, ball, smooth};
 use crate::car_body::{
-    shape::{Shape, hex, plastic},
+    shape::{Shape, leather, plastic, steel},
     skin::flank,
 };
 use bevy::prelude::*;
@@ -12,7 +12,7 @@ use std::f32::consts::PI;
 pub fn card(s: &mut Shape, deep: f32) {
     let on = |z: f32, y: f32, off: f32| flank(z, y) - Vec3::X * (deep + off);
     // The padded part, with upright pleats.
-    s.colour = hex(LEATHER);
+    s.colour = leather(LEATHER);
     let (from, to) = (Vec2::new(-0.44, 0.415), Vec2::new(0.39, 0.685));
     const ROWS: usize = 7;
     const COLS: usize = 45;
@@ -42,7 +42,7 @@ pub fn card(s: &mut Shape, deep: f32) {
         .collect();
     s.ribbon(&pocket, 0.035, 0.012);
     // The crank for the window, and the lever that opens the door.
-    s.colour = hex(STEEL);
+    s.colour = steel(STEEL);
     let hub = on(-0.27, 0.50, 0.02);
     let knob = hub + Vec3::new(-0.022, -0.055, 0.075);
     ball(s, hub, Vec3::new(0.014, 0.017, 0.017));
