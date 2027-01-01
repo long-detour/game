@@ -46,7 +46,7 @@ fn through(uv: vec2<f32>, goal: vec2<f32>, wide: f32, many: f32, now: f32) -> ve
 
 /// Directions around the place we're going to. In each, something comes by every `APART` metres.
 const WAYS: f32 = 110.0;
-const APART: f32 = 32.0;
+const APART: f32 = 24.0;
 
 /// How much of a line is at `uv`, 0 to 1. `tall`: half the picture's height a metre away.
 /// `gone`: metres driven; `long`: metres that go by while the eye looks; `pixels`: the picture's height.

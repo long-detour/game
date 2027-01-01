@@ -185,11 +185,11 @@ fn drops(rain: f32, speed: f32) -> f32 {
 /// the rain there are enough lines already.
 fn flies(rain: f32, s: f32, speed: f32, pushed: f32) -> [f32; 3] {
     /// A whole number of times as far as they're apart in the shader, so that nothing jumps.
-    const ROUND: f32 = 32.0 * 30.0;
+    const ROUND: f32 = 24.0 * 40.0;
     let fast = ((speed.abs() - 16.0) / 22.0).clamp(0.0, 1.0);
     let dry = 1.0 - rain.clamp(0.0, 1.0);
     let long = if fast > 0.0 {
-        speed.abs() * 0.035 * (1.0 + 1.2 * pushed * dry)
+        speed.abs() * 0.018 * (1.0 + 0.6 * pushed * dry)
     } else {
         0.0
     };
