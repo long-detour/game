@@ -52,6 +52,14 @@ Changed: `tools/ready.py` took three of the firs and one of the bushes, with few
 
 The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm.
 
+## What stands round the race track
+
+**Realistic Race Track - Rowan Park** by [RCC Design](https://sketchfab.com/3d-models/realistic-race-track-rowan-park-434c19500bb5463bb87a67d4986ecaa3), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): the lorries, motorhomes, tent, marshals' towers and light masts, and the picture of the guard rail.
+
+Changed: `tools/paddock.py` took seven of its models, made their pictures smaller and painted over a maker's sign on the motorhomes. `tools/built.py` cut the rail's picture down to its more worn half and took its colour out.
+
+The stand, the pits, the fences, the start's gantry and the walls are built in code (`game/src/track/`). Their surfaces are photographs from Poly Haven, CC0, with the colour taken out by `tools/built.py`: [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008), [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate), [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet), [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter). The names on the boards are made up, and drawn by the same script.
+
 ## The race track's line and land
 
 These are measurements, not pictures, and lie in `crates/road/lap/`.
