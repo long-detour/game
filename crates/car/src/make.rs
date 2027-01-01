@@ -78,9 +78,10 @@ pub static PICKUP: Make = Make {
     damp_bump: 2000.0,
     damp_rebound: 2900.0,
     bar_front: 10_000.0,
-    bar_rear: 4_000.0,
-    grip_front: 1.13,
-    grip_rear: 1.13,
+    bar_rear: 3_000.0,
+    grip_front: 1.15,
+    // More than in front: so much push would turn a newcomer round.
+    grip_rear: 1.20,
     brake_torque: 2_850.0,
     air_drag: 0.60,
     idle: 700.0,
