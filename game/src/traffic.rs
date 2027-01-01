@@ -5,6 +5,7 @@ use crate::{
     dents::Battered,
     drive::{Drive, DriveSet},
     early::{Early, Turn},
+    glow::Glow,
     greet::Greets,
     look::{CarMaterial, Weather},
     sound::Around,
@@ -165,7 +166,7 @@ fn light(
     weather: Res<Weather>,
     parts: Res<Parts>,
     mut materials: ResMut<Assets<CarMaterial>>,
-    mut plain: ResMut<Assets<StandardMaterial>>,
+    mut glows: ResMut<Assets<Glow>>,
     mut beams: Query<&mut Visibility, With<Beam>>,
     mut lit: Local<f32>,
     early: Early,
@@ -173,7 +174,7 @@ fn light(
     let dark = weather.night.max(0.4 * weather.cloud);
     if (dark - *lit).abs() > 0.01 {
         *lit = dark;
-        parts.light(&mut materials, &mut plain, dark);
+        parts.light(&mut materials, &mut glows, dark);
     }
     let show = if dark > 0.02 || early.getting_ready(Turn::Lamps) {
         Visibility::Inherited
