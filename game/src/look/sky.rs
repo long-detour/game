@@ -4,7 +4,12 @@ use super::{
     photo,
     weather::{Lit, Live},
 };
-use crate::{beside::asset, camera::MainCamera, early::Early, quality::Quality};
+use crate::{
+    beside::asset,
+    camera::MainCamera,
+    early::Early,
+    quality::{Has, Quality},
+};
 use bevy::{
     asset::embedded_asset,
     camera::{
@@ -13,8 +18,8 @@ use bevy::{
     },
     core_pipeline::tonemapping::Tonemapping,
     light::{
-        CascadeShadowConfigBuilder, DirectionalLightShadowMap, NotShadowCaster, NotShadowReceiver,
-        ShadowFilteringMethod,
+        CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
+        NotShadowCaster, NotShadowReceiver, ShadowFilteringMethod,
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
@@ -57,20 +62,38 @@ impl Plugin for SkyPlugin {
 }
 
 /// How fine the sun's shadows are.
-fn sharpen(quality: Res<Quality>, mut map: ResMut<DirectionalLightShadowMap>) {
+fn sharpen(
+    quality: Res<Quality>,
+    mut map: ResMut<DirectionalLightShadowMap>,
+    mut sun: Single<&mut CascadeShadowConfig>,
+) {
+    let has = quality.has();
+    **sun = shadows(has);
     map.size = if super::leaves_out("map512") {
         512
     } else if super::leaves_out("map2048") {
         2048
     } else {
-        quality.has().shadows
+        has.shadows
     };
 }
 
 /// What's on this layer isn't drawn, but casts a shadow: a simple shape for something fine.
 pub const ONLY_SHADOWS: usize = 5;
 
-fn spawn_sun(mut commands: Commands) {
+/// `shadows_end` in light.wesl is where the baked shadows take over.
+fn shadows(has: Has) -> CascadeShadowConfig {
+    CascadeShadowConfigBuilder {
+        // A second one draws everything near it twice.
+        num_cascades: has.maps,
+        maximum_distance: has.shaded,
+        first_cascade_far_bound: if has.maps == 1 { has.shaded } else { 45.0 },
+        ..default()
+    }
+    .build()
+}
+
+fn spawn_sun(mut commands: Commands, quality: Res<Quality>) {
     commands.spawn((
         DirectionalLight {
             color: Color::linear_rgb(1.0, 0.57, 0.24),
@@ -80,14 +103,7 @@ fn spawn_sun(mut commands: Commands) {
             shadow_normal_bias: 1.2,
             ..default()
         },
-        // One map: a second would draw everything near it twice.
-        // `SHADOWS_END` in light.wesl is where the baked shadows take over.
-        CascadeShadowConfigBuilder {
-            num_cascades: 1,
-            maximum_distance: 80.0,
-            ..default()
-        }
-        .build(),
+        shadows(quality.has()),
         Transform::default().looking_to(-sun_direction(), Vec3::Y),
         RenderLayers::from_layers(&[0, ONLY_SHADOWS]),
     ));
