@@ -161,13 +161,11 @@ fn vertex(packed: Vertex) -> Blade {
     // Down between the blades it's dark, and so low a sun only finds their upper ends.
     let level = clamp((p.y - ground.x) / (size * 0.85), 0.0, 1.0);
     let open = mix(0.10, 1.0, smoothstep(0.0, 1.0, level));
-    let passes = select(0.48, 0.62, stalk && up > 0.7);
+    let passes = select(0.48, 1.15, stalk && up > 0.7);
     let light = lit(p, n, V, open, passes, 0.0);
     let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
-    var finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));
+    let finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));
     let tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
-    // Each ear is darker where it grows from the stalk.
-    if (stalk && up > 0.7 && away < 9.0) { finds *= mix(0.45, 1.0, min(abs(v.uv.x) * 0.6, 1.0)); }
     let air = haze(p);
     out.sunlit = exposed(light.sun * (tint + gleam * 0.35) * finds) * air.a;
     out.sky = exposed(light.sky * tint) * air.a;
