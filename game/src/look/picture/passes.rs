@@ -3,6 +3,7 @@
 
 use super::Picture;
 use bevy::{
+    camera::MainPassResolutionOverride,
     core_pipeline::{
         FullscreenShader,
         schedule::{Core3d, Core3dSystems},
@@ -24,7 +25,7 @@ use bevy::{
         },
         renderer::{RenderContext, RenderDevice, ViewQuery},
         texture::{CachedTexture, TextureCache},
-        view::{ExtractedView, Msaa, ViewDepthStencilTexture, ViewTarget},
+        view::{ExtractedView, Msaa, ViewDepthStencilTexture, ViewTarget, prepare_view_uniforms},
     },
 };
 
@@ -44,6 +45,9 @@ impl Plugin for PassesPlugin {
             .add_systems(
                 Render,
                 (
+                    shrink
+                        .in_set(RenderSystems::PrepareViews)
+                        .before(prepare_view_uniforms),
                     choose.in_set(RenderSystems::Prepare),
                     lay_out.in_set(RenderSystems::PrepareResources),
                 ),
@@ -146,6 +150,28 @@ impl SpecializedRenderPipeline for Darkroom {
     }
 }
 
+/// The scene is drawn into the top left part of the picture's textures, and `finish` fills them.
+/// Without them (the graphics on `Low`) it has to be the whole.
+fn shrink(
+    mut commands: Commands,
+    views: Query<(Entity, &Picture)>,
+    left: Query<Entity, (With<MainPassResolutionOverride>, Without<Picture>)>,
+) {
+    for entity in &left {
+        commands
+            .entity(entity)
+            .remove::<MainPassResolutionOverride>();
+    }
+    for (entity, picture) in &views {
+        let mut view = commands.entity(entity);
+        if picture.scene.x < 1.0 {
+            view.insert(MainPassResolutionOverride(picture.scene.zw().as_uvec2()));
+        } else {
+            view.remove::<MainPassResolutionOverride>();
+        }
+    }
+}
+
 fn choose(
     mut commands: Commands,
     cache: Res<PipelineCache>,
@@ -170,12 +196,10 @@ fn lay_out(
     mut commands: Commands,
     mut textures: ResMut<TextureCache>,
     device: Res<RenderDevice>,
-    views: Query<(Entity, &ExtractedCamera), With<Picture>>,
+    views: Query<(Entity, &Picture), With<ExtractedCamera>>,
 ) {
-    for (entity, camera) in &views {
-        let Some(size) = camera.physical_target_size else {
-            continue;
-        };
+    for (entity, picture) in &views {
+        let size = picture.scene.zw().as_uvec2().max(UVec2::ONE);
         let shades = ["shade", "smooth shade"].map(|label| {
             let descriptor = TextureDescriptor {
                 label: Some(label),

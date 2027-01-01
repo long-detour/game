@@ -67,6 +67,8 @@ export function watch() {
 window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
 // `?cam=12,0.35,-66,38,-3`: the camera stands there, see game/src/stand.rs.
 window.longDetourCam = () => new Float32Array((new URLSearchParams(location.search).get('cam') ?? '').split(',').filter(Boolean).map(Number));
+// `?scene=0.85`: the scene is drawn at so much of the picture's width and height: game/src/look/picture.rs.
+window.longDetourScene = () => parseFloat(new URLSearchParams(location.search).get('scene'));
 // `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
 window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?yardstick=83`: a bare straight in the rain, driven at so many km/h: game/src/yardstick.rs.
