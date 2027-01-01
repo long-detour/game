@@ -254,9 +254,11 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
-    let strong = mix(1.0, mix(1.20, 1.06, smoothstep(0.3, 0.8, u.sun.w)), u.look.z);
-    let wanted = 0.20 * pow(light / 0.20, strong) * 1.22;
-    c = mix(vec3<f32>(light), c, 0.96) * (wanted / light);
+    let strong = mix(1.0, mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w)), u.look.z);
+    let wanted = 0.20 * pow(light / 0.20, strong) * 1.34
+        // What's in the shade can still be read: a car's gaps, its wheels.
+        * (1.0 + 0.85 * u.look.z * (1.0 - smoothstep(0.0, 0.14, light)));
+    c = mix(vec3<f32>(light), c, 1.06) * (wanted / light);
     // Shadows are the sky's, a little blue; what's bright is a little warm.
     let bright = smoothstep(0.05, 1.2, light);
     c *= mix(vec3<f32>(0.90, 0.98, 1.10), vec3<f32>(1.05, 1.0, 0.94), bright);
