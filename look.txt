@@ -1,0 +1,4 @@
+build arm
+start place=track&car=racer&at=0
+s120 place=track&car=racer&at=120
+s200 place=track&car=racer&at=190
