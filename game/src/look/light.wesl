@@ -13,9 +13,10 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// ground, and how many metres of plants behind it are still bent; `ahead`: which way it points, and
 /// how white the lake is round it. `ring`: where
 /// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
-/// stands that was run into, and how far it leans now.
+/// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
+/// mirror; and how much further than in the normal setting plants have all their leaves.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.
@@ -125,8 +126,10 @@ fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
     let t = smoothstep(end * 0.72, end * 0.97, -z);
     if (t >= 1.0) { return far; }
+    // Plants further off are pictures that cast no shadow: what was worked out beforehand makes up for it.
+    let woods = mix(1.0, far, smoothstep(0.7, 0.97, -z / (50.0 * weather.eye.w)));
     // Further off an edge is finer than a pixel, and one look will do.
-    if (-z > 32.0) { return mix(fetch_directional_shadow(0u, p, n, z, frag), far, t); }
+    if (-z > 32.0) { return mix(fetch_directional_shadow(0u, p, n, z, frag) * woods, far, t); }
     let along = vec3<f32>(-0.5736, 0.0, -0.8191);
     let across = vec3<f32>(0.8191, 0.0, -0.5736);
     var sum = 0.0;
@@ -135,7 +138,7 @@ fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32
         let g = f32((i * 2) % 4 + i / 2) - 1.5;
         sum += fetch_directional_shadow(0u, p + vec4<f32>(along * f * 0.16 + across * g * 0.026, 0.0), n, z, frag);
     }
-    return mix(sum * 0.25, far, t);
+    return mix(sum * 0.25 * woods, far, t);
 }
 
 /// The air between us and `p`: its own light, and how much of what's behind it comes through.

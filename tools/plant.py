@@ -1,12 +1,14 @@
-"""plant.py SPECIES: assets/plants/SPECIES.webp (left: four sprays; right: the plant from four sides) and .bin"""
+"""plant.py SPECIES OUT [SCAN]: SPECIES.webp (four sprays), .bin (the model), -far.webp and -deep.webp (the model from all sides, see far.py).
+With SCAN, also a picture there of the scanned plant beside the model."""
 import sys;sys.path.insert(0,sys.path[0])
 from bake import *
 import fast_simplification as fs
+import far
 from scipy.spatial import cKDTree
 from scipy.cluster.vq import kmeans2
 from PIL import Image
-S=dict(oak=('jacaranda_tree','',95,2200,1.0,.7),leafy=('tree_small_02','',70,1500,1.0,.62),
- pine=('pine_tree_01','_a_LOD0',120,1000,1.0,.9),pine2=('pine_tree_01','_c_LOD0',105,950,1.0,.9),
+S=dict(oak=('jacaranda_tree','',95,1500,1.0,.7),leafy=('tree_small_02','',70,1100,1.0,.62),
+ pine=('pine_tree_01','_a_LOD0',190,560,1.0,.9),pine2=('pine_tree_01','_c_LOD0',165,560,1.0,.9),
  shrub=('searsia_lucida','a_LOD0',26,500,1.0,.6),scrub=('wild_rooibos_bush','bush_a',16,200,1.0,.6))
 name=sys.argv[1];src,part,K,TR,scale,_=S[name];out=sys.argv[2]
 ms=[m for m in load(src) if part in m['node'] and 'dead' not in m['mat']['name']]
@@ -15,7 +17,7 @@ leaf=[(m['P'].astype('f4'),m['I'],m['UV'].astype('f4'),m['N'].astype('f4'),tex(s
 wood=[(m['P'].astype('f4'),m['I'],m['UV'].astype('f4'),m['N'].astype('f4'),tex(src,m)) for m in ms if not isleaf(m)]
 L=np.concatenate([p[0] for p in leaf]);sub=L[rng.integers(0,len(L),40000)]
 allP=np.concatenate([p[0] for p in leaf+wood]);H=allP[:,1].max();rad=np.abs(allP[:,[0,2]]).max()
-ctr=np.array([sub[:,0].mean(),np.percentile(sub[:,1],35),sub[:,2].mean()]);rr=np.array([np.percentile(np.abs(sub[:,i]-ctr[i]),97) for i in range(3)])
+ctr=np.array([0,np.percentile(sub[:,1],35),0]);rr=np.array([np.percentile(np.abs(sub[:,i]-ctr[i]),97) for i in range(3)]);rr[[0,2]]=rr[[0,2]].mean()
 flat=np.array([1,1.7 if 'pine' in name else 1.3,1])
 cen,lab=kmeans2(sub*flat,K,minit='++',seed=3);cen/=flat;tree=cKDTree(cen*flat)
 def frame(c):
@@ -28,44 +30,47 @@ ext=np.array(ext);cnt=np.bincount(lab,minlength=K)
 good=np.argsort(-cnt);pick=good[[1,K//8,K//5,K//4]]
 # leave out some twigs whole, for sky between them
 def thin(I):
-    keep={'oak':.5,'leafy':.72,'pine':.42,'pine2':.42}.get(name,1.0);b=np.floor(I[:,0]/dict(oak=1500,leafy=260).get(name,5200)).astype(int);return rng.random(b.max()+1)[b]<keep
-R=512;atlas=np.zeros((R*2,R*4,4),'f4')
+    keep={'oak':.5,'leafy':.72,'pine':.6,'pine2':.6}.get(name,1.0);b=np.floor(I[:,0]/dict(oak=1500,leafy=260).get(name,5200)).astype(int);return rng.random(b.max()+1)[b]<keep
+R=512;atlas=np.zeros((R*2,R*2,4),'f4')
+top=3
 near=[tree.query(((p[0][p[1][:,0]]))*flat,workers=2)[1] for p in leaf]
 for j,i in enumerate(pick):
     F=frame(cen[i]);lp=[(p[0],p[1][(n==i)&(thin(p[1]))],*p[2:]) for p,n in zip(leaf,near)]
     fw=[p for p in wood if len(p[1])] if name in('shrub','scrub','leafy') else []
     # wood only near the cluster
     fw=[(p[0],p[1][np.linalg.norm((p[0][p[1][:,0]]-cen[i])/ext[i].max(),axis=1)<.8],*p[2:]) for p in fw]
-    e=ext[i];im,_=render(lp+fw,F if j%2==0 else np.array([F[0],F[2],-F[1]]),cen[i],e[0],(e[1] if j%2==0 else e[2]),R-16,R-16,shade=e.max()*(.35 if 'pine' in name else .28))
+    e=ext[i];im,_=render(lp+fw,F if j<top else np.array([F[0],F[2],-F[1]]),cen[i],e[0],(e[1] if j<top else e[2]),R-16,R-16,shade=e.max()*(.35 if 'pine' in name else .28))
+    # what's in it, as large as it goes: a card is as wide as its leaves
+    e_=.008 if 'pine' in name else .02;sx,sy=[np.cumsum(im[...,3].sum(k))/im[...,3].sum() for k in(0,1)];x0,x1=np.searchsorted(sx,[e_,1-e_]);y0,y1=np.searchsorted(sy,[e_,1-e_])
+    im=np.dstack([im[...,:3]*im[...,3:],im[...,3]]);im=cv2.resize(im[y0:y1+1,x0:x1+1],(R-16,R-16),interpolation=cv2.INTER_AREA);im[...,:3]/=np.maximum(im[...,3:],1e-3)
     yy,xx=np.mgrid[-1:1:(R-16)*1j,-1:1:(R-16)*1j];nz=cv2.resize(rng.random((14,14),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.6+cv2.resize(rng.random((45,45),'f4'),(R-16,R-16),interpolation=cv2.INTER_CUBIC)*.4
-    im[...,3]*=np.clip((1.12-(np.abs(xx)**3+np.abs(yy)**3)**(1/3)-nz*.42)*14,0,1)
+    # needles end by themselves; broad leaves would end in a straight line at the card's edge
+    wide_,round_=(1.34,6) if 'pine' in name else (1.12,3)
+    im[...,3]*=np.clip((wide_-(np.abs(xx)**round_+np.abs(yy)**round_)**(1/round_)-nz*.42)*14,0,1)
     atlas[(j//2)*R+8:(j//2+1)*R-8,(j%2)*R+8:(j%2+1)*R-8]=im
-views=[]
-hw=max(rad,H/2)*1.02;c=np.array([0,hw-.02*H,0])
-for j in range(4):
-    # darker inside: the sun and sky reach the outside
-    im,_=render(leaf+wood,look(j*np.pi/2),c,hw,hw,R-8,R-8,dens=4,shade=hw*.10)
-    atlas[(j//2)*R+4:(j//2+1)*R-4,(2+j%2)*R+4:(3+j%2)*R-4]=im
 for y in range(2):
-    for x in range(4): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
+    for x in range(2): atlas[y*R:(y+1)*R,x*R:(x+1)*R]=bleed(atlas[y*R:(y+1)*R,x*R:(x+1)*R])
 im=Image.fromarray((np.clip(atlas,0,1)*255+.5).astype('u1'))
-im=im.resize((1024,512) if name in('shrub','scrub') else (1536,768),Image.LANCZOS)
-im.save(f'{out}/{name}.webp',quality=72,alpha_quality=80,method=6,exact=True)
-# leaf cards: a crossed pair for each cluster
+im=im.resize((512,512) if name in('shrub','scrub') else (640,640),Image.LANCZOS)
+im.save(f'{out}/{name}.webp',quality=66,alpha_quality=70,method=6,exact=True)
+# leaf cards: for each cluster two that stand, across each other, and one that lies
 V=[];I=[]
 for i in range(K):
     if cnt[i]<len(sub)/K*.12: continue
-    F=frame(cen[i]);e=ext[i]*(1.05 if 'pine' not in name else np.array([1.12,1.2,1.12]))
-    for pair in range(2):
-        j=int(rng.integers(0,2))*2+pair;ax,ay=F[0],(F[1] if pair==0 else F[2])
-        tilt=rng.normal(0,.22) if 'pine' not in name else (rng.choice([-1,1])*rng.uniform(.15,.6));nrm=F[2] if pair==0 else F[1];ay=ay*np.cos(tilt)+nrm*np.sin(tilt)
-        ey=e[1] if pair==0 else e[2];b=len(V);flip=1 if pair==0 or rng.random()<.5 else -1
+    F=frame(cen[i]);e=ext[i]*1.05;turn=rng.uniform(0,np.pi)
+    for k in range(3):
+        if k<2:
+            a=turn+k*np.pi/2+rng.normal(0,.2);ax=F[0]*np.cos(a)+F[2]*np.sin(a);lean=rng.normal(0,.2);ay=F[1]*np.cos(lean)+np.cross(ax,F[1])*np.sin(lean)
+            ex=np.hypot(e[0]*np.cos(a),e[2]*np.sin(a));ey=e[1];j=int(rng.integers(0,top))
+        else:
+            ax=F[0];lean=rng.choice([-1,1])*rng.uniform(.15,.45);ay=F[2]*np.cos(lean)+F[1]*np.sin(lean);ex,ey,j=e[0],e[2],top
+        b=len(V);flip=1 if k<2 or rng.random()<.5 else -1;over=1 if k==2 or rng.random()<.5 else -1
         for u,v in((0,0),(1,0),(1,1),(0,1)):
-            p=cen[i]+ax*(u*2-1)*e[0]+ay*(1-v*2)*ey*flip
-            n=(p-ctr)/rr;d=np.linalg.norm(n);n=n/(d+1e-6);n=n*.8+np.array([0,.35,0]);n/=np.linalg.norm(n)
-            # how open to the sky this is, and how far it sways
-            ao=np.clip(.28+.72*(np.linalg.norm((p-ctr)/rr/1.15)**1.6)*(.75+.25*np.clip((p[1]-ctr[1])/rr[1]+.4,0,1)),.2,1)
-            V.append([*p,*n,((j%2)+(8+u*(R-16))/R)/4,((j//2)+(8+v*(R-16))/R)/2,ao,.15+.85*np.clip(np.linalg.norm(p[[0,2]])/rad,0,1)*p[1]/H])
+            p=cen[i]+ax*(u*2-1)*ex*over+ay*(1-v*2)*ey*flip
+            q=(p-ctr)/rr;d=np.linalg.norm(q);n=q/(d+1e-6)*.8+np.array([0,.35,0]);n/=np.linalg.norm(n)
+            # how open to the sky this is, and how far it sways: far.wesl works out the same
+            ao=np.clip(.28+.72*((d/1.15)**1.6)*(.75+.25*np.clip(q[1]+.4,0,1)),.2,1)
+            V.append([*p,*n,((j%2)+(8+u*(R-16))/R)/2,((j//2)+(8+v*(R-16))/R)/2,ao,.15+.85*np.clip(np.linalg.norm(p[[0,2]])/rad,0,1)*p[1]/H])
         I+=[b,b+2,b+1,b,b+3,b+2]
 # wood: the biggest pieces, simplified, coloured from the photograph
 WV=[];WI=[]
@@ -96,7 +101,16 @@ for k,(P,T,UV,N,X) in enumerate(wood):
     WI+=(ff+b).ravel().tolist()
 import struct
 with open(f'{out}/{name}.bin','wb') as f:
-    f.write(struct.pack('<7f',H,hw,*ctr,rad,0))
+    f.write(struct.pack('<7f',H,0,0,ctr[1],rr[0],rr[1],rad))
     for v,i in((V,I),(WV,WI)):
         f.write(struct.pack('<2I',len(v),len(i)));f.write(np.array(v,'<f4').tobytes());f.write(np.array(i,'<u2' if len(v)<65536 else '<u4').tobytes())
+A,wide,tall=far.make(name,out,bleed)
 print(name,'H',H,'rad',rad,'leaf tris',len(I)//3,'wood tris',len(WI)//3,os.path.getsize(f'{out}/{name}.webp')//1000,'KB',os.path.getsize(f'{out}/{name}.bin')//1000,'KB')
+if len(sys.argv)>3:
+    w=A.shape[1]//4;h=A.shape[0]//4;rows=[]
+    u1=lambda a:Image.fromarray((np.clip(a,0,1)*255+.5).astype('u1'))
+    for j in(0,3):
+        s_,_=render(leaf+wood,look(j*np.pi/8),np.array([0,tall/2,0]),wide,tall/2,w,h,dens=4,shade=max(rad,H/2)*.10);m=A[j//4*h:(j//4+1)*h,j%4*w:(j%4+1)*w]
+        print('covered, scan and model',s_[...,3].mean().round(3),m[...,3].mean().round(3),'colour',(s_[...,:3]*s_[...,3:]).sum((0,1))/s_[...,3].sum(),(m[...,:3]*m[...,3:]).sum((0,1))/m[...,3].sum())
+        rows+=[s_,m]
+    p=np.hstack(rows);p=p[...,:3]*p[...,3:]+np.array([.75,.8,.9])*(1-p[...,3:]);u1(p).save(sys.argv[3])
