@@ -33,10 +33,10 @@ fn through(uv: vec2<f32>, goal: vec2<f32>, wide: f32, many: f32, now: f32) -> ve
     let size = mix(0.07, 0.23, d.z * d.z) * smoothstep(0.0, 0.05, age) * (1.0 - goes);
     let middle = cell + mix(vec2<f32>(0.38), vec2<f32>(0.62), d.xy) + out * 0.13 * goes * many;
     let from_middle = at - middle;
-    // Drawn out the way it goes, and not quite round.
+    // Drawn out the way it goes, and narrower at one end, like an egg.
     let along = dot(from_middle, out);
     let across = dot(from_middle, vec2<f32>(-out.y, out.x));
-    let p = vec2<f32>(along / (1.0 + 0.9 * goes * many), across * (1.0 + 0.3 * sin(along * 25.0 + d.x * 6.0) * d.y));
+    let p = vec2<f32>(along / (1.0 + 0.9 * goes * many), across * (1.0 + 0.3 * (d.y - 0.3) * clamp(along / max(size, 0.001), -1.0, 1.0)));
     let r = length(p) / max(size, 0.001);
     if (r > 1.0) { return vec3<f32>(uv, 1.0); }
     let inside = 1.0 - smoothstep(0.7, 1.0, r);
@@ -46,7 +46,7 @@ fn through(uv: vec2<f32>, goal: vec2<f32>, wide: f32, many: f32, now: f32) -> ve
 
 /// Directions around the place we're going to. In each, something comes by every `APART` metres.
 const WAYS: f32 = 110.0;
-const APART: f32 = 48.0;
+const APART: f32 = 32.0;
 
 /// How much of a line is at `uv`, 0 to 1. `tall`: half the picture's height a metre away.
 /// `gone`: metres driven; `long`: metres that go by while the eye looks; `pixels`: the picture's height.

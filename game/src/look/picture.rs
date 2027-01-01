@@ -181,17 +181,20 @@ fn drops(rain: f32, speed: f32) -> f32 {
 }
 
 /// What flies by close to the camera: metres driven, how long its lines are, how bright. Dust in the
-/// dry, drops in the rain; none below 60 km/h.
+/// dry, drops in the rain; none below 60 km/h. With the boost they're most of what says "fast", but in
+/// the rain there are enough lines already.
 fn flies(rain: f32, s: f32, speed: f32, pushed: f32) -> [f32; 3] {
     /// A whole number of times as far as they're apart in the shader, so that nothing jumps.
-    const ROUND: f32 = 48.0 * 20.0;
+    const ROUND: f32 = 32.0 * 30.0;
     let fast = ((speed.abs() - 16.0) / 22.0).clamp(0.0, 1.0);
-    let long = if fast > 0.0 { speed.abs() * 0.035 } else { 0.0 };
-    [
-        s.rem_euclid(ROUND),
-        long,
-        fast * (0.5 + 0.5 * rain.min(1.0)) * (1.0 + pushed),
-    ]
+    let dry = 1.0 - rain.clamp(0.0, 1.0);
+    let long = if fast > 0.0 {
+        speed.abs() * 0.035 * (1.0 + 1.2 * pushed * dry)
+    } else {
+        0.0
+    };
+    let bright = fast * (1.0 - 0.4 * dry) * (1.0 + pushed * (1.0 + 1.5 * dry));
+    [s.rem_euclid(ROUND), long, bright]
 }
 
 /// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the
