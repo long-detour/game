@@ -80,6 +80,27 @@ fn the_land_has_no_steps() {
     assert!(worst.0 < 0.9);
 }
 
+/// Each bank is as high as it says, and has room: behind it no other part of the lap is nearer.
+#[test]
+fn banks_stand_where_there_is_room() {
+    use road::lap::{BANKS, Bank, CREST};
+    let road = Road::track();
+    for bank in &BANKS {
+        let side = bank.side.sign();
+        assert!((Bank::up((bank.from + bank.to) * 0.5, CREST * side) - bank.high).abs() < 0.01);
+        for s in (bank.from as i32..bank.to as i32).step_by(10) {
+            let p = road.beside(s as f32, 104.0 * side);
+            let (there, lateral) = road.nearest(p.x, p.z);
+            let up = Bank::up(s as f32, CREST * side);
+            assert!(
+                up < 0.5
+                    || ((there - s as f32).abs() < 2.0 && (lateral * side - 104.0).abs() < 1.0),
+                "{s}: {there}, {lateral}"
+            );
+        }
+    }
+}
+
 /// Room for the stand and the pits: as high as the track beside them.
 #[test]
 fn beside_the_start_it_is_level() {

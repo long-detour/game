@@ -12,14 +12,21 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
-use road::{Frame, Road, lap::Lap};
+use road::{
+    Frame, Road,
+    lap::{Bank, Lap},
+};
 
 /// Metres along between the strip's points, and how many rows make a piece.
 const ALONG: f32 = 2.5;
 const ROWS: usize = 40;
 /// Where the strip has its points: shares of the asphalt's half, then metres past its edge.
 const PAVED: [f32; 6] = [0.0, 0.25, 0.5, 0.75, 0.94, 1.0];
-const BESIDE: [f32; 10] = [0.02, 1.3, 1.6, 5.5, 8.0, 11.0, 14.0, 18.0, 22.0, 26.0];
+const BESIDE: [f32; 15] = [
+    0.02, 1.3, 1.6, 5.5, 8.0, 11.0, 14.0, 18.0, 22.0, 26.0, 30.0, 34.0, 39.0, 44.0, 50.0,
+];
+/// As far as it goes where there's no bank to be drawn.
+const LEVEL: f32 = 26.0;
 
 /// The grid's squares, and how many of them make a piece to each side.
 const SQUARE: f32 = 10.0;
@@ -78,13 +85,21 @@ fn corners(road: &Road, length: f32) -> (IVec2, IVec2) {
 
 /// How far the strip goes to this side: not to where another part of the lap is nearer, as in the
 /// middle of a tight bend.
-fn reach(road: &Road, frame: &Frame, side: f32) -> f32 {
+fn reach(road: &Road, s: f32, frame: &Frame, side: f32) -> f32 {
+    let most = if Bank::at(s, side).is_some() {
+        f32::MAX
+    } else {
+        LEVEL
+    };
     let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
     let own = |out: &f32| {
         let p = frame.pos + right * (frame.half_width + out) * side;
         (road.nearest(p.x, p.z).1 * side - frame.half_width - out).abs() < 0.3
     };
-    let out = BESIDE.iter().take_while(|out| own(out)).last();
+    let out = BESIDE
+        .iter()
+        .take_while(|out| **out <= most && own(out))
+        .last();
     frame.half_width + out.unwrap_or(&BESIDE[0])
 }
 
@@ -96,7 +111,7 @@ fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
         let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
         let (half, bend) = (frame.half_width, lap.edges(s).bend);
         for side in [-1.0f32, 1.0] {
-            let reach = reach(road, &frame, side);
+            let reach = reach(road, s, &frame, side);
             let paved = PAVED.iter().map(|share| share * half);
             let all = paved.chain(BESIDE.iter().map(|out| half + out));
             let mut row: Vec<f32> = all.map(|out| out.min(reach) * side).collect();
@@ -133,7 +148,7 @@ fn land(road: &Road, at: Vec3) -> Mesh {
             let p = at + Vec3::new(i as f32, 0.0, j as f32) * SQUARE;
             let (s, lateral) = road.nearest(p.x, p.z);
             let frame = road.at(s);
-            let inside = reach(road, &frame, lateral.signum());
+            let inside = reach(road, s, &frame, lateral.signum());
             let under = ((inside - 4.0 - lateral.abs()) / 4.0).clamp(0.0, 1.0);
             let y = road.height(p.x, p.z) - 0.12 - 1.5 * under;
             sheet.positions.push(Vec3::new(p.x, y, p.z) - at);

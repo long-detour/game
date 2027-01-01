@@ -4,7 +4,10 @@
 use super::{BUSH, FIR, Garden, Nursery, OAK, YOUNG, grow, leaves::unit};
 use crate::{look::ground::SLAB, world::TheRoad};
 use bevy::{platform::collections::HashMap, prelude::*};
-use road::Road;
+use road::{
+    Road,
+    lap::{Bank, CREST},
+};
 use std::f32::consts::TAU;
 
 /// From one tree to the next, before each goes a little astray; and how far past the lap they go.
@@ -45,6 +48,11 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let lap = road.lap()?;
     let (s, lateral) = road.nearest(p.x, p.y);
     if built_up(s, lap.length(), lateral) {
+        return None;
+    }
+    // A bank to sit on has a stand on top, and nothing in its way.
+    let bare = Bank::at(s, lateral.signum()).is_some_and(|bank| !bank.wooded);
+    if bare && lateral.abs() < CREST + 32.0 {
         return None;
     }
     let bed = lap.edges(s).gravel[usize::from(lateral > 0.0)];
