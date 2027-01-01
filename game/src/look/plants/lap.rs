@@ -53,11 +53,11 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
     // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
     let dense = if out < DEEP { 0.9 } else { 0.35 };
-    if wood < 0.14 || by(1) > dense {
+    if wood < 0.06 || by(1) > dense {
         return None;
     }
     // Bushes and young firs at the edge, for the trunks not to stand bare.
-    if out < 10.0 && by(2) < 0.55 {
+    if out < 10.0 && by(2) < 0.25 {
         let bush = by(3) < 0.6;
         return Some(if bush {
             (BUSH + usize::from(by(4) < 0.4), 0.9 + 0.6 * by(5))
@@ -139,9 +139,9 @@ mod tests {
     fn trees_stand_clear_of_the_track() {
         let road = Road::track();
         let mut many = 0;
-        for i in -200..200 {
-            for j in -200..200 {
-                let p = Vec2::new(i as f32, j as f32) * 8.0;
+        for i in -240..240 {
+            for j in -240..240 {
+                let p = Vec2::new(i as f32, j as f32) * APART;
                 let by = |salt| unit((i * 7919 + j) as u32, salt + 500);
                 if grows(&road, p, by).is_some() {
                     let (s, lateral) = road.nearest(p.x, p.y);
