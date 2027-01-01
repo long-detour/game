@@ -132,7 +132,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     // How far it is from the road's middle as far as the gravel goes: its edge in ground.wesl.
     let ragged = (noise(p * 0.63 + 3.0) - 0.5) * 2.1 + (noise(p * 0.11 + 7.0) - 0.5) * 1.5;
     let edge = out + ragged;
-    if out < HALF_WIDTH + 0.6 || out > END || edge < 4.6 || ground.normal.y < 0.75 {
+    if out < HALF_WIDTH + 0.6 || out > END || edge < 4.2 || ground.normal.y < 0.75 {
         return bare;
     }
     if ground.surface != Surface::Grass && !creeps(road, &ground) {
@@ -140,7 +140,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     }
     let (dry, clump) = meadow(p.x, p.y);
     // At the gravel it's short, but no lawn: ankle-high after a step. At the other end they leave one by one.
-    let starts = smooth(3.9, 7.9, edge + 0.4 * clump).max(0.02);
+    let starts = smooth(3.3, 7.6, edge + 0.4 * clump).max(0.02);
     let ends = 1.0 - smooth(THINS, END, out);
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);
