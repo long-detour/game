@@ -3,6 +3,7 @@
 
 mod bend;
 mod blades;
+mod far_shade;
 mod fireflies;
 mod glass;
 mod ground;
@@ -36,7 +37,11 @@ impl Plugin for LookPlugin {
             weather::WeatherPlugin,
             sky::SkyPlugin,
             ground::GroundPlugin,
-            (plants::PlantsPlugin, blades::BladesPlugin),
+            (
+                plants::PlantsPlugin,
+                blades::BladesPlugin,
+                far_shade::FarShadePlugin,
+            ),
             (scans::ScansPlugin, verge::VergePlugin, made::MadePlugin),
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
@@ -81,7 +86,7 @@ fn from_disk(app: &mut App) {
 
 /// Whether `?try=` in the page's address (or `LONG_DETOUR_TRY`, without a page) has this word, for
 /// measuring what a part of the picture costs: `nopicture`, `noshafts`, `nobloom`, `nomsaa`, `noshadow`,
-/// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
+/// `map2048` (a smaller shadow map), `eachshade` (the far one drawn in every frame), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
 #[cfg(target_arch = "wasm32")]
