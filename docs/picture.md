@@ -1,6 +1,6 @@
 # The picture
 
-What a camera and an eye add to what's drawn: shade where things meet, blur at speed, a flare, contrast and colour. It's in the medium graphics setting and above. `?try=nopicture` in the address, or `LONG_DETOUR_TRY=nopicture` for the program, goes without it, which is how to see and measure what it does. Made by silver-cocoa-53.
+What a camera and an eye add to what's drawn: shade where things meet, blur at speed, a flare, contrast and colour. It's in the normal graphics setting and above. `?try=nopicture` in the address, or `LONG_DETOUR_TRY=nopicture` for the program, goes without it, which is how to see and measure what it does. Made by silver-cocoa-53.
 
 `game/src/look/picture.rs` tells it where the camera, your car and the sun are, `picture/passes.rs` beside it runs the four steps, and `picture.wesl` is what they do:
 
