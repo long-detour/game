@@ -343,7 +343,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         stands *= 1.0 - 0.6 * skin;
         if (skin > 0.0) {
             let up_ahead = normalize(vec3<f32>(-V.x, 0.5 * length(V.xz), -V.z));
-            let turned = reflect(-V, normalize(N + vec3<f32>(ripple.x, 0.0, ripple.y) * 2.0));
+            // Waves of a centimetre or two, finer than those one sees from further off.
+            let w = p * 55.0;
+            let here = noise(w);
+            let small = vec2<f32>(here - noise(w + vec2<f32>(0.4, 0.0)), here - noise(w + vec2<f32>(0.0, 0.4))) * 0.30;
+            let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
+            let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * (0.4 + 3.0 * pow(max(dot(turned, up_ahead), 0.0), 24.0));
         }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0)) * (1.0 - 0.6 * skin);
