@@ -314,5 +314,8 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let out = (uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
-    return vec4<f32>(c, 1.0);
+    // How much of the sun's shafts stands between us and it: they're added next, from the engine.
+    var share = 1.0;
+    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(place(uv, depth_at(uv))) / 40.0); }
+    return vec4<f32>(c, share);
 }
