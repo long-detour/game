@@ -21,12 +21,14 @@ use bevy::{
         extract_component::ExtractComponent,
         render_resource::{ShaderType, TextureUsages},
     },
+    shader::load_shader_library,
 };
 
 pub struct PicturePlugin;
 
 impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "lens.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(

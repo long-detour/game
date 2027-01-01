@@ -3,6 +3,7 @@
 // Levesque, Gilet, 2023). `soften`: its grain away. `finish`: the shade onto the
 // picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
+import long_detour::look::lens::flare;
 
 struct Picture {
     before: mat4x4<f32>,
@@ -279,19 +280,19 @@ fn beside(uv: vec2<f32>) -> f32 {
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
-fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
-    let d = depth_at(uv);
+fn streaked(uv: vec2<f32>, pixel: vec2<f32>, d: f32) -> vec3<f32> {
+    let car = on_car(uv, d) > 0.5;
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
     var way = vec2<f32>(0.0);
-    if (was.w > 0.0 && on_car(uv, d) < 0.5) {
+    if (was.w > 0.0 && !car) {
         way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
     if (long < 0.0015) {
         let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
-        if (abs(u.hubs[2].w) + abs(u.hubs[0].w) < 0.04 || on_car(uv, d) < 0.5) { return sharp; }
+        if (abs(u.hubs[2].w) + abs(u.hubs[0].w) < 0.04 || !car) { return sharp; }
         let wheel = wheel_at(uv, d);
         if (wheel.w < 0.0) { return sharp; }
         return spun(wheel, pixel, sharp);
@@ -315,28 +316,29 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     return sum / all_;
 }
 
-/// What the lens makes of the sun: a wide thin streak, and its own glasses mirrored on a line
-/// through the middle.
-fn flare(uv: vec2<f32>) -> vec3<f32> {
-    if (u.sun.z <= 0.0) { return vec3<f32>(0.0); }
+/// How much of the sun nothing stands before, 0 to 1.
+fn sun_seen() -> f32 {
+    if (u.sun.z <= 0.0) { return 0.0; }
     var seen = 0.0;
     for (var i = 0; i < 9; i++) {
         let at = u.sun.xy + (vec2<f32>(f32(i % 3), f32(i / 3)) - 1.0) * 0.008;
         if (all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0))) { seen += f32(depth_at(at) <= 0.0) / 9.0; }
     }
-    if (seen <= 0.0) { return vec3<f32>(0.0); }
-    let wide = vec2<f32>(u.lens.w, 1.0);
-    let to = (uv - u.sun.xy) * wide;
-    var sum = vec3<f32>(1.0, 0.62, 0.35) * 0.35 * exp(-abs(to.y) * 160.0 - abs(to.x) * 2.2);
-    let line = (0.5 - u.sun.xy) * wide;
-    for (var i = 0; i < 5; i++) {
-        let k = vec4<f32>(0.55, 0.9, 1.35, 1.7)[i % 4] + 0.5 * f32(i / 4);
-        let size = vec4<f32>(0.02, 0.045, 0.03, 0.09)[i % 4];
-        let r = length(to - line * k) / size;
-        let tint = mix(vec3<f32>(1.0, 0.55, 0.25), vec3<f32>(0.35, 0.65, 1.0), f32(i) / 4.0);
-        sum += tint * 0.05 * (1.0 - smoothstep(0.75, 1.0, r)) * (0.5 + 0.5 * r * r);
-    }
-    return sum * seen * u.sun.z;
+    return seen;
+}
+
+struct Corner {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) sun_seen: f32,
+}
+
+/// The whole picture as one triangle, as the engine does it. What's the same for every pixel is
+/// worked out here, three times a frame and not for each of millions.
+@vertex
+fn corner(@builtin(vertex_index) i: u32) -> Corner {
+    let uv = vec2<f32>(f32(i >> 1u), f32(i & 1u)) * 2.0;
+    return Corner(vec4<f32>(uv * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0), 0.0, 1.0), uv, sun_seen());
 }
 
 /// How high the mist reaches before it's a third as thick. Metres.
@@ -344,8 +346,7 @@ const LAYER: f32 = 2.2;
 
 /// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
 /// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
-fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
-    let p = place(uv, depth_at(uv));
+fn misty(c: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
     let far = length(p);
     let way = p / far;
     let rise = dot(way, u.up.xyz);
@@ -363,9 +364,12 @@ fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+fn finish(in: Corner) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    var c = misty(max(streaked(uv, in.position.xy), vec3<f32>(0.0)), uv) * u.look.z + flare(uv);
+    let d = depth_at(uv);
+    let here = place(uv, d);
+    let sun = vec3<f32>(u.sun.xy, u.sun.z * in.sun_seen);
+    var c = misty(max(streaked(uv, in.position.xy, d), vec3<f32>(0.0)), here) * u.look.z + flare(uv, sun, u.lens.w);
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -383,6 +387,6 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
     // How much of the sun's shafts stands between us and it: they're added next, from the engine.
     var share = 1.0;
-    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(place(uv, depth_at(uv))) / 40.0); }
+    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(here) / 40.0); }
     return vec4<f32>(c, share);
 }
