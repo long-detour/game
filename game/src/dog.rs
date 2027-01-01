@@ -13,6 +13,7 @@ mod seat;
 use crate::{
     car_body::Quarter,
     drive::{Drive, DriveSet},
+    early::{Early, Turn},
     lake::Stirred,
     look::Weather,
     person::{
@@ -270,15 +271,14 @@ fn hold(
     mut places: Query<&mut Transform, Without<Quarter>>,
     mut seen_by: Query<&mut Visibility>,
     mut window: Single<&mut Transform, With<Quarter>>,
-    (mut frames, mut inside): (Local<u32>, Local<Option<bool>>),
+    (early, mut inside): (Early, Local<Option<bool>>),
 ) {
-    *frames = frames.saturating_add(1);
     let at = drive.pose();
     let car = seen(at.translation, at.rotation, drive.car.vel);
     let you = others.0.afoot.unwrap_or(car.at) + Vec3::Y * 1.5;
     let (spot, turned) = moss.dog.stance(&car);
     // The first moments in any case, so that nobody waits for a shader.
-    let near = spot.distance(you) < SEEN || *frames < 120;
+    let near = spot.distance(you) < SEEN || early.getting_ready(Turn::Dog);
     if let Ok(mut seen) = seen_by.get_mut(moss.whole) {
         seen.set_if_neq(if near {
             Visibility::Inherited
@@ -309,7 +309,7 @@ fn hold(
         place.set_if_neq(whole);
     }
     let wanted = pose(&moss, &car, you);
-    let share = if *frames < 3 {
+    let share = if early.starts() {
         1.0
     } else {
         1.0 - (-time.delta_secs() * 14.0).exp()
