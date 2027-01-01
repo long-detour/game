@@ -96,6 +96,15 @@ struct Strewn {
     reach: f32,
     /// Light through it, how far it sways, and how much brighter it is than its photograph.
     leaf: (f32, f32, f32),
+    /// Only where there are trees.
+    woods: bool,
+}
+
+impl Strewn {
+    const fn in_the_woods(mut self) -> Self {
+        self.woods = true;
+        self
+    }
 }
 
 macro_rules! scans {
@@ -125,6 +134,7 @@ const fn strewn(
         size,
         reach,
         leaf,
+        woods: false,
     }
 }
 
@@ -160,13 +170,14 @@ fn load(
         "rock_moss_set_01" strewn((2.0, 0.0), (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0, 1.0)),
         "rock_09" strewn((0.5, 0.0), (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0, 1.0)),
         "namaqualand_boulder_04" strewn((0.35, 0.0), (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0, 1.0)),
-        "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0, 1.0)),
-        "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0, 1.0)),
+        "dead_tree_trunk_02" strewn((0.2, 0.0), (9.0, 34.0, 1.0), (0.8, 1.4), 110.0, (0.0, 0.0, 1.0)).in_the_woods(),
+        "tree_stump_01" strewn((0.16, 0.0), (8.5, 28.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0, 1.0)).in_the_woods(),
         "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0, 1.0)),
         "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25, 1.1)),
         "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3, 0.7)),
         "grass_medium_01" strewn((7.0, 0.0), (4.9, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3, 2.6)),
         "grass_bermuda_01" strewn((9.0, 0.0), (4.7, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2, 1.1)),
+        "dead_tree_trunk" strewn((0.3, 0.0), (8.5, 32.0, 1.0), (0.9, 2.0), 100.0, (0.0, 0.0, 1.0)).in_the_woods(),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway, bright) = strewn.leaf;
@@ -295,7 +306,7 @@ impl Plot<'_> {
         let ground = self.road.ground(p.x, p.z);
         // Nothing stands in a lay-by.
         let paved = ground.surface != Surface::Grass && out > 5.2;
-        let bare = under && lie.wooded(p.x, p.z) < 0.05;
+        let bare = (under || strewn.woods) && lie.wooded(p.x, p.z) < 0.05;
         if paved || bare || self.taken(p) {
             return None;
         }

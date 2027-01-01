@@ -26,6 +26,7 @@ SETS={
  'rock_09':(512,[('',1400)],False),
  'namaqualand_boulder_04':(512,[('',1600)],False),
  'dead_tree_trunk_02':(512,[('',1100)],False),
+ 'dead_tree_trunk':(512,[('',700)],False),
  'tree_stump_01':(512,[('',1000)],False),
  'dry_branches_medium_01':(512,[('_a',700),('_b',700),('_c',700)],False),
  'fern_02':(512,[('_a',480),('_b',480)],True),
