@@ -2,7 +2,7 @@
 // Nothing is kept from frame to frame: where each one is follows from its number and the time.
 // position: its own random numbers, 0 to 1. uv: which corner. uv.x beyond 2 is spray.
 import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
-import long_detour::look::light::{exposed, sky_light, hazed, hash, night, SUN, sun_light};
+import long_detour::look::light::{exposed, sky_light, hazed, hash, night, lamps, weather, SUN, sun_light};
 
 struct Water {
     /// How the car moves, m/s; how much rain, 0 to 1.
@@ -138,8 +138,8 @@ fn vertex(v: Vertex) -> Drop {
     out.wave = p.wave;
     out.strength = p.strength;
     out.spray = select(0.0, 1.0, sprays);
-    // By night the sky gives next to nothing: then it's the car's own lamps that show the water,
-    // white all round it and red behind.
+    // By night the sky gives next to nothing: then water shows where the headlights reach it, and red
+    // close behind the car.
     let car = 0.25 * (water.wheels[0].xyz + water.wheels[1].xyz + water.wheels[2].xyz + water.wheels[3].xyz);
     let back = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
     let ahead = normalize(car - back);
@@ -147,9 +147,10 @@ fn vertex(v: Vertex) -> Drop {
     let off = drawn - car;
     out.beside = vec3<f32>(dot(off, side), dot(off, cross(side, ahead)) - MIDDLE, dot(off, ahead));
     let dark = smoothstep(0.3, 0.7, night());
-    let near = 1.0 / (1.0 + 0.04 * dot(world - car, world - car));
-    let behind = 1.0 / (1.0 + 0.7 * dot(world - back, world - back));
-    let own = dark * (vec3<f32>(0.10, 0.11, 0.13) * near + vec3<f32>(0.16, 0.014, 0.010) * behind);
+    let behind = 1.0 / (1.0 + 1.6 * dot(world - back, world - back));
+    // Drops have no side that's turned away: lit as what faces the lamp is.
+    let lit = lamps(world, normalize(weather.lamps[0].place - world));
+    let own = lit + dark * vec3<f32>(0.060, 0.005, 0.003) * behind;
     // Fine drops send most of the light on the way it was going: towards the sun they glow.
     let towards = max(dot(normalize(world - view.world_position), SUN), 0.0);
     let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
