@@ -61,7 +61,7 @@ impl Quality {
                 shaded: 160.0,
                 branches: 1.7,
                 grass: 2.0,
-                mirror: 0.5,
+                mirror: 0.35,
                 ..NORMAL
             },
             Self::Ultra => Has {

@@ -143,6 +143,13 @@ pub enum Along {
     Fence,
     /// Stones laid on each other without mortar.
     Wall,
+    /// An old shed of boards with an iron roof. It stands alone, as do those below.
+    Shed,
+    /// A table with benches, for a lay-by.
+    Table,
+    /// A rusty barrel, for litter.
+    Barrel,
+    Tyre,
 }
 
 impl Along {
@@ -152,6 +159,7 @@ impl Along {
             Along::Poles => 36.0,
             Along::Fence => 2.6,
             Along::Wall => 0.8,
+            Along::Shed | Along::Table | Along::Barrel | Along::Tyre => 1.0,
         }
     }
 }
@@ -274,6 +282,11 @@ impl Mile {
     pub fn row(mut self, along: Along, from: f32, to: f32, lateral: f32) -> Self {
         self.rows.push((along, from, to, lateral));
         self
+    }
+
+    /// A single thing of that sort.
+    pub fn stands(self, along: Along, s: f32, lateral: f32) -> Self {
+        self.row(along, s, s, lateral)
     }
 
     /// A storm between these distances: rain, a dark sky, a wet and slippery road. It comes and
