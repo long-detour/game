@@ -273,7 +273,7 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
 
 /// Looks along a streak: as many as it's long, between these; with the boost it's longer.
 const FEWEST: f32 = 4.0;
-const MOST: f32 = 10.0;
+const MOST: f32 = 14.0;
 const BOOSTED: f32 = 16.0;
 
 /// How much of the blur there is at `uv`. We follow with our eyes what we drive towards, so it's sharp round
@@ -305,7 +305,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         if (wheel.w < 0.0) { return sharp; }
         return spun(wheel, pixel, sharp);
     }
-    way *= min(long, mix(0.09, 0.15, boost)) / long;
+    way *= min(long, mix(0.13, 0.17, boost)) / long;
     let taps = ceil(clamp(long * 130.0, FEWEST, mix(MOST, BOOSTED, boost)));
     var sum = shaded(pixel_at(uv), open);
     var all_ = vec3<f32>(1.0);

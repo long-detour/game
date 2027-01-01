@@ -24,7 +24,7 @@ const BURST: f32 = 0.16;
 const HANGS: f32 = 0.95;
 /// How soon the air stops it, and how much one rag of it hides.
 const DRAG: f32 = 2.7;
-const STRONG: f32 = 0.085;
+const STRONG: f32 = 0.17;
 const PI: f32 = 3.14159265;
 /// Half the car's body, in metres, how high its middle is over the road, and how far from it the
 /// spray begins to fade: what's flat would be cut off by the doors along a hard line.

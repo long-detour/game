@@ -99,9 +99,8 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let s = uv.y;
     var a = skin(ASPHALT, uv, rx, ry, 0.50);
     let old = skin(WORN, uv + vec2<f32>(0.4, 0.0), rx, ry, 0.55);
-    // Laid in three strips, each a little older than the next, with a seam between them.
-    let strip = floor((t.lat / t.half + 1.0) * 1.5);
-    let age = noise(vec2<f32>(strip * 7.3, s * 0.011)) * 0.6 + noise(vec2<f32>(t.lat * 0.5, s * 0.05)) * 0.4;
+    // Laid in one piece, without joints: older and newer patches run into each other.
+    let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
     a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
     a.c *= mix(0.95, 1.35, age);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
@@ -110,8 +109,6 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     a.c *= mix(0.85, 1.15, clumps.h) * mix(0.88, 1.12, dirt);
     a.r += (clumps.h - 0.5) * 0.1;
     let soft = fine.x * 0.7 + 0.004;
-    let seam = line(abs(t.lat) - t.half / 3.0, 0.012, soft) * clamp(0.03 / max(fine.x, 0.01), 0.0, 1.0);
-    a.c *= 1.0 - 0.5 * seam;
     // Rubber where everybody drives: across to the inside of each bend.
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
     a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
