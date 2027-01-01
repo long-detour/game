@@ -10,6 +10,8 @@ import bevy_pbr::render::{
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::beads;
+import long_detour::look::surroundings::{is_seen, seen};
+import long_detour::look::tail_lamp::behind_glass;
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -112,9 +114,13 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
-        pbr.material.perceptual_roughness = 0.72;
+        // Wet rubber is nearly black, and shines a little.
+        let soaked = bent.glass.y * in.on.w;
+        // A tyre stands over the road and in its arch: it has little of the sky's shine.
+        pbr.specular_occlusion = 0.35;
+        pbr.material.perceptual_roughness = mix(0.72, 0.45, soaked);
         pbr.material.reflectance = vec3<f32>(0.32);
-        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel), pbr.material.base_color.a);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel) * mix(0.8, 0.4, soaked), pbr.material.base_color.a);
     } else if (made.kind == 2u) {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);
@@ -145,6 +151,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.metallic = 1.0;
         pbr.material.perceptual_roughness = 0.48;
     }
+    let glow = pbr.material.emissive.rgb;
+    if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
+        // Only tail lamps are so red.
+        let glass = behind_glass(in.on.xyz, pixel);
+        let right = normalize(mesh_functions::get_world_from_local(in.instance)[0].xyz);
+        pbr.material.emissive = vec4<f32>(glow * glass.x, pbr.material.emissive.a);
+        pbr.N = normalize(pbr.N + right * glass.y);
+        pbr.material.perceptual_roughness = 0.12;
+    }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
         let dirt = soiled(in.on.xyz);
@@ -172,15 +187,27 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 }
     pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
     pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
+    var mirrors = vec3<f32>(0.0);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
         var facing_out = normalize(in.world_normal);
 @if(STANDARD_MATERIAL_CLEARCOAT)
         facing_out = pbr.clearcoat_N;
-        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, facing_out), select(0.0, 1.0, chrome));
+        let r = reflect(-pbr.V, facing_out);
+        if (in.on.w > 0.5 && is_seen()) {
+            let there = seen(r, 2.0 * max(turns.x, turns.y));
+            pbr.specular_occlusion = 1.0 - there.a;
+            // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
+            let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
+            let metal = pbr.material.metallic * (1.0 - coat) * (1.0 - 0.5 * pbr.material.perceptual_roughness);
+            mirrors = there.rgb * (coat + metal * pbr.material.base_color.rgb);
+        } else {
+            pbr.specular_occlusion = skyline(in.world_position.xyz, r, select(0.0, 1.0, chrome));
+        }
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
+        out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
     } else {
         out.color = pbr.material.base_color;
     }

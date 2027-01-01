@@ -19,3 +19,6 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
 The sun's shafts, the glow round bright things and the step to the screen's colours come after it, from the engine; `sky.rs` has their numbers.
 
 **To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
+
+
+**Wheels that turn** (tidy-pepper-76): each pixel of your wheels is smeared along its own circle round the hub, as far as the wheel turns in the 1/45 s that the shutter is open. So the real spokes blur in their real light, and there is no second model of a wheel. `spun` in `picture.wesl`.

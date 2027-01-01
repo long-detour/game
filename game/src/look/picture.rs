@@ -7,6 +7,7 @@ mod passes;
 use super::{Weather, sun_direction};
 use crate::{
     camera::{CameraSet, MainCamera},
+    car_body::WheelOf,
     drive::Drive,
     quality::Quality,
 };
@@ -57,6 +58,12 @@ struct Picture {
     sun: Vec4,
     /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
+    /// From metres on your car to a place in the picture: the other way round than `car`.
+    from_car: Mat4,
+    /// Where each of your wheels is on the car, and how far it turns while the shutter is open, radians.
+    hubs: [Vec4; 4],
+    /// Which way each one's axle points.
+    axles: [Vec4; 4],
     /// Which way is up, seen from the camera; how high it is above the ground the mist lies on.
     up: Vec4,
     /// Which way the sun is, seen from the camera; how thick the mist is on the ground, per metre.
@@ -67,6 +74,8 @@ struct Picture {
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
 const SHUTTER: f32 = 1.0 / 45.0;
+/// Once a wheel has turned this far, every spoke has been everywhere. Radians.
+const MOST_TURNED: f32 = 1.6;
 
 fn develop(
     mut commands: Commands,
@@ -85,6 +94,7 @@ fn develop(
 fn follow(
     camera: Single<(&Camera, &GlobalTransform, &mut Picture)>,
     (drive, weather, time): (Res<Drive>, Res<Weather>, Res<Time>),
+    wheels: Query<(&WheelOf, &Transform)>,
     mut last: Local<Option<(DMat4, Vec3)>>,
     mut ground: Local<Option<f32>>,
 ) {
@@ -114,9 +124,16 @@ fn follow(
     // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
+    let shutter = if dt > 0.0 {
+        (SHUTTER / dt).min(4.0)
+    } else {
+        0.0
+    };
+    let (hubs, axles) = turning(&wheels, &drive, SHUTTER);
+    let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
-        car: (drive.pose().to_matrix().as_dmat4().inverse() * world_from_clip).as_mat4(),
+        car: (pose.inverse() * world_from_clip).as_mat4(),
         lens: Vec4::new(
             1.0 / lens.x_axis.x,
             1.0 / lens.y_axis.y,
@@ -124,20 +141,32 @@ fn follow(
             size.x / size.y.max(1.0),
         ),
         sun: place.extend(bright).extend(weather.night),
-        look: Vec4::new(
-            if dt > 0.0 {
-                (SHUTTER / dt).min(4.0)
-            } else {
-                0.0
-            },
-            1.0,
-            open,
-            time.elapsed_secs_wrapped(),
-        ),
+        look: Vec4::new(shutter, 1.0, open, time.elapsed_secs_wrapped()),
+        from_car: (clip_from_world * pose).as_mat4(),
+        hubs,
+        axles,
         up,
         sunward,
         mist,
     };
+}
+
+/// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the
+/// time, a wheel keeps its speed, and so its blur.
+fn turning(
+    wheels: &Query<(&WheelOf, &Transform)>,
+    drive: &Drive,
+    open: f32,
+) -> ([Vec4; 4], [Vec4; 4]) {
+    let (mut hubs, mut axles) = ([Vec4::ZERO; 4], [Vec4::ZERO; 4]);
+    for (&WheelOf(i), at) in wheels {
+        let turns = drive.car.wheels[i].spin * open;
+        hubs[i] = at
+            .translation
+            .extend(turns.clamp(-MOST_TURNED, MOST_TURNED));
+        axles[i] = (at.rotation * Vec3::X).extend(0.0);
+    }
+    (hubs, axles)
 }
 
 /// How high the mist lies: on the land round the road. It doesn't jump with the car.
