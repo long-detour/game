@@ -31,7 +31,8 @@ fn door(side: f32) -> Hinge {
         latch: out(0.68, 0.56, 0.20),
         beside: [out(0.74, 0.55, -1.4), out(0.74, 0.55, 1.1)],
         springs: 0.035,
-        tears: 0.15,
+        // Its post stands where the nose still folds, so it moves a long way before the hinges give.
+        tears: 0.45,
         middle: out(0.63, 0.62, -0.2),
     }
 }

@@ -32,9 +32,9 @@ const BEFORE: usize = SECOND * 5 / 4;
 const AFTER: usize = SECOND * 2;
 /// So long one can ask for it.
 const OFFERED: usize = SECOND * 8;
-/// A crash is what puts this much into the metal, joules: from about 30 km/h. Scraping along a rail
-/// for two seconds comes to 8700.
-const CRASH: f32 = 10_000.0;
+/// A crash is what puts this much into the metal, joules for each kilogram of the car: from about
+/// 30 km/h. Scraping along a rail for two seconds comes to 7.6.
+const CRASH: f32 = 8.7;
 
 /// All cars as they were at one step.
 struct Mark {
@@ -110,7 +110,7 @@ impl Tape {
             .marks
             .front()
             .map_or(taken, |mark| mark.drive.wreck.taken);
-        if self.crash.is_none() && drive.wreck.taken - before > CRASH {
+        if self.crash.is_none() && drive.wreck.taken - before > CRASH * drive.car.make.mass {
             self.crash = Some(self.now);
         }
         if self.crash.is_some_and(|crash| self.now > crash + OFFERED) {
@@ -324,10 +324,6 @@ mod tests {
             let road = TheRoad::default();
             let (mut drive, mut others) =
                 Drive::before_crash(kind, 100.0, &road).expect("a place for it");
-            if kind == Kind::Rail {
-                // So slowly that it's a scrape for every car, and not a crash for a heavy one.
-                drive.car.vel *= 0.4;
-            }
             let mut tape = Tape::default();
             for _ in 0..SECOND * 6 {
                 tape.step(&mut drive, &mut others, &road);
