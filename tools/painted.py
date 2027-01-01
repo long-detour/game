@@ -174,6 +174,12 @@ def within(at, faces, clear, apart=0.03):
     return every
 
 
+def tub(at):
+    """How much light gets there, 0 to 1. Deep in the pickup's bed it's little, and the picture doesn't say so."""
+    inside = (abs(at[:, 0]) < 0.62) & (at[:, 2] > 0.42) & (at[:, 2] < 1.86)
+    return np.where(inside, 1 - 0.62 * ((0.70 - at[:, 1]) / 0.28).clip(0, 1), 1.0)
+
+
 def upright(of):
     """The steering wheel leans towards whoever drives: this is how it would be if it didn't."""
     return np.column_stack([of[:, 0], of[:, 1] * np.cos(LEAN) - of[:, 2] * np.sin(LEAN), of[:, 1] * np.sin(LEAN) + of[:, 2] * np.cos(LEAN)])
@@ -215,7 +221,7 @@ def convert(model):
             at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
             at, normals, uv, faces = fewer(at, normals, uv, faces, KEEPS[kind(part)])
             name = "paint" if "body" in kind(part) else "matte"
-            meshes[name].append((at, normals, faces, WHITE, None, on_sheet(uv, faces, kind(part))))
+            meshes[name].append((at, normals, faces, WHITE, tub(at) if name == "paint" else None, on_sheet(uv, faces, kind(part))))
     for end, name in (("front", "tyre"), ("back", "rear tyre")):
         for at, normals, uv, faces in wheels([p for p in parts if f"{end}_w" in p["name"]], end):
             meshes[name].append((at, normals, faces, WHITE, None, uv))

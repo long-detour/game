@@ -106,6 +106,47 @@ fn seated(place: &Place, meshes: &mut Assets<Mesh>) -> Vec<Handle<Mesh>> {
     each.collect()
 }
 
+/// Somebody else's, with fewer corners than yours.
+fn close_by(
+    shapes: &Shapes,
+    wheel: &(Shape, Shape),
+    paints: &Paints,
+    meshes: &mut Assets<Mesh>,
+) -> Set {
+    let made_of = [&paints.lens, &paints.matte];
+    Set::new(shapes, wheel, paints, made_of, |shape| {
+        meshes.add(shape.simpler(CLOSE_BY).mesh())
+    })
+}
+
+/// Yours with holes where its doors and lids are. Where nothing opens there's no second copy of it.
+fn open(apart: &Shapes, own: &Set, meshes: &mut Assets<Mesh>) -> [Handle<Mesh>; 4] {
+    if apart.panels[0].paint.positions.is_empty() {
+        own.skins()
+    } else {
+        apart.open().map(|shape| meshes.add(shape.mesh()))
+    }
+}
+
+/// Yours. It may have wheels of another kind at the back.
+fn own(
+    shapes: &Shapes,
+    wheel: &(Shape, Shape),
+    rear: Option<(Shape, Shape)>,
+    paints: &Paints,
+    meshes: &mut Assets<Mesh>,
+) -> Set {
+    let made_of = [&paints.your_lens, &paints.yours[1]];
+    let mut own = Set::new(shapes, wheel, paints, made_of, |shape| {
+        meshes.add(shape.clone().mesh())
+    });
+    own.rear = rear.map(|(tyre, rim)| {
+        let whole = (meshes.add(tyre.mesh()), paints.yours[1].clone());
+        [whole, (meshes.add(rim.mesh()), paints.chrome.clone())]
+    });
+    own
+}
+
 impl Parts {
     pub fn new(
         paints: Paints,
@@ -130,36 +171,15 @@ impl Parts {
         coupe.glass.join(&quarter);
         let places = [Place::coupe(0.0), Place::camper()];
         let drivers = places.each_ref().map(|place| seated(place, meshes));
-        let mut close = |shape: &Shape| meshes.add(shape.simpler(CLOSE_BY).mesh());
-        let theirs = [&coupe, &camper].map(|shapes| {
-            Set::new(
-                shapes,
-                &wheel,
-                &paints,
-                [&paints.lens, &paints.matte],
-                &mut close,
-            )
-        });
+        let theirs = [&coupe, &camper].map(|shapes| close_by(shapes, &wheel, &paints, meshes));
         // From far away they are a part of the car.
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
-        let made_of = [&paints.your_lens, &paints.yours[1]];
-        let mut own = Set::new(&yours, &your_wheel, &paints, made_of, |shape| {
-            meshes.add(shape.clone().mesh())
-        });
-        own.rear = rear.map(|(tyre, rim)| {
-            let whole = (meshes.add(tyre.mesh()), paints.yours[1].clone());
-            [whole, (meshes.add(rim.mesh()), paints.chrome.clone())]
-        });
+        let own = own(&yours, &your_wheel, rear, &paints, meshes);
         let hang = |panel| hung(panel, &paints, meshes);
         let panels = apart.panels.each_ref().map(hang);
-        // Where nothing opens there's no second copy of it to keep.
-        let holes = if apart.panels[0].paint.positions.is_empty() {
-            own.skins()
-        } else {
-            apart.open().map(|shape| meshes.add(shape.mesh()))
-        };
+        let holes = open(&apart, &own, meshes);
         Self {
             skins: [own.skins(), holes],
             panels,
