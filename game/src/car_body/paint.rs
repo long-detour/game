@@ -113,12 +113,12 @@ fn lacquer(base_color: Color) -> StandardMaterial {
 /// sky and dark elsewhere. With less metal in it, it looks like plastic.
 fn metallic(colour: Color) -> StandardMaterial {
     // Light goes through the pigment twice, which makes it deeper.
-    let deep = |c: f32| c.powf(1.15) * 1.15;
+    let deep = |c: f32| c.powf(1.15) * 1.4;
     let LinearRgba {
         red, green, blue, ..
     } = colour.to_linear();
     StandardMaterial {
-        metallic: 0.8,
+        metallic: 0.7,
         perceptual_roughness: 0.30,
         ..lacquer(Color::linear_rgb(deep(red), deep(green), deep(blue)))
     }

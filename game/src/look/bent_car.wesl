@@ -19,7 +19,9 @@ import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, br
 struct Car {
     @builtin(position) position: vec4<f32>,
     @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
+    // Inside what's covered of the pixel. At the pixel's middle, a narrow lip that only touches it would
+    // have a normal from beyond its edge, and draw a row of dots.
+    @location(1) @interpolate(perspective, centroid) world_normal: vec3<f32>,
     @location(2) color: vec4<f32>,
     /// Where on the car, metres, before it was bent; 1 on yours.
     @location(3) on: vec4<f32>,
@@ -238,11 +240,17 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
         out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
-        // Trim and small parts stand right beside the headlamps. One dazzling speck of them would take
-        // a whole pixel, and its neighbour none: a row of dashes.
-        let small = made.kind == 8u || (pbr.material.metallic < 0.9 && pbr.material.clearcoat < 0.5 && max(glow.r, glow.g) == 0.0);
-        let bright = max(out.color.r, max(out.color.g, out.color.b));
-        if (small && bright > 1.0) { out.color = vec4<f32>(out.color.rgb / bright, out.color.a); }
+        if (max(glow.r, glow.g) == 0.0) {
+            // The card averages a pixel's four samples before the light is brought down to what a
+            // screen can show. So one dazzling sample would take the whole pixel, and edges got steps.
+            // Trim and small parts stand right beside the headlamps: they stay below white.
+            let small = made.kind == 8u || (pbr.material.metallic < 0.9 && pbr.material.clearcoat < 0.5);
+            let bright = max(out.color.r, max(out.color.g, out.color.b));
+            if (bright > 1.0) {
+                let most = select(1.0 + 2.0 * (1.0 - exp((1.0 - bright) * 0.5)), 1.0, small);
+                out.color = vec4<f32>(out.color.rgb * most / bright, out.color.a);
+            }
+        }
     } else {
         out.color = pbr.material.base_color;
     }
