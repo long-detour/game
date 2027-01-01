@@ -40,12 +40,12 @@ def boughs(a,size=1024,seed=7):
         if name=='twig': continue
         half=lambda t,f: np.interp(t*12-.5,np.arange(12),wide[0 if f>0 else 1])
         # a few in the shade below, then those on top, with air between them
-        for tone,first,step in((.66,.2,.4),(1.,.07,.165 if name!='small' else .22)):
+        for tone,first,step in((.66,.25,.6),(1.,.07,.205 if name!='small' else .25)):
             for t in np.arange(first,.93 if name!='small' else .72,step):
                 for f in(1,-1):
                     t=t+R.uniform(-.2,.2)*step
                     angle=np.radians(R.uniform(40,60)*(1-.4*t))*f;c,s=np.cos(angle),np.sin(angle);w=way*c+side*s
-                    L=min(max(half(min(t+.12,1),f)*R.uniform(.80,1.15)/abs(s),.07),(1-t)*long*.85+.05)
+                    L=min(max(half(min(t+.12,1),f)*R.uniform(.80,1.15)/abs(s),.07),(1-t)*long*.62+.03)
                     put(root+way*t*long,w,L,tone*R.uniform(.88,1.08),name)
             put(root+way*long*.78,way,long*.23,tone,name) if tone==1. else None
         # the wood it all hangs on

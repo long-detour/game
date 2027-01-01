@@ -258,7 +258,13 @@ impl Sprays {
         if let Some(there) = known.iter().find(|sprays| sprays.name == name) {
             return there.clone();
         }
-        let (mut image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+        // `?try=veil`, to compare: small copies stay as grey as they are, and needles become a fine veil.
+        let tiles = if crate::look::leaves_out("veil") && name != "shrub" && name != "scrub" {
+            photo::Tiles::plain(2, 2)
+        } else {
+            photo::Tiles::leaves(2, 2, 0.42)
+        };
+        let (mut image, pixels) = photo::atlas(webp, tiles);
         photo::edge_on(&mut image);
         let new = Self {
             name,
