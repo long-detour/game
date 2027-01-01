@@ -87,7 +87,9 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let beside = smoothstep(0.98, 1.20, abs(dot(at - axle, side)));
     let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside);
     let strong = mix(0.75, 0.95, wave);
-    return Placed(at, size * mix(1.3, 1.7, wave), size * 1.3, age, strong * wheel.w * fade * clear, own.x + 0.5);
+    // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
+    let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.25);
+    return Placed(at, size * mix(1.3, 1.7, wave), size * 1.3, age, some * strong * sqrt(wheel.w) * fade * clear, own.x + 0.5);
 }
 
 @vertex
@@ -131,7 +133,7 @@ fn vertex(v: Vertex) -> Drop {
     let own = dark * (vec3<f32>(0.10, 0.11, 0.13) * near + vec3<f32>(0.16, 0.014, 0.010) * behind);
     out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own, world));
     // Too faint to see: not drawn at all.
-    if (p.strength < 0.01) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (p.strength < select(0.01, 0.05, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
