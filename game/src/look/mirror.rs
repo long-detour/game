@@ -5,7 +5,7 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
-    surroundings::EVERYTHING,
+    surroundings::{EVERYTHING, WITH_BRANCHES},
 };
 use crate::{
     camera::MainCamera,
@@ -181,6 +181,7 @@ type Below = (
     &'static mut Projection,
     &'static mut DistanceFog,
     &'static mut EnvironmentMapLight,
+    &'static mut RenderLayers,
 );
 
 /// The nearest water that was in view in the last frame, unless one is under it.
@@ -244,8 +245,15 @@ fn follow(
     below: Single<Below, With<MirrorCamera>>,
 ) {
     let (eye, projection, fog, sky) = main.into_inner();
-    let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
-        below.into_inner();
+    let (
+        mut camera,
+        mut place,
+        mut place_now,
+        mut projection_below,
+        mut fog_below,
+        mut sky_below,
+        mut layers,
+    ) = below.into_inner();
     let rehearses = mirror.rehearses > 0
         && !mirror.off
         && quality.has().mirror > 0.0
@@ -254,6 +262,7 @@ fn follow(
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;
     };
+    layers.set_if_neq(trees_of(mirror.plane));
     let (mut world, mut lens) = (eye.to_matrix(), lens.clone());
     if let Some(plane) = &mirror.plane {
         world = mirrored(&world, plane);
@@ -268,6 +277,17 @@ fn follow(
     *projection_below = Projection::Perspective(lens);
     fog_below.clone_from(fog);
     sky_below.clone_from(sky);
+}
+
+/// The lake shows trees with all their branches. The wet road draws everything out up and down, so
+/// there each has its far picture instead, and nobody can tell: `far.wesl`.
+fn trees_of(plane: Option<Plane>) -> RenderLayers {
+    let all = RenderLayers::from_layers(&EVERYTHING);
+    if plane.is_some_and(|plane| plane.road) {
+        all.without(WITH_BRANCHES)
+    } else {
+        all
+    }
 }
 
 /// Where the camera stands and looks in the mirror.
