@@ -28,6 +28,8 @@ mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
+#[cfg(test)]
+pub use model::{Which, which};
 pub use model::{empty as from_artist, make, pipes};
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
