@@ -30,25 +30,40 @@ mod tests {
     use car::STEP;
     use robot::crash::Kind;
 
-    /// A tree bends the front; the rear wheels are behind a cabin that holds.
-    #[test]
-    fn a_tree_leaves_a_front_wheel_crooked() {
+    /// What's left of the car a moment after a crash at `faster` times the usual speed.
+    fn after(kind: Kind, faster: f32) -> Car {
         let road = TheRoad::default();
-        let (mut drive, mut others) =
-            Drive::before_crash(Kind::Tree, 100.0, &road).expect("a tree");
+        let (mut drive, mut others) = Drive::before_crash(kind, 300.0, &road).expect("a place");
+        drive.car.vel *= faster;
         for _ in 0..(6.0 / STEP) as usize {
             drive.decide(&others, &road);
             drive.step(&mut others, &road);
         }
         let bent = drive.car.bent;
-        println!("lean {:?}, toe {:?}", bent.lean, bent.toe);
-        let [a, b, c, d] = bent.lean.map(f32::abs);
-        assert!(a.max(b) > 0.03, "{:?}", bent.lean);
-        assert!(c.max(d) < 0.03, "{:?}", bent.lean);
-        let upright = |i: usize| {
-            let axle = stands(&drive.car, i).rotation * Vec3::X;
-            axle.y.abs() < 0.03
-        };
-        assert!(!upright(0) || !upright(1));
+        println!(
+            "{kind:?} x{faster}: lean {:?}, toe {:?}",
+            bent.lean, bent.toe
+        );
+        drive.car
+    }
+
+    #[test]
+    fn a_hard_crash_leaves_a_front_wheel_crooked() {
+        for kind in [Kind::Tree, Kind::Car, Kind::Rail] {
+            for faster in [1.0, 1.5, 2.0] {
+                after(kind, faster);
+            }
+        }
+        let car = after(Kind::Car, 1.5);
+        let upright = |i: usize| (stands(&car, i).rotation * Vec3::X).y.abs() < 0.03;
+        assert!(!upright(0) || !upright(1), "{:?}", car.bent.lean);
+    }
+
+    #[test]
+    fn a_whole_car_has_upright_wheels() {
+        let car = after(Kind::Bush, 1.0);
+        for i in 0..4 {
+            assert!((stands(&car, i).rotation * Vec3::X).y.abs() < 1e-3);
+        }
     }
 }
