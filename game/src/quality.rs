@@ -64,7 +64,7 @@ impl Quality {
                 maps: 2,
                 shaded: 160.0,
                 branches: 1.7,
-                grass: 2.0,
+                grass: 1.3,
                 blades: 1.0,
                 mirror: 0.35,
                 ..NORMAL
@@ -73,7 +73,7 @@ impl Quality {
                 maps: 3,
                 shaded: 300.0,
                 branches: 2.8,
-                grass: 3.0,
+                grass: 2.2,
                 blades: 1.6,
                 mirror: 1.0,
                 ..NORMAL
