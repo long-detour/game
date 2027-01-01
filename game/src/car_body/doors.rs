@@ -1,24 +1,14 @@
 //! The coupe's doors, cut out of its skin and its cabin. Behind them the body has a hole that fits.
-//!
-//! Your car is one mesh while they're shut, as it costs less to draw. See `Leaf` in ../dents/doors.rs
-//! for how they open and come off.
 
 use super::{
     coupe::{BLACK, SEAT},
+    lids::Openings,
+    panels::Panel,
     shape::{Shape, hex},
     skin::{cabin, flank, flank_x, shoulder},
 };
 use bevy::prelude::*;
 use coach::{Fold, Hinge, Outline, Sheet, cut};
-
-/// Everything that swings with one door, where it is while it's shut.
-#[derive(Default, Clone)]
-pub struct Door {
-    pub paint: Shape,
-    pub matte: Shape,
-    pub chrome: Shape,
-    pub glass: Shape,
-}
 
 /// Its front and rear edge, and its lower one.
 pub const FRONT_EDGE: f32 = -0.52;
@@ -40,6 +30,7 @@ const UNDER_GLASS: f32 = 0.70;
 pub struct Cutout {
     skin: Outline,
     frame: Outline,
+    lids: Openings,
 }
 
 /// The skin's side rolled out flat: how far along the car, and how high, over the shoulder as well.
@@ -72,6 +63,7 @@ impl Cutout {
         Self {
             skin: Outline::new(&skin, 0.045),
             frame: Outline::new(&frame, 0.02),
+            lids: Openings::new(),
         }
     }
 
@@ -86,7 +78,9 @@ impl Cutout {
 
     /// What's left of the body's skin.
     pub fn body(&self, size: [usize; 2], inside: Vec3, at: impl Fn(f32, f32) -> Vec3) -> Sheet {
-        cut(size, inside, Some(FOLD), at, |p| GAP - self.skin(p))
+        cut(size, inside, Some(FOLD), at, |p| {
+            GAP - self.skin(p).min(self.lids.distance(p))
+        })
     }
 
     /// What's left of a piece of the cabin's wall, which goes from `p` to `p` round it and from `t`
@@ -133,8 +127,8 @@ impl Piece {
 }
 
 /// The right door. `window` is its glass, in the same numbers as a [`Piece`].
-pub fn right(cutout: &Cutout, window: Piece) -> Door {
-    let mut door = Door::default();
+pub fn right(cutout: &Cutout, window: Piece) -> Panel {
+    let mut door = Panel::default();
     const SIZE: [usize; 2] = [33, 45];
     // From below its edge up to the shoulder, and on over it.
     let at = |r: f32, c: f32| {
@@ -196,7 +190,7 @@ impl Piece {
 }
 
 /// The handle outside, and the one inside to pull it shut by.
-fn trim(door: &mut Door) {
+fn trim(door: &mut Panel) {
     let line = |from: f32, to: f32, y: f32, out: f32| -> Vec<Vec3> {
         (0..=8)
             .map(|i| {
@@ -217,19 +211,6 @@ fn trim(door: &mut Door) {
         .map(|(i, at)| at - Vec3::X * (0.05 + 0.04 * (4.0 * i as f32 * (8 - i) as f32 / 64.0)))
         .collect();
     door.matte.tube(&inner, 0.012, 8);
-}
-
-impl Door {
-    pub fn mirrored(&self) -> Door {
-        let [paint, matte, chrome, glass] =
-            [&self.paint, &self.matte, &self.chrome, &self.glass].map(Shape::mirrored);
-        Door {
-            paint,
-            matte,
-            chrome,
-            glass,
-        }
-    }
 }
 
 /// How a door is held, `side` -1 for the left one and 1 for the right.
