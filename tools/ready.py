@@ -60,6 +60,10 @@ T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=
 # an evening's green, not a toy's
 if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.92,1.06,1.0]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.70)*[.86,.91,.89]
+if name.startswith('birch'):
+    # no lighter than the woods round it, and some leaves darker than others, or its crown is one flat green
+    c=a[...,:3];grey=c.mean(2,keepdims=True);green=np.clip((c[...,1:2]-np.maximum(c[...,:1],c[...,2:3]*1.15)-.01)/.05,0,1);mid=grey[(a[...,3]>.5)&(green[...,0]>.5)].mean()
+    a[...,:3]=c*(1-green)+(grey+(c-grey)*.82)*[.80,.80,.90]*np.clip(1+.55*(grey/mid-1),.5,1.6)*green
 Image.fromarray((np.clip(bleed(a),0,1)*255+.5).astype('u1')).save(f'{out}/{name}.webp',quality=64,alpha_quality=50,method=6,exact=True)
 ctr=np.array([0,np.percentile(P[:,1],40),0]);rr=np.percentile(np.abs(P-ctr),97,axis=0);rr[[0,2]]=rr[[0,2]].mean();rad=np.abs(P[:,[0,2]]).max()
 def rows(P,idx,rest):
