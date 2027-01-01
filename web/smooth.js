@@ -1,7 +1,7 @@
 // `?smooth` in the address: watches every frame for a minute (`?smooth=600` for ten) and then shows
 // what the drive was like, to copy. Goes with `auto`, `at` and `crash`, and is only loaded when
 // asked for. What it counts is in `frames.js`.
-import { time as timeCard } from './card.js';
+import { measure, time as timeCard } from './card.js';
 import { report } from './frames.js';
 
 const address = new URLSearchParams(location.search);
@@ -9,11 +9,15 @@ const seconds = Number(address.get('smooth')) || (address.has('crash') ? 15 : 60
 // Shaders still compile in the first moments, but a crash comes after three seconds.
 const SKIP = address.has('crash') ? 1 : 4;
 
-const fresh = () => ({ own: 0, shaders: 0, buffers: 0, textures: 0 });
+measure(true);
+const fresh = () => ({ own: 0, shaders: 0, buffers: 0, textures: 0, names: [] });
 let now = fresh();
 let where = NaN;
 const told = window.longDetourHere;
 window.longDetourHere = s => { where = s; told(s); };
+
+const named = ({ label, vertex }) =>
+  `${label ?? 'no name'}, corners ${(vertex?.buffers ?? []).flatMap(one => one?.attributes ?? []).map(one => one.shaderLocation).join(' ')}`;
 
 // Listens to what the game asks of the browser, without changing it.
 for (const [name, what] of [
@@ -24,6 +28,8 @@ for (const [name, what] of [
   const theirs = GPUDevice.prototype[name];
   GPUDevice.prototype[name] = function (...a) {
     now[what] += 1;
+    // Which shader, and what its corners have: enough to find out what it was for.
+    if (what === 'shaders') now.names.push(named(a[0]));
     return theirs.apply(this, a);
   };
 }

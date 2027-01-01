@@ -12,8 +12,33 @@ const send = (...message) => {
   if (port) port.postMessage(message);
   else player?.[message[0]](...message.slice(1));
 };
+// Your car's engine, as loops (crates/sound/src/revs.rs): the pickup's V8 or the others' six. Until
+// they're there, and without them, crates/sound/src/engine.rs plays.
+const PICKUP = 3;
+let engine;
+let v8 = 0;
+const fetchEngine = async () => {
+  v8 = Number(window.longDetourCar?.() === PICKUP);
+  const answer = await fetch(v8 ? './howl.revs' : './ironvale.revs');
+  if (!answer.ok) throw new Error(`${answer.url}: ${answer.status}`);
+  engine = await answer.arrayBuffer();
+  putIn();
+};
+function putIn() {
+  if (!engine) return;
+  if (port) port.postMessage(['fit', engine, v8]);
+  else if (player) {
+    new Uint8Array(player.memory.buffer, player.room(engine.byteLength), engine.byteLength).set(new Uint8Array(engine));
+    player.engine(v8);
+  }
+}
+let asked = false;
 window.longDetourSound = (...drive) => {
   latest = drive;
+  if (!asked) {
+    asked = true;
+    fetchEngine().catch(error => console.warn('No engine of its own:', error));
+  }
   send('set', ...drive);
 };
 // Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
@@ -60,6 +85,7 @@ async function start() {
       }
     };
   }
+  putIn();
   catchUp();
   node.connect(context.destination);
 }

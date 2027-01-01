@@ -2,8 +2,8 @@
 //! `crash`); one without bounces off (`collide`, `bump`).
 
 use crate::{
-    BODY_BALLS, BODY_RADIUS, CG_HEIGHT, Car, EDGE, Ground, HALF_LENGTH, HALF_WIDTH, Knock, MASS,
-    PITCH_INERTIA, ROLL_INERTIA, STEP, SUBSTEPS, YAW_INERTIA,
+    BODY_BALLS, BODY_RADIUS, CG_HEIGHT, Car, EDGE, Ground, HALF_LENGTH, HALF_WIDTH, Knock, STEP,
+    SUBSTEPS,
 };
 use glam::Vec3;
 use wreck::{Push, REACH, Wreck};
@@ -306,14 +306,14 @@ impl Car {
     /// How fast a push of one newton second makes that spot go its way.
     fn yields(&self, arm: Vec3, axis: Vec3) -> f32 {
         let t = self.rot.inverse() * arm.cross(axis);
-        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
-        1.0 / MASS + (t * t / inertia).element_sum()
+        let inertia = Vec3::from(self.make.inertia);
+        1.0 / self.make.mass + (t * t / inertia).element_sum()
     }
 
     fn kick(&mut self, arm: Vec3, push: Vec3) {
         let t = self.rot.inverse() * arm.cross(push);
-        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
-        self.vel += push / MASS;
+        let inertia = Vec3::from(self.make.inertia);
+        self.vel += push / self.make.mass;
         self.ang += self.rot * (t / inertia);
     }
 

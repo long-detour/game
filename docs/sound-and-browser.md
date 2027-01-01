@@ -6,6 +6,10 @@ How the sounds are made, and how the browser version works.
 
 `crates/sound` makes every sound from numbers: speed, revs, throttle, how much each tyre slides and on what, and in a crash how much energy goes into the metal. There are no recordings, not even of the car's door (`door.rs`), which shuts behind you and whoever rides along. `cargo test -p sound` measures it (pitch, brightness, loudness), and `cargo test -p sound -- --ignored` writes WAV files into `target/sound/` to listen to. The car's radio (`crates/sound/src/radio/`) has three stations whose songs are written as they play; a fourth is one function and one line. In the browser it all runs on the sound thread, so a slow frame doesn't crackle. It starts with the first key you press, as browsers require.
 
+**The engines** (`looped.rs`, by silver-cocoa-53) are played from loops: a simulated V8 for the pickup, a simulated straight six for the other cars, at nine speeds each, pulling and with the foot lifted. The loops stay in step with the crank, so going from one to the next is heard as one engine turning faster. What changes from moment to moment is made live: how unevenly it idles, the air it sucks in, the boost's roar, and a bang with each flame (`pipes.rs`). The page loads only your car's file, 0.5 MB; until it's there a simpler six plays (`engine.rs`). How the loops are made: [`tools/revs`](../tools/revs/README.md).
+
+Wind and tyres are kept dark and below the engine. Before that they were as loud as the V8 at 130 km/h, and hissed over it.
+
 ## Which browsers
 
 The browser version draws with WebGPU only. Chrome and Edge have it on Windows, Mac and most Android phones, Safari from version 26, Firefox on Windows and on Macs with an Apple chip; on Linux, Chrome has it for newer graphics cards. Any other browser gets a page that says so (`web/index.html`).

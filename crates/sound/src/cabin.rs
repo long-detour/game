@@ -10,7 +10,7 @@ use std::f32::consts::TAU;
 /// Seconds that a wiper takes to go up and come back, as in the game's `look/glass.rs`.
 const SWEEP: f32 = 1.3;
 /// Above this many Hz the windows keep the noise out.
-const WINDOWS: f32 = 1300.0;
+const WINDOWS: f32 = 900.0;
 
 pub struct Cabin {
     inside: Glide,

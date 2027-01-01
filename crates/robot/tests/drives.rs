@@ -43,6 +43,7 @@ fn easy_drive_stays_in_its_lane() {
         lane: LANE,
         top: 17.0,
         bends: 3.5,
+        ..Style::default()
     };
     let r = whole_road("easy", style);
     nothing_wrong(&r);
@@ -66,6 +67,7 @@ fn brisk_drive_stays_on_the_asphalt() {
         lane: LANE,
         top: 31.0,
         bends: 6.5,
+        ..Style::default()
     };
     let r = whole_road("brisk", style);
     nothing_wrong(&r);
@@ -87,11 +89,32 @@ fn all_of_the_width_is_clear() {
                     lane,
                     top: 14.0,
                     bends: 3.0,
+                    ..Style::default()
                 };
                 nothing_wrong(&whole_road(&format!("lane {lane}"), style));
             });
         }
     });
+}
+
+/// The pickup is heavier and holds a little less: the whole road must suit it as well.
+#[test]
+fn a_pickup_stays_on_the_asphalt() {
+    let style = Style {
+        make: &car::PICKUP,
+        lane: LANE,
+        top: 31.0,
+        bends: 6.0,
+    };
+    let r = whole_road("pickup", style);
+    nothing_wrong(&r);
+    assert!(
+        r.room > 0.5,
+        "{:.2} m from the edge: {}",
+        r.room,
+        at(r.room_at)
+    );
+    assert!(r.fastest > 25.0, "only got to {:.1} m/s", r.fastest);
 }
 
 /// Left standing beside the road, anywhere, pointing any way, a person gets back on by
@@ -135,6 +158,7 @@ fn get_back(track: &Track, s: f32, lateral: f32, turn: f32) {
         lane: LANE,
         top: 9.0,
         bends: 3.0,
+        ..Style::default()
     };
     let (mut slow, mut reverse) = (0.0, 0.0);
     for _ in 0..(40.0 / STEP) as i32 {
@@ -177,6 +201,7 @@ fn a_rock_on_the_road_is_noticed() {
         lane: LANE,
         top: 17.0,
         bends: 3.5,
+        ..Style::default()
     };
     match drive(&track, 5.0, 900.0, &style) {
         Err(why) => assert!(why.contains("Blocked, 59"), "{why}"),

@@ -9,7 +9,7 @@ use robot::{
 /// How it went, and how hard and how soon it hit.
 fn crash(track: &Track, kind: Kind) -> (Car, f32, f32) {
     let mut crash = Crash::find(kind, &track.0, 300.0).expect("nowhere to crash");
-    let mut car = crash.car(&track.0);
+    let mut car = crash.car(&track.0, &car::COUPE);
     let (mut hit, mut when) = (0.0f32, f32::MAX);
     for i in 0..(7.0 / STEP) as usize {
         let input = crash.drive(&car);
@@ -59,7 +59,7 @@ fn cones_cost_the_car_nothing() {
         assert!(Crash::find(Kind::Cones, &track.0, from).is_some());
     }
     let mut crash = Crash::find(Kind::Cones, &track.0, 300.0).expect("no cones anywhere");
-    let mut car = crash.car(&track.0);
+    let mut car = crash.car(&track.0, &car::COUPE);
     let way = car.forward();
     let start = car.pos;
     for _ in 0..(6.0 / STEP) as usize {
@@ -80,7 +80,7 @@ fn cones_cost_the_car_nothing() {
 fn a_bush_and_then_it_stops() {
     let track = Track::default();
     let mut crash = Crash::find(Kind::Bush, &track.0, 0.0).expect("no bush to drive through");
-    let mut car = crash.car(&track.0);
+    let mut car = crash.car(&track.0, &car::COUPE);
     for _ in 0..(8.0 / STEP) as usize {
         let input = crash.drive(&car);
         car.step(&input, &track);
@@ -94,7 +94,7 @@ fn a_bush_and_then_it_stops() {
 fn into_the_lake_it_floats_and_then_goes_down_by_the_nose() {
     let track = Track::default();
     let mut crash = Crash::find(Kind::Lake, &track.0, 0.0).expect("no way down to a lake");
-    let mut car = crash.car(&track.0);
+    let mut car = crash.car(&track.0, &car::COUPE);
     println!("into the lake at {:.0} m", crash.to);
     let (mut wet, mut sunk) = (None, None);
     for i in 0..(30.0 / STEP) as usize {

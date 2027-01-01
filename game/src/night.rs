@@ -6,7 +6,10 @@
 
 use crate::{
     camera::MainCamera,
-    car_body::{Parts, headlight},
+    car_body::{
+        Parts, headlight,
+        seat::{Within, seat},
+    },
     dents::broken,
     drive::{Drive, DriveSet},
     front::{Front, Light},
@@ -27,7 +30,7 @@ impl Plugin for NightPlugin {
         app.init_resource::<Lamps>()
             .add_systems(PostStartup, (spawn, few_lamps))
             // By now everybody has had a say in last frame's weather, photo mode too.
-            .add_systems(First, (switch, fill))
+            .add_systems(First, (switch, dials, fill).chain())
             .add_systems(Update, (fall.run_if(in_play), place).after(DriveSet));
     }
 }
@@ -109,6 +112,12 @@ pub struct Fill;
 /// Lumens at night, or under a black cloud.
 const FILL: f32 = 2.4e5;
 
+/// The lamp of the dashboard, for whoever sits behind the wheel.
+#[derive(Component)]
+struct Dials;
+/// Lumens, a hand's breadth from the dials.
+const DIALS: f32 = 1500.0;
+
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 3.6e7;
 
@@ -134,7 +143,7 @@ fn seen(night: f32) -> f32 {
 
 const PLACES: u32 = 512;
 
-/// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
+/// Four lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
 /// and was half a megabyte of buffers made anew every frame. Every camera needs this one, as each has
 /// a grid of its own, even in a frame in which it draws nothing.
 pub fn small_grid() -> ClusterConfig {
@@ -152,7 +161,7 @@ fn few_lamps(
     mut commands: Commands,
 ) {
     commands.entity(*camera).insert(small_grid());
-    // The processor finds the places of three lamps at once. On the card it took five passes for each
+    // The processor finds the places of four lamps at once. On the card it took five passes for each
     // camera in every frame, by day, too, and a frame in `high` a millisecond longer on a MacBook Air M5.
     all.gpu_clustering = None;
 }
@@ -165,6 +174,21 @@ fn spawn(mut commands: Commands) {
             color: Color::linear_rgb(0.62, 0.78, 1.0),
             intensity: 0.0,
             range: 16.0,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+    ));
+    // Aimed at them, or it would shine on the roof and on the hands as well.
+    let [lamp, dials] = seat().lamp();
+    commands.spawn((
+        (Dials, Within, Visibility::Hidden),
+        OnCar(Transform::from_translation(lamp).looking_at(dials, Vec3::Y)),
+        SpotLight {
+            color: WARM.into(),
+            intensity: 0.0,
+            range: 0.45,
+            inner_angle: 0.8,
+            outer_angle: 1.1,
             shadow_maps_enabled: false,
             ..default()
         },
@@ -193,6 +217,14 @@ fn fill(weather: Res<Weather>, mut fill: Single<&mut PointLight, With<Fill>>) {
     let dark = smooth((weather.night.max(weather.cloud) - 0.35) / 0.4);
     if (fill.intensity - dark * FILL).abs() > 0.002 * FILL {
         fill.intensity = dark * FILL;
+    }
+}
+
+/// Lit with the headlights, as in any car.
+fn dials(lamps: Res<Lamps>, mut lamp: Single<&mut SpotLight, With<Dials>>) {
+    let light = lamps.0.map_or(0.0, |(now, ..)| now * DIALS);
+    if lamp.intensity != light {
+        lamp.intensity = light;
     }
 }
 
