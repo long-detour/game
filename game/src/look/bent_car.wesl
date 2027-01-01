@@ -101,6 +101,8 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     } else {
         out.color = pbr.material.base_color;
     }
+    // Hardly any light gets into the gaps between the panels.
+    out.color = vec4<f32>(out.color.rgb * in.color.a, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
