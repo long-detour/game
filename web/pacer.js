@@ -4,6 +4,8 @@
 // At 1920x1080 that's 960x540, stretched: softer, and still a good picture (looked at, at 850 m).
 // Less would save little: part of each frame's work, such as the shadows, doesn't shrink with it.
 export const LEAST = 0.5;
+// Below this it's too soft to be worth it: a lower graphics setting, drawn sharp, looks better.
+const SOFT = 0.7;
 const WINDOW = 60;
 // 60 frames a second is 16.7 ms; this is about 54.
 const SLOW = 18.5;
@@ -30,12 +32,14 @@ export function pacer() {
       share = from;
       trying = 0;
       wait *= 2;
+      next.tooMuch = share < SOFT;
       return;
     }
     if (share <= LEAST) {
       // As low as it goes. If that didn't help, the limit is somewhere else, such as a 50 Hz
       // screen or a battery saver, and a blurred picture would be for nothing.
       if (mean > before * 0.9) share = 1;
+      else next.tooMuch = true;
       stay = true;
       return;
     }
@@ -44,7 +48,8 @@ export function pacer() {
   };
 
   // Takes the milliseconds since the last frame, gives the share of the width and height to draw.
-  return gap => {
+  // `next.tooMuch` says that it's lastingly too much for this computer, and no busy moment.
+  const next = gap => {
     if (stay) return share;
     // A quarter of a second is another tab or a hiccup, not the graphics card.
     if (gap < 250) gaps.push(gap);
@@ -71,4 +76,6 @@ export function pacer() {
     }
     return share;
   };
+  next.tooMuch = false;
+  return next;
 }

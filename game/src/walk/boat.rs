@@ -8,7 +8,8 @@ mod tests;
 
 use super::{Controls, Walk, jetty::Jetty, legs::Legs};
 use crate::{
-    camera::MainCamera, drive::Drive, lake::Stirred, shot::Shot, sound::Around, world::TheRoad,
+    camera::MainCamera, drive::Drive, lake::Stirred, look::leaves_out, shot::Shot, sound::Around,
+    world::TheRoad,
 };
 use bevy::prelude::*;
 use float::Float;
@@ -173,15 +174,17 @@ pub fn build(
         });
 }
 
-/// `--row out,turn,pitch`: a picture from the boat, so many metres out on the water.
+/// `--row out,turn,pitch`: a picture from the boat, so many metres out on the water. `?try=boat` in the
+/// page's address starts in it, too.
 pub fn begin(
-    shot: Res<Shot>,
+    shot: Option<Res<Shot>>,
     road: Res<TheRoad>,
     mut drive: ResMut<Drive>,
     mut walk: ResMut<Walk>,
     mut boat: ResMut<Boat>,
 ) {
-    let Some([out, turn, pitch]) = shot.row else {
+    let from_page = || leaves_out("boat").then_some([20.0, 0.0, 0.0]);
+    let Some([out, turn, pitch]) = shot.map_or_else(from_page, |shot| shot.row) else {
         return;
     };
     let mile = road.0.index_at(drive.s);

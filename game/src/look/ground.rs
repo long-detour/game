@@ -5,6 +5,7 @@
 //! the shadow map (behind hills, in the woods) is worked out here once.
 
 use super::{
+    NOT_MIRRORED,
     lie::Lie,
     photo,
     sky::SkyPhoto,
@@ -18,7 +19,8 @@ use crate::{
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
-    asset::embedded_asset, prelude::*, render::render_resource::AsBindGroup, shader::ShaderRef,
+    asset::embedded_asset, camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*,
+    render::render_resource::AsBindGroup, shader::ShaderRef,
 };
 use road::Road;
 
@@ -72,6 +74,9 @@ pub struct WaterMaterial {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
+    /// What stands round it, from mirror.rs. Where there's nothing it's clear, and the sky shows.
+    #[texture(2)]
+    pub mirror: Handle<Image>,
 }
 
 impl Material for WaterMaterial {
@@ -87,6 +92,21 @@ impl Material for WaterMaterial {
 pub struct Skins {
     pub ground: Handle<Lit<GroundMaterial>>,
     pub water: Handle<Lit<WaterMaterial>>,
+}
+
+/// The lake over one slab. It isn't mirrored in itself.
+pub fn water(skins: &Skins, meshes: &mut Assets<Mesh>) -> impl Bundle + use<> {
+    let sheet = Plane3d::default()
+        .mesh()
+        .size(WIDE * 2.0, SLAB)
+        .build()
+        .with_removed_attribute(Mesh::ATTRIBUTE_UV_0);
+    (
+        Mesh3d(meshes.add(sheet)),
+        MeshMaterial3d(skins.water.clone()),
+        RenderLayers::layer(NOT_MIRRORED),
+        NotShadowCaster,
+    )
 }
 
 macro_rules! ground_photos {
@@ -114,6 +134,7 @@ pub fn load(
         })),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
+            mirror: images.add(super::mirror::nothing(UVec2::ONE)),
         })),
     });
 }

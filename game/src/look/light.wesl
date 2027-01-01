@@ -4,8 +4,13 @@ import bevy_pbr::render::{mesh_view_bindings::{view, lights}, shadows::fetch_dir
 
 const SUN: vec3<f32> = vec3<f32>(-0.56651, 0.15643, -0.80907);
 const PI: f32 = 3.14159265;
-/// Where the shadow map ends, and the shadows worked out beforehand take over.
-const SHADOWS_END: f32 = 78.0;
+/// Where the shadow maps end, and the shadows worked out beforehand take over.
+fn shadows_end() -> f32 {
+    let sun = &lights.directional_lights[0];
+    // A camera without any, like the one for the lake's mirror, has only those: its maps end at 0.
+    if ((*sun).num_cascades == 0u) { return 0.001; }
+    return max((*sun).cascades[(*sun).num_cascades - 1u].far_bound * 0.975, 0.001);
+}
 
 fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 
@@ -14,9 +19,10 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// how white the lake is round it. `ring`: where
 /// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
 /// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
-/// mirror; and how much further than in the normal setting plants have all their leaves.
+/// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: how
+/// high the water stands that mirrors its shore, and 1 if any does.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.
@@ -112,7 +118,8 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
     if (cloud() >= 0.999) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
-    let t = smoothstep(SHADOWS_END * 0.72, SHADOWS_END * 0.97, -z);
+    let end = shadows_end();
+    let t = smoothstep(end * 0.72, end * 0.97, -z);
     if (t >= 1.0) { return far; }
     return mix(fetch_directional_shadow(0u, p, n, z, frag), far, t);
 }
