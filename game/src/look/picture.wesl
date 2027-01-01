@@ -288,8 +288,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
-    let boost = u.axles[3].w;
-    var way = vec2<f32>(0.0);
+    let boost = u.axles[3].w; var way = vec2<f32>(0.0);
     if (was.w > 0.0 && on_car(uv, d) < 0.5) {
         way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
         // The boost draws everything out of where we go, the sky as well, and more towards the edges.
@@ -316,8 +315,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         // Your car doesn't smear into what goes by behind it.
         let there = textureSampleLevel(shades, smoothly, at, 0.0);
         if (there.b > 0.01) { continue; }
-        // Red lies a little further out in it than blue.
-        let part = vec3<f32>(1.0 + 1.2 * along * boost, 1.0, 1.0 - 1.2 * along * boost);
+        let part = vec3<f32>(1.0 + 1.2 * along * boost, 1.0, 1.0 - 1.2 * along * boost); // Red lies further out.
         sum += shaded(min(scene_at(at), vec3<f32>(20.0)), there.r) * part;
         all_ += part;
     }

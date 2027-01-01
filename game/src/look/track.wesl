@@ -25,10 +25,10 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
     return smoothstep(0.35, 0.65, much + (medium - 0.5) * 0.2) * smoothstep(5.8, 6.3, out) * (1.0 - smoothstep(23.5, 24.5, out));
 }
 
-/// Short, even and green, with the broad bands a mower leaves.
+/// Short, even and dark, with the broad bands a mower leaves.
 fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
-    return mix(c, vec3<f32>(0.040, 0.066, 0.016) * (0.55 + 0.9 * medium), 0.55) * mix(0.88, 1.12, band);
+    return mix(c * 0.6, vec3<f32>(0.034, 0.048, 0.013) * (0.5 + medium), 0.75) * mix(0.88, 1.12, band);
 }
 
 /// How near the water is to standing on it, 0 to 1: wide, flat hollows, drawn out along the track.
@@ -69,6 +69,21 @@ fn starting_box(lat: f32, s: f32, across: f32, along: f32) -> f32 {
     return max(bar, legs);
 }
 
+/// Black marks of tyres that locked or spun: pairs, tens of metres long, near where everybody drives.
+fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
+    var sum = 0.0;
+    for (var k = 0; k < 3; k++) {
+        let along = s / 83.0 + f32(k) * 0.37;
+        let one = vec2<f32>(floor(along), f32(k) * 7.0);
+        if (hash(one) < 0.35) { continue; }
+        let t = fract(along);
+        let ends = smoothstep(0.02, 0.10, t) * smoothstep(0.35 + 0.6 * hash(one + 3.0), 0.25, t * 0.9);
+        let middle = ideal * 0.8 + (hash(one + 5.0) - 0.5) * 5.0 + (hash(one + 9.0) - 0.5) * 5.0 * t * t;
+        sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.35 + 0.65 * hash(one + 11.0));
+    }
+    return min(sum, 1.0) * clamp(0.5 / max(soft, 0.1), 0.0, 1.0);
+}
+
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
     let s = uv.y;
     var a = skin(ASPHALT, uv, rx, ry, 0.50);
@@ -84,6 +99,9 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     // Rubber where everybody drives: across to the inside of each bend.
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
     a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
+    let rubber = skidded(t.lat, s, ideal, soft);
+    a.c *= 1.0 - 0.65 * rubber;
+    a.n *= 1.0 - 0.6 * rubber;
 
     // White edges, worn where the stones stand up.
     let worn = smoothstep(0.25, 0.60, noise(vec2<f32>(t.lat * 9.0, s * 2.3)) * 0.5 + noise(vec2<f32>(t.lat * 31.0, s * 27.0)) * 0.3 + a.h * 0.3);

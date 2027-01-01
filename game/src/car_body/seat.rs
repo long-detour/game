@@ -32,8 +32,11 @@ pub struct Seat {
     dials: [(Vec3, f32); 2],
     /// So many times as long as ours.
     needle: f32,
-    /// How far a needle turns from the left to the right, radians.
-    sweep: f32,
+    /// Where each needle points at nothing and at the most, radians to the right of upwards. None:
+    /// as on ours.
+    sweeps: Option<[[f32; 2]; 2]>,
+    /// How far the dials lean back, radians.
+    tilt: f32,
     /// How far the knees are bent, radians. In a low car the legs are nearly straight.
     pub knees: f32,
 }
@@ -50,7 +53,8 @@ pub const OURS: Seat = Seat {
         (Vec3::new(DIALS[1].0, DIAL_Y, DIAL_Z + 0.003), DIALS[1].1),
     ],
     needle: 1.0,
-    sweep: 0.0,
+    sweeps: None,
+    tilt: 0.0,
     knees: 0.35,
 };
 
@@ -66,7 +70,8 @@ const IRONVALE: Seat = Seat {
         (Vec3::new(-0.287, 0.6655, -0.293), 8000.0),
     ],
     needle: 1.35,
-    sweep: 4.18879,
+    sweeps: Some([[-2.0944, 2.0944]; 2]),
+    tilt: 0.0,
     knees: 0.05,
 };
 
@@ -77,11 +82,27 @@ const HOWL: Seat = Seat {
     lean: -0.2618,
     rim: 0.170,
     dials: [
-        (Vec3::new(-0.421, 0.727, -0.544), 260.0),
-        (Vec3::new(-0.211, 0.727, -0.544), 8000.0),
+        (Vec3::new(-0.421, 0.727, -0.545), 300.0),
+        (Vec3::new(-0.211, 0.727, -0.545), 8000.0),
     ],
-    needle: 1.0,
-    sweep: 4.18879,
+    needle: 0.95,
+    // Read off its own faces.
+    sweeps: Some([[-1.867, 1.856], [-1.826, 2.238]]),
+    tilt: 0.265,
+    knees: 0.05,
+};
+
+/// Its maker's display shows nothing yet.
+const RACER: Seat = Seat {
+    eye: Vec3::new(-0.35, 0.87, 0.25),
+    feet: Vec3::new(-0.35, -0.72, 0.1),
+    wheel: Vec3::new(-0.35, 0.625, -0.27),
+    lean: -0.3,
+    rim: 0.15,
+    dials: HOWL.dials,
+    needle: 0.0,
+    sweeps: None,
+    tilt: 0.0,
     knees: 0.05,
 };
 
@@ -89,6 +110,7 @@ pub fn seat() -> &'static Seat {
     match which() {
         Which::Ironvale => &IRONVALE,
         Which::Howl => &HOWL,
+        Which::Racer => &RACER,
         Which::Ours | Which::Concept => &OURS,
     }
 }
@@ -98,6 +120,12 @@ const RIM: f32 = 0.155;
 const GEARING: f32 = 5.0;
 
 impl Seat {
+    /// Where the lamp of the dials is, before them and a little over them, and what it's aimed at.
+    pub fn lamp(&self) -> [Vec3; 2] {
+        let middle = self.dials[0].0.midpoint(self.dials[1].0);
+        [middle + Vec3::new(0.0, 0.05, 0.10), middle]
+    }
+
     /// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
     pub fn rim(&self, steer: f32, most: f32) -> Transform {
         let turn = (steer * GEARING).clamp(-most, most);
@@ -112,13 +140,16 @@ impl Seat {
         )
     }
 
-    /// How far a needle has turned at this share of its dial, radians to the right of upwards.
-    fn points(&self, share: f32) -> f32 {
-        if self.sweep > 0.0 {
-            (share.clamp(0.0, 1.0) - 0.5) * self.sweep
-        } else {
-            points(share)
-        }
+    /// Which way the needle of this dial points, at this share of what it shows at most.
+    fn points(&self, dial: usize, share: f32) -> Quat {
+        let turn = self.sweeps.map_or_else(
+            || points(share),
+            |sweeps| {
+                let [from, to] = sweeps[dial];
+                from + (to - from) * share.clamp(0.0, 1.0)
+            },
+        );
+        Quat::from_rotation_x(-self.tilt) * Quat::from_rotation_z(-turn)
     }
 }
 
@@ -244,7 +275,7 @@ pub fn sit(
     view: Res<View>,
     // Photo mode and the like take the camera out of the car.
     away: Query<(), (With<MainCamera>, With<Fixed>)>,
-    mut within: Query<&mut Visibility, With<Within>>,
+    mut within: Query<(&mut Visibility, Option<&SpotLight>), With<Within>>,
 ) {
     let inside = *view == View::Seat && away.is_empty();
     let shown = |yes: bool| {
@@ -254,8 +285,10 @@ pub fn sit(
             Visibility::Hidden
         }
     };
-    for mut part in &mut within {
-        part.set_if_neq(shown(inside));
+    for (mut part, lamp) in &mut within {
+        // A lamp that's off would still be worked out for every pixel it could reach.
+        let lit = lamp.is_none_or(|lamp| lamp.intensity > 0.0);
+        part.set_if_neq(shown(inside && lit));
     }
 }
 
@@ -270,7 +303,7 @@ pub fn handle(
     wheel.set_if_neq(seat.turned(steer));
     for (needle, mut at) in &mut needles {
         let now = [car.speed().abs() * 3.6, car.rpm][needle.0];
-        at.rotation = Quat::from_rotation_z(-seat.points(now / seat.dials[needle.0].1));
+        at.rotation = seat.points(needle.0, now / seat.dials[needle.0].1);
     }
 }
 
@@ -280,7 +313,7 @@ mod tests {
 
     #[test]
     fn the_wheel_turns_the_way_the_car_does() {
-        for seat in [OURS, IRONVALE] {
+        for seat in [OURS, IRONVALE, HOWL] {
             // To the right, the top of the wheel goes to the right. It faces the driver.
             let top = seat.turned(0.1) * (Vec3::Y * seat.rim);
             assert!(top.x > seat.wheel.x + 0.02 && top.y > seat.wheel.y, "{top}");
@@ -292,10 +325,12 @@ mod tests {
 
     #[test]
     fn needles_go_from_left_to_right() {
-        for seat in [OURS, IRONVALE] {
-            let tip = |share: f32| Quat::from_rotation_z(-seat.points(share)) * Vec3::Y;
-            assert!(tip(0.0).x < 0.0 && tip(1.0).x > 0.0 && tip(0.5).y > 0.99);
-            assert!(tip(0.3).x < tip(0.6).x);
+        for seat in [OURS, IRONVALE, HOWL] {
+            for dial in 0..2 {
+                let tip = |share: f32| seat.points(dial, share) * Vec3::Y;
+                assert!(tip(0.0).x < 0.0 && tip(1.0).x > 0.0 && tip(0.5).y > 0.9);
+                assert!(tip(0.3).x < tip(0.6).x);
+            }
         }
     }
 }

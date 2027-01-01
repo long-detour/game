@@ -40,6 +40,11 @@ impl Stance {
         lift: -0.005,
     };
 
+    const RACER: Self = Self {
+        wide: 1.045,
+        lift: 0.02,
+    };
+
     pub fn place(self, centre: Vec3) -> Vec3 {
         centre * Vec3::new(self.wide, 1.0, 1.0) + Vec3::Y * self.lift
     }
@@ -64,6 +69,8 @@ pub enum Which {
     Ironvale,
     /// The Iron Howl, a pickup.
     Howl,
+    /// The one for the race track.
+    Racer,
 }
 
 pub fn which() -> Which {
@@ -84,6 +91,7 @@ fn asked() -> Which {
             0 => Which::Ours,
             1 => Which::Concept,
             3 => Which::Howl,
+            4 => Which::Racer,
             _ => Which::Ironvale,
         }
     }
@@ -93,6 +101,7 @@ fn asked() -> Which {
             Ok("ours") => Which::Ours,
             Ok("concept") => Which::Concept,
             Ok("howl") => Which::Howl,
+            Ok("racer") => Which::Racer,
             _ => Which::Ironvale,
         }
     }
@@ -107,6 +116,7 @@ pub fn chosen() -> bool {
 pub fn make() -> &'static car::Make {
     match which() {
         Which::Howl => &car::PICKUP,
+        Which::Racer => &car::RACER,
         _ => &car::COUPE,
     }
 }
@@ -120,6 +130,8 @@ pub fn pipes() -> (Vec3, Vec3) {
         Which::Ironvale => (Vec3::new(0.525, 0.17, 2.06), back),
         // At its sides, behind the doors.
         Which::Howl => (Vec3::new(0.71, 0.18, 0.56), Vec3::new(0.55, 0.05, 0.83)),
+        // Two beside each other, in the middle under the wing.
+        Which::Racer => (Vec3::new(0.13, 0.59, 2.17), back),
     }
 }
 
@@ -190,12 +202,17 @@ pub fn model() -> Option<Model> {
         Which::Concept => Some(unpack(asset!("car/concept.bin"), Stance::CONCEPT)),
         Which::Ironvale => Some(unpack(asset!("car/ironvale.bin"), Stance::IRONVALE)),
         Which::Howl => Some(painted(asset!("car/howl.bin"), Stance::HOWL)),
+        Which::Racer => Some(painted(asset!("car/racer.bin"), Stance::RACER)),
     }
 }
 
 /// The pictures of a car that its maker painted: colour; how open, rough and metallic it is.
 pub fn sheets() -> Option<[&'static [u8]; 2]> {
-    (which() == Which::Howl).then(|| [asset!("car/howl.webp"), asset!("car/howl_orm.webp")])
+    match which() {
+        Which::Howl => Some([asset!("car/howl.webp"), asset!("car/howl_orm.webp")]),
+        Which::Racer => Some([asset!("car/racer.webp"), asset!("car/racer_orm.webp")]),
+        _ => None,
+    }
 }
 
 /// As `tools/painted.py` packs it: after all its meshes, where their corners are on the picture.
