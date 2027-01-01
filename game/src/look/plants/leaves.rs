@@ -151,6 +151,7 @@ pub struct Model {
     /// What the sun sees of it: half the sprays of leaves, each larger to make up for it,
     /// and the wood if it's a tree. A bush's twigs are lost in the shade of its leaves.
     pub shadow: Mesh,
+    pub shade: Mesh,
     /// From far off, and its shadow there: a quarter of the sprays, and of the wood only what's tall.
     pub distant: Mesh,
     pub shape: Shape,
@@ -195,7 +196,19 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
     } else {
         light.thinned(tree).with_tall_wood(tall * 0.2)
     };
+    // Tries, for timing: a shadow without twigs, without wood at all, or as from far off.
+    let tries = crate::look::leaves_out;
+    let shade = if tries("shadetall") {
+        light.clone().with_tall_wood(tall * 0.2)
+    } else if tries("shadeleaves") {
+        light.clone().with_tall_wood(f32::MAX)
+    } else if tries("shadefew") {
+        distant.clone()
+    } else {
+        light.clone()
+    };
     Model {
+        shade: shade.mesh(),
         distant: distant.mesh(),
         shadow: light.mesh(),
         mesh: sheet.mesh(),

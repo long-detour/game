@@ -59,7 +59,7 @@ pub fn come_near(
             let kind = &nursery.species[plant.species];
             commands.entity(one.entity).insert(Mesh3d(kind.seen(level)));
             if let Some(shade) = one.shade {
-                let mesh = kind.seen(level.max(1));
+                let mesh = kind.shaded(level);
                 commands.entity(shade).insert(Mesh3d(mesh));
             }
         }
@@ -96,7 +96,7 @@ fn put(plant: &Plant, level: usize, nursery: &Nursery, commands: &mut Commands) 
     }
     let kind = &nursery.species[plant.species];
     let shade = commands.spawn((
-        Mesh3d(kind.seen(level.max(1))),
+        Mesh3d(kind.shaded(level)),
         MeshMaterial3d(kind.near.clone()),
         RenderLayers::layer(ONLY_SHADOWS),
     ));

@@ -152,6 +152,7 @@ impl Material for Far {
 struct Species {
     mesh: Handle<Mesh>,
     shadow: Handle<Mesh>,
+    shade: Handle<Mesh>,
     distant: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
@@ -166,6 +167,11 @@ impl Species {
     /// Its mesh near by, 0, from further off, or from far off, 2.
     fn seen(&self, level: usize) -> Handle<Mesh> {
         [&self.mesh, &self.shadow, &self.distant][level].clone()
+    }
+
+    /// What casts its shadow there.
+    fn shaded(&self, level: usize) -> Handle<Mesh> {
+        [&self.shade, &self.shade, &self.distant][level].clone()
     }
 }
 
@@ -302,6 +308,7 @@ fn load(
                 let Model {
                     mesh,
                     shadow,
+                    shade,
                     distant,
                     shape,
                 } = plant_mesh(bin, i < BUSH);
@@ -315,6 +322,7 @@ fn load(
                 Species {
                     mesh: meshes.add(mesh),
                     shadow: meshes.add(shadow),
+                    shade: meshes.add(shade),
                     distant: meshes.add(distant),
                     near: leaves.add(live.lit(Leaves {
                         photo: of.photo,
