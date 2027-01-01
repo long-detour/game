@@ -28,14 +28,17 @@ pub fn plastic(c: u32) -> LinearRgba {
     made_of(3.0, c)
 }
 /// Creased, with a soft sheen: seats, door panels.
+#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn leather(c: u32) -> LinearRgba {
     made_of(4.0, c)
 }
 /// A short pile: the floor.
+#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn carpet(c: u32) -> LinearRgba {
     made_of(5.0, c)
 }
 /// Brushed, duller than chrome: pedals, a crank, a dial's ring. Its colour is that of the metal.
+#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn steel(c: u32) -> LinearRgba {
     made_of(6.0, c)
 }
