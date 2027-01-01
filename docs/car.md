@@ -60,6 +60,10 @@ An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.g
 - looks at it from seventy sides and leaves out what nobody can see. What only shows when something is open, such as the engine, is kept apart and drawn only then;
 - takes away triangles where nobody misses them. Yours may have about 100,000, with its wheels.
 
+**Calm metal.** What a car mirrors shows every dent in it. `python tools/zebra.py OUT.png game/assets/car/ironvale.bin` draws it under even stripes: they should run in long, calm lines. So each corner that `tools/car.py` keeps gets the normal from exactly its place on the original, the rear quarters and the bumpers keep nearly all their triangles, and the bonnet, which has two soft humps in the original, gets a new surface from `tools/ironvale_skin.py`.
+
+**Thin lines.** Trim of chrome, and the joint round a door, are thinner than a pixel from a few metres away, and would break into dots. `thicker` in `look/bent_car.wesl` pushes them out along their normals until they fill about one, by 4 mm at most. The joint is a dark line of its own in the model, with its normals across it.
+
 For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, steering wheel, dials), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
 
 ## Parts of the coupe's body

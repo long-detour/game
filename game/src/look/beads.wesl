@@ -56,7 +56,8 @@ fn runs(p: vec2<f32>, wet: f32, pixel: f32) -> Bead {
 fn beads(at: vec3<f32>, normal: vec3<f32>, pixel: f32) -> vec4<f32> {
     let wet = bent.glass.y;
     let away = abs(normal);
-    let up = away.y > max(away.x, away.z) * 0.8;
+    let steep = away.y / max(max(away.x, away.z), 1e-3);
+    let up = steep > 0.8;
     // The sheet's own two directions.
     var across = vec3<f32>(1.0, 0.0, 0.0);
     var along = vec3<f32>(0.0, 0.0, 1.0);
@@ -75,5 +76,7 @@ fn beads(at: vec3<f32>, normal: vec3<f32>, pixel: f32) -> vec4<f32> {
         let run = runs(p, wet, pixel);
         if (run.there > most.there) { most = run; }
     }
-    return vec4<f32>(across * most.lean.x + along * most.lean.y, most.there);
+    // Where the two patterns meet there's neither, or the halves of beads would draw a torn edge.
+    let whole = smoothstep(0.02, 0.18, abs(steep - 0.8));
+    return vec4<f32>(across * most.lean.x + along * most.lean.y, most.there * whole);
 }

@@ -4,9 +4,11 @@ import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_bindings::material,
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     view_transformations::position_world_to_clip,
 };
+import bevy_pbr::render::mesh_view_bindings::view;
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::beads;
@@ -29,6 +31,16 @@ struct Car {
     @location(6) tangent: vec4<f32>,
 }
 
+/// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
+/// door would be thinner than a pixel from some metres away, and break into dots. Never by so much
+/// that one could see it grow.
+fn thicker(at: vec3<f32>, kind: u32) -> f32 {
+    let joint = kind == 7u;
+    if (!joint && (material.metallic < 0.9 || material.clearcoat > 0.5)) { return 0.0; }
+    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.viewport.w);
+    return min(pixel * select(0.35, 0.5, joint), select(0.0025, 0.004, joint));
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Car {
     var out: Car;
@@ -38,6 +50,8 @@ fn vertex(packed: Vertex) -> Car {
     let world = mesh_functions::get_world_from_local(i);
     out.world_position = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(metal.position, 1.0));
     out.world_normal = mesh_functions::mesh_normal_local_to_world(metal.normal, i);
+    let more = thicker(out.world_position.xyz, stuff(v.color.a).kind);
+    out.world_position += vec4<f32>(normalize(out.world_normal) * more, 0.0);
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
     out.instance = i;
@@ -150,6 +164,10 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + brushed(in.on.xyz, pixel));
         pbr.material.metallic = 1.0;
         pbr.material.perceptual_roughness = 0.48;
+    } else if (made.kind == 7u) {
+        // No light comes back out of it.
+        pbr.material.perceptual_roughness = 1.0;
+        pbr.material.reflectance = vec3<f32>(0.0);
     }
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
