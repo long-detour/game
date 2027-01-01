@@ -4,8 +4,13 @@ import bevy_pbr::render::{mesh_view_bindings::{view, lights}, shadows::fetch_dir
 
 const SUN: vec3<f32> = vec3<f32>(-0.56651, 0.15643, -0.80907);
 const PI: f32 = 3.14159265;
-/// Where the shadow map ends, and the shadows worked out beforehand take over.
-const SHADOWS_END: f32 = 78.0;
+/// Where the shadow maps end, and the shadows worked out beforehand take over.
+fn shadows_end() -> f32 {
+    let sun = &lights.directional_lights[0];
+    // A camera without any, like one for a mirror image, has only those.
+    if ((*sun).num_cascades == 0u) { return 0.001; }
+    return (*sun).cascades[(*sun).num_cascades - 1u].far_bound * 0.975;
+}
 
 fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 
@@ -112,7 +117,8 @@ fn sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32) -> f32 {
     if (cloud() >= 0.999) { return far; }
     let m = view.view_from_world;
     let z = dot(vec4<f32>(m[0].z, m[1].z, m[2].z, m[3].z), p);
-    let t = smoothstep(SHADOWS_END * 0.72, SHADOWS_END * 0.97, -z);
+    let end = shadows_end();
+    let t = smoothstep(end * 0.72, end * 0.97, -z);
     if (t >= 1.0) { return far; }
     return mix(fetch_directional_shadow(0u, p, n, z, frag), far, t);
 }

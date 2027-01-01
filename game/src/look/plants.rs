@@ -14,7 +14,7 @@ use super::{
     photo,
     weather::{Lit, Live},
 };
-use crate::{beside::asset, camera::MainCamera};
+use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
@@ -40,10 +40,16 @@ impl Plugin for PlantsPlugin {
             MaterialPlugin::<Lit<Far>>::default(),
         ))
         .init_resource::<Garden>()
+        .init_resource::<Branches>()
         .add_systems(Startup, load.after(super::ground::load))
         .add_systems(
             Update,
-            (grow::grow, come_near, mow::mow.run_if(mow::wanted))
+            (
+                further.run_if(resource_changed::<Quality>),
+                grow::grow,
+                come_near,
+                mow::mow.run_if(mow::wanted),
+            )
                 .chain()
                 .after(Built),
         );
@@ -150,7 +156,7 @@ const ROCK: usize = 6;
 const NEAR: f32 = 50.0;
 
 /// How much further than `Plant::reach` plants have all their branches.
-#[derive(Resource)]
+#[derive(Resource, Default)]
 pub struct Branches(pub f32);
 
 #[derive(Resource)]
@@ -168,10 +174,23 @@ struct Plant {
     tag: u32,
 }
 
+impl Plant {
+    /// How far off it's there as a mesh. Rocks have no far picture, so for them it's always the same.
+    fn reach(&self, further: f32) -> f32 {
+        if self.species < ROCK {
+            self.reach * further
+        } else {
+            self.reach
+        }
+    }
+}
+
 #[derive(Resource, Default)]
 struct Garden {
     slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
     near: HashMap<(i32, usize), Entity>,
+    /// `Has::grass` as it was sown.
+    sown: f32,
     /// Grass, by stretch of road.
     mown: HashMap<i32, Vec<Entity>>,
 }
@@ -205,9 +224,6 @@ fn load(
         (plant!("shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub"), 1.9, 42.0, 0.45),
     ];
-    let further = [("near35", 0.7), ("branches0", 0.02), ("branches2", 2.0)];
-    let further = further.iter().find(|(word, _)| super::leaves_out(word));
-    commands.insert_resource(Branches(further.map_or(1.0, |&(_, by)| by)));
     let species = kinds
         .into_iter()
         .enumerate()
@@ -254,6 +270,26 @@ fn load(
     });
 }
 
+/// How far trees have all their branches, and how much grass grows, in this setting.
+fn further(
+    mut commands: Commands,
+    quality: Res<Quality>,
+    mut branches: ResMut<Branches>,
+    mut garden: ResMut<Garden>,
+) {
+    let has = quality.has();
+    let asked = [("near35", 0.7), ("branches0", 0.02), ("branches2", 2.0)];
+    let asked = asked.iter().find(|(word, _)| super::leaves_out(word));
+    branches.0 = asked.map_or(has.branches, |&(_, by)| by);
+    if garden.sown != has.grass {
+        garden.sown = has.grass;
+        // It's sown anew.
+        for (_, grass) in garden.mown.drain() {
+            grass.iter().for_each(|&e| commands.entity(e).despawn());
+        }
+    }
+}
+
 /// Puts the near ones there as we come, and takes them away behind us.
 fn come_near(
     mut commands: Commands,
@@ -268,7 +304,7 @@ fn come_near(
     near.retain(|&(slab, i), entity| {
         let stays = slabs.get(&slab).is_some_and(|(plants, _)| {
             let plant = &plants[i];
-            plant.at.translation.distance_squared(eye) < (plant.reach * further + 5.0).powi(2)
+            plant.at.translation.distance_squared(eye) < (plant.reach(further) + 5.0).powi(2)
         });
         if !stays {
             commands.entity(*entity).despawn();
@@ -281,7 +317,7 @@ fn come_near(
         };
         for (i, plant) in plants.iter().enumerate() {
             // A little before the first of it is seen.
-            if plant.at.translation.distance_squared(eye) > (plant.reach * further + 3.0).powi(2)
+            if plant.at.translation.distance_squared(eye) > (plant.reach(further) + 3.0).powi(2)
                 || near.contains_key(&(slab, i))
             {
                 continue;
