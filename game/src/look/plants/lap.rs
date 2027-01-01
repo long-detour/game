@@ -18,6 +18,8 @@ const BED: f32 = 17.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
+/// Metres of a birch's bare trunk that are below the ground.
+const DEEPER: f32 = 2.4;
 
 /// Where nothing grows: the stand and the pits, from and to along the lap, and how far to each side.
 fn built_up(s: f32, length: f32, lateral: f32) -> bool {
@@ -71,7 +73,7 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
         x if x < (firs - 0.7) * 1.5 => FIR + usize::from(by(7) < 0.7),
         _ => OAK,
     };
-    Some((species, 1.0 + 0.15 * by(8)))
+    Some((species, 1.1 + 0.15 * by(8)))
 }
 
 pub fn plant(
@@ -104,7 +106,9 @@ pub fn plant(
                 .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
             let tint = ((0.2 + 0.06 * by(9)) * 100.0).floor();
             // Dark, as wet leaves are against a bright sky. A dull day: as much light for all, and less at their feet.
-            let foot = Vec3::new(p.x, road.height(p.x, p.y) - 0.2, p.y);
+            // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
+            let deep = if species == OAK { DEEPER } else { 0.2 };
+            let foot = Vec3::new(p.x, road.height(p.x, p.y) - deep, p.y);
             plot.stand(
                 species,
                 foot,
