@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 import far
 from bake import bleed
+from fine import boughs
 from scan import fewer
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
 TREES=dict(birch=('grown','',0,0),birch2=('grown','',0,0),
@@ -46,6 +47,10 @@ if leaves=='grown': (P,N,T,I,lm),(Q,QN,QT,J,wm),tone=grown(g['meshes'][0])
 else:
     for i in g['scenes'][0]['nodes']: walk(i,np.eye(4))
     (P,N,T,I,lm),(Q,QN,QT,J,wm)=found[leaves],found[wood]
+if leaves=='grown':
+    # each bough is there twice, a front and a back a hair apart; the game draws both sides of one
+    front=np.arange(len(P)).reshape(-1,2,4)[:,0];assert len(I)==len(P)*3//2 and np.allclose(P[front],P[front+4],atol=.003)
+    N=(N[front]+N[front+4]).reshape(-1,3);N/=np.linalg.norm(N,axis=1,keepdims=True);P,T=P[front.ravel()],T[front.ravel()];I=(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
 if name in('fir','fir2'):
@@ -56,9 +61,11 @@ if name in('fir','fir2'):
         mid=np.median(Q[core][:,[0,2]],0);here=core&(Q[:,1]>=y)&(Q[:,1]<y+.25);Q[np.ix_(here,[0,2])]=mid+(Q[np.ix_(here,[0,2])]-mid)*.58
 # only the part of the photograph its leaves use
 low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).convert('RGBA');w,h=im.size;box=[int(lo[0]*w),int(lo[1]*h),int(np.ceil(hi[0]*w)),int(np.ceil(hi[1]*h))]
-T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=np.asarray(im.crop(box).resize((768,768),Image.LANCZOS),'f4')/255
+T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);firs=name in('fir','fir2','young')
+a=np.asarray(im.crop(box).resize((1536,1536) if firs else (1024,1024) if leaves=="grown" else (768,768),Image.LANCZOS),'f4')/255
+if firs: a=boughs(a)
 # an evening's green, not a toy's
-if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.92,1.06,1.0]
+if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.85,.98,.925]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.70)*[.86,.91,.89]
 if name.startswith('birch'):
     # no lighter than the woods round it, and some leaves darker than others, or its crown is one flat green

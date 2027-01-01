@@ -1,12 +1,10 @@
 //! What the springs, the tyres and the air do to the car.
 
 use crate::{
-    AIR_DRAG, BAR_FRONT, BAR_REAR, BRAKE_FRONT, BRAKE_TORQUE, BUMP_TRAVEL, CATCH, CATCH_DAMP,
-    CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DAMP_BUMP, DAMP_REBOUND, DIFF_LOCK, DOWNFORCE, DRIVELINE,
-    GRASS_DRAG, GRIP_FRONT, GRIP_REAR, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, MASS,
-    PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP, PITCH_INERTIA, ROLL_INERTIA, ROLLING,
-    SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, SPRING, STATIC_SAG, STEER_G, STEP, WHEEL_INERTIA,
-    WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, YAW_INERTIA, gearbox::ratio, hub,
+    BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DIFF_LOCK,
+    DOWNFORCE, DRIVELINE, GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY,
+    PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS,
+    SOILED_IN, STEER_G, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -18,6 +16,8 @@ struct End {
     handbrake: f32,
     inertia: f32,
     grip: f32,
+    /// What stands on each wheel at rest, newtons.
+    nominal: f32,
     /// The slip angle where it grips best.
     peak: f32,
 }
@@ -25,7 +25,7 @@ struct End {
 impl Car {
     pub(crate) fn substep(&mut self, input: &Input, hits: &[Hit; 4], dt: f32) {
         let up = self.rot * Vec3::Y;
-        let mut force = Vec3::NEG_Y * MASS * 9.81;
+        let mut force = Vec3::NEG_Y * self.make.mass * 9.81;
         let mut torque = Vec3::ZERO;
         self.springs(hits);
         let ends = self.ends(input);
@@ -42,13 +42,13 @@ impl Car {
 
         // Air.
         let v = self.vel.length();
-        force -= self.vel * v * AIR_DRAG;
+        force -= self.vel * v * self.make.air_drag;
         force -= up * v * v * DOWNFORCE;
-        force += self.forward() * MASS * self.boosted();
+        force += self.forward() * self.make.mass * self.boosted();
 
         if self.speed() > 5.0 && !input.handbrake {
             let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;
-            torque -= up * self.catch() * YAW_INERTIA * grounded;
+            torque -= up * self.catch() * self.make.inertia[1] * grounded;
             torque += self.calm(up) * grounded;
         }
 
@@ -60,10 +60,10 @@ impl Car {
 
     /// What a force and a torque, both in the world's frame, do in a moment.
     pub(crate) fn moved_by(&mut self, force: Vec3, torque: Vec3, dt: f32) {
-        self.vel += force / MASS * dt;
+        self.vel += force / self.make.mass * dt;
         let local = self.rot.inverse() * torque;
         let spin = self.rot.inverse() * self.ang;
-        let inertia = Vec3::new(PITCH_INERTIA, YAW_INERTIA, ROLL_INERTIA);
+        let inertia = Vec3::from(self.make.inertia);
         let gyro = spin.cross(inertia * spin);
         self.ang += self.rot * ((local - gyro) / inertia) * dt;
     }
@@ -79,30 +79,34 @@ impl Car {
             let n = hits[i].normal;
             let p = Vec3::new(top.x, hits[i].height, top.z);
             let away = (top - p).dot(n) / up.dot(n).max(0.3);
-            compression[i] = (STATIC_SAG + CG_HEIGHT - away).max(0.0);
+            compression[i] = (self.make.sag() + CG_HEIGHT - away).max(0.0);
             rate[i] = -(self.vel + self.ang.cross(arm)).dot(n);
         }
         for i in 0..4 {
             let x = compression[i];
             let wheel = &mut self.wheels[i];
             wheel.compression = x;
-            let shown = (x - STATIC_SAG).clamp(-STATIC_SAG, BUMP_TRAVEL + 0.02);
+            let shown = (x - self.make.sag()).clamp(-self.make.sag(), BUMP_TRAVEL + 0.02);
             wheel.centre = hub(i) + self.bent.shift[i] + Vec3::Y * (WHEEL_RADIUS + shown);
             wheel.load = 0.0;
             if x > 0.0 {
                 let damp = if rate[i] > 0.0 {
-                    DAMP_BUMP
+                    self.make.damp_bump
                 } else {
-                    DAMP_REBOUND
+                    self.make.damp_rebound
                 };
-                let stop = (x - STATIC_SAG - BUMP_TRAVEL).max(0.0);
+                let stop = (x - self.make.sag() - BUMP_TRAVEL).max(0.0);
                 // Anti-roll bars push down the side that's up.
-                let bar = if i < 2 { BAR_FRONT } else { BAR_REAR };
-                let load = SPRING * x
+                let bar = if i < 2 {
+                    self.make.bar_front
+                } else {
+                    self.make.bar_rear
+                };
+                let load = self.make.spring * x
                     + damp * rate[i]
-                    + stop * SPRING * 8.0
+                    + stop * self.make.spring * 8.0
                     + (x - compression[i ^ 1]) * bar;
-                wheel.load = load.clamp(0.0, MASS * 9.81 * 2.0);
+                wheel.load = load.clamp(0.0, self.make.mass * 9.81 * 2.0);
             }
         }
     }
@@ -110,26 +114,28 @@ impl Car {
     /// Front and rear.
     fn ends(&self, input: &Input) -> [End; 2] {
         let pull = 1.0 - self.bent.weak;
-        let engine = self.engine_torque() * pull * ratio(self.gear) * DRIVELINE;
+        let engine = self.engine_torque() * pull * self.make.ratio(self.gear) * DRIVELINE;
         let front = End {
             drive: 0.0,
-            brake: self.brake * BRAKE_TORQUE * BRAKE_FRONT,
+            brake: self.brake * self.make.brake_torque * BRAKE_FRONT,
             handbrake: 0.0,
             inertia: WHEEL_INERTIA,
-            grip: GRIP_FRONT,
+            grip: self.make.grip_front,
+            nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_FRONT,
         };
         let rear = End {
             // A limited-slip differential: the faster wheel gives to the slower one.
             drive: engine * 0.5,
-            brake: self.brake * BRAKE_TORQUE * (1.0 - BRAKE_FRONT),
+            brake: self.brake * self.make.brake_torque * (1.0 - BRAKE_FRONT),
             handbrake: if input.handbrake {
                 HANDBRAKE_TORQUE
             } else {
                 0.0
             },
             inertia: WHEEL_INERTIA + self.engine_inertia(),
-            grip: GRIP_REAR,
+            grip: self.make.grip_rear,
+            nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_REAR,
         };
         [front, rear]
@@ -146,7 +152,7 @@ impl Car {
         let along = (heading - n * heading.dot(n)).normalize();
         let across = along.cross(n);
         let top = self.rot * (hub(i) + self.bent.shift[i]);
-        let contact = top - up * (STATIC_SAG + CG_HEIGHT - wheel.compression);
+        let contact = top - up * (self.make.sag() + CG_HEIGHT - wheel.compression);
         wheel.contact = self.pos + contact;
         let v = self.vel + self.ang.cross(contact);
         let (vx, vy) = (v.dot(along), v.dot(across));
@@ -180,7 +186,7 @@ impl Car {
         };
         let rear = self.wheels[2].slip.max(self.wheels[3].slip);
         let calm = (2.0 - rear).clamp(0.0, 1.0);
-        up * over * YAW_DAMP * calm
+        up * over * YAW_DAMP * self.make.inertia[1] * calm
     }
 }
 
@@ -227,7 +233,7 @@ impl Wheel {
         let sy = -vy / reference / end.peak;
         let slip = sx.hypot(sy);
         // Twice the load gives a bit less than twice the grip.
-        let nominal = MASS * 9.81 / 4.0;
+        let nominal = end.nominal;
         let sensitivity = 1.0 - LOAD_SENSITIVITY * (load / nominal - 1.0).clamp(-1.0, 2.0);
         // Only between rubber and road: soft ground has little grip as it is.
         let soiled = if hit.drag > 0.0 { 0.0 } else { self.soil };
