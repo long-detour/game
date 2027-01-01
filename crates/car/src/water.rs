@@ -1,7 +1,7 @@
 //! What a lake does to a car: it brakes it, carries it for a while, and fills it up. The engine bay
 //! fills first, so the car goes down by its nose.
 
-use crate::{BODY_FLOOR, CG_HEIGHT, Car, HALF_LENGTH, HALF_WIDTH};
+use crate::{BODY_FLOOR, Car, HALF_LENGTH, HALF_WIDTH};
 use glam::Vec3;
 
 /// All zero on land.
@@ -50,7 +50,7 @@ impl Car {
             let (row, high) = (i / 2, HIGH[i / 2]);
             let x = if i % 2 == 0 { -0.55 } else { 0.55 };
             let z = (row as f32 - 1.5) * 0.5 * HALF_LENGTH;
-            let bottom = Vec3::new(x * HALF_WIDTH, BODY_FLOOR - CG_HEIGHT, z);
+            let bottom = Vec3::new(x * HALF_WIDTH, BODY_FLOOR - self.make.high, z);
             let (low, top) = (
                 self.pos + self.rot * bottom,
                 self.pos + self.rot * (bottom + Vec3::Y * high),

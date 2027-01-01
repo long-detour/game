@@ -251,7 +251,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let (at, auto, crash) = asked();
     let crash = shot.as_ref().map_or(crash, |shot| shot.crash);
     // If nobody says: just before the sign, and on a track before the start line.
-    let usual = road.0.lap().map_or(6.0, |lap| lap.length() - 14.0);
+    let usual = road.0.lap().map_or(6.0, |lap| lap.length() - 8.8);
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(usual);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
     let mut drive = Drive::at(&road, at);

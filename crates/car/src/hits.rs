@@ -2,8 +2,7 @@
 //! `crash`); one without bounces off (`collide`, `bump`).
 
 use crate::{
-    BODY_BALLS, BODY_RADIUS, CG_HEIGHT, Car, EDGE, Ground, HALF_LENGTH, HALF_WIDTH, Knock, STEP,
-    SUBSTEPS,
+    BODY_BALLS, BODY_RADIUS, Car, EDGE, Ground, HALF_LENGTH, HALF_WIDTH, Knock, STEP, SUBSTEPS,
 };
 use glam::Vec3;
 use wreck::{Push, REACH, Wreck};
@@ -256,7 +255,7 @@ impl Car {
             }
         }
         for (x, y, z) in CABIN {
-            let arm = self.rot * Vec3::new(x, y - CG_HEIGHT, z);
+            let arm = self.rot * Vec3::new(x, y - self.make.high, z);
             if let Some((out, depth)) = ground.solid(self.pos + arm, BODY_RADIUS) {
                 self.push(arm - out * BODY_RADIUS, out, depth, 0.25);
             }
@@ -266,7 +265,7 @@ impl Car {
     pub(crate) fn collide(&mut self, ground: &impl Ground, bends: bool) {
         // Five balls along each side and end stand for the body.
         for (x, y, z) in BODY_BALLS {
-            let arm = self.rot * Vec3::new(x, y - CG_HEIGHT, z);
+            let arm = self.rot * Vec3::new(x, y - self.make.high, z);
             let centre = self.pos + arm;
             let under = ground.at(centre.x, centre.z);
             let depth = (under.height - centre.y) * under.normal.y + BODY_RADIUS;
@@ -322,7 +321,7 @@ impl Car {
         if self.knock.is_none_or(|k| k.speed < speed) {
             let back = self.rot.inverse();
             self.knock = Some(Knock {
-                at: back * arm + Vec3::Y * CG_HEIGHT,
+                at: back * arm + Vec3::Y * self.make.high,
                 push: back * out,
                 speed,
             });

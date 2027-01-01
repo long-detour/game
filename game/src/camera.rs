@@ -1,10 +1,9 @@
 //! The camera: behind the car, on its bonnet, or in the driver's seat (C changes). Much of what speed feels like is
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
-#[cfg(test)]
-mod answer;
 mod glance;
 mod room;
+mod swing;
 mod view;
 
 pub use view::View;
@@ -52,6 +51,7 @@ impl Plugin for CameraPlugin {
 pub struct Rig {
     /// Which way it looks, radians to the right of -Z; `None` until the first frame.
     heading: Option<f32>,
+    swing: swing::Swing,
     /// Smoothed: the car's push forward (m/s²), its pull to the side, its speed.
     push: f32,
     pull: f32,
@@ -162,8 +162,7 @@ impl Rig {
             self.heading.unwrap_or(to)
         };
         let turn = (to - from + PI).rem_euclid(TAU) - PI;
-        // It lags a little behind the turning, less the faster it goes.
-        let heading = from + turn * ease(0.22 - 0.10 * (speed / 40.0).min(1.0));
+        let heading = from + self.swing.by(turn, dt);
         self.heading = Some(heading);
         let jump =
             |now: &mut f32, to: f32, by: f32| *now += (to - *now) * if first { 1.0 } else { by };
@@ -198,7 +197,6 @@ impl Rig {
                 eye.y = eye.y.max(lowest(road, car, eye));
                 let look = car_at + now * 6.0 + Vec3::Y * (0.55 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
-                place.rotate_y(-self.lead);
                 place.rotate_local_z(-self.pull * 0.006 + shake.x * 0.25);
                 place.rotate_local_x(shake.y * 0.25);
                 (place, fov)

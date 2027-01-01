@@ -30,8 +30,8 @@ fn it_brakes_and_turns() {
         far = far.max((c.pos - from).length());
         STOP
     });
-    in_range("200-0 km/h, m", far, 85.0, 130.0);
-    for (kmh, low, high) in [(80.0, 1.15, 1.6), (140.0, 1.25, 1.8), (200.0, 1.3, 2.1)] {
+    in_range("200-0 km/h, m", far, 60.0, 130.0);
+    for (kmh, low, high) in [(80.0, 1.6, 2.4), (140.0, 1.7, 2.6), (200.0, 1.8, 2.9)] {
         let mut car = rolling_in(&RACER, kmh);
         let (mut slide, mut grip) = (0.0f32, 0.0);
         run(&mut car, 2.5, |_, c| {

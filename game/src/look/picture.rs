@@ -173,7 +173,7 @@ fn follow(
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
     let shutter = if dt > 0.0 {
-        (SHUTTER / dt).min(4.0)
+        (BLUR / dt).min(4.0)
     } else {
         0.0
     };
