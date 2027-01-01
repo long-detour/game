@@ -86,6 +86,8 @@ fn vertex(packed: Vertex) -> Lit {
     out.uv = v.uv;
     out.position = position_world_to_clip(p.xyz);
     if (grass && v.normal.x < smoothstep(35.0, 105.0, dist) * 0.72) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    // Near us stand real blades instead (blades.wesl), where the setting has them: `crown.x`.
+    if (grass && form.crown.x > 0.5 && v.normal.x > smoothstep(11.0, 26.0, dist)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
