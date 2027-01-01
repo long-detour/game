@@ -15,8 +15,9 @@ const PLOT: f32 = 400.0;
 /// Metres past the asphalt where the first may stand: behind the fence, and behind a bed of gravel.
 const CLEAR: f32 = 21.0;
 const BED: f32 = 17.0;
-/// How deep the wood is where it stands beside the track, and how much of it is beyond.
+/// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
+const HIDDEN: f32 = 120.0;
 
 /// Where nothing grows: the stand and the pits, from and to along the lap, and how far to each side.
 fn built_up(s: f32, length: f32, lateral: f32) -> bool {
@@ -46,7 +47,7 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     }
     let bed = lap.edges(s).gravel[usize::from(lateral > 0.0)];
     let out = lateral.abs() - road.at(s).half_width - CLEAR - BED * bed;
-    if out < 0.0 {
+    if !(0.0..HIDDEN).contains(&out) {
         return None;
     }
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;

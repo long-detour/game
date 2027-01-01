@@ -205,7 +205,8 @@ pub fn build<'a>(
 mod tests {
     use super::*;
 
-    /// No piece is lost or doubled between two stretches, and nothing stands on the track.
+    /// No piece is lost or doubled between two stretches, and nothing stands on the track. The pit
+    /// lane's ground may reach under its edge.
     #[test]
     fn every_piece_once_and_none_in_the_way() {
         let road = Road::track();
@@ -225,7 +226,7 @@ mod tests {
             for p in shape.places.iter().map(|p| *p + origin) {
                 let (s, lateral) = road.nearest(p.x, p.z);
                 let frame = road.at(s);
-                let over = p.y - frame.pos.y > 4.0;
+                let over = !(0.1..4.0).contains(&(p.y - road.height(p.x, p.z)));
                 assert!(
                     over || lateral.abs() > frame.half_width,
                     "{p} is in the way at {s}, {lateral} to the side"

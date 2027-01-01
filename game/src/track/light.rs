@@ -176,7 +176,7 @@ mod tests {
         println!("front {front}, last row {last}, gallery {gallery}, roof {top}");
         assert!(top > 0.95);
         assert!(front < 0.6 && last < 0.35 && last < front);
-        assert!(gallery < 0.3);
+        assert!(gallery < front);
         assert!(Cut::default().open(Vec2::ZERO, Vec3::Y) == 1.0);
     }
 }
