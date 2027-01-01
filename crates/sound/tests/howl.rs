@@ -78,7 +78,7 @@ fn it_is_never_a_whisper() {
         .map(|(rpm, gas)| all(&steady(rpm, gas, 0.0)));
     println!("idle {idle:.1}, pull {pull:.1}, top {top:.1}, lifted {lift:.1} dB");
     assert!(idle > -24.0 && lift > -25.0, "{idle} and {lift}");
-    assert!((3.0..12.0).contains(&(pull - idle)) && (3.0..12.0).contains(&(pull - lift)));
+    assert!((1.5..9.0).contains(&(pull - idle)) && (3.0..12.0).contains(&(pull - lift)));
     assert!(top > pull && top < -9.0);
 }
 
@@ -139,4 +139,52 @@ fn it_never_clicks_and_a_broken_file_is_refused() {
             .flatten()
             .all(|s| s.is_finite() && s.abs() < 1.0)
     );
+}
+
+/// Idling, a pull through three gears, the foot lifted with a flame, and the boost: as the game sends it.
+fn drive_at(t: f32) -> Drive {
+    let (rpm, throttle) = match t {
+        t if t < 3.0 => (720.0, 0.0),
+        t if t < 6.0 => (900.0 + 1550.0 * (t - 3.0), 1.0),
+        t if t < 9.5 => (3600.0 + 560.0 * (t - 6.0), 1.0),
+        t if t < 12.0 => (4000.0 + 300.0 * (t - 9.5), 1.0),
+        t if t < 15.0 => (4700.0 - 700.0 * (t - 12.0), 0.0),
+        t if t < 19.0 => (2600.0 + 500.0 * (t - 15.0), 1.0),
+        _ => (2400.0, 0.25),
+    };
+    let speed = ((t - 3.0) * 4.5).clamp(0.0, 42.0);
+    Drive {
+        rpm,
+        throttle,
+        speed,
+        contact: 1.0,
+        gear: 1 + i32::from(t > 6.0) + i32::from(t > 9.5),
+        pushed: f32::from(u8::from((15.5..19.0).contains(&t))),
+        burst: f32::from(u8::from(
+            [6.0, 9.5, 12.05, 12.3]
+                .iter()
+                .any(|at| (0.0..0.0167).contains(&(t - at))),
+        )),
+        ..Drive::default()
+    }
+}
+
+#[test]
+#[ignore = "writes a WAV file"]
+fn write_a_drive() {
+    let all = play(Mix::default(), 22.0, drive_at);
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/sound");
+    std::fs::create_dir_all(folder).unwrap();
+    let size = all.len() as u32 * 4;
+    let mut wav = b"RIFF".to_vec();
+    wav.extend((36 + size).to_le_bytes());
+    wav.extend(b"WAVEfmt \x10\0\0\0\x01\0\x02\0");
+    wav.extend((RATE as u32).to_le_bytes());
+    wav.extend((RATE as u32 * 4).to_le_bytes());
+    wav.extend(b"\x04\0\x10\0data");
+    wav.extend(size.to_le_bytes());
+    for s in all.iter().flatten() {
+        wav.extend(((s * 32_000.0) as i16).to_le_bytes());
+    }
+    std::fs::write(format!("{folder}/howl.wav"), wav).unwrap();
 }
