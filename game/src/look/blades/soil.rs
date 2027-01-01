@@ -114,11 +114,13 @@ fn bytes(cell: Vec4) -> [u8; BYTES] {
 fn pieces(mut changed: Vec<usize>) -> Vec<Range<usize>> {
     changed.sort_unstable();
     let pieces = changed.chunk_by(|a, b| a + 1 == *b);
-    let pieces: Vec<_> = pieces.map(|run| run[0]..run[0] + run.len()).collect();
-    match &pieces[..] {
-        [first, .., last] if pieces.len() > PIECES => vec![first.start..last.end],
-        _ => pieces,
+    let mut pieces: Vec<_> = pieces.map(|run| run[0]..run[0] + run.len()).collect();
+    if pieces.len() > PIECES {
+        let end = pieces[pieces.len() - 1].end;
+        pieces.truncate(1);
+        pieces[0].end = end;
     }
+    pieces
 }
 
 fn smooth(from: f32, to: f32, x: f32) -> f32 {
@@ -189,7 +191,8 @@ mod tests {
 
     #[test]
     fn a_step_ahead_writes_no_more_than_its_row() {
-        assert_eq!(pieces((256..384).rev().collect()), [256..384]);
+        let row = pieces((256..384).rev().collect());
+        assert_eq!((row.len(), &row[0]), (1, &(256..384)));
         assert_eq!(pieces(vec![9, 3, 4]), [3..5, 9..10]);
         assert!(pieces(Vec::new()).is_empty());
     }
