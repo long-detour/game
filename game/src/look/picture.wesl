@@ -110,6 +110,8 @@ fn shade(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let here = textureLoad(shades, vec2<i32>(in.position.xy), 0);
     let far = here.g;
     let car = here.b;
+    @if(NOSHADE)
+    { return vec4<f32>(1.0, far, car, 1.0); }
     // Farther off it's finer than a pixel, and lost in the haze.
     if (far > 70.0) { return vec4<f32>(1.0, far, car, 1.0); }
     let p = spot(uv);
@@ -161,6 +163,8 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let here = vec2<i32>(in.position.xy);
     let most = vec2<i32>(textureDimensions(shades)) - 1;
     let middle = textureLoad(shades, here, 0);
+    @if(NOSOFT)
+    { return middle; }
     var sum = middle.r;
     var all_ = 1.0;
     var around = middle.r;
@@ -211,6 +215,8 @@ fn pixel_at(at: vec2<i32>) -> vec3<f32> {
 /// A little sharper than it came, more where there's little contrast, as AMD's CAS does it: the
 /// game is drawn smaller than it's shown.
 fn sharpened(at: vec2<i32>) -> vec3<f32> {
+    @if(NOSHARP)
+    { return pixel_at(at); }
     let c = pixel_at(at);
     let n = pixel_at(at + vec2<i32>(0, -1));
     let s = pixel_at(at + vec2<i32>(0, 1));
@@ -283,6 +289,7 @@ fn beside(uv: vec2<f32>) -> f32 {
 fn streaked(uv: vec2<f32>, pixel: vec2<f32>, d: f32) -> vec3<f32> {
     let car = on_car(uv, d) > 0.5;
     var open = 1.0;
+    @if(!NOOPEN)
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
     var way = vec2<f32>(0.0);
@@ -297,6 +304,8 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>, d: f32) -> vec3<f32> {
         if (wheel.w < 0.0) { return sharp; }
         return spun(wheel, pixel, sharp);
     }
+    @if(NOBLUR)
+    { return shaded(pixel_at(vec2<i32>(pixel)), open); }
     way *= min(long, 0.09) / long;
     let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
     var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
@@ -347,6 +356,8 @@ const LAYER: f32 = 2.2;
 /// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
 /// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
 fn misty(c: vec3<f32>, p: vec3<f32>) -> vec3<f32> {
+    @if(NOMIST)
+    { return c; }
     let far = length(p);
     let way = p / far;
     let rise = dot(way, u.up.xyz);
@@ -368,6 +379,8 @@ fn finish(in: Corner) -> @location(0) vec4<f32> {
     let uv = in.uv;
     let d = depth_at(uv);
     let here = place(uv, d);
+    @if(NOFINISH)
+    { return vec4<f32>(pixel_at(vec2<i32>(in.position.xy)), 1.0); }
     let sun = vec3<f32>(u.sun.xy, u.sun.z * in.sun_seen);
     var c = misty(max(streaked(uv, in.position.xy, d), vec3<f32>(0.0)), here) * u.look.z + flare(uv, sun, u.lens.w);
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be

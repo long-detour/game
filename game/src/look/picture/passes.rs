@@ -126,6 +126,14 @@ impl SpecializedRenderPipeline for Darkroom {
         if step.samples {
             shader_defs.push("MULTISAMPLED".into());
         }
+        // To measure what each part costs.
+        for part in [
+            "NOOPEN", "NOBLUR", "NOSHARP", "NOMIST", "NOSHADE", "NOSOFT", "NOFINISH",
+        ] {
+            if crate::look::leaves_out(&part.to_lowercase()) {
+                shader_defs.push(part.into());
+            }
+        }
         RenderPipelineDescriptor {
             label: Some(name.into()),
             layout: vec![self.layouts[usize::from(step.samples)].clone()],
