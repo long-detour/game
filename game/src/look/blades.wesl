@@ -98,7 +98,7 @@ fn bent(root: vec3<f32>, lean: vec2<f32>, tall: f32, droop: f32, under: f32) -> 
 fn coloured(dry: f32, tuft: f32, own: f32, up: f32, stalk: bool) -> vec3<f32> {
     let straw = vec3<f32>(0.42, 0.33, 0.155);
     if (stalk) { return mix(straw * 0.8, vec3<f32>(0.47, 0.345, 0.25), smoothstep(0.7, 0.85, up)); }
-    let green = mix(vec3<f32>(0.085, 0.175, 0.042), vec3<f32>(0.175, 0.250, 0.065), own);
+    let green = mix(vec3<f32>(0.066, 0.168, 0.042), vec3<f32>(0.145, 0.240, 0.065), own);
     // Most tufts are of one mind, with a dead blade here and there.
     let old = clamp(smoothstep(0.60, 1.45, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
     return mix(green, straw, old * (1.0 - 0.25 * weather.wet));
