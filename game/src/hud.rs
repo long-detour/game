@@ -1,9 +1,6 @@
-//! What's on the glass: speed and gear, and the keys until you've driven off.
+//! What's on the glass: speed and gear. The keys are in the menu (`web/front.js`).
 
-use crate::{
-    drive::{Drive, DriveSet},
-    touch,
-};
+use crate::drive::{Drive, DriveSet};
 use bevy::prelude::*;
 
 pub struct HudPlugin;
@@ -22,11 +19,6 @@ struct Dial;
 struct Speed;
 #[derive(Component)]
 struct Gear;
-/// The keys. They go when you've driven off, or when somebody speaks.
-#[derive(Component)]
-pub struct Help {
-    pub off: bool,
-}
 
 /// The same part of the picture whatever the window: on a small one, and when the page draws fewer
 /// pixels to keep its pace (`web/pace.js`).
@@ -67,9 +59,6 @@ pub fn note(words: &str) -> impl Bundle {
     )
 }
 
-const KEYS: &str = "W A S D or arrows to drive    Space handbrake    R back on the road, in a whole car\nP photo mode    C view    F get out and walk    E Q radio    H horn    N night    M sound\nT this mile again, against yourself    G without the ghost    O settings";
-const THUMBS: &str = "Your left thumb steers: put it down anywhere and move it to the side\nYour right thumb has the pedals and the handbrake";
-
 fn spawn(mut commands: Commands) {
     commands
         .spawn((
@@ -99,28 +88,12 @@ fn spawn(mut commands: Commands) {
             row.spawn((text(54.0, "0"), Speed));
             row.spawn(text(18.0, "km/h"));
         });
-    commands
-        .spawn((
-            Help { off: false },
-            Node {
-                position_type: PositionType::Absolute,
-                left: px(0),
-                right: px(0),
-                // Over the sky: lower down it lies across the car.
-                top: percent(7),
-                justify_content: JustifyContent::Center,
-                ..default()
-            },
-        ))
-        .with_child(note(if touch::here() { THUMBS } else { KEYS }));
 }
 
 fn update(
     drive: Res<Drive>,
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
-    help: Single<(&mut Help, &mut Visibility)>,
-    window: Query<&Window>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -137,16 +110,6 @@ fn update(
             car.gear.to_string()
         },
     );
-    // A phone held upright only asks to be turned: see `web/touch.js`.
-    let upright = touch::here() && window.single().is_ok_and(|w| w.width() < w.height());
-    let (mut help, mut seen) = help.into_inner();
-    let show = !upright && !help.off;
-    help.off |= car.speed().abs() > 8.0 || drive.empty;
-    seen.set_if_neq(if show {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    });
 }
 
 /// Everything that's written while one drives, once, where nobody sees it. The letters are kept in one

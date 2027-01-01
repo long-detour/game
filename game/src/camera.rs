@@ -46,7 +46,7 @@ impl Plugin for CameraPlugin {
 
 /// What the camera remembers from frame to frame.
 #[derive(Resource, Default)]
-struct Rig {
+pub struct Rig {
     /// Which way it looks, radians to the right of -Z; `None` until the first frame.
     heading: Option<f32>,
     /// Smoothed: the car's push forward (m/s²), its pull to the side, its speed.
@@ -87,7 +87,7 @@ fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view:
     ));
 }
 
-fn follow(
+pub fn follow(
     drive: Res<Drive>,
     road: Res<TheRoad>,
     time: Res<Time>,
