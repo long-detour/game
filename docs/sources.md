@@ -12,6 +12,8 @@ From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`
 
 **CarConcept**, © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Khronos' glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). It's based on [Free Concept Car 004](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) by Unity Fan, public domain (CC0).
 
-"Ironvale GT 1969 - Muscle Coupe (Game-Ready)" by [TimBorozdin](https://sketchfab.com/3d-models/ironvale-gt-1969-muscle-coupe-game-ready-0972a5201ec442488b154b883cf88aa8), CC-BY 4.0: `game/assets/car/ironvale.bin`. `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. Its paint is ours.
-
 Changed: `tools/car.py` scaled it, left out the number plate, the emblem on the steering wheel and all of its textures (so none of Khronos' logos are in the game), took away about half of its triangles, and kept its painted shade as a number in each corner. The colours are ours.
+
+**Ironvale GT 1969 - Muscle Coupe (Game-Ready)** by [TimBorozdin](https://sketchfab.com/3d-models/ironvale-gt-1969-muscle-coupe-game-ready-0972a5201ec442488b154b883cf88aa8), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. Its paint is ours.
