@@ -1,0 +1,6 @@
+build pits2
+stand place=track&at=0&cam=16.88,3.00,-2.62,-164.5,7.7
+start place=track&at=0&cam=7.33,1.30,-2.47,123.2,-9.1
+rail place=track&at=0&cam=7.33,1.60,-2.47,-164.5,-10
+trees place=track&car=racer&at=850
+lap3200 place=track&car=racer&at=3200
