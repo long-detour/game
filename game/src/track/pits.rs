@@ -9,8 +9,8 @@ use super::{
 use bevy::math::{Vec3, vec3};
 
 const GREY: Paint = [0.24, 0.245, 0.25];
-/// The garages' upper floor, which the lamps over it light as well.
-const PLASTER: Paint = [0.85, 0.86, 0.87];
+/// The garages' upper floor: white, and the lamps right over it give it as much light again as the sky.
+const PLASTER: Paint = [1.8, 1.82, 1.84];
 
 /// How deep and how high the garages are; where the light hangs under the roof's edge, and how far that
 /// stands out.
