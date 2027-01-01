@@ -6,7 +6,7 @@ import sys
 import fast_simplification
 import numpy as np
 from car import Model, pane, write
-from ironvale import seen
+from ironvale import points, seen
 from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -18,9 +18,10 @@ SHEET = (3072, 2304)
 TILES = {"body_two": (0, 0, 1536), "body_one": (1536, 0, 1536), "details_two": (0, 1536, 768), "details_one": (768, 1536, 768),
          "interior": (1536, 1536, 768), "wheels": (2304, 1536, 768)}
 # How much of its triangles each keeps. One looks at the body, and through dark glass at the cabin.
-KEEPS = {"body_two": 0.45, "body_one": 0.4, "details_two": 0.35, "details_one": 0.25, "interior": 0.18, "wheels": 0.3}
+KEEPS = {"body_two": 0.45, "body_one": 0.4, "details_two": 0.35, "details_one": 0.25, "interior": 0.25, "wheels": 0.3}
 WHITE = (1.0, 1.0, 1.0, 1.0)
-# Iron Howl's steering wheel: its middle, and how far it leans, radians; and its dials. See seat.rs.
+# Iron Howl's driver has their eyes here. Its steering wheel: its middle, and how far it leans, radians; and its dials. See seat.rs.
+EYE = np.array([-0.3147, 1.0, -0.02])
 WHEEL = np.array([-0.3147, 0.766, -0.416])
 LEAN = np.radians(15)
 DIALS = np.array([[-0.421, 0.727, -0.547], [-0.211, 0.727, -0.547]])
@@ -82,10 +83,15 @@ def fewer(at, normals, uv, faces, keep):
     flat = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
     flat /= np.linalg.norm(flat, axis=1, keepdims=True).clip(1e-12)
     # How far away it is, and how far its normal is turned.
-    near = cKDTree(np.hstack([old, facing * 0.014])).query(np.hstack([corners.mean(1), flat * 0.014]))[1]
+    # Its middle and three places near its corners decide together which patch a triangle belongs to.
+    tree, middle = cKDTree(np.hstack([old, facing * 0.014])), corners.mean(1)
+    votes = [patch[tree.query(np.hstack([at_, flat * 0.014]))[1]] for at_ in (middle, *((middle + corners[:, i]) / 2 for i in range(3)))]
+    votes = np.stack(votes, axis=1)
+    most = (votes[:, :, None] == votes[:, None]).sum(2).argmax(1)
+    own = votes[np.arange(len(votes)), most]
     apart = cKDTree(np.hstack([old, facing * 0.014, patch[:, None]]))
     spot = corners.reshape(-1, 3)
-    best = apart.query(np.hstack([spot, np.repeat(flat, 3, axis=0) * 0.014, np.repeat(patch[near], 3)[:, None]]))[1]
+    best = apart.query(np.hstack([spot, np.repeat(flat, 3, axis=0) * 0.014, np.repeat(own, 3)[:, None]]))[1]
     key = np.column_stack([tri.reshape(-1), best])
     _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
     return spot[first], facing[best[first]], places[best[first]], back.reshape(-1, 3)
@@ -151,6 +157,23 @@ def steering(part):
     return wheel[one], needle[one]
 
 
+def within(at, faces, clear, apart=0.03):
+    """Which triangles the driver can see: everything round them, from where the head may move to."""
+    spots, whose = points(at, faces[~clear], 0.008)
+    hit = np.zeros((~clear).sum(), bool)
+    for dx, dy, dz in np.array(np.meshgrid([-0.06, 0.06], [-0.04, 0.06], [-0.12, 0.0, 0.08])).reshape(3, -1).T:
+        way = spots - EYE - (dx, dy, dz)
+        far = np.linalg.norm(way, axis=1)
+        turn, high = np.arctan2(way[:, 0], way[:, 2]), np.arcsin((way[:, 1] / far).clip(-1, 1))
+        spot = ((high + 2) / apart).astype(int) * 300 + ((turn + 4) / apart).astype(int)
+        nearest = np.full(300 * 300, np.inf)
+        np.minimum.at(nearest, spot, far)
+        hit[whose[far < nearest[spot] * 1.03 + 0.012]] = True
+    every = np.zeros(len(faces), bool)
+    every[~clear] = hit
+    return every
+
+
 def upright(of):
     """The steering wheel leans towards whoever drives: this is how it would be if it didn't."""
     return np.column_stack([of[:, 0], of[:, 1] * np.cos(LEAN) - of[:, 2] * np.sin(LEAN), of[:, 1] * np.sin(LEAN) + of[:, 2] * np.cos(LEAN)])
@@ -167,8 +190,11 @@ def convert(model):
         part["name"] = part["path"].rsplit("/", 1)[1]
     still = [p for p in parts if kind(p) != "wheels"]
     first = np.cumsum([0] + [len(p["at"]) for p in still])
-    hit = seen(np.concatenate([p["at"] for p in still]), np.concatenate([p["faces"] + f for p, f in zip(still, first)]),
-               np.concatenate([np.full(len(p["faces"]), kind(p) == "glass") for p in still]))
+    whole = (np.concatenate([p["at"] for p in still]), np.concatenate([p["faces"] + f for p, f in zip(still, first)]),
+             np.concatenate([np.full(len(p["faces"]), kind(p) == "glass") for p in still]))
+    hit = seen(*whole)
+    print(f"{hit.sum()} triangles seen from outside")
+    hit |= within(*whole)
     print(f"{len(hit)} triangles without the wheels, {hit.sum()} of them seen")
     meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering")}
     for part, which in zip(still, np.split(hit, np.cumsum([len(p["faces"]) for p in still])[:-1])):
@@ -183,7 +209,7 @@ def convert(model):
             if kind(part) == "interior" and "body" in part["name"]:
                 wheel, needle = steering(part)
                 at, normals, uv, faces = taken(part["faces"][wheel], part["at"] - WHEEL, part["normals"], part["uv"])
-                at, normals, uv, faces = fewer(at, normals, uv, faces, KEEPS["interior"])
+                at, normals, uv, faces = fewer(at, normals, uv, faces, 0.6)
                 meshes["steering"].append((upright(at), upright(normals), faces, WHITE, None, on_sheet(uv, faces, "interior")))
                 which = which & ~wheel & ~needle
             at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
