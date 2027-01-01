@@ -266,9 +266,10 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
     return sum / all_;
 }
 
-/// Looks along a streak: as many as it's long, between these.
+/// Looks along a streak: as many as it's long, between these; with the boost it's longer.
 const FEWEST: f32 = 4.0;
 const MOST: f32 = 10.0;
+const BOOSTED: f32 = 16.0;
 
 /// How much of the blur there is at `uv`. We follow with our eyes what we drive towards, so it's sharp round
 /// there, and so are the road before the car and behind it: below, what's to the side counts for less.
@@ -285,9 +286,12 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
+    let boost = u.axles[3].w;
     var way = vec2<f32>(0.0);
     if (was.w > 0.0 && on_car(uv, d) < 0.5) {
         way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
+        // The boost draws everything out of where we go, the sky as well, and more towards the edges.
+        way += (uv - u.goal.xy) * 0.14 * boost * smoothstep(0.05, 0.6, length((uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0))) * u.goal.z;
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
     if (long < 0.0015) {
@@ -297,21 +301,23 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         if (wheel.w < 0.0) { return sharp; }
         return spun(wheel, pixel, sharp);
     }
-    way *= min(long, 0.09) / long;
-    let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
+    way *= min(long, mix(0.09, 0.15, boost)) / long;
+    let taps = ceil(clamp(long * 130.0, FEWEST, mix(MOST, BOOSTED, boost)));
     var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
-    var all_ = 1.0;
+    var all_ = vec3<f32>(1.0);
     let dice = grain(pixel);
-    for (var n = 0; n < i32(MOST); n++) {
+    for (var n = 0; n < i32(BOOSTED); n++) {
         let i = f32(n);
         if (i >= taps) { break; }
-        let at = uv + way * ((i + dice) / taps - 0.5);
+        let along = (i + dice) / taps - 0.5; let at = uv + way * along;
         if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
         // Your car doesn't smear into what goes by behind it.
         let there = textureSampleLevel(shades, smoothly, at, 0.0);
         if (there.b > 0.01) { continue; }
-        sum += shaded(min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0)), there.r);
-        all_ += 1.0;
+        // Red lies a little further out in it than blue.
+        let part = vec3<f32>(1.0 + 1.2 * along * boost, 1.0, 1.0 - 1.2 * along * boost);
+        sum += shaded(min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0)), there.r) * part;
+        all_ += part;
     }
     return sum / all_;
 }
