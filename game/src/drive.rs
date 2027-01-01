@@ -159,7 +159,25 @@ impl Drive {
 
     /// Between the last two steps, so it moves evenly at any frame rate.
     pub fn pose(&self) -> Transform {
-        self.between(&self.before, &self.car)
+        let mut pose = self.between(&self.before, &self.car);
+        pose.rotation *= self.lean();
+        pose
+    }
+
+    /// The body leans, squats and dives further than its springs let it, or nobody would see it from
+    /// behind. The wheels don't go along.
+    pub fn lean(&self) -> Quat {
+        const MORE: f32 = 0.9;
+        let t = self.left / STEP;
+        let [fl, fr, rl, rr] = [0, 1, 2, 3].map(|i| {
+            self.before.wheels[i]
+                .centre
+                .y
+                .lerp(self.car.wheels[i].centre.y, t)
+        });
+        let more = |low: f32, far: f32| (low / 2.0 / far * MORE).clamp(-0.05, 0.05);
+        Quat::from_rotation_x(-more(fl + fr - rl - rr, car::WHEELBASE))
+            * Quat::from_rotation_z(more(fl + rl - fr - rr, car::TRACK))
     }
 
     /// When it is that [`Self::pose`] shows, if the newest step was at `clock`.
