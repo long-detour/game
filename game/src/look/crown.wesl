@@ -37,6 +37,18 @@ fn wind(p: vec3<f32>) -> f32 {
         + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8);
 }
 
+/// What a branch does by itself: it nods, each in its own time, and its leaves tremble, the more the
+/// more light comes `through` them. `arm` is where on the plant it is, `full` how much it sways.
+fn rustle(p: vec3<f32>, arm: vec3<f32>, full: f32, through: f32) -> vec3<f32> {
+    let t = globals.time;
+    let storm = weather.cloud;
+    let gust = 0.55 + 0.45 * sin(dot(p.xz, vec2<f32>(0.05, 0.03)) - t * 0.8);
+    let nod = full * gust * (0.05 + 0.09 * storm) * (sin(t * 1.7 + dot(arm, vec3<f32>(0.9, 1.3, 1.1))) + 0.5 * sin(t * 2.9 - dot(arm, vec3<f32>(1.7, 0.6, 1.4))));
+    let tremble = gust * (0.008 + 0.012 * storm) * smoothstep(0.25, 0.45, through);
+    let quick = sin(vec3<f32>(7.3, 8.9, 6.7) * t + arm.yzx * vec3<f32>(11.0, 9.0, 13.0));
+    return vec3<f32>(0.3 * nod, nod, -0.2 * nod) + tremble * quick;
+}
+
 /// Where the tree that somebody ran into has gone, `high` metres up: see shaken.rs.
 fn leant(root: vec3<f32>, high: f32) -> vec2<f32> {
     let h = clamp(high / 6.0, 0.0, 1.6);
@@ -85,4 +97,27 @@ fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f
     let round = sky_light(-n) * (0.5 * open) + sky_light(vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - open);
     out.sky += round * vec3<f32>(1.0, 1.08, 0.66) * (1.0 - wood);
     return out;
+}
+
+/// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
+fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
+    let arm = p - weather.car.xyz;
+    if (dot(arm, arm) > 80.0) { return p; }
+    let ahead = weather.ahead.xyz;
+    let right = normalize(vec3<f32>(-ahead.z, 0.0, ahead.x));
+    let along = dot(arm, ahead);
+    let aside = dot(arm, right);
+    let there = (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
+    let high = arm.y - ahead.y * along;
+    if (grass) {
+        let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
+        // Just below the ground: lying on it, the blades' wide pictures would show.
+        return p - vec3<f32>(0.0, max(high + 0.12, 0.0) * under, 0.0);
+    }
+    // One that stands in the car's way goes under it, one beside that leans out.
+    let stands = dot(root - weather.car.xyz, right);
+    let under = 1.0 - smoothstep(0.65, 0.95, abs(stands));
+    let side = sign(stands);
+    let out = max(1.0 + 0.12 * high - aside * side, 0.0) * (1.0 - smoothstep(1.5, 2.3, high));
+    return p + there * mix(right * side * out, vec3<f32>(0.0, -0.9 * max(high - 0.08, 0.0), 0.0), under);
 }

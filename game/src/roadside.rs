@@ -11,7 +11,7 @@ mod things;
 
 use self::{
     knocked::{KnockedPlugin, Looks},
-    sheet::{SHEET, draw_sheet},
+    sheet::{Drawing, SHEET},
 };
 pub use self::{
     lighthouse::{LAMP, PANE, WINDOWS, on_wall},
@@ -19,7 +19,6 @@ pub use self::{
 };
 use crate::{
     drive::{Drive, DriveSet},
-    lettering::Plate,
     world::TheRoad,
 };
 use bevy::{
@@ -66,26 +65,6 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
         }
     }
     (solid.mesh(), faces.mesh())
-}
-
-/// A mile's roadside on its way, a step a frame: all at once it held the picture up for 80 ms.
-enum Work {
-    Drawn(Plate),
-    /// The signs' picture with its smaller sizes, and how many there are.
-    Pictured(Vec<u8>, u32),
-}
-
-impl Work {
-    fn begin(mile: &Placed) -> Self {
-        Self::Drawn(draw_sheet(&mile.mile.name, &mile.mile.by))
-    }
-
-    fn pictured(self) -> (Vec<u8>, u32) {
-        match self {
-            Self::Drawn(plate) => plate.into_mips(),
-            Self::Pictured(bytes, levels) => (bytes, levels),
-        }
-    }
 }
 
 /// Spawns one mile's roadside, as children of the returned entity.
@@ -167,7 +146,7 @@ impl Plugin for RoadsidePlugin {
 #[derive(Default)]
 struct Near {
     there: Vec<(i64, Entity)>,
-    work: Option<(i64, Work)>,
+    work: Option<(i64, Drawing)>,
 }
 
 /// Has the miles the car can see, and drops the others.
@@ -197,26 +176,19 @@ fn keep_near(
         }
         let mile = road.0.placed(index);
         let begun = work.take().filter(|w| w.0 == index).map(|w| w.1);
-        let pictured = match begun {
-            Some(Work::Pictured(bytes, levels)) => (bytes, levels),
-            begun if hurry => begun.unwrap_or_else(|| Work::begin(&mile)).pictured(),
-            begun => {
-                let next = match begun {
-                    None => Work::begin(&mile),
-                    Some(begun) => {
-                        let (bytes, levels) = begun.pictured();
-                        Work::Pictured(bytes, levels)
-                    }
-                };
-                *work = Some((index, next));
+        let mut signs = begun.unwrap_or_else(Drawing::new);
+        while !signs.done() {
+            signs.step(&mile.mile.name, &mile.mile.by);
+            if !hurry {
+                *work = Some((index, signs));
                 return;
             }
-        };
+        }
         let (meshes, images, materials) = (&mut meshes, &mut images, &mut materials);
         let entity = spawn(
             &mut commands,
             &mile,
-            pictured,
+            signs.finish(),
             meshes,
             images,
             materials,

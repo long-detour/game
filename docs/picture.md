@@ -9,8 +9,9 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
 3. **`soften`** takes the grain away, but not across an edge.
 4. **`finish`** does the rest in one go over the whole picture:
    - **Shade.** Only the sky's light is missing there, so what the sun or a lamp shines on stays bright.
-   - **Blur at speed.** Each place is smeared along the way it went since the picture before, as long as a shutter of 1/45 s is open. Your car stays sharp, because the camera goes along with it. The longer the streak, the more looks.
+   - **Blur at speed.** Each place is smeared along the way it went since the picture before, as long as a shutter of 1/100 s is open, a little more than half a picture at 60 a second: longer, it hid the grass and flowers beside the road. Your car stays sharp, because the camera goes along with it. So does the place you drive towards, and the road before the car and behind it: your eyes follow those (`beside` in `picture.wesl`). From the side, or in photo mode, all of it blurs as it goes by. The longer the streak, the more looks.
    - **Sharpness.** The game is drawn smaller than it's shown, so what isn't smeared is made a little sharper, as AMD's CAS does it.
+   - **Mist after the rain,** thickest on the ground and gone a few metres up, glowing towards the sun. It begins 24 m away. How much of it a look goes through has an exact answer, so nothing is searched for (Inigo Quilez, [Better fog](https://iquilezles.org/articles/fog/)). `?try=nomist` goes without it.
    - **Flare,** where the sun can be seen.
    - **An eye that adapts.** With the sun behind you the picture is up to a third brighter. Towards the sun it stays as it is: darker, the sky has more colour, but the road and your car get lost.
    - **Contrast and colour.** Bright is brighter and a little warm, dark is darker and a little blue. What's in the shade can still be read. By night there's less contrast, or nothing would be left.
@@ -18,3 +19,6 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
 The sun's shafts, the glow round bright things and the step to the screen's colours come after it, from the engine; `sky.rs` has their numbers.
 
 **To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
+
+
+**Wheels that turn** (tidy-pepper-76): each pixel of your wheels is smeared along its own circle round the hub, as far as the wheel turns in the 1/100 s that the shutter is open. So the real spokes blur in their real light, and there is no second model of a wheel. `spun` in `picture.wesl`.

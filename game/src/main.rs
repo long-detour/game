@@ -8,6 +8,7 @@ mod cafe;
 mod camera;
 mod camp;
 mod car_body;
+mod clock;
 mod dents;
 mod dirt;
 mod dog;
@@ -43,6 +44,7 @@ mod shore;
 mod shot;
 mod sound;
 mod sparks;
+mod stand;
 mod storm;
 mod touch;
 mod traffic;
@@ -112,6 +114,7 @@ fn game(app: &mut App) {
             quality::QualityPlugin,
             front::FrontPlugin,
             early::EarlyPlugin,
+            clock::ClockPlugin,
         ),
         drive::DrivePlugin,
         camera::CameraPlugin,
@@ -139,7 +142,7 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
-    .add_plugins((hitch::HitchPlugin,))
+    .add_plugins((hitch::HitchPlugin, stand::StandPlugin))
     .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,

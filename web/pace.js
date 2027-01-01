@@ -9,8 +9,20 @@ const fixed = Number(new URLSearchParams(location.search).get('scale'));
 // 85% of the width and height of 1920x1080, stretched: a quarter less to draw, and hardly softer, as
 // the last step of the picture sharpens it. A screen with very fine pixels has far more than that.
 const MOST_PIXELS = 1632 * 918;
+// When the browser began the frame that's being made. Frames are shown this far apart, however long
+// each took to make, so the game moves by it: `game/src/clock.rs`. In this file, as every page has it.
+let began = performance.now();
+window.longDetourFrame = () => began;
+const ask = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = callback => ask(time => {
+  began = time;
+  callback(time);
+});
 let wanted = 1;
 let scale = 1;
+// Where on the road the car is, and since when.
+let where = 0;
+let since = 0;
 
 function fit() {
   const density = window.devicePixelRatio || 1;
@@ -38,7 +50,7 @@ export function watch() {
   let last = 0;
   requestAnimationFrame(function tick(now) {
     if (now > settled && !document.hidden) {
-      const share = next(now - last);
+      const share = next(now - last, now - since > 1000);
       if (share !== wanted) {
         wanted = share;
         fit();
@@ -53,6 +65,10 @@ export function watch() {
 
 // Where to begin, for looking at one place: `?at=790`. NaN is the start.
 window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
+// `?cam=12,0.35,-66,38,-3`: the camera stands there, see game/src/stand.rs.
+window.longDetourCam = () => new Float32Array((new URLSearchParams(location.search).get('cam') ?? '').split(',').filter(Boolean).map(Number));
+// `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
+window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
 // Fireworks over the fjord from 30 December to 6 January, by the player's own clock.
 window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
@@ -62,12 +78,17 @@ window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 // first place for it after `at`.
 window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 
-// The game says every frame how many metres along the road the car is; `smooth.js` listens.
-window.longDetourHere = () => {};
+// The game says every frame how many metres along the road the car is; `smooth.js` listens too.
+window.longDetourHere = s => {
+  if (Math.abs(s - where) > 0.02) since = performance.now();
+  where = s;
+};
 
 // `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
 // are in `leaves_out` in game/src/look/mod.rs.
+// A game that's to stand still keeps its own clock (`?still`), and not the browser's.
 window.longDetourTry = (word) =>
+  (word === 'owntime' && window.longDetourStill() >= 0) ||
   (new URLSearchParams(location.search).get('try') ?? '').split(',').includes(word);
 
 window.longDetourPace = () => ({ scale, wanted });

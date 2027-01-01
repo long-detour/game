@@ -8,13 +8,34 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 **The limits went up once, on New Year's Day 2027,** from 350 to 430 things drawn, 500,000 to 620,000 triangles and 15 to 21 MB, when the first stretch of road, its woods and your car were made anew. On a MacBook Air M5 the normal setting held 60 pictures a second with it, as before.
 
+**And for the second time the same day,** to 5 % above what was counted: 741,000 triangles, and at the first metres, which hadn't been counted before, 851,000 and 498 things drawn. What was online until then had 874,622 triangles there; at the lake it went from 584,685 to 705,618. It bought the new trees, grass and undergrowth, the mirrors in the road and the car. On a quiet MacBook Air M5 even the high setting held 60 without a late frame, in drives of six seconds. **Nobody has tried it on an ordinary laptop yet,** so the goal stays 620,000 everywhere: whoever makes something cheaper, lower the limit with it.
+
+**Buffers made anew have two limits:** 8 a frame of 4 kB and more, which catches a mesh that's rewritten every frame, and 16 of any size. Of about 11 a frame at mile 4, 4 are tiny ones in which the engine keeps its own numbers. What a tiny one costs on a real card, nobody has measured.
+
 ## With one: did it get slower?
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 
+## Cheaper, and the same picture
+
+What makes the game faster may not make it look worse. Two builds, photographed in the same places at the same moment:
+
+```sh
+node web/still.mjs before/ target/still/before       # each folder is a build; draws without a graphics card
+node web/still.mjs after/ target/still/after
+pip install flip-evaluator pillow
+python3 tools/same.py target/still/before/meadow.png target/still/after/meadow.png -o seen.png
+```
+
+`seen.png` has both, and beside them in red where an eye would find something when the two take turns. The measure is [FLIP](https://github.com/NVlabs/flip) by NVIDIA: it knows how fine an eye sees from 70 cm. 0 is the same, 1 is black against white. Taken twice from one build with `&cam=`, pictures are alike to the last byte, so whatever is found is from the change. Behind the moving car the spray at the rear wheels still differs: give such a second picture of *before* as `--noise`. `--try nomirror` takes one build without one of its parts, which shows what that part is worth.
+
+On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in both builds and a picture of each does the same (`game/src/stand.rs`). By silver-cocoa-53.
+
 ## Is it smooth?
 
 Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
+
+It also says how evenly the car moves from one frame to the next. Frames can all come on time and the road beside the car still tremble, if the game moves on by a little too much and then by a little too little. So it goes by the time the browser gives each frame, and not by the clock at the moment the code runs: `game/src/clock.rs`. `?try=owntime` leaves that out, to compare.
 
 ## Fewer things made, fewer hitches
 

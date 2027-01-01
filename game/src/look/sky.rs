@@ -105,7 +105,7 @@ fn spawn_sun(mut commands: Commands, quality: Res<Quality>) {
         },
         shadows(quality.has()),
         Transform::default().looking_to(-sun_direction(), Vec3::Y),
-        RenderLayers::from_layers(&[0, ONLY_SHADOWS]),
+        RenderLayers::from_layers(&[0, ONLY_SHADOWS, super::surroundings::YOURS]),
     ));
 }
 
@@ -156,6 +156,8 @@ fn dress_camera(
             threshold: 3.0,
             source_radius: 0.35,
             length: 0.6,
+            // `picture.wesl` says how much, by how far off it is: there's little air before the car.
+            share_in_alpha: true,
             ..default()
         },
         // For what Bevy's own materials draw: the same haze as `hazed` in light.wesl, near enough.
@@ -243,6 +245,7 @@ fn spawn_dome(
 ) {
     commands.spawn((
         Dome,
+        RenderLayers::layer(super::surroundings::SKY),
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
         MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),

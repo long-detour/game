@@ -21,7 +21,7 @@ SCALE = WHEELBASE / (FRONT - REAR)
 LEFT_OUT = ("License Plate", "InteriorSteeringEmblem")
 
 # Each of the model's materials: which of our meshes, its colour, and what it's made of (shape.rs).
-RUBBER, CLOTH, PLASTIC, LEATHER, CARPET, STEEL = 1, 2, 3, 4, 5, 6
+RUBBER, CLOTH, PLASTIC, LEATHER, CARPET, STEEL, JOINT, TRIM = 1, 2, 3, 4, 5, 6, 7, 8
 MADE_OF = {
     "Paint 1": ("paint", (1.0, 1.0, 1.0), 0),
     "Paint 2": ("paint", (0.10, 0.06, 0.06), 0),
@@ -129,9 +129,22 @@ def pane(at):
 KEEPS = {"paint": 0.55, "matte": 0.35, "glass": 0.5, "tyre": 0.55, "rim": 0.8}
 
 
+def all_over(at, normals, faces, open_, apart=0.005):
+    """Its corners, and places between them as if it were drawn: where, which way, and how open."""
+    a, b, c = (at[faces[:, i]] for i in range(3))
+    area = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+    which = np.repeat(np.arange(len(faces)), np.ceil(area / apart**2 * 1.5).astype(int).clip(1, 4000))
+    u, v = np.random.default_rng(1).random((2, len(which)))
+    u, v = np.where(u + v > 1, 1 - u, u), np.where(u + v > 1, 1 - v, v)
+    shares = np.column_stack([1 - u - v, u, v])
+    of = lambda what: np.concatenate([what[faces].reshape(-1, what.shape[1]), np.einsum("nk,nkd->nd", shares, what[faces[which]])])
+    facing = of(normals)
+    return of(at), facing / np.linalg.norm(facing, axis=1, keepdims=True).clip(1e-9), of(open_[:, None])[:, 0]
+
+
 def fewer(at, normals, faces, open_, keep):
-    """The same surface with fewer triangles, flat parts first. Its normals and its shade are those of
-    the nearest corner that faces the same way, so it's still as smooth in the light."""
+    """The same surface with fewer triangles, flat parts first. Its normals and its shade are those at
+    the same place of the old one, not just of a corner nearby: or what it mirrors would ripple."""
     spots, to = np.unique(np.round(at, 5), axis=0, return_inverse=True)
     joined = to.reshape(-1)[faces]
     joined = joined[(joined[:, 0] != joined[:, 1]) & (joined[:, 1] != joined[:, 2]) & (joined[:, 0] != joined[:, 2])]
@@ -143,11 +156,12 @@ def fewer(at, normals, faces, open_, keep):
     flat /= np.linalg.norm(flat, axis=1, keepdims=True).clip(1e-12)
     spot, face = out[tri].reshape(-1, 3), np.repeat(flat, 3, axis=0)
     # How far away its spot is, and how far its normal is turned.
-    _, best = cKDTree(np.hstack([at, normals * 0.014])).query(np.hstack([spot, face * 0.014]))
+    old, facing, shade = all_over(at, normals, faces, open_)
+    _, best = cKDTree(np.hstack([old, facing * 0.014])).query(np.hstack([spot, face * 0.014]))
     # Corners in one spot that found the same normal are one corner again.
     key = np.column_stack([tri.reshape(-1), best])
     _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    return spot[first], normals[best[first]], back.reshape(-1, 3), open_[best[first]]
+    return spot[first], facing[best[first]], back.reshape(-1, 3), shade[best[first]]
 
 
 def simpler(at, normals, faces, open_, size):

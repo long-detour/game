@@ -5,6 +5,7 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
+    surroundings::EVERYTHING,
 };
 use crate::{
     camera::MainCamera,
@@ -25,6 +26,9 @@ use bevy::{
 /// For what only your own eyes see, and the lake doesn't mirror: the water itself, rain,
 /// and what brings its own mirror image.
 pub const NOT_MIRRORED: usize = 1;
+
+/// So many seconds until the wet road mirrors all it can.
+const COMES_UP: f32 = 1.5;
 
 pub struct MirrorPlugin;
 
@@ -55,6 +59,8 @@ pub struct Plane {
     up: Vec3,
     height: f32,
     road: bool,
+    /// 1 when it has only just come, 0 from a second later on.
+    faint: f32,
 }
 
 impl Plane {
@@ -63,12 +69,17 @@ impl Plane {
             up: Vec3::Y,
             height: level,
             road: false,
+            faint: 0.0,
         }
     }
 
-    /// For `mirror` in light.wesl.
+    /// For `mirror` in light.wesl. How faint it is on the road goes behind the point.
     pub fn numbers(&self) -> [f32; 4] {
-        let kind = if self.road { 2.0 } else { 1.0 };
+        let kind = if self.road {
+            2.0 + 0.99 * self.faint
+        } else {
+            1.0
+        };
         [self.height, kind, self.up.x, self.up.z]
     }
 }
@@ -81,6 +92,10 @@ pub struct Mirror {
     /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
     /// too.
     rehearses: u8,
+    /// How far it has come up on the wet road, which at the start shows before this is ready.
+    up: f32,
+    /// To measure what it costs.
+    off: bool,
 }
 
 impl FromWorld for Mirror {
@@ -90,6 +105,8 @@ impl FromWorld for Mirror {
         Self {
             plane: None,
             rehearses: if shot { 0 } else { 6 },
+            up: if shot { 1.0 } else { 0.0 },
+            off: super::leaves_out("nomirror"),
         }
     }
 }
@@ -110,13 +127,15 @@ fn spawn(
 ) {
     commands
         .entity(*main)
-        .insert(RenderLayers::from_layers(&[0, NOT_MIRRORED]));
+        .insert(RenderLayers::from_layers(&EVERYTHING).with(NOT_MIRRORED));
     let Some(water) = waters.get(&skins.water) else {
         return;
     };
     commands.spawn((
         MirrorCamera,
+        RenderLayers::from_layers(&EVERYTHING),
         Camera3d::default(),
+        crate::night::small_grid(),
         Camera {
             order: -1,
             is_active: false,
@@ -192,7 +211,7 @@ fn look_for_water(
     mut mirror: ResMut<Mirror>,
 ) {
     mirror.plane = None;
-    if quality.has().mirror == 0.0 {
+    if quality.has().mirror == 0.0 || mirror.off {
         return;
     }
     if mirror.rehearses > 0 {
@@ -214,11 +233,11 @@ fn look_for_water(
 /// On a wet road it's the road instead: as flat as it lies for the next metres ahead of the car.
 fn look_at_the_road(
     (quality, weather): (Res<Quality>, Res<Weather>),
-    (drive, road): (Res<Drive>, Res<TheRoad>),
+    (drive, road, time): (Res<Drive>, Res<TheRoad>, Res<Time>),
     main: Single<&GlobalTransform, With<MainCamera>>,
     mut mirror: ResMut<Mirror>,
 ) {
-    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.rehearses > 0 {
+    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.off || mirror.rehearses > 0 {
         return;
     }
     let (from, to) = (road.0.at(drive.s - 4.0), road.0.at(drive.s + 18.0));
@@ -227,9 +246,11 @@ fn look_at_the_road(
         up,
         height: up.dot(from.pos),
         road: true,
+        faint: 1.0 - mirror.up,
     };
     if main.translation().dot(up) > plane.height + 0.05 {
         mirror.plane = Some(plane);
+        mirror.up = (mirror.up + time.delta_secs() / COMES_UP).min(1.0);
     }
 }
 
@@ -241,8 +262,10 @@ fn follow(
     let (eye, projection, fog, sky) = main.into_inner();
     let (mut camera, mut place, mut place_now, mut projection_below, mut fog_below, mut sky_below) =
         below.into_inner();
-    let rehearses =
-        mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits(Turn::Mirror);
+    let rehearses = mirror.rehearses > 0
+        && !mirror.off
+        && quality.has().mirror > 0.0
+        && !early.waits(Turn::Mirror);
     camera.is_active = rehearses || mirror.plane.is_some();
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;

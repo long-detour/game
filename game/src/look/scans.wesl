@@ -1,7 +1,7 @@
 // Scanned rocks and plants close to the road, see scans.rs. The tag: sun past the hills, a shade of its
 // own, sun past the woods.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, PI, exposed, sunshine, sun_light, sky_light, horizon, hazed, lamps, wet, weather}, crown::wind};
+import long_detour::look::{light::{SUN, PI, exposed, sunshine, sun_light, sky_light, horizon, hazed, lamps, wet, weather}, crown::{wind, gives_way}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -17,6 +17,9 @@ struct Out {
     @location(2) uv: vec2<f32>,
     /// Sun past the hills, past the woods, its shade, and how high above its foot, metres.
     @location(3) tag: vec4<f32>,
+    /// A plant's own shade: darker at its foot and within.
+    @if(VERTEX_COLORS)
+    @location(4) shade: vec3<f32>,
 }
 
 @vertex
@@ -33,11 +36,15 @@ fn vertex(packed: Vertex) -> Out {
     let sway = wind(p.xyz) * form.y * max(high, 0.0);
     p.x += sway;
     p.z += sway * 0.5;
+    // A plant goes down under the car and leans away from its doors.
+    if (form.x > 0.0) { p = vec4<f32>(gives_way(p.xyz, root, false), 1.0); }
     let tag = mesh_functions::get_tag(packed.instance_index);
     out.tag = vec4<f32>(f32(tag & 255u) / 255.0, f32((tag >> 16u) & 255u) / 255.0, f32((tag >> 8u) & 255u) / 100.0, high);
     out.world = p;
     out.normal = mesh_functions::mesh_normal_local_to_world(v.normal, packed.instance_index);
     out.uv = v.uv;
+    @if(VERTEX_COLORS)
+    out.shade = v.color.rgb;
     out.position = position_world_to_clip(p.xyz);
     return out;
 }
@@ -77,6 +84,8 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     let n = bumped(N, b.xy * 2.0 - 1.0, dpx, dpy, dux, duy);
     let soaked = wet();
     var base = c.rgb * in.tag.z * form.w;
+    @if(VERTEX_COLORS)
+    base *= in.shade;
     var r = b.z;
     // Stones drink the rain and darken; on leaves it lies as a film.
     if (leaf) { base *= 1.5 * mix(vec3<f32>(1.0), vec3<f32>(0.82, 0.92, 0.72), soaked); r = mix(r, r * 0.6, soaked); } else {

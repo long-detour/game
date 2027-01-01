@@ -9,7 +9,14 @@ struct Picture {
     car: mat4x4<f32>,
     lens: vec4<f32>,
     sun: vec4<f32>,
+    goal: vec4<f32>,
     look: vec4<f32>,
+    from_car: mat4x4<f32>,
+    hubs: array<vec4<f32>, 4>,
+    axles: array<vec4<f32>, 4>,
+    up: vec4<f32>,
+    sunward: vec4<f32>,
+    mist: vec4<f32>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -211,9 +218,58 @@ fn sharpened(at: vec2<i32>) -> vec3<f32> {
     return clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), low * 0.9, high * 1.1);
 }
 
+/// Which of your wheels is here, or -1; and where on your car that is, metres.
+fn wheel_at(uv: vec2<f32>, d: f32) -> vec4<f32> {
+    if (d <= 0.0) { return vec4<f32>(0.0, 0.0, 0.0, -1.0); }
+    let h = u.car * clip(uv, d);
+    let p = h.xyz / h.w;
+    for (var i = 0; i < 4; i++) {
+        let q = p - u.hubs[i].xyz;
+        let across = dot(q, u.axles[i].xyz);
+        // As wide and as large as a tyre: the wing over it begins further out.
+        if (abs(across) < 0.17 && dot(q, q) - across * across < 0.1156) { return vec4<f32>(p, f32(i)); }
+    }
+    return vec4<f32>(0.0, 0.0, 0.0, -1.0);
+}
+
+/// A wheel that turns while the shutter is open: each place on it is smeared along its own circle
+/// round the hub, as far as it turns. What lies between the spokes goes along, as nobody can tell.
+fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
+    let i = i32(at.w);
+    let hub = u.hubs[i];
+    let axle = u.axles[i].xyz;
+    let q = at.xyz - hub.xyz;
+    let out = q - axle * dot(q, axle);
+    let side = cross(axle, out);
+    let taps = ceil(clamp(abs(hub.w) * length(out) * 45.0, 3.0, 12.0));
+    let dice = grain(pixel);
+    var sum = sharp;
+    var all_ = 1.0;
+    for (var k = 0.0; k < taps; k += 1.0) {
+        let turn = hub.w * ((k + dice) / taps - 0.5);
+        let c = u.from_car * vec4<f32>(at.xyz + out * (cos(turn) - 1.0) + side * sin(turn), 1.0);
+        let there = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
+        // Behind the wing, or outside the picture.
+        if (any(there < vec2<f32>(0.0)) || any(there > vec2<f32>(1.0))) { continue; }
+        if (wheel_at(there, depth_at(there)).w != at.w) { continue; }
+        let one = textureSampleLevel(picture, smoothly, there, 0.0).rgb;
+        sum += shaded(min(one, vec3<f32>(20.0)), textureSampleLevel(shades, smoothly, there, 0.0).r);
+        all_ += 1.0;
+    }
+    return sum / all_;
+}
+
 /// Looks along a streak: as many as it's long, between these.
 const FEWEST: f32 = 4.0;
 const MOST: f32 = 10.0;
+
+/// How much of the blur there is at `uv`. We follow with our eyes what we drive towards, so it's sharp round
+/// there, and so are the road before the car and behind it: below, what's to the side counts for less.
+fn beside(uv: vec2<f32>) -> f32 {
+    var off = (uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0);
+    off *= mix(vec2<f32>(1.0), vec2<f32>(0.5, 0.45), smoothstep(0.0, 0.12, off.y));
+    return mix(1.0, smoothstep(0.14, 0.75, length(off)), u.goal.z);
+}
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
@@ -224,10 +280,16 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let was = u.before * clip(uv, d);
     var way = vec2<f32>(0.0);
     if (was.w > 0.0 && on_car(uv, d) < 0.5) {
-        way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
+        way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
-    if (long < 0.0015) { return shaded(sharpened(vec2<i32>(pixel)), open); }
+    if (long < 0.0015) {
+        let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
+        if (abs(u.hubs[2].w) + abs(u.hubs[0].w) < 0.04 || on_car(uv, d) < 0.5) { return sharp; }
+        let wheel = wheel_at(uv, d);
+        if (wheel.w < 0.0) { return sharp; }
+        return spun(wheel, pixel, sharp);
+    }
     way *= min(long, 0.09) / long;
     let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
     var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
@@ -269,10 +331,33 @@ fn flare(uv: vec2<f32>) -> vec3<f32> {
     return sum * seen * u.sun.z;
 }
 
+/// How high the mist reaches before it's a third as thick. Metres.
+const LAYER: f32 = 2.2;
+
+/// `c` through the mist between us and it. How much of it a look goes through has an exact answer, as
+/// it thins out evenly upwards (Inigo Quilez, "Better fog", after Crytek).
+fn misty(c: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    let p = place(uv, depth_at(uv));
+    let far = length(p);
+    let way = p / far;
+    let rise = dot(way, u.up.xyz);
+    // Level, the formula would divide by nothing.
+    let climb = select(rise, select(-0.0005, 0.0005, rise >= 0.0), abs(rise) < 0.0005);
+    // None near us: it would only take the colour from the car and the grass.
+    let long = min(far, 420.0);
+    let near = min(long, 24.0);
+    let fall = climb / LAYER;
+    let amount = u.sunward.w * exp(-max(u.up.w, 0.0) / LAYER) * (exp(-near * fall) - exp(-long * fall)) / fall;
+    let clear = exp(-min(amount, 0.9));
+    let away = acos(clamp(dot(way, u.sunward.xyz), -1.0, 1.0));
+    let sun = vec3<f32>(2.05, 1.32, 0.70) * exp(-away * 2.1) + vec3<f32>(3.0, 1.7, 0.6) * exp(-away * 8.0);
+    return c * clear + (u.mist.rgb + sun * u.mist.w) * (1.0 - clear);
+}
+
 @fragment
 fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    var c = max(streaked(uv, in.position.xy), vec3<f32>(0.0)) * u.look.z + flare(uv);
+    var c = misty(max(streaked(uv, in.position.xy), vec3<f32>(0.0)), uv) * u.look.z + flare(uv);
     // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
     // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
@@ -288,5 +373,8 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let out = (uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);
     c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
-    return vec4<f32>(c, 1.0);
+    // How much of the sun's shafts stands between us and it: they're added next, from the engine.
+    var share = 1.0;
+    if (u.sun.z > 0.0) { share = 1.0 - exp(-length(place(uv, depth_at(uv))) / 40.0); }
+    return vec4<f32>(c, share);
 }

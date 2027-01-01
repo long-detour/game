@@ -8,6 +8,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import long_detour::look::around::skyline;
+import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::bent::{bend, bent, hurt, moved};
 
 /// How far, in metres, the end of a car goes in before its big window cracks, and how much further
@@ -234,14 +235,29 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let drop = drops(on, since, pixel);
         pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(vec3<f32>(0.25 + 2.0 * drop.y), 0.55), drop.x);
     }
-    let out_there = skyline(in.world_position.xyz, reflect(-pbr.V, pbr.N), 1.0);
-    pbr.specular_occlusion = out_there;
+    let r = reflect(-pbr.V, pbr.N);
+    var there = vec4<f32>(0.0);
+    var yours = false;
+@if(VERTEX_OUTPUT_INSTANCE_INDEX)
+    yours = (mesh_functions::get_tag(in.instance_index) & 255u) == 1u;
+    if (yours && is_seen()) {
+        there = seen(r, vec3<f32>(0.0));
+        pbr.specular_occlusion = 1.0 - there.a;
+    } else {
+        pbr.specular_occlusion = skyline(in.world_position.xyz, r, 1.0);
+    }
     if (is_front) {
         // Seen from the side it's a mirror, and what's behind it fades.
         let mirrors = pow(1.0 - max(dot(pbr.N, pbr.V), 0.0), 3.0);
         pbr.material.base_color.a = mix(pbr.material.base_color.a, 1.0, 0.85 * mirrors);
     }
     var out: FragmentOutput;
-    out.color = main_pass_post_lighting_processing(pbr, apply_pbr_lighting(pbr));
+    out.color = apply_pbr_lighting(pbr);
+    if (is_front) {
+        // What it mirrors doesn't fade with how clear the glass is.
+        let mirrors = 0.04 + 0.96 * pow(1.0 - max(dot(pbr.N, pbr.V), 0.0), 5.0);
+        out.color = vec4<f32>(out.color.rgb + there.rgb * mirrors / max(out.color.a, 0.1), out.color.a);
+    }
+    out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

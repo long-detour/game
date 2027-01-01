@@ -1,6 +1,6 @@
 // node web/frames.test.mjs
 import assert from 'node:assert/strict';
-import { parts, report, sum, worst } from './frames.js';
+import { parts, report, sum, uneven, worst } from './frames.js';
 
 const drive = (count, change = () => ({})) => {
   let at = 0;
@@ -22,6 +22,11 @@ assert.ok(sum(hitch).slowest < 50);
 assert.equal(sum(hitch).stutters, 1);
 assert.equal(worst(hitch).length, 1);
 assert.match(report(hitch, ''), /\| 200 \| 33\.\d \| 667 \| 150\.0 ms our own code, so mostly our own code; 2 shaders made \|/);
+
+// On time, and still not even: every other step is 4 ms too long.
+const [even] = uneven(drive(600));
+const [trembling] = uneven(drive(600, i => ({ where: i / 3 + (i % 2) * 0.08 })));
+assert.ok(even < 0.01 && Math.abs(trembling - 16) < 0.01);
 
 // A drive that slowly gets worse.
 const tired = parts(drive(18000, i => ({ gap: 16 + i / 1500, memory: 100 + i / 100 })));

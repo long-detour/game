@@ -6,10 +6,10 @@ use crate::{
     beside::asset, camera::MainCamera, look::ground::Built, quality::Quality, world::TheRoad,
 };
 use bevy::{
-    asset::{RenderAssetUsages, embedded_asset},
+    asset::embedded_asset,
     camera::visibility::RenderLayers,
     light::NotShadowCaster,
-    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::{MeshTag, MeshVertexBufferLayoutRef},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     platform::collections::HashMap,
     prelude::*,
@@ -20,6 +20,11 @@ use bevy::{
 };
 use road::{Road, Surface};
 use std::f32::consts::TAU;
+
+mod near;
+mod packed;
+use near::{Both, light_from};
+pub(super) use packed::models;
 
 pub struct ScansPlugin;
 
@@ -32,7 +37,7 @@ impl Plugin for ScansPlugin {
             .add_systems(Startup, load)
             .add_systems(
                 Update,
-                (anew.run_if(resource_changed::<Quality>), lay)
+                (anew.run_if(resource_changed::<Quality>), lay, near::turn)
                     .chain()
                     .after(Built),
             );
@@ -84,8 +89,7 @@ struct Strewn {
     from: f32,
     to: f32,
     crowd: f32,
-    /// So many on each side under the trees further out in the high setting, simple ones: 0, or its
-    /// file has such models.
+    /// So many on each side under the trees further out in the high setting.
     under: f32,
     /// How many times its real size, from and to.
     size: (f32, f32),
@@ -93,6 +97,15 @@ struct Strewn {
     reach: f32,
     /// Light through it, how far it sways, and how much brighter it is than its photograph.
     leaf: (f32, f32, f32),
+    /// Only where there are trees.
+    woods: bool,
+}
+
+impl Strewn {
+    const fn in_the_woods(mut self) -> Self {
+        self.woods = true;
+        self
+    }
 }
 
 macro_rules! scans {
@@ -122,11 +135,13 @@ const fn strewn(
         size,
         reach,
         leaf,
+        woods: false,
     }
 }
 
 struct Kind {
-    models: Vec<Handle<Mesh>>,
+    /// As they look nearby, then as many light ones, each with its half width in metres.
+    models: Vec<(Handle<Mesh>, f32)>,
     material: Handle<Lit<Scan>>,
     strewn: Strewn,
 }
@@ -157,21 +172,21 @@ fn load(
         "rock_moss_set_01" strewn((2.0, 0.0), (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0, 1.0)),
         "rock_09" strewn((0.5, 0.0), (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0, 1.0)),
         "namaqualand_boulder_04" strewn((0.35, 0.0), (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0, 1.0)),
-        "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0, 1.0)),
-        "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0, 1.0)),
+        "dead_tree_trunk_02" strewn((0.2, 0.0), (9.0, 34.0, 1.0), (0.8, 1.4), 110.0, (0.0, 0.0, 1.0)).in_the_woods(),
+        "tree_stump_01" strewn((0.16, 0.0), (8.5, 28.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0, 1.0)).in_the_woods(),
         "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0, 1.0)),
-        "fern_02" strewn((2.5, 26.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25, 1.1)),
+        "fern_02" strewn((1.5, 0.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25, 1.1)),
         "shrub_03" strewn((2.0, 7.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3, 0.7)),
-        "weed_plant_02" strewn((3.0, 0.0), (4.9, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05, 1.5)),
-        "nettle_plant" strewn((2.0, 8.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3, 1.15)),
-        "dandelion_01" strewn((2.5, 0.0), (4.8, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05, 1.0)),
-        "grass_medium_01" strewn((7.0, 0.0), (4.9, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3, 2.6)),
-        "grass_bermuda_01" strewn((9.0, 0.0), (4.7, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2, 1.1)),
+        "dead_tree_trunk" strewn((0.3, 0.0), (8.5, 32.0, 1.0), (0.9, 2.0), 100.0, (0.0, 0.0, 1.0)).in_the_woods(),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway, bright) = strewn.leaf;
         Kind {
-            models: models(bin).into_iter().map(|m| meshes.add(m)).collect(),
+            models: models(bin)
+                .into_iter()
+                .map(|m| (half_width(&m), m))
+                .map(|(half, m)| (meshes.add(m), half))
+                .collect(),
             material: scans.add(live.lit(Scan {
                 photo: images.add(photo::leafy(webp, if through > 0.0 { 0.45 } else { 0.0 })),
                 bumps: images.add(photo::layers(&[bumps], false, false)),
@@ -183,36 +198,11 @@ fn load(
     commands.insert_resource(Kinds(kinds.into()));
 }
 
-/// The models in one of `tools/scan.py`'s files.
-pub(super) fn models(bin: &[u8]) -> Vec<Mesh> {
-    let long = |at: usize| u32::from_le_bytes(std::array::from_fn(|i| bin[at + i])) as usize;
-    let short = |at: usize| u16::from_le_bytes([bin[at], bin[at + 1]]);
-    let mut at = 4;
-    (0..long(0))
-        .map(|_| {
-            let (corners, indices) = (long(at), long(at + 4));
-            let half = f32::from_bits(long(at + 8) as u32);
-            at += 20;
-            let each = || (0..corners).map(|i| at + i * 16);
-            let places =
-                each().map(|at| [0, 2, 4].map(|i| short(at + i) as i16 as f32 / 32767.0 * half));
-            let normals = each().map(|at| [8, 9, 10].map(|i| bin[at + i] as i8 as f32 / 127.0));
-            let uvs = each().map(|at| [12, 14].map(|i| short(at + i) as f32 / 65535.0 * 4.0));
-            let mut mesh = Mesh::new(
-                PrimitiveTopology::TriangleList,
-                RenderAssetUsages::RENDER_WORLD,
-            )
-            .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, places.collect::<Vec<_>>())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals.collect::<Vec<_>>())
-            .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs.collect::<Vec<_>>());
-            at += corners * 16;
-            mesh.insert_indices(Indices::U16(
-                (0..indices).map(|i| short(at + i * 2)).collect(),
-            ));
-            at += indices.next_multiple_of(2) * 2;
-            mesh
-        })
-        .collect()
+fn half_width(mesh: &Mesh) -> f32 {
+    let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION);
+    let places = places.and_then(|places| places.as_float3()).unwrap_or(&[]);
+    let far = places.iter().map(|p| p[0].abs().max(p[2].abs()));
+    far.fold(0.0, f32::max)
 }
 
 /// Another setting has more of them or fewer.
@@ -279,8 +269,8 @@ struct Plot<'a> {
 impl Plot<'_> {
     fn strew(&self, kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Vec<Entity> {
         let strewn = &kind.strewn;
-        // Most of a picture's triangles would be undergrowth: an ordinary laptop draws half of it.
-        let under = strewn.under * self.more * 0.5;
+        // Most of a picture's triangles would be undergrowth: an ordinary laptop draws a third of it.
+        let under = strewn.under * (self.more * 0.7 - 0.4).max(0.1);
         let many = [strewn.many * self.more.sqrt(), under].map(|many| many * 2.0);
         let mut things = vec![];
         for (under, many) in [false, true].into_iter().zip(many) {
@@ -298,6 +288,14 @@ impl Plot<'_> {
     /// 0 to 1 for thing `i`: `k` tells its numbers apart.
     fn dice(&self, i: u32, k: u32) -> f32 {
         unit((self.stretch * 16) as u32 + self.kind as u32, i * 16 + k)
+    }
+
+    /// How much sun it gets there, and its own shade of colour.
+    fn tag(&self, p: Vec3, dice: f32, lie: &mut Lie) -> u32 {
+        let sun = lie.sun(self.road, p.x, p.z);
+        let woods = lie.woods(p.x, p.y + 0.2, p.z, 2.0);
+        let tint = 0.8 + 0.4 * dice;
+        u32::from_le_bytes([sun * 255.0, tint * 100.0, woods * 255.0, 255.0].map(|n| n as u8))
     }
 
     /// Whether a wall, a fence or a tree stands there.
@@ -327,7 +325,7 @@ impl Plot<'_> {
         let ground = self.road.ground(p.x, p.z);
         // Nothing stands in a lay-by.
         let paved = ground.surface != Surface::Grass && out > 5.2;
-        let bare = under && lie.wooded(p.x, p.z) < 0.05;
+        let bare = (under || strewn.woods) && lie.wooded(p.x, p.z) < 0.05;
         if paved || bare || self.taken(p) {
             return None;
         }
@@ -350,22 +348,21 @@ impl Plot<'_> {
         let at = Transform::from_translation(p.with_y(height - 0.02))
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
-        let simple = strewn.under > 0.0;
-        let models = kind.models.len() / if simple { 2 } else { 1 };
+        let models = kind.models.len() / 2;
         let model = ((dice(5) * models as f32) as usize).min(models - 1);
-        let model = if simple && (under || out > 17.0) {
-            model + models
-        } else {
-            model
-        };
-        let sun = lie.sun(self.road, p.x, p.z);
-        let woods = lie.woods(p.x, height + 0.2, p.z, 2.0);
-        let tint = 0.8 + 0.4 * dice(6);
-        let tag = [sun * 255.0, tint * 100.0, woods * 255.0, 255.0].map(|n| n as u8);
+        let (whole, half) = kind.models[model].clone();
+        let light = kind.models[model + models].0.clone();
+        let tag = self.tag(p.with_y(height), dice(6), lie);
         let mut thing = commands.spawn((
-            Mesh3d(kind.models[model].clone()),
+            Mesh3d(light.clone()),
+            Both {
+                whole,
+                light,
+                from: light_from(half * size),
+                is_light: true,
+            },
             MeshMaterial3d(kind.material.clone()),
-            MeshTag::new(u32::from_le_bytes(tag)),
+            MeshTag::new(tag),
             at,
         ));
         // Too small for anyone to miss in a puddle, and most of them for their shadows to be missed.
@@ -387,7 +384,7 @@ mod tests {
     #[test]
     fn a_scan_has_its_models() {
         let all = models(asset!("scans/rock_moss_set_01.bin"));
-        assert_eq!(all.len(), 6);
+        assert_eq!(all.len(), 12);
         for mesh in all {
             let corners = mesh.count_vertices();
             let most = mesh.indices().unwrap().iter().max().unwrap();

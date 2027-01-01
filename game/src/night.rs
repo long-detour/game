@@ -111,9 +111,9 @@ const FILL: f32 = 2.4e5;
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 3.6e7;
 
-/// How bright the headlights are now, 0..1.
+/// How bright the headlights are now, 0..1; whether they glow by day; and which are broken.
 #[derive(Resource, Default)]
-struct Lamps(Option<(f32, [bool; 2])>);
+struct Lamps(Option<(f32, bool, [bool; 2])>);
 
 /// Where on the car something sits.
 #[derive(Component)]
@@ -122,21 +122,35 @@ struct OnCar(Transform);
 const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
 /// How much the glass of the lamps glows, off and on.
 const GLASS: [f32; 2] = [0.7, 30.0];
+/// How far they are turned up by day when the road is wet, as one drives in rain and mist: to be seen.
+const BY_DAY: f32 = 0.35;
+
+/// How much of their light one sees on the road and beside it: by day next to none, even in a storm,
+/// as the sky is so much brighter. All of it once it's dusk.
+fn seen(night: f32) -> f32 {
+    0.12 + 0.88 * smooth((night - 0.1) / 0.45)
+}
+
+const PLACES: u32 = 512;
 
 /// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
-/// and was half a megabyte of buffers made anew every frame.
+/// and was half a megabyte of buffers made anew every frame. Every camera needs this one, as each has
+/// a grid of its own, even in a frame in which it draws nothing.
+pub fn small_grid() -> ClusterConfig {
+    ClusterConfig::FixedZ {
+        total: PLACES,
+        z_slices: 8,
+        z_config: ClusterZConfig::default(),
+        dynamic_resizing: false,
+    }
+}
+
 fn few_lamps(
     mut all: ResMut<GlobalClusterSettings>,
     camera: Single<Entity, With<MainCamera>>,
     mut commands: Commands,
 ) {
-    const PLACES: u32 = 512;
-    commands.entity(*camera).insert(ClusterConfig::FixedZ {
-        total: PLACES,
-        z_slices: 8,
-        z_config: ClusterZConfig::default(),
-        dynamic_resizing: false,
-    });
+    commands.entity(*camera).insert(small_grid());
     if let Some(card) = &mut all.gpu_clustering {
         // Every lamp in every place, and room to spare.
         card.initial_index_list_capacity = PLACES as usize * 8;
@@ -207,18 +221,28 @@ fn switch(
         Some(was) if (wanted - was).abs() < 0.01 => wanted,
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
+    for (mut beam, side) in &mut beams {
+        let gone = if side.0 < 0.0 { left } else { right };
+        let light = if gone {
+            0.0
+        } else {
+            now * BRIGHT * seen(weather.night)
+        };
+        if beam.intensity != light {
+            beam.intensity = light;
+        }
+    }
     // Only when it changes: touching a material sends it to the graphics card again.
-    let new = Some((now, [left, right]));
+    let before = lamps.0.is_some_and(|was| was.1);
+    let by_day = weather.wet > if before { 0.10 } else { 0.15 };
+    let new = Some((now, by_day, [left, right]));
     if lamps.0 == new {
         return;
     }
     lamps.0 = new;
-    for (mut beam, side) in &mut beams {
-        let gone = if side.0 < 0.0 { left } else { right };
-        beam.intensity = if gone { 0.0 } else { now * BRIGHT };
-    }
+    let glass = now.max(if by_day { BY_DAY } else { 0.0 });
     if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
-        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
+        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * glass);
     }
 }
 
@@ -232,6 +256,13 @@ fn place(drive: Res<Drive>, mut places: Query<(&OnCar, &mut Transform)>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_lamps_light_the_night_and_not_the_day() {
+        assert!(seen(0.0) < 0.15);
+        assert!(seen(0.3) > 0.3 && seen(0.3) < 0.7);
+        assert_eq!(seen(0.6), 1.0);
+    }
 
     #[test]
     fn a_lap_from_sunset_to_morning() {

@@ -22,9 +22,13 @@ const GRAVEL: f32 = 4.7;
 const REACH: f32 = 24.0;
 /// Metres from the middle of the road to where the grass ends.
 pub const GRASS: f32 = GRAVEL + REACH;
+/// From there single tall tufts go on into the woods, as far as this from where the grass begins.
+const WOODS: f32 = 46.0;
+/// For each tuft in the meadow so many out there.
+const STRAY: f32 = 0.22;
 /// The net under a stretch.
 const ROWS: usize = 8;
-const COLUMNS: usize = 9;
+const COLUMNS: usize = 13;
 /// Times `Has::grass`.
 const TUFTS: f32 = 1500.0;
 
@@ -82,7 +86,7 @@ pub fn wanted(mut bare: Local<Option<bool>>) -> bool {
 
 /// How dry the meadow is there, 0 to 1, in patches some metres across, and how thickly it grows, -1 to
 /// 1, in clumps of a step or two.
-fn meadow(x: f32, z: f32) -> (f32, f32) {
+pub fn meadow(x: f32, z: f32) -> (f32, f32) {
     let wide =
         (x * 0.31 + (z * 0.17).sin() * 1.9).sin() * (z * 0.23 + (x * 0.13).sin() * 2.3).sin();
     let small =
@@ -111,13 +115,16 @@ impl Verge {
                 let frame = road.at(s);
                 let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
                 std::array::from_fn(|column| {
-                    let out = (column as f32 / (COLUMNS - 1) as f32).powf(1.5) * REACH;
+                    let out = (column as f32 / (COLUMNS - 1) as f32).powf(1.5) * WOODS;
                     let p = frame.pos + flat * side * (GRAVEL + out);
                     let g = road.ground(p.x, p.z);
                     let grows = g.surface == Surface::Grass
                         || (column == 0 && g.lateral.abs() < GRAVEL + 0.2);
                     let woods = lie.woods(p.x, g.height + 0.2, p.z, 2.0);
-                    (p.with_y(g.height), grows && g.normal.y > 0.75, woods)
+                    // Further out the land is drawn more coarsely than it is.
+                    let drawn = lie.drawn(p.x, p.z).filter(|_| out > REACH * 0.8);
+                    let height = drawn.map_or(g.height, |(height, _)| height);
+                    (p.with_y(height), grows && g.normal.y > 0.75, woods)
                 })
             })
             .collect();
@@ -138,11 +145,15 @@ impl Verge {
 
     fn grass(&self, tufts: u32) -> Sheet {
         let mut sheet = Sheet::default();
-        for i in 0..tufts {
-            // Thickest just past the gravel.
-            let out = self.dice(i, 0).powf(1.9);
-            let lateral = GRAVEL + out * REACH;
-            let Some((p, woods)) = self.ground(out, self.dice(i, 1)) else {
+        for i in 0..tufts + (tufts as f32 * STRAY) as u32 {
+            // Thickest just past the gravel, and thinning out under the trees.
+            let out = if i < tufts {
+                self.dice(i, 0).powf(1.9) * REACH
+            } else {
+                REACH * 0.75 + (WOODS - REACH * 0.75) * self.dice(i, 0).powf(1.5)
+            };
+            let lateral = GRAVEL + out;
+            let Some((p, woods)) = self.ground(out / WOODS, self.dice(i, 1)) else {
                 continue;
             };
             // Patches where it's thin, and a ragged start.
@@ -184,6 +195,9 @@ impl Verge {
         let (dry, clump) = meadow(p.x, p.z);
         let size = (0.45 + 0.75 * r(5)) * (0.42 + 0.68 * rise) * (1.1 - 0.35 * patch);
         let size = size * (1.0 + 0.30 * clump) * (1.0 + 0.15 * dry);
+        // In the shade it's greener, and grows taller to the light.
+        let deep = ((lateral - GRASS + 6.0) / 8.0).clamp(0.0, 1.0);
+        let (size, dry) = (size * (1.0 + 0.45 * deep), dry * (1.0 - 0.8 * deep));
         let (sin, cos) = (r(4) * PI).sin_cos();
         let wide = Vec3::new(cos, 0.0, sin) * 0.60 * size;
         let lean = Vec3::new(r(5) - 0.5, 0.0, r(6) - 0.5) * 0.22 * size;

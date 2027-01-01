@@ -4,18 +4,24 @@ import bevy_pbr::render::{
     forward_io::{Vertex, VertexOutput, FragmentOutput, decompress_vertex},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{alpha_discard, apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_bindings::material,
     pbr_types::STANDARD_MATERIAL_FLAGS_UNLIT_BIT,
     view_transformations::position_world_to_clip,
 };
+import bevy_pbr::render::mesh_view_bindings::view;
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::beads;
+import long_detour::look::surroundings::{is_seen, seen};
+import long_detour::look::tail_lamp::behind_glass;
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
     @builtin(position) position: vec4<f32>,
     @location(0) world_position: vec4<f32>,
-    @location(1) world_normal: vec3<f32>,
+    // Inside what's covered of the pixel. At the pixel's middle, a narrow lip that only touches it would
+    // have a normal from beyond its edge, and draw a row of dots.
+    @location(1) @interpolate(perspective, centroid) world_normal: vec3<f32>,
     @location(2) color: vec4<f32>,
     /// Where on the car, metres, before it was bent; 1 on yours.
     @location(3) on: vec4<f32>,
@@ -27,6 +33,17 @@ struct Car {
     @location(6) tangent: vec4<f32>,
 }
 
+/// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
+/// panel would be thinner than a pixel from some metres away, and break into dots. Never by so much
+/// that one could see it grow.
+fn thicker(at: vec3<f32>, kind: u32) -> f32 {
+    let joint = kind == 7u;
+    if (!joint && (material.metallic < 0.9 || material.clearcoat > 0.5)) { return 0.0; }
+    let thin = joint || kind == 8u;
+    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.viewport.w);
+    return min(pixel * select(0.35, 0.5, thin), select(0.0025, 0.004, thin));
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Car {
     var out: Car;
@@ -36,6 +53,8 @@ fn vertex(packed: Vertex) -> Car {
     let world = mesh_functions::get_world_from_local(i);
     out.world_position = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(metal.position, 1.0));
     out.world_normal = mesh_functions::mesh_normal_local_to_world(metal.normal, i);
+    let more = thicker(out.world_position.xyz, stuff(v.color.a).kind);
+    out.world_position += vec4<f32>(normalize(out.world_normal) * more, 0.0);
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
     out.instance = i;
@@ -106,15 +125,27 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let pixel = max(length(dpdx(in.on.xyz)), length(dpdy(in.on.xyz)));
     let facing = max(dot(pbr.N, pbr.V), 0.0);
     let turns = vec2<f32>(length(dpdx(in.world_normal)), length(dpdy(in.world_normal)));
+    // How what it mirrors turns from one pixel to the next, in the direction in which that is most.
+    let smooth_r = reflect(-pbr.V, normalize(in.world_normal));
+    let across = dpdx(smooth_r);
+    let down = dpdy(smooth_r);
+    let over = select(down, across, dot(across, across) > dot(down, down));
     if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
+        // What faces the road gets little light from the sky.
+        let low = mix(0.55, 1.0, smoothstep(-0.5, 0.35, normalize(in.world_normal).y));
+        pbr.diffuse_occlusion = min(pbr.diffuse_occlusion, vec3<f32>(low));
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
-        pbr.material.perceptual_roughness = 0.72;
+        // Wet rubber is nearly black, and shines a little.
+        let soaked = bent.glass.y * in.on.w;
+        // A tyre stands over the road and in its arch: it has little of the sky's shine.
+        pbr.specular_occlusion = 0.35;
+        pbr.material.perceptual_roughness = mix(0.72, 0.45, soaked);
         pbr.material.reflectance = vec3<f32>(0.32);
-        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel), pbr.material.base_color.a);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel) * mix(0.8, 0.4, soaked), pbr.material.base_color.a);
     } else if (made.kind == 2u) {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);
@@ -144,6 +175,22 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + brushed(in.on.xyz, pixel));
         pbr.material.metallic = 1.0;
         pbr.material.perceptual_roughness = 0.48;
+    } else if (made.kind == 7u) {
+        // No light comes back out of it.
+        pbr.material.perceptual_roughness = 1.0;
+        pbr.material.reflectance = vec3<f32>(0.0);
+    } else if (made.kind == 8u) {
+        // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
+    }
+    let glow = pbr.material.emissive.rgb;
+    if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
+        // Only tail lamps are so red.
+        let glass = behind_glass(in.on.xyz, pixel);
+        let right = normalize(mesh_functions::get_world_from_local(in.instance)[0].xyz);
+        pbr.material.emissive = vec4<f32>(glow * glass.x, pbr.material.emissive.a);
+        pbr.N = normalize(pbr.N + right * glass.y);
+        pbr.material.perceptual_roughness = 0.12;
     }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
@@ -172,15 +219,38 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 }
     pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
     pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
+    var mirrors = vec3<f32>(0.0);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
         var facing_out = normalize(in.world_normal);
 @if(STANDARD_MATERIAL_CLEARCOAT)
         facing_out = pbr.clearcoat_N;
-        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, facing_out), select(0.0, 1.0, chrome));
+        let r = reflect(-pbr.V, facing_out);
+        if (in.on.w > 0.5 && is_seen()) {
+            let there = seen(r, over);
+            pbr.specular_occlusion = 1.0 - there.a;
+            // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
+            let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
+            let metal = pbr.material.metallic * (1.0 - coat) * (1.0 - 0.5 * pbr.material.perceptual_roughness);
+            mirrors = there.rgb * (coat + metal * pbr.material.base_color.rgb);
+        } else {
+            pbr.specular_occlusion = skyline(in.world_position.xyz, r, select(0.0, 1.0, chrome));
+        }
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
+        out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
+        if (max(glow.r, glow.g) == 0.0) {
+            // The card averages a pixel's four samples before the light is brought down to what a
+            // screen can show. So one dazzling sample would take the whole pixel, and edges got steps.
+            // Trim and small parts stand right beside the headlamps: they stay below white.
+            let small = made.kind == 8u || (pbr.material.metallic < 0.9 && pbr.material.clearcoat < 0.5);
+            let bright = max(out.color.r, max(out.color.g, out.color.b));
+            if (bright > 1.0) {
+                let most = select(1.0 + 2.0 * (1.0 - exp((1.0 - bright) * 0.5)), 1.0, small);
+                out.color = vec4<f32>(out.color.rgb * most / bright, out.color.a);
+            }
+        }
     } else {
         out.color = pbr.material.base_color;
     }

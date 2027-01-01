@@ -151,10 +151,26 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
-        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
+        let ragged = (small - 0.5) * 2.1 + (medium - 0.5) * 1.5;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
+        // A drive: two bare tracks where the wheels go, and short, trodden grass between them.
+        // Only the slabs with a drive know of it: metres to the right of its middle, and past its end.
+        var drive = vec2<f32>(99.0);
+        @if(VERTEX_UVS_B) { drive = in.uv_b; }
+        let off = abs(drive.x);
+        var tracks = 0.0;
+        if (off < 3.0) {
+            let fades = 1.0 - smoothstep(0.0, 1.6, drive.y + ragged);
+            tracks = (1.0 - smoothstep(0.16, 0.50, abs(off - 0.76) + (small - 0.5) * 0.28 + (medium - 0.5) * 0.25)) * fades;
+            let trodden = (1.0 - smoothstep(0.9, 2.1, off + ragged * 0.3)) * fades;
+            land.c = mix(land.c, land.c * vec3<f32>(0.84, 0.80, 0.66), trodden);
+            // Loose stones have rolled in among the grass.
+            // At the road, where everybody turns, nothing grows at all.
+            let turning = 1.0 - smoothstep(6.5, 11.0, side + ragged);
+            tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
+        }
         k = land;
-        if (shore + beside > 0.0) {
+        if (shore + beside + tracks > 0.0) {
         let stony = lat > 8.9;
         var stones = skin(GRAVEL, select(road_uv, p, stony), select(rx, px, stony), select(ry, py, stony), 0.5);
         stones.c *= vec3<f32>(0.80, 0.76, 0.70);
@@ -163,8 +179,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         grassy *= 1.0 - shore;
 
         // The shoulder, with grass growing in from outside.
-        let shoulder = raised(beside, land.h, stones.h);
+        let shoulder = raised(max(beside, tracks), land.h, stones.h);
         stones.c *= 0.85 + 0.3 * medium;
+        // Pressed into the earth, and damp in the middle of each track.
+        stones.c *= 1.0 - 0.22 * tracks * (1.0 - beside);
         k = blend(land, stones, shoulder);
         grassy *= 1.0 - shoulder;
         }
@@ -232,6 +250,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let soaked = wet();
     var pool = 0.0;
     var ripple = vec2<f32>(0.0);
+    var sheet = 0.0;
     if (soaked > 0.0) {
         let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
         // How deep water stands, in parts of the stones' height: it gathers in the wheel tracks, at the
@@ -247,9 +266,24 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.r = mix(k.r, mix(k.r * 0.85, mix(k.r * 0.62, 0.30, damp), paved), soaked);
         k.r = mix(k.r, 0.04, pool);
         k.n *= 1.0 - 0.97 * pool;
+        // Between the puddles a film of water runs over the whole road. It fills what lies between the
+        // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
+        sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
+        k.r = mix(k.r, 0.13, sheet * 0.97);
+        k.n *= 1.0 - 0.8 * sheet;
+        k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
-        if (close * pool > 0.0) { ripple = rings(p, mix(0.25, 0.9, cloud())) * close * pool * 0.10; }
+        let water = max(pool, sheet);
+        if (close * water > 0.0) { ripple = rings(p, mix(0.25, 0.9, cloud())) * close * water * 0.10; }
+        // The film is uneven, a few centimetres from crest to crest, as it runs off.
+        if (close * sheet > 0.0) {
+            let w = p * 15.0;
+            let here = noise(w) + 0.5 * noise(w * 2.3 + 9.0);
+            let east = noise(w + vec2<f32>(0.35, 0.0)) + 0.5 * noise((w + vec2<f32>(0.35, 0.0)) * 2.3 + 9.0);
+            let south = noise(w + vec2<f32>(0.0, 0.35)) + 0.5 * noise((w + vec2<f32>(0.0, 0.35)) * 2.3 + 9.0);
+            ripple += vec2<f32>(here - east, here - south) * sheet * close * 0.16;
+        }
     }
 
     // Bumps fade before they'd shimmer.
@@ -290,10 +324,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let film = soaked * max(paved, pool);
     var shown = vec3<f32>(0.0);
     if (film > 0.0) {
-        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * pool));
-        let strong = film * pow(1.0 - k.r, 3.0) * (0.02 + 0.98 * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
+        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
+        // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
+        // behind the car, too, and not only towards the sun.
+        let least = mix(0.02, 0.10, sheet);
+        let strong = film * pow(1.0 - k.r, 3.0) * (least + (1.0 - least) * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
         var stands = vec4<f32>(0.0);
-        if (weather.mirror.y == 2.0) { stands = mirrored(in.world_position.xyz, V, flat_, k.r, dist, in.position.xy); }
+        if (weather.mirror.y >= 2.0) {
+            // It comes up softly: `faint` in mirror.rs.
+            let up = smoothstep(0.0, 1.0, 1.0 - fract(weather.mirror.y) / 0.99);
+            // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
+            stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
+        }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
         shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);

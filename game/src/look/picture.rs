@@ -7,6 +7,7 @@ mod passes;
 use super::{Weather, sun_direction};
 use crate::{
     camera::{CameraSet, MainCamera},
+    car_body::WheelOf,
     drive::Drive,
     quality::Quality,
 };
@@ -55,12 +56,28 @@ struct Picture {
     lens: Vec4,
     /// Where the sun is, 0 to 1 from the top left; how bright; how dark the night is.
     sun: Vec4,
+    /// Where the camera is going, 0 to 1 from the top left; how much it looks that way, 0 to 1.
+    goal: Vec4,
     /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
+    /// From metres on your car to a place in the picture: the other way round than `car`.
+    from_car: Mat4,
+    /// Where each of your wheels is on the car, and how far it turns while the shutter is open, radians.
+    hubs: [Vec4; 4],
+    /// Which way each one's axle points.
+    axles: [Vec4; 4],
+    /// Which way is up, seen from the camera; how high it is above the ground the mist lies on.
+    up: Vec4,
+    /// Which way the sun is, seen from the camera; how thick the mist is on the ground, per metre.
+    sunward: Vec4,
+    /// The mist's own light; how much of the sun is in it.
+    mist: Vec4,
 }
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
-const SHUTTER: f32 = 1.0 / 45.0;
+const SHUTTER: f32 = 1.0 / 100.0;
+/// Once a wheel has turned this far, every spoke has been everywhere. Radians.
+const MOST_TURNED: f32 = 1.6;
 
 fn develop(
     mut commands: Commands,
@@ -79,7 +96,9 @@ fn develop(
 fn follow(
     camera: Single<(&Camera, &GlobalTransform, &mut Picture)>,
     (drive, weather, time): (Res<Drive>, Res<Weather>, Res<Time>),
+    wheels: Query<(&WheelOf, &Transform)>,
     mut last: Local<Option<(DMat4, Vec3)>>,
+    mut ground: Local<Option<f32>>,
 ) {
     let (camera, eye, mut picture) = camera.into_inner();
     let lens = camera.clip_from_view();
@@ -91,6 +110,7 @@ fn follow(
     let before = last
         .filter(|(_, there)| there.distance(here) < 8.0)
         .map_or(clip_from_world, |(before, _)| before);
+    let goal = goal(clip_from_world, eye, last.map_or(here, |(_, there)| there));
     *last = Some((clip_from_world, here));
 
     let size = camera.logical_viewport_size().unwrap_or(Vec2::ONE);
@@ -102,12 +122,21 @@ fn follow(
     };
     let place = sun.truncate().truncate() / sun.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
     let dt = time.delta_secs();
+    let low = settled(&mut ground, drive.pose().translation.y, dt);
+    let (up, sunward, mist) = mist(&weather, eye, here.y - low);
     // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
+    let shutter = if dt > 0.0 {
+        (SHUTTER / dt).min(4.0)
+    } else {
+        0.0
+    };
+    let (hubs, axles) = turning(&wheels, &drive, SHUTTER);
+    let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
-        car: (drive.pose().to_matrix().as_dmat4().inverse() * world_from_clip).as_mat4(),
+        car: (pose.inverse() * world_from_clip).as_mat4(),
         lens: Vec4::new(
             1.0 / lens.x_axis.x,
             1.0 / lens.y_axis.y,
@@ -115,15 +144,67 @@ fn follow(
             size.x / size.y.max(1.0),
         ),
         sun: place.extend(bright).extend(weather.night),
-        look: Vec4::new(
-            if dt > 0.0 {
-                (SHUTTER / dt).min(4.0)
-            } else {
-                0.0
-            },
-            1.0,
-            open,
-            time.elapsed_secs_wrapped(),
-        ),
+        goal,
+        look: Vec4::new(shutter, 1.0, open, time.elapsed_secs_wrapped()),
+        from_car: (clip_from_world * pose).as_mat4(),
+        hubs,
+        axles,
+        up,
+        sunward,
+        mist,
     };
+}
+
+/// Where in the picture the way ends that the camera goes: what's there doesn't move. And how much we look that way.
+fn goal(clip_from_world: DMat4, eye: &GlobalTransform, there: Vec3) -> Vec4 {
+    let way = (eye.translation() - there).normalize_or_zero();
+    let at = (clip_from_world * way.as_dvec3().extend(0.0)).as_vec4();
+    let along = ((eye.forward().dot(way) - 0.75) / 0.2).clamp(0.0, 1.0);
+    let place = at.truncate().truncate() / at.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
+    place.extend(along).extend(0.0)
+}
+
+/// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the
+/// time, a wheel keeps its speed, and so its blur.
+fn turning(
+    wheels: &Query<(&WheelOf, &Transform)>,
+    drive: &Drive,
+    open: f32,
+) -> ([Vec4; 4], [Vec4; 4]) {
+    let (mut hubs, mut axles) = ([Vec4::ZERO; 4], [Vec4::ZERO; 4]);
+    for (&WheelOf(i), at) in wheels {
+        let turns = drive.car.wheels[i].spin * open;
+        hubs[i] = at
+            .translation
+            .extend(turns.clamp(-MOST_TURNED, MOST_TURNED));
+        axles[i] = (at.rotation * Vec3::X).extend(0.0);
+    }
+    (hubs, axles)
+}
+
+/// How high the mist lies: on the land round the road. It doesn't jump with the car.
+fn settled(last: &mut Option<f32>, road: f32, dt: f32) -> f32 {
+    let now = last
+        .filter(|was| (was - road).abs() < 15.0)
+        .map_or(road, |was| was + (road - was) * (1.0 - (-dt * 0.5).exp()));
+    *last = Some(now);
+    now
+}
+
+/// Mist after the rain, thickest on the ground. Its colours are those of `horizon` in light.wesl.
+fn mist(weather: &Weather, eye: &GlobalTransform, high: f32) -> (Vec4, Vec4, Vec4) {
+    let from_world = eye.rotation().inverse();
+    let thick = if super::leaves_out("nomist") {
+        0.0
+    } else {
+        0.021 * (0.35 + 0.65 * weather.wet)
+    };
+    let left = (Vec3::new(-4.1, -3.5, -2.75) * weather.night).exp();
+    let fair = Vec3::new(0.300, 0.285, 0.330);
+    let light = fair.lerp(Vec3::new(0.125, 0.140, 0.160), weather.cloud) * left * 0.8;
+    (
+        (from_world * Vec3::Y).extend(high),
+        (from_world * sun_direction()).extend(thick),
+        light.extend((-6.5 * weather.night).exp() * (1.0 - weather.cloud) * 0.8),
+    )
 }

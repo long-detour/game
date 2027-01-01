@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, leant, tinted, through_crown, lit, facing}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, rustle, gives_way, leant, tinted, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -28,29 +28,6 @@ struct Lit {
     @location(6) normal: vec3<f32>,
 }
 
-/// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
-fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
-    let arm = p - weather.car.xyz;
-    if (dot(arm, arm) > 80.0) { return p; }
-    let ahead = weather.ahead.xyz;
-    let right = normalize(vec3<f32>(-ahead.z, 0.0, ahead.x));
-    let along = dot(arm, ahead);
-    let aside = dot(arm, right);
-    let there = (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
-    let high = arm.y - ahead.y * along;
-    if (grass) {
-        let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
-        // Just below the ground: lying on it, the blades' wide pictures would show.
-        return p - vec3<f32>(0.0, max(high + 0.12, 0.0) * under, 0.0);
-    }
-    // One that stands in the car's way goes under it, one beside that leans out.
-    let stands = dot(root - weather.car.xyz, right);
-    let under = 1.0 - smoothstep(0.65, 0.95, abs(stands));
-    let side = sign(stands);
-    let out = max(1.0 + 0.12 * high - aside * side, 0.0) * (1.0 - smoothstep(1.5, 2.3, high));
-    return p + there * mix(right * side * out, vec3<f32>(0.0, -0.9 * max(high - 0.08, 0.0), 0.0), under);
-}
-
 @vertex
 fn vertex(packed: Vertex) -> Lit {
     var out: Lit;
@@ -65,6 +42,7 @@ fn vertex(packed: Vertex) -> Lit {
     let sway = v.uv_b.x * wind(p.xyz);
     p.x += sway;
     p.z += sway * 0.5;
+    if (!grass && v.uv.x > -0.5) { p = vec4<f32>(p.xyz + rustle(p.xyz, p.xyz - world[3].xyz, v.uv_b.x, leaf.x), 1.0); }
     // Somebody ran into this one: the trunk bends more the higher up.
     let root = world[3].xyz;
     let lean = leant(root, p.y - root.y);
@@ -108,6 +86,8 @@ fn vertex(packed: Vertex) -> Lit {
     out.uv = v.uv;
     out.position = position_world_to_clip(p.xyz);
     if (grass && v.normal.x < smoothstep(35.0, 105.0, dist) * 0.72) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    // Near us stand real blades instead (blades.wesl), where the setting has them: `crown.x`.
+    if (grass && form.crown.x > 0.5 && v.normal.x > smoothstep(11.0, 26.0, dist)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
