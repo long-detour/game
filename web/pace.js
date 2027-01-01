@@ -97,8 +97,8 @@ window.longDetourHere = s => {
 // `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
 // are in `leaves_out` in game/src/look/mod.rs.
 // A game that's to stand still keeps its own clock (`?still`), and not the browser's.
-window.longDetourTry = (word) =>
-  (word === 'owntime' && window.longDetourStill() >= 0) ||
-  (new URLSearchParams(location.search).get('try') ?? '').split(',').includes(word);
+// Some ask in every frame, so the address is read once.
+const left = (new URLSearchParams(location.search).get('try') ?? '').split(',');
+window.longDetourTry = (word) => left.includes(word) || (word === 'owntime' && window.longDetourStill() >= 0);
 
 window.longDetourPace = () => ({ scale, wanted });
