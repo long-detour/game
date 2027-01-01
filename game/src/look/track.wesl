@@ -2,13 +2,16 @@
 // The widths and where bends have kerbs and gravel are those in crates/road/src/lap.rs, or cars would drive on
 // something else than one sees.
 import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
-import long_detour::look::light::hash;
+import long_detour::look::light::{hash, wet, SUN};
 
 /// The start line's near edge, metres along.
 const LINE: f32 = 0.0;
 /// Where the metres along jump back by a whole lap (game/src/track/ground.rs): they end at the first
 /// and go on from the second. The asphalt may have a joint there, a puddle mayn't be cut in two.
 const JOINT: vec2<f32> = vec2<f32>(4642.15, -504.58);
+
+/// What one still sees of the stones' own colours under a film of water: their mean.
+const STONES: vec3<f32> = vec3<f32>(0.120, 0.113, 0.100);
 
 /// 1 at the joint, 0 from 14 metres on.
 fn jointed(s: f32) -> f32 { return smoothstep(14.0, 2.0, min(abs(s - JOINT.x), abs(s - JOINT.y))); }
@@ -32,6 +35,13 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
     let ragged = (small - 0.5) * 0.7 + (medium - 0.5) * 0.8;
     let out = past(t) + ragged;
     return smoothstep(0.35, 0.65, much + (medium - 0.5) * 0.2) * smoothstep(5.8, 6.3, out) * (1.0 - smoothstep(23.5, 24.5, out));
+}
+
+/// A closed sky is brighter low down, and on the side where the sun is behind it: that's what shows
+/// ripples on the water. Times its mean.
+fn overcast(d: vec3<f32>) -> f32 {
+    let sun = normalize(vec3<f32>(SUN.x, 0.9 * length(SUN.xz), SUN.z));
+    return mix(1.30, 0.65, clamp(d.y, 0.0, 1.0)) + 1.6 * pow(max(dot(d, sun), 0.0), 40.0);
 }
 
 /// Short, even and dark, with the broad bands a mower leaves.
@@ -103,6 +113,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
     a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
     a.c *= mix(0.95, 1.35, age);
+    a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * smoothstep(0.55, 1.0, wet()));
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
