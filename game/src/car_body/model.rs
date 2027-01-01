@@ -13,7 +13,7 @@ use bevy::prelude::*;
 use std::sync::OnceLock;
 
 /// Where its wheels are, when the car's physics has them at `Wheel::centre`.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Stance {
     /// So many times as far from the middle.
     pub wide: f32,
@@ -35,15 +35,23 @@ impl Stance {
         lift: -0.007,
     };
 
+    const HOWL: Self = Self {
+        wide: 0.872,
+        lift: -0.005,
+    };
+
     pub fn place(self, centre: Vec3) -> Vec3 {
         centre * Vec3::new(self.wide, 1.0, 1.0) + Vec3::Y * self.lift
     }
 }
 
+#[derive(Default)]
 pub struct Model {
     pub shapes: Shapes,
     /// Tyre and rim, looking to the right.
     pub wheel: (Shape, Shape),
+    /// The rear one, where that's another.
+    pub rear: Option<(Shape, Shape)>,
     pub stance: Stance,
 }
 
@@ -54,6 +62,8 @@ pub enum Which {
     Ours,
     Concept,
     Ironvale,
+    /// The Iron Howl, a pickup.
+    Howl,
 }
 
 pub fn which() -> Which {
@@ -73,6 +83,7 @@ fn asked() -> Which {
         match car() {
             0 => Which::Ours,
             1 => Which::Concept,
+            3 => Which::Howl,
             _ => Which::Ironvale,
         }
     }
@@ -81,6 +92,7 @@ fn asked() -> Which {
         match std::env::var("LONG_DETOUR_CAR").as_deref() {
             Ok("ours") => Which::Ours,
             Ok("concept") => Which::Concept,
+            Ok("howl") => Which::Howl,
             _ => Which::Ironvale,
         }
     }
@@ -89,6 +101,18 @@ fn asked() -> Which {
 /// Whether your car is an artist's.
 pub fn chosen() -> bool {
     which() != Which::Ours
+}
+
+/// Where the right exhaust ends, and which way it points. The left one is its mirror image.
+pub fn pipes() -> (Vec3, Vec3) {
+    let back = Vec3::new(0.0, 0.02, 1.0);
+    match which() {
+        Which::Ours => (Vec3::new(0.48, 0.285, 1.82), back),
+        Which::Concept => (Vec3::new(0.36, 0.275, 1.98), back),
+        Which::Ironvale => (Vec3::new(0.525, 0.17, 2.06), back),
+        // At its sides, behind the doors.
+        Which::Howl => (Vec3::new(0.71, 0.18, 0.56), Vec3::new(0.55, 0.05, 0.83)),
+    }
 }
 
 /// Whether nobody can sit in it yet.
@@ -157,6 +181,53 @@ pub fn model() -> Option<Model> {
         Which::Ours => None,
         Which::Concept => Some(unpack(asset!("car/concept.bin"), Stance::CONCEPT)),
         Which::Ironvale => Some(unpack(asset!("car/ironvale.bin"), Stance::IRONVALE)),
+        Which::Howl => Some(painted(asset!("car/howl.bin"), Stance::HOWL)),
+    }
+}
+
+/// The pictures of a car that its maker painted: colour; how open, rough and metallic it is.
+pub fn sheets() -> Option<[&'static [u8]; 2]> {
+    (which() == Which::Howl).then(|| [asset!("car/howl.webp"), asset!("car/howl_orm.webp")])
+}
+
+/// As `tools/painted.py` packs it: after all its meshes, where their corners are on the picture.
+fn painted(file: &'static [u8], stance: Stance) -> Model {
+    let mut packed = Packed(file);
+    let mut all: [Shape; 11] = std::array::from_fn(|_| packed.shape());
+    for shape in &mut all {
+        let places = packed.many(shape.positions.len() * 2, |b| {
+            f32::from(u16::from_le_bytes(b)) / 65535.0
+        });
+        shape.places = places.as_chunks().0.to_vec();
+    }
+    let [
+        paint,
+        chrome,
+        matte,
+        glass,
+        lens,
+        bulbs,
+        amber,
+        tyre,
+        rim,
+        rear,
+        wheel,
+    ] = all;
+    Model {
+        shapes: Shapes {
+            paint,
+            chrome,
+            matte,
+            glass,
+            lens,
+            bulbs,
+            amber,
+            wheel,
+            ..default()
+        },
+        wheel: (tyre, rim),
+        rear: Some((rear, Shape::default())),
+        stance,
     }
 }
 
@@ -188,6 +259,7 @@ fn unpack(file: &'static [u8], stance: Stance) -> Model {
             ..default()
         },
         wheel: (tyre, rim),
+        rear: None,
         stance,
     }
 }

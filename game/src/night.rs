@@ -32,9 +32,10 @@ impl Plugin for NightPlugin {
     }
 }
 
-/// Pictures have the light they're asked for, unless they show the game as it's played.
-fn in_play(shot: Option<Res<Shot>>) -> bool {
-    shot.is_none_or(|shot| shot.watch)
+/// Pictures have the light they're asked for, unless they show the game as it's played; the yardstick
+/// has its own.
+fn in_play(shot: Option<Res<Shot>>, yardstick: Option<Res<crate::yardstick::Yardstick>>) -> bool {
+    yardstick.is_none() && shot.is_none_or(|shot| shot.watch)
 }
 
 /// How far the night has come after `s` metres on a road of so many miles: 0 is the low sun, 0.4 it
@@ -151,11 +152,9 @@ fn few_lamps(
     mut commands: Commands,
 ) {
     commands.entity(*camera).insert(small_grid());
-    if let Some(card) = &mut all.gpu_clustering {
-        // Every lamp in every place, and room to spare.
-        card.initial_index_list_capacity = PLACES as usize * 8;
-        card.initial_z_slice_list_capacity = 64;
-    }
+    // The processor finds the places of three lamps at once. On the card it took five passes for each
+    // camera in every frame, by day, too, and a frame in `high` a millisecond longer on a MacBook Air M5.
+    all.gpu_clustering = None;
 }
 
 fn spawn(mut commands: Commands) {

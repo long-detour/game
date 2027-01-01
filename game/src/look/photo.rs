@@ -85,14 +85,25 @@ fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
     })
 }
 
+/// How sharp a picture stays that's seen at a slant. Without a graphics card, as screenshots are drawn,
+/// that would take minutes, or for ever where a surface has no clear slant.
+fn slanted() -> u16 {
+    let without_card = std::env::args().any(|arg| arg == "--screenshot");
+    if without_card { 1 } else { 8 }
+}
+
+/// How bright the blotch at a whole number is, 0 to 1. They repeat after 64.
+pub fn blotch(x: i32, y: i32) -> f32 {
+    let (x, y) = (x.rem_euclid(64) as u32, y.rem_euclid(64) as u32);
+    let mut h = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA77);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+    ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+}
+
 /// A square of soft blotches, 64 to a side, that repeats without a seam.
 fn soft_noise(size: u32) -> Vec<u8> {
-    let cell = |x: u32, y: u32| {
-        let mut h = (x % 64).wrapping_mul(0x9E37_79B1) ^ (y % 64).wrapping_mul(0x85EB_CA77);
-        h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
-        h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
-        ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
-    };
+    let cell = |x: u32, y: u32| blotch(x as i32, y as i32);
     let step = size / 64;
     let mut data = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
@@ -129,9 +140,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     }
     let count = webps.len() as u32 + u32::from(noise);
     let mut image = image(w, h, count, data, srgb, levels);
-    // Pictures are drawn without a graphics card, which this would take minutes.
-    let without_card = std::env::args().any(|arg| arg == "--screenshot");
-    image.sampler = sampler(true, if without_card { 1 } else { 8 });
+    image.sampler = sampler(true, slanted());
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
@@ -256,6 +265,17 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
     let levels = tiles.levels(w, h);
     let mut image = image(w, h, 1, with_mips(w, h, data, false, levels), false, levels);
     image.sampler = sampler(false, 1);
+    image
+}
+
+/// The picture wrapped around a model. Its parts lie close together on it, so the smallest copies,
+/// where they'd run into each other, are left out.
+pub fn sheet(webp: &[u8], srgb: bool) -> Image {
+    let (w, h, data) = unpack(webp);
+    let levels = w.min(h).ilog2() - 4;
+    let data = with_mips(w, h, data, srgb, levels);
+    let mut image = image(w, h, 1, data, srgb, levels);
+    image.sampler = sampler(false, slanted());
     image
 }
 

@@ -1,7 +1,7 @@
 //! What blades.wesl needs to know of the ground: a square of it round the eye, kept on the graphics
 //! card. As we go, what's left behind is written over with what comes.
 
-use crate::look::{lie::Lie, plants::meadow};
+use crate::look::{lie::Lie, photo::blotch, plants::meadow};
 use bevy::{
     prelude::*,
     render::{
@@ -109,21 +109,13 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// `noise` in light.wesl.
+/// `noise` in ground.wesl, so that blades begin where the ground turns green.
 fn noise(p: Vec2) -> f32 {
-    let fract = |v: Vec3| v - v.floor();
-    let hash = |p: Vec2| {
-        let q = fract(Vec3::new(p.x, p.y, p.x) * 0.1031);
-        let q = q + q.dot(Vec3::new(q.y, q.z, q.x) + 33.33);
-        let h = (q.x + q.y) * q.z;
-        h - h.floor()
-    };
-    let i = p.floor();
-    let f = p - i;
-    let u = f * f * (3.0 - 2.0 * f);
-    let low = hash(i).lerp(hash(i + Vec2::X), u.x);
-    let high = hash(i + Vec2::Y).lerp(hash(i + Vec2::ONE), u.x);
-    low.lerp(high, u.y)
+    let i = p.floor().as_ivec2();
+    let u = p - p.floor();
+    let u = u * u * (3.0 - 2.0 * u);
+    let row = |y| blotch(i.x, y).lerp(blotch(i.x + 1, y), u.x);
+    row(i.y).lerp(row(i.y + 1), u.y)
 }
 
 /// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
@@ -140,19 +132,25 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     // How far it is from the road's middle as far as the gravel goes: its edge in ground.wesl.
     let ragged = (noise(p * 0.63 + 3.0) - 0.5) * 2.1 + (noise(p * 0.11 + 7.0) - 0.5) * 1.5;
     let edge = out + ragged;
-    if out < HALF_WIDTH + 0.6 || out > END || edge < 4.8 || ground.normal.y < 0.75 {
+    if out < HALF_WIDTH + 0.6 || out > END || edge < 4.2 || ground.normal.y < 0.75 {
         return bare;
     }
     if ground.surface != Surface::Grass && !creeps(road, &ground) {
         return bare;
     }
     let (dry, clump) = meadow(p.x, p.y);
-    // At the gravel it's short, and at the other end they leave one by one.
-    let starts = smooth(4.5, 8.6, edge + 0.4 * clump).max(0.02);
+    // At the gravel it's short, but no lawn: ankle-high after a step. At the other end they leave one by one.
+    let starts = smooth(3.3, 7.6, edge + 0.4 * clump).max(0.02);
     let ends = 1.0 - smooth(THINS, END, out);
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);
     let sun = lie.sun(road, p.x, p.y) * lie.woods(p.x, height + 0.2, p.y, 2.0);
-    let grows = starts * ends * (0.78 + 0.22 * clump);
+    // Cut often, it's short and never gets to be straw.
+    let (mown, dry) = if road.mown(ground.s) {
+        (0.35, dry * 0.3)
+    } else {
+        (1.0, dry)
+    };
+    let grows = starts * ends * (0.78 + 0.22 * clump) * mown;
     Vec4::new(height, grows, sun, dry)
 }

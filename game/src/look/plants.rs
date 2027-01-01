@@ -12,7 +12,7 @@ mod near;
 pub use leaves::unit;
 pub use mow::meadow;
 
-use self::leaves::{Model, boulder, plant_mesh};
+use self::leaves::{Model, Sheet, boulder, plant_mesh};
 use super::{
     blades::many,
     ground::{Built, GroundMaterial, Skins},
@@ -152,6 +152,7 @@ impl Material for Far {
 struct Species {
     mesh: Handle<Mesh>,
     shadow: Handle<Mesh>,
+    distant: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
     /// Half its width or height, whichever is more.
@@ -162,13 +163,15 @@ struct Species {
 }
 
 impl Species {
-    /// Its mesh near by, or `light` from further off.
-    fn seen(&self, light: bool) -> Handle<Mesh> {
-        if light { &self.shadow } else { &self.mesh }.clone()
+    /// Its mesh near by, 0, from further off, or from far off, 2.
+    fn seen(&self, level: usize) -> Handle<Mesh> {
+        [&self.mesh, &self.shadow, &self.distant][level].clone()
     }
 }
 
 const PINE: usize = 0;
+/// The one with a bare trunk.
+const FIR: usize = 1;
 /// A young fir.
 const YOUNG: usize = 3;
 const OAK: usize = 4;
@@ -209,9 +212,12 @@ impl Plant {
 
 #[derive(Resource, Default)]
 struct Garden {
-    slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
+    /// What stands in each, and the far pictures of it by species.
+    slabs: HashMap<i32, (Vec<Plant>, Vec<Sheet>)>,
+    /// The far pictures as they're drawn, several slabs together.
+    far: HashMap<i32, Vec<Entity>>,
     /// And whether it's the light model.
-    near: HashMap<(i32, usize), (Entity, bool)>,
+    near: HashMap<(i32, usize), near::Near>,
     /// `Has::grass` as it was sown.
     sown: f32,
     /// Grass, by stretch of road.
@@ -273,14 +279,15 @@ fn load(
     mut fars: ResMut<Assets<Lit<Far>>>,
     live: Res<Live>,
 ) {
-    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through.
+    // Its model and the photograph of its sprays, size, how far it's a mesh, how much light its leaves let through:
+    // thick needles next to none, or a fir against the sun glows like a beech.
     let kinds = [
-        (plant!("pine", "pine"), 0.8, NEAR, 0.30),
-        (plant!("fir", "fir"), 1.65, NEAR, 0.35),
-        (plant!("fir2", "fir"), 2.1, NEAR, 0.35),
-        (plant!("young", "fir"), 1.0, NEAR, 0.35),
-        (plant!("birch2", "birch2"), 0.9, NEAR, 0.42),
-        (plant!("birch", "birch"), 0.88, NEAR, 0.42),
+        (plant!("pine", "pine"), 0.8, NEAR, 0.14),
+        (plant!("fir", "fir"), 1.65, NEAR, 0.14),
+        (plant!("fir2", "fir"), 2.1, NEAR, 0.14),
+        (plant!("young", "fir"), 1.0, NEAR, 0.18),
+        (plant!("birch2", "birch2"), 0.9, NEAR, 0.34),
+        (plant!("birch", "birch"), 0.88, NEAR, 0.34),
         (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
@@ -295,6 +302,7 @@ fn load(
                 let Model {
                     mesh,
                     shadow,
+                    distant,
                     shape,
                 } = plant_mesh(bin, i < BUSH);
                 let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
@@ -307,6 +315,7 @@ fn load(
                 Species {
                     mesh: meshes.add(mesh),
                     shadow: meshes.add(shadow),
+                    distant: meshes.add(distant),
                     near: leaves.add(live.lit(Leaves {
                         photo: of.photo,
                         form: form.clone(),

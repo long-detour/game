@@ -4,13 +4,14 @@
 mod bend;
 mod blades;
 mod casters;
+mod far_map;
 mod fireflies;
 mod glass;
 mod ground;
 mod lie;
 mod made;
 mod mirror;
-mod photo;
+pub mod photo;
 mod picture;
 mod plants;
 mod scans;
@@ -36,7 +37,7 @@ impl Plugin for LookPlugin {
         app.add_plugins((
             weather::WeatherPlugin,
             sky::SkyPlugin,
-            casters::CastersPlugin,
+            (casters::CastersPlugin, far_map::FarMapPlugin),
             ground::GroundPlugin,
             (plants::PlantsPlugin, blades::BladesPlugin),
             (scans::ScansPlugin, verge::VergePlugin, made::MadePlugin),

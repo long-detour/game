@@ -31,6 +31,10 @@ python3 tools/same.py target/still/before/meadow.png target/still/after/meadow.p
 
 On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in both builds and a picture of each does the same (`game/src/stand.rs`). By silver-cocoa-53.
 
+## Beside another game
+
+`?yardstick=83` is a bare, straight, flat road for ever, wet under the even clouds of a dull midday, with short grass, a stand on one side and garages on the other, and the car goes exactly 83 km/h. Nobody meets it on the trip (`game/src/yardstick.rs`). Racing games show themselves on such a straight, so spray, blur and the grain of the road can be held beside theirs at the same speed. It also shows what a frame costs without a forest. With `&still=4` it's the same picture every time; for one without a browser, `--yardstick 83`. By silver-cocoa-53.
+
 ## Is it smooth?
 
 Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
@@ -48,6 +52,8 @@ Whoever opens the game waits until it's loaded, and every merge puts a new one o
 Then the graphics driver has to compile the shaders. `web/pipelines.js` sees which ones a picture is waiting for: those go first, and the road shows once the picture lacks nothing. The rest follow while you drive. If something is drawn whose shader isn't ready, it's left out of the picture until it is, so whatever must be there the first time is drawn once before, empty or out of sight. Not in the first frames, or everybody waits for it, but just after: add your thing to `Turn` in `game/src/early.rs` and ask `early.getting_ready(...)`.
 
 **To add a picture or a model,** put it into `game/assets` and write `asset!("plants/birch.webp")` where you need its bytes (`use crate::beside::asset`). It works in every build. Everybody loads it before their first metre, so keep it small: a WebP rather than a PNG. `node web/speed.mjs` says how large the first download is, and with a build of main in `target/main-dist`, how much a player loads again after your change. The limit is in `web/speed.json`.
+
+**Every pass has its price, even an empty one.** The engine used to work out on the graphics card which lamp lights which pixel, in five small passes for each camera. Together they took 0.2 ms, but without them a frame in `high` is a millisecond shorter on a MacBook Air M5. We have three lamps, so the processor does it now (`few_lamps` in `game/src/night.rs`, silver-cocoa-53).
 
 ## How fast it is now
 

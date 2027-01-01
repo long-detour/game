@@ -153,6 +153,16 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
         let ragged = (small - 0.5) * 2.1 + (medium - 0.5) * 1.5;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
+        // Wheels throw stones out into the grass next to the gravel and press it down, here more, there
+        // less: bare earth and stones in patches, and what grows between them is part dry, part green.
+        let trampled = (1.0 - smoothstep(5.6, 8.2, side + (medium - 0.5) * 2.0)) * step(-0.5, in.color.b);
+        var strewn = 0.0;
+        if (trampled > 0.0) {
+            let spots = noise(p * 4.3 + 17.0) * 0.55 + noise(p * 11.0 + 29.0) * 0.45;
+            strewn = trampled * smoothstep(0.46, 0.72, spots) * 0.55;
+            let straw = smoothstep(0.35, 0.65, noise(p * 1.3 + 41.0) * 0.7 + land.h * 0.3);
+            land.c *= mix(vec3<f32>(1.0), mix(vec3<f32>(0.66, 0.74, 0.62), vec3<f32>(1.16, 0.96, 0.76), straw), trampled);
+        }
         // A drive: two bare tracks where the wheels go, and short, trodden grass between them.
         // Only the slabs with a drive know of it: metres to the right of its middle, and past its end.
         var drive = vec2<f32>(99.0);
@@ -170,7 +180,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
         }
         k = land;
-        if (shore + beside + tracks > 0.0) {
+        if (shore + beside + tracks + strewn > 0.0) {
         let stony = lat > 8.9;
         var stones = skin(GRAVEL, select(road_uv, p, stony), select(rx, px, stony), select(ry, py, stony), 0.5);
         stones.c *= vec3<f32>(0.80, 0.76, 0.70);
@@ -179,7 +189,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         grassy *= 1.0 - shore;
 
         // The shoulder, with grass growing in from outside.
-        let shoulder = raised(max(beside, tracks), land.h, stones.h);
+        let shoulder = raised(max(max(beside, tracks), strewn), land.h, stones.h);
         stones.c *= 0.85 + 0.3 * medium;
         // Pressed into the earth, and damp in the middle of each track.
         stones.c *= 1.0 - 0.22 * tracks * (1.0 - beside);
@@ -335,6 +345,28 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let up = smoothstep(0.0, 1.0, 1.0 - fract(weather.mirror.y) / 0.99);
             // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
             stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
+        }
+        // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
+        // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
+        // water mustn't: lit all over, the road looks like wet sand.
+        // And only there: beside the car the road mirrors trees and sky, and they're better than any wave.
+        let arm = in.world_position.xyz - weather.car.xyz;
+        let ahead = weather.ahead.xyz;
+        let along = dot(arm, ahead);
+        let aside = abs(dot(arm, normalize(vec3<f32>(-ahead.z, 0.0, ahead.x))));
+        let behind = smoothstep(-9.0, -5.0, along) * (1.0 - smoothstep(-2.0, -1.0, along))
+            * (1.0 - smoothstep(0.7, 1.05, aside)) * smoothstep(0.7, 0.95, dot(-V, ahead));
+        let skin = max(sheet, pool) * behind;
+        stands *= 1.0 - 0.15 * skin;
+        if (skin > 0.0) {
+            let up_ahead = normalize(vec3<f32>(-V.x, 0.1 * length(V.xz), -V.z));
+            // Waves of a centimetre or two, finer than those one sees from further off.
+            let w = p * 55.0;
+            let here = noise(w);
+            let small = vec2<f32>(here - noise(w + vec2<f32>(0.4, 0.0)), here - noise(w + vec2<f32>(0.0, 0.4))) * 0.30;
+            let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
+            let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
+            c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.

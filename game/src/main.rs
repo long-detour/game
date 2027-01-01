@@ -15,6 +15,7 @@ mod dog;
 mod drive;
 mod drivers;
 mod early;
+mod fire;
 mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
@@ -53,6 +54,7 @@ mod tumble;
 mod visit;
 mod walk;
 mod world;
+mod yardstick;
 mod you;
 
 use bevy::{
@@ -138,11 +140,16 @@ fn game(app: &mut App) {
         rumble::RumblePlugin,
         shaken::ShakenPlugin,
         sparks::SparksPlugin,
+        fire::FirePlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
-    .add_plugins((hitch::HitchPlugin, stand::StandPlugin))
+    .add_plugins((
+        hitch::HitchPlugin,
+        stand::StandPlugin,
+        yardstick::YardstickPlugin,
+    ))
     .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,

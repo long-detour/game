@@ -29,6 +29,7 @@ pub enum Turn {
     Hitchhiker,
     Dog,
     Mirror,
+    Fire,
 }
 
 /// The road shows some 20 frames after the start.

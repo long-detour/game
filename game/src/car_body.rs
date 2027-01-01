@@ -27,7 +27,7 @@ mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
-pub use model::empty as from_artist;
+pub use model::{empty as from_artist, pipes};
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{OURS, Seat, seat};
@@ -39,7 +39,7 @@ use crate::{
     dents::{Battered, Lamp, Metal, hang_panels},
     drive::{Drive, DriveSet},
     glow::Glow,
-    look::{Bends, CarMaterial, GlassMaterial},
+    look::{Bends, CarMaterial, GlassMaterial, photo},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
 
@@ -147,9 +147,12 @@ fn spawn(
     mut glasses: ResMut<Assets<GlassMaterial>>,
     mut plain: ResMut<Assets<StandardMaterial>>,
     mut glows: ResMut<Assets<Glow>>,
-    bends: Res<Bends>,
+    (mut images, bends): (ResMut<Assets<Image>>, Res<Bends>),
 ) {
-    let paints = Paints::new(&mut materials, &mut glasses, &bends);
+    let sheets = model::sheets().map(|[colour, rest]| {
+        [(colour, true), (rest, false)].map(|(webp, srgb)| images.add(photo::sheet(webp, srgb)))
+    });
+    let paints = Paints::new(&mut materials, &mut glasses, sheets, &bends);
     let mut parts = Parts::new(
         paints,
         &mut meshes,
@@ -170,7 +173,7 @@ fn spawn(
         .with_children(|car| {
             parts
                 .yours
-                .body(car, (&parts.paints.all[0], &parts.paints.amber), true);
+                .body(car, (&parts.paints.yours[0], &parts.paints.amber), true);
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),

@@ -13,7 +13,7 @@ import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::beads;
 import long_detour::look::surroundings::{is_seen, seen};
-import long_detour::look::tail_lamp::behind_glass;
+import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -130,7 +130,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let across = dpdx(smooth_r);
     let down = dpdy(smooth_r);
     let over = select(down, across, dot(across, across) > dot(down, down));
-    if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
+    var flaky = pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0;
+    var least = 0.5;
+@if(VERTEX_UVS_A) {
+    // Its maker painted it: no flakes, and where the paint is worn to rust or wood, no clear coat.
+    flaky = false;
+    least = 0.01;
+    pbr.material.clearcoat *= 1.0 - smoothstep(0.50, 0.68, pbr.material.perceptual_roughness);
+}
+    if (flaky) {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
@@ -186,7 +194,9 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
         // Only tail lamps are so red.
-        let glass = behind_glass(in.on.xyz, pixel);
+        var glass = behind_glass(in.on.xyz, pixel);
+@if(VERTEX_UVS_A)
+        glass = behind_tall_glass(in.on.xyz, pixel);
         let right = normalize(mesh_functions::get_world_from_local(in.instance)[0].xyz);
         pbr.material.emissive = vec4<f32>(glow * glass.x, pbr.material.emissive.a);
         pbr.N = normalize(pbr.N + right * glass.y);
@@ -204,7 +214,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     }
     let chrome = pbr.material.metallic > 0.9 && pbr.material.clearcoat < 0.5;
     // From further away even the largest bead is smaller than a pixel.
-    let near = (1.0 - smoothstep(0.005, 0.010, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+    var near = (1.0 - smoothstep(0.005, 0.010, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+@if(VERTEX_UVS_A) {
+    // The lining of its cabin is painted too, and it doesn't rain in there.
+    let from_middle = in.on.xyz - vec3<f32>(0.0, 0.85, -0.15);
+    let way = vec3<f32>(dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[0].xyz),
+        dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[1].xyz),
+        dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[2].xyz));
+    if (!is_front || (all(abs(from_middle) < vec3<f32>(0.66, 0.42, 0.85)) && dot(from_middle, way) < 0.0)) { near = 0.0; }
+}
 @if(STANDARD_MATERIAL_CLEARCOAT) {
     if (near > 0.0) {
         let world = mesh_functions::get_world_from_local(in.instance);
@@ -220,7 +238,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
     pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
     var mirrors = vec3<f32>(0.0);
-    if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
+    if (pbr.material.clearcoat > least || pbr.material.metallic > 0.5) {
         var facing_out = normalize(in.world_normal);
 @if(STANDARD_MATERIAL_CLEARCOAT)
         facing_out = pbr.clearcoat_N;

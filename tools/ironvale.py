@@ -280,7 +280,12 @@ def convert(model):
             for mesh, (at, normals, *rest) in pieces(pictures, part, name, at, normals, part["faces"], False):
                 meshes["steering"].append((upright(at - STEERING_AT), upright(normals), *rest))
         elif not wheel and name not in NEEDLES:
-            body.append((name, group(name), part, *placed(part, False)))
+            at, normals = placed(part, False)
+            if name == "Plate_lip":
+                # The chrome behind the number plate. It lay 1 to 2 mm behind it, and bent_car.wesl makes
+                # chrome up to 2.5 mm thicker from afar: it came through the plate. Metres.
+                at = at - (0.0, 0.0, 0.003)
+            body.append((name, group(name), part, at, normals))
     bonnet = next(Bonnet(at, normals, part["faces"]) for name, _, part, at, normals in body if name == "Hood")
     body = [(name, where, part, *(bonnet.calm(at, normals) if where == "bonnet" else (at, normals))) for name, where, part, at, normals in body]
     for (name, where, part, at, normals), (shut, later) in zip(body, sights(body)):

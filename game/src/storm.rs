@@ -11,6 +11,7 @@ use crate::{
     look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
+    yardstick::Yardstick,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
@@ -101,10 +102,11 @@ fn storm(
     road: Res<TheRoad>,
     camera: Single<&Transform, With<MainCamera>>,
     time: Res<Time>,
+    yardstick: Option<Res<Yardstick>>,
 ) {
     let storm = &mut *storm;
     let dt = time.delta_secs().min(0.1);
-    storm.rain = road.0.storm(drive.s);
+    storm.rain = yardstick.map_or_else(|| road.0.storm(drive.s), |_| Yardstick::RAIN);
     storm.thunder = None;
     storm.since += dt;
     if storm.rain > 0.35 {
@@ -151,7 +153,12 @@ fn darken(
     drive: Res<Drive>,
     (road, light): (Res<TheRoad>, Res<Light>),
     mut weather: ResMut<Weather>,
+    yardstick: Option<Res<Yardstick>>,
 ) {
+    if yardstick.is_some() {
+        *weather = Yardstick::WEATHER;
+        return;
+    }
     weather.cloud = road
         .0
         .storm(drive.s + 150.0)
@@ -216,7 +223,7 @@ fn corners(points: usize) -> Vec<u32> {
     all.collect()
 }
 
-fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
+pub fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
     let indices = corners(positions.len());
     Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -290,7 +297,7 @@ fn rain(
     if wanted == Visibility::Visible
         && let Some(rain) = rains.get(&material.0)
     {
-        let light = 0.34 * (1.0 - 0.85 * weather.night) + 2.0 * storm.flash;
+        let light = 0.34 * (1.0 - 0.85 * weather.night) + 0.5 * storm.flash;
         let now = [drive.car.vel.extend(storm.rain), FALL.extend(light)];
         let numbers = now.iter().flat_map(|v| v.to_array());
         let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();

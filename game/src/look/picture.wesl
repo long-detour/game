@@ -162,6 +162,7 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let middle = textureLoad(shades, here, 0);
     var sum = middle.r;
     var all_ = 1.0;
+    var around = middle.r;
     for (var y = -2; y <= 2; y++) {
         for (var x = -2; x <= 2; x++) {
             if (x == 0 && y == 0) { continue; }
@@ -169,9 +170,12 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
             let w = same(middle.g, one.g);
             sum += one.r * w;
             all_ += w;
+            around += one.r;
         }
     }
-    return vec4<f32>(sum / all_, middle.g, middle.b, 1.0);
+    // A gap between leaves has nobody at its own distance to ask, and would be a black dot.
+    let open = mix(around / 25.0, sum / all_, clamp((all_ - 1.0) / 5.0, 0.0, 1.0));
+    return vec4<f32>(open, middle.g, middle.b, 1.0);
 }
 
 /// How open to the light it is at `uv`, `far` metres off: of the four nearest answers, those that
@@ -245,7 +249,9 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
     let dice = grain(pixel);
     var sum = sharp;
     var all_ = 1.0;
-    for (var k = 0.0; k < taps; k += 1.0) {
+    for (var n = 0; n < 12; n++) {
+        let k = f32(n);
+        if (k >= taps) { break; }
         let turn = hub.w * ((k + dice) / taps - 0.5);
         let c = u.from_car * vec4<f32>(at.xyz + out * (cos(turn) - 1.0) + side * sin(turn), 1.0);
         let there = c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5;
@@ -295,7 +301,9 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
     var all_ = 1.0;
     let dice = grain(pixel);
-    for (var i = 0.0; i < taps; i += 1.0) {
+    for (var n = 0; n < i32(MOST); n++) {
+        let i = f32(n);
+        if (i >= taps) { break; }
         let at = uv + way * ((i + dice) / taps - 0.5);
         if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
         // Your car doesn't smear into what goes by behind it.
