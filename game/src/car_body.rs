@@ -9,8 +9,10 @@ mod coupe;
 mod doors;
 mod ends;
 mod hazard;
+mod ironvale;
 mod lids;
 mod mirror;
+mod model;
 mod nose;
 mod paint;
 mod panels;
@@ -25,6 +27,7 @@ mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
+pub use model::chosen as from_artist;
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{EYE, rim};
@@ -76,16 +79,17 @@ struct Body;
 struct WheelOf(usize);
 
 fn place(
-    drive: Res<Drive>,
+    (drive, parts): (Res<Drive>, Res<Parts>),
     mut body: Single<&mut Transform, (With<Body>, Without<WheelOf>)>,
     mut wheels: Query<(&WheelOf, &mut Transform), Without<Body>>,
 ) {
     **body = drive.pose();
+    let back = drive.lean().inverse();
     for (which, mut transform) in &mut wheels {
         let wheel = drive.car.wheels[which.0];
-        transform.translation = wheel.centre;
+        transform.translation = back * parts.stance.place(wheel.centre);
         transform.rotation =
-            Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
+            back * Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
     }
 }
 
@@ -179,7 +183,10 @@ fn spawn(
             }
             car.spawn((Quarter, parts.quarter()));
             hang_panels(car, &parts);
-            seat::furnish(car, &parts, glow, &mut meshes);
+            // An artist's car has a cabin of its own.
+            if !model::chosen() {
+                seat::furnish(car, &parts, glow, &mut meshes);
+            }
             for i in 0..4 {
                 car.spawn((WheelOf(i), Transform::default(), Visibility::default()))
                     .with_children(|wheel| parts.yours.wheel(wheel, i));

@@ -59,7 +59,7 @@ fn through_crown(q: vec3<f32>, metres: vec2<f32>) -> f32 {
     if (square <= 0.0) { return 1.0; }
     let root = sqrt(square);
     let inside = max(root - b, 0.0) / a - max(-root - b, 0.0) / a;
-    return exp(-0.45 * inside);
+    return exp(-0.30 * inside);
 }
 
 struct Lights { sun: vec3<f32>, sky: vec3<f32> }
@@ -70,10 +70,14 @@ fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f
     let nl = dot(n, SUN);
     let front = mix(max(nl * 0.7 + 0.3, 0.0), max(nl, 0.0), wood);
     let into = max(dot(-V, SUN), 0.0);
-    let through = passes * (0.30 + 1.6 * pow(into, 4.0)) * (1.0 - wood);
+    let through = passes * (0.45 + 3.4 * pow(into, 3.0)) * (1.0 - wood);
     var out: Lights;
     out.sun = sun_light() / PI * (front + through * vec3<f32>(1.12, 1.05, 0.62)) * (0.35 + 0.65 * open);
     // Leaves catch a lamp whichever way they hang.
     out.sky = sky_light(n) * open + lamps(p, V) * 0.75;
+    // The sky shines through leaves as the sun does, and deep in a crown they light each other: without
+    // it a tree with the sun behind us is a black hole.
+    let round = sky_light(-n) * (0.5 * open) + sky_light(vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - open);
+    out.sky += round * vec3<f32>(1.0, 1.08, 0.66) * (1.0 - wood);
     return out;
 }

@@ -11,7 +11,7 @@ mod mile;
 pub mod miles;
 pub mod noise;
 
-pub use mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid, Step};
+pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
 use built::Built;
 use glam::{Vec2, Vec3};
@@ -239,6 +239,11 @@ impl<'a> Placed<'a> {
     /// The front of each guard rail, as a line on the ground, in its own coordinates.
     pub fn rail_lines(&self) -> Vec<Vec<Vec3>> {
         self.built.rail_lines()
+    }
+
+    /// Its poles, fences and walls, in its own coordinates.
+    pub fn rows(&self) -> Vec<Row> {
+        self.built.rows()
     }
 
     /// Metres to the right of the road's middle, for a place in the world.

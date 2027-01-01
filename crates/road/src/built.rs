@@ -6,7 +6,7 @@ mod trace;
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
     Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface, cafe,
-    mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid},
+    mile::{Along, Kind, Land, Mile, Prop, Puddle, Side, Solid},
     noise::{lerp, smoothstep},
 };
 use glam::{Quat, Vec2, Vec3};
@@ -68,6 +68,27 @@ impl Built {
                     a: ends[0],
                     b: ends[1],
                     radius: 0.12,
+                    wall: false,
+                });
+            }
+        }
+        for row in self.rows() {
+            let (radius, alone) = match row.along {
+                Along::Poles => (0.17, true),
+                Along::Fence => (0.10, false),
+                Along::Wall => (0.28, false),
+                Along::Shed => (2.4, true),
+                Along::Table => (0.8, true),
+                Along::Barrel => (0.32, true),
+                // A car rolls over it.
+                Along::Tyre => continue,
+            };
+            for (i, &a) in row.points.iter().enumerate() {
+                let next = if alone { None } else { row.points.get(i + 1) };
+                self.add_solid(Solid {
+                    a,
+                    b: next.copied().unwrap_or(a),
+                    radius,
                     wall: false,
                 });
             }

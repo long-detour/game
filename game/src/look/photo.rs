@@ -139,6 +139,19 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     image
 }
 
+/// One picture that repeats. Its small copies keep as much leaf above the `cut` as it has itself.
+pub fn leafy(webp: &[u8], cut: f32) -> Image {
+    let mut image = layers(&[webp], true, false);
+    let (w, h) = (image.width(), image.height());
+    let levels = image.texture_descriptor.mip_level_count;
+    if cut > 0.0
+        && let Some(data) = &mut image.data
+    {
+        Tiles::leaves(1, 1, cut).keep_leaves(w, h, levels, data);
+    }
+    image
+}
+
 /// How an atlas is divided, and from which alpha on its leaves are drawn, 0 if it has none.
 #[derive(Clone, Copy)]
 pub struct Tiles {

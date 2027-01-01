@@ -5,6 +5,7 @@ use super::{
     coupe::{self, Shapes},
     ends,
     hazard::blinker,
+    model::{self, Stance},
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     panels::{PANELS, Panel},
     set::{Look, Set},
@@ -32,6 +33,7 @@ type Flat = Handle<StandardMaterial>;
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
+    pub stance: Stance,
     /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
     skins: [[Handle<Mesh>; 4]; 2],
     /// The same four of its left and its right door.
@@ -96,6 +98,12 @@ fn hung(panel: &Panel, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] 
     ]
 }
 
+/// Everybody who may sit there.
+fn seated(place: &Place, meshes: &mut Assets<Mesh>) -> Vec<Handle<Mesh>> {
+    let each = DRIVERS.iter().map(|by| meshes.add(place.taken(by).mesh()));
+    each.collect()
+}
+
 impl Parts {
     pub fn new(
         paints: Paints,
@@ -107,41 +115,46 @@ impl Parts {
     ) -> Self {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
-        let apart = coupe.clone();
-        coupe = coupe.shut();
-        let yours = coupe.clone();
-        coupe.cabin = coupe.cabin.simpler(FROM_OUTSIDE);
-        coupe.matte.join(&yours.wheel);
-        coupe.glass.join(&yours.quarter);
         let wheel = ends::wheel();
+        let (apart, your_wheel, stance) = model::model().map_or_else(
+            || (coupe.clone(), wheel.clone(), Stance::OURS),
+            |model| (model.shapes, model.wheel, model.stance),
+        );
+        coupe = coupe.shut();
+        coupe.cabin = coupe.cabin.simpler(FROM_OUTSIDE);
+        let yours = apart.shut();
+        let (steering, quarter) = (coupe.wheel.clone(), coupe.quarter.clone());
+        coupe.matte.join(&steering);
+        coupe.glass.join(&quarter);
         let places = [Place::coupe(0.0), Place::camper()];
-        let drivers = places.each_ref().map(|place| {
-            let mut add = |by| meshes.add(place.taken(by).mesh());
-            DRIVERS.iter().map(&mut add).collect()
-        });
-        let theirs = [&coupe, &camper].map(|shapes| {
-            Set::new(shapes, &wheel, &paints, &paints.lens, |shape| {
-                meshes.add(shape.simpler(CLOSE_BY).mesh())
-            })
-        });
+        let drivers = places.each_ref().map(|place| seated(place, meshes));
+        let mut close = |shape: &Shape| meshes.add(shape.simpler(CLOSE_BY).mesh());
+        let theirs = [&coupe, &camper]
+            .map(|shapes| Set::new(shapes, &wheel, &paints, &paints.lens, &mut close));
         // From far away they are a part of the car.
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
-        let own = Set::new(&yours, &wheel, &paints, &paints.your_lens, |shape| {
+        let own = Set::new(&yours, &your_wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
         let panels = apart
             .panels
             .each_ref()
             .map(|panel| hung(panel, &paints, meshes));
-        let holes = apart.open().map(|shape| meshes.add(shape.mesh()));
+        // Where nothing opens there's no second copy of it to keep.
+        let holes = if apart.panels[0].paint.positions.is_empty() {
+            own.skins()
+        } else {
+            apart.open().map(|shape| meshes.add(shape.mesh()))
+        };
         Self {
             skins: [own.skins(), holes],
             panels,
             quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
             yours: own,
+            stance,
             theirs,
             far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
             far_material: materials.add(bends.on(StandardMaterial {

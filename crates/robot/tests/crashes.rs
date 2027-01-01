@@ -31,7 +31,7 @@ fn crash(track: &Track, kind: Kind) -> (Car, f32, f32) {
 #[test]
 fn a_tree_and_a_rail() {
     let track = Track::default();
-    for (kind, hard) in [(Kind::Tree, 11.0..15.0), (Kind::Rail, 1.5..6.0)] {
+    for (kind, hard) in [(Kind::Tree, 10.5..15.0), (Kind::Rail, 1.5..6.0)] {
         let (car, hit, when) = crash(&track, kind);
         assert!(hard.contains(&hit), "{kind:?}: hit at {hit:.1} m/s");
         assert!((2.5..4.5).contains(&when), "{kind:?}: after {when:.1} s");

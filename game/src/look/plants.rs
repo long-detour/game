@@ -8,16 +8,21 @@ mod grow;
 mod leaves;
 mod mow;
 
-use self::leaves::{boulder, plant_mesh};
+pub use leaves::unit;
+
+use self::leaves::{Model, boulder, plant_mesh};
 use super::{
     ground::{Built, GroundMaterial, SLAB, Skins},
     photo,
+    sky::ONLY_SHADOWS,
     weather::{Lit, Live},
 };
 use crate::{beside::asset, camera::MainCamera, quality::Quality};
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::embedded_asset,
+    camera::visibility::RenderLayers,
+    light::NotShadowCaster,
     mesh::{MeshTag, MeshVertexBufferLayoutRef},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
@@ -139,6 +144,7 @@ impl Material for Far {
 /// One scanned plant.
 struct Species {
     mesh: Handle<Mesh>,
+    shadow: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
     /// Half its width or height, whichever is more.
@@ -149,9 +155,9 @@ struct Species {
 }
 
 const PINE: usize = 0;
-const OAK: usize = 2;
-const BUSH: usize = 4;
-const ROCK: usize = 6;
+const OAK: usize = 3;
+const BUSH: usize = 5;
+const ROCK: usize = 7;
 /// Trees are meshes up to here; it has to be within the shadow map.
 const NEAR: f32 = 50.0;
 
@@ -218,7 +224,8 @@ fn load(
     // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
         (plant!("pine"), 0.85, NEAR, 0.30),
-        (plant!("pine2"), 0.95, NEAR, 0.30),
+        (plant!("fir"), 1.9, NEAR, 0.35),
+        (plant!("fir2"), 1.55, NEAR, 0.35),
         (plant!("oak"), 0.58, NEAR, 0.55),
         (plant!("leafy"), 1.95, NEAR, 0.60),
         (plant!("shrub"), 0.75, 42.0, 0.60),
@@ -230,7 +237,11 @@ fn load(
         .map(|(i, ((webp, bin, far, deep), size, reach, through))| {
             let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
             let photo = images.add(image);
-            let (mesh, shape) = plant_mesh(bin);
+            let Model {
+                mesh,
+                shadow,
+                shape,
+            } = plant_mesh(bin, i < BUSH);
             let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
             let kind = if i < BUSH { 0.0 } else { 0.25 };
             let form = Form {
@@ -240,6 +251,7 @@ fn load(
             };
             Species {
                 mesh: meshes.add(mesh),
+                shadow: meshes.add(shadow),
                 near: leaves.add(live.lit(Leaves {
                     photo,
                     form: form.clone(),
@@ -259,7 +271,7 @@ fn load(
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
-        rock: skins.ground.clone(),
+        rock: skins.land.clone(),
         grass: leaves.add(live.lit(Leaves {
             photo: images.add(image),
             form: Form {
@@ -338,6 +350,12 @@ fn come_near(
                         MeshMaterial3d(kind.near.clone()),
                         MeshTag::new(plant.tag),
                         plant.at,
+                        NotShadowCaster,
+                        children![(
+                            Mesh3d(kind.shadow.clone()),
+                            MeshMaterial3d(kind.near.clone()),
+                            RenderLayers::layer(ONLY_SHADOWS),
+                        )],
                     ))
                     .id()
             };

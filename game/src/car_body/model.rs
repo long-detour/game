@@ -1,0 +1,180 @@
+//! A car made by an artist, as `tools/car.py` packs it into `assets/car/`: one mesh for each of our
+//! materials, in the car's own frame. So it bends, gets dirty and lights up like one made in code.
+//!
+//! `LONG_DETOUR_CAR=ironvale`, or `?car=ironvale` in the browser, says which one: see [`Which`].
+
+use super::{
+    coupe::Shapes,
+    panels::{PANELS, Panel},
+    shape::Shape,
+};
+use crate::beside::asset;
+use bevy::prelude::*;
+
+/// Where its wheels are, when the car's physics has them at `Wheel::centre`.
+#[derive(Clone, Copy)]
+pub struct Stance {
+    /// So many times as far from the middle.
+    pub wide: f32,
+    /// Its wheels are larger: their middle is this much higher, metres.
+    pub lift: f32,
+}
+
+impl Stance {
+    pub const OURS: Self = Self {
+        wide: 1.0,
+        lift: 0.0,
+    };
+    const CONCEPT: Self = Self {
+        wide: 1.19,
+        lift: 0.03,
+    };
+    const IRONVALE: Self = Self {
+        wide: 0.965,
+        lift: -0.007,
+    };
+
+    pub fn place(self, centre: Vec3) -> Vec3 {
+        centre * Vec3::new(self.wide, 1.0, 1.0) + Vec3::Y * self.lift
+    }
+}
+
+pub struct Model {
+    pub shapes: Shapes,
+    /// Tyre and rim, looking to the right.
+    pub wheel: (Shape, Shape),
+    pub stance: Stance,
+}
+
+/// The cars you can have. In the browser they're known by their place here: `web/quality.js`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Which {
+    /// The coupe made in code.
+    Ours,
+    Concept,
+    Ironvale,
+}
+
+pub fn which() -> Which {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::prelude::*;
+        #[wasm_bindgen]
+        extern "C" {
+            #[wasm_bindgen(js_name = longDetourCar)]
+            fn car() -> u32;
+        }
+        match car() {
+            0 => Which::Ours,
+            1 => Which::Concept,
+            _ => Which::Ironvale,
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        match std::env::var("LONG_DETOUR_CAR").as_deref() {
+            Ok("ours") => Which::Ours,
+            Ok("concept") => Which::Concept,
+            _ => Which::Ironvale,
+        }
+    }
+}
+
+/// Whether your car is an artist's.
+pub fn chosen() -> bool {
+    which() != Which::Ours
+}
+
+/// Reads what's packed, from its start to its end.
+struct Packed(&'static [u8]);
+
+impl Packed {
+    fn take<const N: usize>(&mut self) -> [u8; N] {
+        let (now, rest) = self.0.split_first_chunk().expect("the model is cut off");
+        self.0 = rest;
+        *now
+    }
+
+    fn many<const N: usize, T>(&mut self, count: usize, read: impl Fn([u8; N]) -> T) -> Vec<T> {
+        (0..count).map(|_| read(self.take())).collect()
+    }
+
+    fn three(&mut self) -> Vec3 {
+        Vec3::from_array(std::array::from_fn(|_| f32::from_le_bytes(self.take())))
+    }
+
+    /// Its corners lie in a box, 0 to 65535 along each side. Each has one of the looks, which are
+    /// colours as in `shape.rs`, and how open to the light it is.
+    fn shape(&mut self) -> Shape {
+        let [corners, indices, looks] =
+            std::array::from_fn(|_| u32::from_le_bytes(self.take()) as usize);
+        let (low, size) = (self.three(), self.three());
+        let looks = self.many(looks * 4, f32::from_le_bytes);
+        let positions = self.many(corners * 3, |b| f32::from(u16::from_le_bytes(b)) / 65535.0);
+        let normals = self.many(corners * 3, |b| f32::from(i16::from_le_bytes(b)) / 32767.0);
+        let which = self.many(corners, |[i]| usize::from(i));
+        let open = self.many(corners, |[open]| f32::from(open) / 255.0);
+        let colours = which.iter().zip(open).map(|(&i, open)| {
+            let look = &looks[i * 4..][..4];
+            [look[0], look[1], look[2], look[3] - (1.0 - open)]
+        });
+        let corner = |p: &[f32; 3]| (low + size * Vec3::from(*p)).to_array();
+        Shape {
+            positions: positions.as_chunks().0.iter().map(corner).collect(),
+            normals: normals.as_chunks().0.to_vec(),
+            colours: colours.collect(),
+            indices: self.many(indices, u32::from_le_bytes),
+            ..default()
+        }
+    }
+
+    fn panel(&mut self) -> Panel {
+        let [paint, matte, chrome, glass, under] = std::array::from_fn(|_| self.shape());
+        Panel {
+            paint,
+            matte,
+            chrome,
+            glass,
+            under,
+        }
+    }
+}
+
+/// `None` for the one that's made in code.
+pub fn model() -> Option<Model> {
+    match which() {
+        Which::Ours => None,
+        Which::Concept => Some(unpack(asset!("car/concept.bin"), Stance::CONCEPT)),
+        Which::Ironvale => Some(unpack(asset!("car/ironvale.bin"), Stance::IRONVALE)),
+    }
+}
+
+fn unpack(file: &'static [u8], stance: Stance) -> Model {
+    let mut packed = Packed(file);
+    // The order is that of the meshes in tools/car.py and tools/ironvale.py.
+    let [paint, chrome, matte, glass, lens, bulbs, amber, tyre, rim] =
+        std::array::from_fn(|_| packed.shape());
+    // Only where it opens.
+    let (panels, bays) = if packed.0.is_empty() {
+        default()
+    } else {
+        let panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
+        (panels, [packed.shape(), packed.shape()])
+    };
+    Model {
+        shapes: Shapes {
+            paint,
+            chrome,
+            matte,
+            glass,
+            lens,
+            bulbs,
+            amber,
+            panels,
+            bays,
+            ..default()
+        },
+        wheel: (tyre, rim),
+        stance,
+    }
+}

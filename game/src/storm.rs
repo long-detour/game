@@ -83,6 +83,8 @@ impl Default for Storm {
 /// How the drops fall, with the wind.
 const FALL: Vec3 = Vec3::new(2.6, -9.0, 1.4);
 const DROPS: usize = 9000;
+/// Metres from the start, and the road begins to dry.
+const DRY_FROM: f32 = 700.0;
 
 /// The same number for the same question, 0 to 1.
 pub fn chance(a: u32, b: u32) -> f32 {
@@ -148,7 +150,10 @@ fn darken(storm: Res<Storm>, drive: Res<Drive>, road: Res<TheRoad>, mut weather:
         .0
         .storm(drive.s + 150.0)
         .max(road.0.storm(drive.s - 60.0));
-    weather.wet = (storm.rain * 1.6).min(1.0);
+    // Where the trip begins it has just rained, and the sun is back.
+    let fresh = 1.0 - ((drive.s - DRY_FROM) / 400.0).clamp(0.0, 1.0);
+    weather.cloud = weather.cloud.max(0.22 * fresh);
+    weather.wet = (storm.rain * 1.6).min(1.0).max(fresh);
     weather.flash = storm.flash;
 }
 

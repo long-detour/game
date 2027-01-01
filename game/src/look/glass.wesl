@@ -7,6 +7,7 @@ import bevy_pbr::render::{
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     view_transformations::position_world_to_clip,
 };
+import long_detour::look::around::skyline;
 import long_detour::look::bent::{bend, bent, hurt, moved};
 
 /// How far, in metres, the end of a car goes in before its big window cracks, and how much further
@@ -232,6 +233,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     if (!is_front && bent.glass.y > 0.0) {
         let drop = drops(on, since, pixel);
         pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(vec3<f32>(0.25 + 2.0 * drop.y), 0.55), drop.x);
+    }
+    let out_there = skyline(in.world_position.xyz, reflect(-pbr.V, pbr.N), 1.0);
+    pbr.specular_occlusion = out_there;
+    if (is_front) {
+        // Seen from the side it's a mirror, and what's behind it fades.
+        let mirrors = pow(1.0 - max(dot(pbr.N, pbr.V), 0.0), 3.0);
+        pbr.material.base_color.a = mix(pbr.material.base_color.a, 1.0, 0.85 * mirrors);
     }
     var out: FragmentOutput;
     out.color = main_pass_post_lighting_processing(pbr, apply_pbr_lighting(pbr));

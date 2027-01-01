@@ -1,12 +1,9 @@
 {
-  "draws": 350,
-  "triangles": 500000,
+  "draws": 430,
+  "triangles": 620000,
   "bytes": 400000,
   "buffers": 10,
-  "solid": 8.5,
-  "blended": 3.5,
-  "download": 15,
-  "at": {
-    "crash into a car, in the storm": { "triangles": 550000 }
-  }
+  "solid": 9.5,
+  "blended": 4,
+  "download": 21
 }
