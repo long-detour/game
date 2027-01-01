@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from car import CARPET, CLOTH, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
+from ironvale_lamps import dress
 
 WHEELBASE, AXLE = 2.55, 1.4
 SCALE = WHEELBASE / (2 * AXLE)
@@ -138,7 +139,10 @@ def look(name, material, colour, rough, metal, coat):
     if material == "MI_IV_Signal_LOD0":
         return ("amber" if name.startswith("Side_marker_F") else "bulbs"), (1.0, 1.0, 1.0), 0
     if material == "MI_IV_Headlens_LOD0":
+        # The ribs of the glass: they light up with the bulb behind them.
         return "lens", (1.0, 1.0, 1.0), 0
+    if name == "Plate_blank":
+        return "matte", (0.62, 0.58, 0.44), 0
     if material == "MI_IV_Body_LOD0" and coat > 128:
         return "paint", (1.0, 1.0, 1.0), 0
     if material == "MI_IV_Drive_LOD0" and colour[1] > colour[0] + 9:
@@ -163,7 +167,7 @@ def placed(part, wheel):
 def keep(name, mesh, count):
     """How much of its triangles a part keeps. Small ones with many are far too fine."""
     if mesh == "paint":
-        return 0.6
+        return 0.9 if "valance" in name or "splash" in name else 0.6
     if mesh == "glass":
         return 0.35
     return 0.2 if count > 600 else 0.35
@@ -188,7 +192,7 @@ def thinner(at, normals, faces, open_, share):
 def pieces(pictures, part, name, at, normals, faces, wheel):
     """A part as pieces of one look each, and the mesh that each belongs to."""
     material = part["material"]["name"]
-    if "Glass" in material:
+    if "Glass" in material or name.startswith("Headlight_lens"):
         thin = thinner(at, normals, faces, np.ones(len(at)), keep(name, "glass", len(faces)))
         yield "glass", (*thin[:3], pane(at), None)
         return
@@ -208,6 +212,11 @@ def pieces(pictures, part, name, at, normals, faces, wheel):
         *piece, thin = thinner(*piece, keep(name, mesh, len(some)))
         if wheel:
             mesh = "rim" if mesh == "chrome" else "tyre"
+        if mesh in ("chrome", "rim"):
+            # It shows what's round it, and hardly a lamp from everywhere.
+            thin = 1 - 0.45 * (1 - thin)
+        if mesh == "lens":
+            thin = np.full_like(thin, 0.05)
         yield mesh, (*piece, (*tint, 1.0 + 2.0 * stuff), thin)
 
 
@@ -262,6 +271,8 @@ def convert(model):
                 elif where != "body":
                     mesh = f"{where} {mesh}"
                 meshes[mesh].append(piece)
+    middle = lambda start: [(at.min(0) + at.max(0)) / 2 for name, _, _, at, _ in body if name.startswith(start)]
+    dress(meshes, middle("Parabola"), middle("Plate_blank")[0])
     return meshes
 
 

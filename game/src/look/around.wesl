@@ -19,19 +19,23 @@ fn blots(p: vec3<f32>) -> f32 {
 
 /// How much of the sky's light comes back from direction `r`, 0 to 1. Only the sky is in the picture
 /// that paint mirrors, so the road, the verge and the trees beside it have to be taken out of it.
-fn skyline(at: vec3<f32>, r: vec3<f32>) -> f32 {
+/// `sharp` is 0 in paint, whose flakes blur them, and 1 in chrome.
+fn skyline(at: vec3<f32>, r: vec3<f32>, sharp: f32) -> f32 {
     // Where the line of sight meets the trees, some metres off: they slide along the car as it drives.
     let away = at.xz + r.xz * (11.0 / max(length(r.xz), 0.25));
-    let trees = blots(vec3<f32>(away * 0.16, 3.0)) * 0.7 + blots(vec3<f32>(away * 0.7, 8.0)) * 0.3;
+    let trees = mix(0.45, blots(vec3<f32>(away * 0.16, 3.0)), 0.5 + 0.4 * sharp)
+        + (blots(vec3<f32>(away * 0.7, 8.0)) - 0.5) * 0.3 * sharp;
     let top = 0.02 + 0.50 * trees * trees;
+    let edge = mix(0.20, 0.05, sharp);
     // The road is darkest right below, and mirrors the sky itself the flatter one looks at it.
-    let road = mix(0.55, 0.22, clamp(-r.y * 1.6, 0.0, 1.0));
-    return mix(road, 1.0, smoothstep(top - 0.07, top + 0.07, r.y));
+    let road = mix(0.55, 0.22, clamp(-r.y * 1.6, 0.0, 1.0)) * mix(1.0, 0.45, sharp);
+    return mix(road, 1.0, smoothstep(top - edge, top + edge, r.y));
 }
 
 /// How rough a surface looks in a pixel in which it turns by so much, across and down. Without this
 /// the gloss of a sharp edge is brighter than any smoothing can take, and breaks into dots.
-fn smoother(rough: f32, turns: vec2<f32>) -> f32 {
-    let spread = min(0.5 * dot(turns, turns), 0.3);
+/// `most` is how much of it counts at most.
+fn smoother(rough: f32, turns: vec2<f32>, most: f32) -> f32 {
+    let spread = min(0.5 * dot(turns, turns), most);
     return pow(rough * rough * rough * rough + spread, 0.25);
 }
