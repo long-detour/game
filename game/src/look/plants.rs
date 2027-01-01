@@ -83,6 +83,9 @@ struct Leaves {
     #[texture(4)]
     #[sampler(5)]
     bark: Option<Handle<Image>>,
+    /// Where there's leaf in the photo, for the shadows.
+    #[texture(6)]
+    outline: Handle<Image>,
 }
 
 impl Material for Leaves {
@@ -242,6 +245,7 @@ macro_rules! plant {
 struct Sprays {
     name: &'static str,
     photo: Handle<Image>,
+    outline: Handle<Image>,
     relief: Handle<Image>,
     pixels: Vec2,
 }
@@ -268,6 +272,7 @@ impl Sprays {
         photo::edge_on(&mut image);
         let new = Self {
             name,
+            outline: images.add(photo::outline(&image)),
             photo: images.add(image),
             relief: images.add(photo::numbers(relief, photo::Tiles::plain(2, 2))),
             pixels,
@@ -325,6 +330,7 @@ fn load(
                     distant: meshes.add(distant),
                     near: leaves.add(live.lit(Leaves {
                         photo: of.photo,
+                        outline: of.outline,
                         form: form.clone(),
                         relief: Some(of.relief),
                         bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
@@ -361,6 +367,7 @@ fn barks(images: &mut Assets<Image>) -> [Handle<Image>; 2] {
 fn grass(images: &mut Assets<Image>) -> Leaves {
     let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
     Leaves {
+        outline: images.add(photo::outline(&image)),
         photo: images.add(image),
         form: Form {
             leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
