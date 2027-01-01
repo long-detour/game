@@ -8,6 +8,8 @@ mod grow;
 mod leaves;
 mod mow;
 
+pub use leaves::unit;
+
 use self::leaves::{boulder, plant_mesh};
 use super::{
     ground::{Built, GroundMaterial, SLAB, Skins},
