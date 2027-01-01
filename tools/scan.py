@@ -12,7 +12,7 @@ from meshoptimizer import simplifier
 from PIL import Image
 FOLD=4.0
 # These also grow under the trees: after their models come as many simple ones, for there.
-UNDER=('fern_02','shrub_03','nettle_plant')
+UNDER=('fern_02','shrub_03')
 # The library doesn't say what its function takes.
 _p,_z,_f=ctypes.c_void_p,ctypes.c_size_t,ctypes.c_float
 simplifier.lib.meshopt_simplifyWithAttributes.argtypes=[_p,_p,_z,_p,_z,_z,_p,_z,_p,_z,_p,_z,_f,ctypes.c_uint,_p]
@@ -30,9 +30,6 @@ SETS={
  'dry_branches_medium_01':(512,[('_a',700),('_b',700),('_c',700)],False),
  'fern_02':(512,[('_a',480),('_b',480)],True),
  'shrub_03':(512,[('_a',520),('_b',520),('_c',420),('_d',420)],True),
- 'weed_plant_02':(512,[('_a',360),('_b',320),('_c',260)],True),
- 'nettle_plant':(512,[('_a_',480),('_b_',480)],True),
- 'dandelion_01':(512,[('_c_',300),('_d_',260),('_e_',220)],True),
  'grass_medium_01':(1024,[('tall_a',290),('tall_b',310),('tall_c',340),('mid_b',360),('large_a',520)],True),
  'barrel_03':(512,[('',900)],False),
  'old_tyre':(512,[('',1100)],False),
