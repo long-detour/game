@@ -2,6 +2,7 @@
 
 mod puffs;
 mod steam;
+mod wisp;
 
 pub use self::puffs::Puffs;
 use self::puffs::{BREATHS, Breath, PUFFS, PuffMesh, rewind, show, throw};
@@ -133,18 +134,18 @@ fn soft_ball() -> Image {
             let p = Vec2::new((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5) / SIZE as f32 * 2.0
                 - 1.0;
             let soft = (1.0 - p.length()).clamp(0.0, 1.0);
-            [
-                255,
-                255,
-                255,
-                (soft * soft * (3.0 - 2.0 * soft) * 255.0) as u8,
-            ]
+            let alpha = soft * soft * (3.0 - 2.0 * soft) * 255.0;
+            [255, 255, 255, alpha as u8]
         })
         .collect();
+    square(SIZE, pixels)
+}
+
+fn square(size: u32, pixels: Vec<u8>) -> Image {
     Image::new(
         Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width: size,
+            height: size,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
@@ -178,19 +179,23 @@ fn spawn(
         })),
         bare.clone(),
     ));
-    let soft = materials.add(StandardMaterial {
-        base_color_texture: Some(images.add(soft_ball())),
+    let mut soft = |shape: Image| StandardMaterial {
+        base_color_texture: Some(images.add(shape)),
         perceptual_roughness: 1.0,
         reflectance: 0.0,
         alpha_mode: AlphaMode::Blend,
         cull_mode: None,
         ..default()
-    });
-    for (which, most) in [(PuffMesh::Dirt, PUFFS), (PuffMesh::Breath, BREATHS)] {
+    };
+    let wisps = square(wisp::SIZE, wisp::pixels());
+    for (which, most, shape) in [
+        (PuffMesh::Dirt, PUFFS, soft_ball()),
+        (PuffMesh::Breath, BREATHS, wisps),
+    ] {
         commands.spawn((
             which,
             Mesh3d(meshes.add(quads(most))),
-            MeshMaterial3d(soft.clone()),
+            MeshMaterial3d(materials.add(soft(shape))),
             NotShadowReceiver,
             bare.clone(),
         ));
