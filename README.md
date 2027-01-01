@@ -20,6 +20,7 @@ It needs a browser with WebGPU: Chrome or Edge, Safari 26, or Firefox on Windows
 | --- | --- | --- |
 | Drive | W A S D or arrows | triggers and left stick |
 | Handbrake | Space | bottom button |
+| Boost | Shift | left button |
 | Get out and walk, get back in | F | left button |
 | View | C | top button |
 | Back on the road | R | |

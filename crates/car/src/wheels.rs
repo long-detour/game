@@ -44,6 +44,7 @@ impl Car {
         let v = self.vel.length();
         force -= self.vel * v * AIR_DRAG;
         force -= up * v * v * DOWNFORCE;
+        force += self.forward() * MASS * self.push();
 
         if self.speed() > 5.0 && !input.handbrake {
             let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;

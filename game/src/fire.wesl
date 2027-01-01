@@ -12,8 +12,8 @@ struct Flames {
     right: vec4<f32>,
     /// Which way the right one points, and how much of that is to the side.
     out: vec4<f32>,
-    /// Seconds since each burst began, how long it burns, how strong it is.
-    bursts: array<vec4<f32>, 4>,
+    /// Seconds since each burst began, how long it burns, how strong it is, and 1 if it's the boost.
+    bursts: array<vec4<f32>, 5>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> flames: Flames;
 
@@ -24,19 +24,23 @@ struct Puff {
     @location(2) own: f32,
     @location(3) strength: f32,
     @location(4) road: f32,
+    /// How blue it is, 0 to 1.
+    @location(5) blue: f32,
 }
 
 /// As LIVES in fire.rs; and how soon the air stops a puff.
 const LIVES: f32 = 0.28;
 const DRAG: f32 = 3.2;
 
-/// How strongly the pipes burnt `ago` seconds ago.
-fn burnt(ago: f32) -> f32 {
-    var most = 0.0;
-    for (var i = 0; i < 4; i += 1) {
+/// How strongly the pipes burnt `ago` seconds ago, and how blue.
+fn burnt(ago: f32) -> vec2<f32> {
+    var most = vec2<f32>(0.0);
+    for (var i = 0; i < 5; i += 1) {
         let b = flames.bursts[i];
         let t = b.x - ago;
-        most = max(most, b.z * step(0.0, t) * smoothstep(b.y, b.y * 0.55, t));
+        // A short one dies down all its second half; the boost goes on until it's let go.
+        let burns = b.z * step(0.0, t) * select(smoothstep(b.y, b.y * 0.55, t), step(t, b.y), b.w > 0.5);
+        if (burns > most.x) { most = vec2<f32>(burns, b.w); }
     }
     return most;
 }
@@ -52,7 +56,9 @@ fn vertex(v: Vertex) -> Puff {
     puff.uv = v.uv;
     if (puff.road > 0.5) {
         puff.uv.x -= 4.0;
-        puff.strength = burnt(0.03);
+        let burns = burnt(0.03);
+        puff.strength = burns.x;
+        puff.blue = burns.y;
         // It reaches further back than forward, as the flame does.
         let flat = normalize(vec3<f32>(out.x, 0.0, out.z));
         let beside = vec3<f32>(-flat.z, 0.0, flat.x);
@@ -76,7 +82,9 @@ fn vertex(v: Vertex) -> Puff {
         let up = normalize(along + vec3<f32>(0.0, 0.0001, 0.0));
         let right = normalize(cross(look, up));
         let long_ = size + 0.016 * length(along);
-        puff.strength = burnt(t);
+        let burns = burnt(t);
+        puff.strength = burns.x;
+        puff.blue = burns.y;
         puff.age = age;
         puff.own = a;
         puff.position = position_world_to_clip(at + right * puff.uv.x * size + up * puff.uv.y * long_);
@@ -101,7 +109,7 @@ fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let far = length(in.uv);
     if (in.road > 0.5) {
         let soft = pow(max(1.0 - far, 0.0), 2.0);
-        return vec4<f32>(exposed(vec3<f32>(1.0, 0.36, 0.09) * soft * in.strength * 0.55), 0.0);
+        return vec4<f32>(exposed(mix(vec3<f32>(1.0, 0.36, 0.09), vec3<f32>(0.34, 0.30, 1.0), in.blue) * soft * in.strength * 0.55), 0.0);
     }
     // Noise eats into it, the more the older it is, and runs along it.
     let q = vec2<f32>(in.uv.x * 2.1, in.uv.y * 1.5 + in.age * 3.0) + in.own * 91.0;
@@ -109,6 +117,7 @@ fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let heat = clamp((1.0 - far) * 1.5 - in.age * 0.55 + (n - 0.5) * (0.5 + 1.3 * in.age), 0.0, 1.0);
     // Blue at the pipe, then white-yellow where it's hottest, orange, and dark red where it ends.
     let fire = mix(vec3<f32>(0.9, 0.10, 0.015), mix(vec3<f32>(1.6, 0.52, 0.08), vec3<f32>(2.2, 1.5, 0.75), smoothstep(0.55, 1.0, heat)), smoothstep(0.05, 0.5, heat));
-    let colour = mix(vec3<f32>(0.16, 0.34, 1.5), fire, smoothstep(0.02, 0.2, in.age));
+    let cold = mix(vec3<f32>(0.25, 0.06, 0.9), mix(vec3<f32>(0.35, 0.40, 2.0), vec3<f32>(1.5, 1.6, 2.4), smoothstep(0.55, 1.0, heat)), smoothstep(0.05, 0.5, heat));
+    let colour = mix(vec3<f32>(0.16, 0.34, 1.5), mix(fire, cold, in.blue), smoothstep(0.02, 0.2, in.age));
     return vec4<f32>(exposed(colour * heat * in.strength * 1.1), 0.0);
 }

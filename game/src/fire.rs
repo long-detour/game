@@ -1,5 +1,5 @@
 //! Flames from the exhaust: a short burst when the gearbox changes up or the driver lifts off at high
-//! revs, and a few pops after it. Each puff follows from its number and the time (`fire.wesl`), so
+//! revs, and a few pops after it; and blue ones all the time that the boost pushes. Each puff follows from its number and the time (`fire.wesl`), so
 //! only the last few bursts are sent to the graphics card.
 
 use crate::{
@@ -49,7 +49,7 @@ const HOT: f32 = 4200.0;
 /// Seconds from one burst to the next: no more than three flashes a second, with the pops.
 const REST: f32 = 0.9;
 /// So many vectors, as `Flames` in `fire.wesl`.
-const NUMBERS: usize = 4 + KEPT;
+const NUMBERS: usize = 4 + KEPT + 1;
 
 #[derive(Clone, Copy, Default)]
 struct Burst {
@@ -63,6 +63,8 @@ struct Burst {
 struct Bursts {
     all: [Burst; KEPT],
     next: usize,
+    /// The boost's flame.
+    boost: Burst,
     /// Seconds since the last one was lit by the driver, not by another.
     since: f32,
     count: u32,
@@ -84,7 +86,24 @@ impl Bursts {
     }
 
     fn burns(&self) -> bool {
-        self.all.iter().any(|b| b.age < b.lasts + LIVES)
+        let all = self.all.iter().chain([&self.boost]);
+        all.into_iter().any(|b| b.age < b.lasts + LIVES)
+    }
+
+    /// As long as it pushes, its end keeps moving away.
+    fn push(&mut self, dt: f32, pushed: f32) {
+        let on = pushed > 0.3;
+        let burnt = self.boost.age < self.boost.lasts;
+        if on && !burnt {
+            self.boost.age = 0.0;
+        }
+        self.boost.age += dt;
+        self.boost.strong = self.boost.strong.max(pushed);
+        if on {
+            self.boost.lasts = self.boost.age + 1.0;
+        } else if burnt {
+            self.boost.lasts = self.boost.age;
+        }
     }
 
     fn step(&mut self, dt: f32, shifting: bool, gas: f32, rpm: f32) -> bool {
@@ -201,6 +220,7 @@ fn light(
     if dt == 0.0 || drive.empty || *without.get_or_insert_with(|| leaves_out("nofire")) {
         return;
     }
+    bursts.push(dt, car.pushed);
     if bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm) {
         let pose = drive.pose();
         let (pipe, out) = pipes();
@@ -242,6 +262,8 @@ fn burn(
     for (to, burst) in now[4..].iter_mut().zip(&bursts.all) {
         *to = Vec4::new(burst.age, burst.lasts, burst.strong, 0.0);
     }
+    let boost = bursts.boost;
+    now[4 + KEPT] = Vec4::new(boost.age, boost.lasts, boost.strong, 1.0);
     let numbers = now.iter().flat_map(|v| v.to_array());
     let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();
     queue.write_buffer(&fire.now, 0, &bytes);
@@ -268,6 +290,20 @@ mod tests {
         assert_eq!(lit(4.0, 5500.0, lifts), 1);
         assert_eq!(lit(4.0, 2500.0, lifts), 0, "not at low ones");
         assert_eq!(lit(4.0, 5500.0, |_| 1.0), 0, "nor under full gas");
+    }
+
+    #[test]
+    fn the_boost_burns_as_long_as_it_pushes() {
+        let mut bursts = Bursts::default();
+        assert!(!bursts.burns());
+        for _ in 0..180 {
+            bursts.push(DT, 1.0);
+            assert!(bursts.burns());
+        }
+        for _ in 0..30 {
+            bursts.push(DT, 0.0);
+        }
+        assert!(!bursts.burns());
     }
 
     #[test]

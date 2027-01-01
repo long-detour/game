@@ -350,6 +350,7 @@ fn read(keys: &ButtonInput<KeyCode>, pads: &Query<&Gamepad>) -> CarInput {
         throttle: any(&[KeyCode::KeyW, KeyCode::ArrowUp]),
         brake: any(&[KeyCode::KeyS, KeyCode::ArrowDown]),
         handbrake: keys.pressed(KeyCode::Space),
+        boost: keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]),
         analog: false,
         bend: 0.0,
     };
@@ -372,6 +373,7 @@ fn read(keys: &ButtonInput<KeyCode>, pads: &Query<&Gamepad>) -> CarInput {
             .brake
             .max(pad.get(GamepadButton::LeftTrigger2).unwrap_or(0.0));
         input.handbrake |= pad.pressed(GamepadButton::South);
+        input.boost |= pad.pressed(GamepadButton::West);
     }
     input
 }
