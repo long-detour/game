@@ -47,11 +47,15 @@ const BLADES: f32 = 800.0;
 /// From each of these distances on a tile has only so large a share of its blades, which has to be at
 /// least what `standing` in blades.wesl leaves there.
 const LEVELS: [(f32, f32); 3] = [(0.0, 1.0), (8.0, 0.57), (16.0, 0.25)];
-/// How high up a blade its corners are, the last one being its tip. Stalks always have the first.
-const ROWS: [&[f32]; 3] = [&[0.0, 0.38, 0.72], &[0.0, 0.55], &[0.0, 0.55]];
-const STALK: &[f32] = &[0.0, 0.74, 0.87];
-/// One blade in so many is a stalk with a seed head.
-const STALKS: u32 = 13;
+/// How high up a blade its corners are, the last one being its tip; and a stalk's.
+const ROWS: [&[f32]; 3] = [&[0.0, 0.38, 0.72], &[0.0, 0.55], &[0.0]];
+const STALK: [&[f32]; 3] = [
+    &[0.0, 0.5, 0.74, 0.80, 0.91],
+    &[0.0, 0.74, 0.84],
+    &[0.0, 0.74, 0.84],
+];
+/// One blade in so many is a stalk with a seed head, where they grow thickest.
+const STALKS: u32 = 10;
 const TUFTS: f32 = 22.0;
 
 pub struct BladesPlugin;
@@ -267,7 +271,7 @@ fn tile(blades: u32, level: usize) -> Mesh {
             0.16 * r(3).powf(0.7) * (0.6 + 0.8 * unit(tuft, 63))
         };
         let stalk = i % STALKS == 5;
-        let rows = if stalk { STALK } else { ROWS[level] };
+        let rows = if stalk { STALK[level] } else { ROWS[level] };
         let first = positions.len() as u32;
         let mut corner = |side: f32, up: f32| {
             positions.push([unit(tuft, 61), i as f32 / blades as f32, unit(tuft, 62)]);

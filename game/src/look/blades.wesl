@@ -54,7 +54,7 @@ fn pressed(p: vec3<f32>) -> f32 {
 
 /// Half a blade's width at `up`, 0 to 1, in metres.
 fn half_width(up: f32, stalk: bool, own: f32) -> f32 {
-    if (stalk) { return select(0.0013, 0.0075 + 0.004 * own, up > 0.8 && up < 0.99); }
+    if (stalk) { return select(0.0009, (0.0055 + 0.0045 * own) * select(1.0, 0.7, up > 0.88), up > 0.77); }
     return (0.0032 + 0.0022 * own) * (1.0 - 0.55 * up * up);
 }
 
@@ -81,10 +81,10 @@ fn bent(root: vec3<f32>, lean: vec2<f32>, tall: f32, droop: f32, under: f32) -> 
 /// What a blade gives back of the light: green to straw, paler at the tip, and rain greens it all.
 fn coloured(dry: f32, tuft: f32, own: f32, up: f32, stalk: bool) -> vec3<f32> {
     let straw = vec3<f32>(0.42, 0.33, 0.155);
-    if (stalk) { return mix(straw * 0.8, vec3<f32>(0.50, 0.38, 0.25), smoothstep(0.7, 0.85, up)); }
-    let green = mix(vec3<f32>(0.120, 0.205, 0.042), vec3<f32>(0.215, 0.275, 0.070), own);
+    if (stalk) { return mix(straw * 0.8, vec3<f32>(0.47, 0.345, 0.25), smoothstep(0.7, 0.85, up)); }
+    let green = mix(vec3<f32>(0.085, 0.175, 0.042), vec3<f32>(0.175, 0.250, 0.065), own);
     // Most tufts are of one mind, with a dead blade here and there.
-    let old = clamp(smoothstep(0.25, 1.25, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
+    let old = clamp(smoothstep(0.45, 1.35, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
     return mix(green, straw, old * (1.0 - 0.25 * weather.wet));
 }
 
@@ -105,15 +105,16 @@ fn vertex(packed: Vertex) -> Blade {
     let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
     let share = standing(away);
     // The last ones to stand grow out of the ground, or back into it.
-    let there = share * ground.y;
+    let there = share * min(ground.y * 3.0, 1.0);
     let grown = clamp((there - v.position.y) / (0.12 * share) , 0.0, 1.0) * (1.0 - smoothstep(25.0, 29.5, away));
-    if (grown <= 0.0) { return out; }
+    // Seed heads come in drifts, where it's dry.
+    if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)))) { return out; }
 
     // Low at the gravel, taller out in the meadow; a tuft grows together.
-    let size = (0.26 + 0.30 * smoothstep(0.1, 0.9, ground.y)) * (0.62 + 0.62 * tuft) * (0.9 + 0.2 * ground.w);
-    let tall = size * (0.55 + 0.6 * v.uv_b.x) * select(1.0, 1.55, stalk) * mix(0.35, 1.0, grown);
+    let size = mix(0.07, 0.56, smoothstep(0.05, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
+    let tall = select(size * (0.6 + 0.6 * v.uv_b.x), 0.16 + size * (0.85 + 0.5 * fract(v.uv_b.y * 7.0)), stalk) * mix(0.35, 1.0, grown);
     var droop = 0.25 + 0.75 * v.uv_b.y;
-    if (stalk) { droop = 0.14 + 0.22 * v.uv_b.y; }
+    if (stalk) { droop = 0.16 + 0.44 * v.uv_b.y * v.uv_b.y; }
     // Out from the middle of the tuft, those without one anywhere.
     let round = v.uv_b.y * 6.2831853 + own.x * 6.0;
     let lean = normalize(arm * 14.0 + 0.55 * vec2<f32>(cos(round), sin(round)) + vec2<f32>(0.001, 0.0));
@@ -133,7 +134,7 @@ fn vertex(packed: Vertex) -> Blade {
     let across = normalize(mix(flat, facing_us, 0.55));
     // Those that stay make up for those that went, and none gets thinner than a pixel.
     let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.viewport.w);
-    let wide = max(half_width(up, stalk, v.uv_b.x) * pow(share, -0.6), pixel * 0.45);
+    let wide = max(half_width(up, stalk, v.uv_b.x) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
     let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
 
     // A blade is a shallow gutter; further off what counts is the meadow as a whole.
@@ -142,11 +143,11 @@ fn vertex(packed: Vertex) -> Blade {
     n = normalize(n + across * v.uv.x * 0.45 + vec3<f32>(0.0, 0.35 + 0.05 * min(away, 20.0), 0.0));
     // Down between the blades it's dark, and so low a sun only finds their upper ends.
     let level = clamp((p.y - ground.x) / (size * 0.85), 0.0, 1.0);
-    let open = mix(0.16, 1.0, smoothstep(0.0, 0.9, level));
+    let open = mix(0.12, 1.0, smoothstep(0.0, 1.0, level));
     let passes = select(0.75, 1.15, stalk && up > 0.7);
     let light = lit(p, n, V, open, passes, 0.0);
     let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
-    let finds = mix(0.10, 1.0, smoothstep(0.15, 0.85, level));
+    let finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));
     let tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
     let air = haze(p);
     out.sunlit = exposed(light.sun * (tint + gleam * 0.35) * finds) * air.a;

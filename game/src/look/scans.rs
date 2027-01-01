@@ -165,8 +165,6 @@ fn load(
         "weed_plant_02" strewn((3.0, 0.0), (4.9, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05, 1.5)),
         "nettle_plant" strewn((2.0, 8.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3, 1.15)),
         "dandelion_01" strewn((2.5, 0.0), (4.8, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05, 1.0)),
-        "grass_medium_01" strewn((7.0, 0.0), (4.9, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3, 2.6)),
-        "grass_bermuda_01" strewn((9.0, 0.0), (4.7, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2, 1.1)),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway, bright) = strewn.leaf;

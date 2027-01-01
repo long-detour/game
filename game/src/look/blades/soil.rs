@@ -115,11 +115,11 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     }
     let (dry, clump) = meadow(p.x, p.y);
     // A ragged start at the gravel, and at the other end they leave one by one.
-    let starts = smooth(4.6, 6.4, out + 0.7 * clump);
+    let starts = smooth(4.3, 9.0, out + 0.6 * clump);
     let ends = 1.0 - smooth(THINS, END, out);
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);
     let sun = lie.sun(road, p.x, p.y) * lie.woods(p.x, height + 0.2, p.y, 2.0);
-    let grows = starts * ends * (0.84 + 0.16 * clump);
+    let grows = starts * ends * (0.78 + 0.22 * clump);
     Vec4::new(height, grows, sun, dry)
 }
