@@ -11,6 +11,10 @@ struct Now {
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> now: Now;
 
+/// Seconds.
+const MOMENT: f32 = 0.024;
+/// How much a streak hides when one stands still.
+const HIDES: f32 = 0.34;
 const BOX: vec3<f32> = vec3<f32>(26.0, 13.0, 26.0);
 
 struct Streak {
@@ -30,7 +34,9 @@ fn vertex(v: Vertex) -> Streak {
     let at = fract(seed + (fall * globals.time - view.world_position) / BOX) - 0.5;
     let middle = view.world_position + at * BOX;
     // What the eye sees in a moment.
-    let streak = (fall - now.going.xyz) * 0.028;
+    let streak = (fall - now.going.xyz) * MOMENT;
+    // A drop gives the same light however far it gets in that moment: a longer streak is fainter.
+    let spread = sqrt(length(fall) * MOMENT / length(streak));
     let to_eye = view.world_position - middle;
     let dist = length(to_eye);
     let side = normalize(cross(streak, to_eye) + vec3<f32>(0.0001, 0.0, 0.0));
@@ -42,7 +48,7 @@ fn vertex(v: Vertex) -> Streak {
     out.across = v.uv.x;
     out.along = v.uv.y;
     let edge = 1.0 - smoothstep(0.34, 0.5, max(abs(at.x), abs(at.z)));
-    out.strength = edge * smoothstep(1.0, 2.6, dist) * min(0.0045 / wide * 1.8, 1.0);
+    out.strength = edge * smoothstep(1.0, 2.6, dist) * min(0.0045 / wide * 1.8, 1.0) * min(spread, 1.0) * HIDES;
     if (fract(seed.y * 91.0 + seed.x * 13.0) > now.going.w) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
@@ -50,5 +56,5 @@ fn vertex(v: Vertex) -> Streak {
 @fragment
 fn fragment(in: Streak) -> @location(0) vec4<f32> {
     let soft = max(1.0 - in.across * in.across, 0.0) * smoothstep(0.0, 0.3, in.along) * smoothstep(1.0, 0.7, in.along);
-    return vec4<f32>(exposed(vec3<f32>(0.80, 0.86, 1.0) * now.falling.w), soft * in.strength * 0.75);
+    return vec4<f32>(exposed(vec3<f32>(0.80, 0.86, 1.0) * now.falling.w), soft * in.strength);
 }
