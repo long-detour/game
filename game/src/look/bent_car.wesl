@@ -8,6 +8,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import long_detour::look::bent::{bend, bent};
+import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -42,22 +43,6 @@ fn vertex(packed: Vertex) -> Car {
     return out;
 }
 
-fn dice(p: vec3<f32>) -> f32 {
-    var q = fract(p * 0.1031);
-    q += dot(q, q.zyx + 31.32);
-    return fract((q.x + q.y) * q.z);
-}
-
-fn blots(p: vec3<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let e = vec2<f32>(0.0, 1.0);
-    let low = mix(mix(dice(i), dice(i + e.yxx), u.x), mix(dice(i + e.xyx), dice(i + e.yyx), u.x), u.y);
-    let high = mix(mix(dice(i + e.xxy), dice(i + e.yxy), u.x), mix(dice(i + e.xyy), dice(i + e.yyy), u.x), u.y);
-    return mix(low, high, u.z);
-}
-
 /// How much dust and how much mud is here, 0 to 1. The wheels throw it up behind them, and most of
 /// it stays low.
 fn soiled(at: vec3<f32>) -> vec2<f32> {
@@ -75,16 +60,6 @@ fn soiled(at: vec3<f32>) -> vec2<f32> {
     return clamp(vec2<f32>(dust, smoothstep(0.98, 0.80, spots + 0.75 - reach * 0.85)), vec2<f32>(0.0), vec2<f32>(0.95, 0.97));
 }
 
-/// How much of the sky's light comes back from direction `r`, 0 to 1. Only the sky is in the picture
-/// that paint mirrors, so the road, the verge and the trees beside it have to be taken out of it.
-fn skyline(at: vec3<f32>, r: vec3<f32>) -> f32 {
-    // Where the line of sight meets the trees, some metres off: they slide along the car as it drives.
-    let away = at.xz + r.xz * (11.0 / max(length(r.xz), 0.25));
-    let trees = blots(vec3<f32>(away * 0.16, 3.0)) * 0.7 + blots(vec3<f32>(away * 0.7, 8.0)) * 0.3;
-    let top = 0.02 + 0.50 * trees * trees;
-    return mix(0.16, 1.0, smoothstep(top - 0.07, top + 0.07, r.y));
-}
-
 @fragment
 fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var v: VertexOutput;
@@ -99,6 +74,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let made = stuff(in.color.a);
     let pixel = max(length(dpdx(in.on.xyz)), length(dpdy(in.on.xyz)));
     let facing = max(dot(pbr.N, pbr.V), 0.0);
+    let turns = vec2<f32>(length(dpdx(in.world_normal)), length(dpdy(in.world_normal)));
     if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
@@ -147,6 +123,8 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.metallic *= 1.0 - most;
         pbr.material.clearcoat *= 1.0 - most;
     }
+    pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns);
+    pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
         pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)));
     }
