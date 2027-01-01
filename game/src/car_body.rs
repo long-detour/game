@@ -39,7 +39,7 @@ use crate::{
     dents::{Battered, Lamp, Metal, hang_panels},
     drive::{Drive, DriveSet},
     glow::Glow,
-    look::{Bends, CarMaterial, GlassMaterial, photo},
+    look::{Bends, CarMaterial, GlassMaterial, leaves_out, photo},
 };
 use bevy::{light::NotShadowCaster, prelude::*};
 
@@ -168,7 +168,12 @@ fn spawn(
             Battered::default(),
             Name::new("car"),
             Transform::default(),
-            Visibility::default(),
+            // For measuring what it costs to draw.
+            if leaves_out("nocar") {
+                Visibility::Hidden
+            } else {
+                Visibility::default()
+            },
         ))
         .with_children(|car| {
             parts
