@@ -153,6 +153,8 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     }
     alpha = partly(alpha, 1.0 - in.shade.z, in.position.xy);
     if (alpha < 0.02) { discard; }
+    // Only for measuring. The card can't know beforehand that it's always so.
+    @if(FLAT_LEAVES) { if (view.viewport.z > 0.0) { return vec4<f32>(base * 0.2, alpha); } }
     var sun = in.shade.x;
     if (in.shade.y < 1.0) { sun = mix(sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0), sun, in.shade.y); }
     // At a triangle's edge a light can come out below zero, and that's a black dot.

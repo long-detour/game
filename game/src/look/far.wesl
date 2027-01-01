@@ -128,6 +128,8 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let sharp = clamp(1.0 / max(fwidth(it.colour.a), 0.001), 3.0, 40.0);
     let alpha = partly(clamp((it.colour.a - 0.5) * sharp + 0.5, 0.0, 1.0), in.how.z, in.position.xy);
     if (alpha < 0.02) { discard; }
+    // Only for measuring. The card can't know beforehand that it's always so.
+    @if(FLAT_FAR) { if (view.viewport.z > 0.0) { return vec4<f32>(it.colour.rgb * 0.2, alpha); } }
 
     let size = in.how.x;
     let to = view.world_position - in.foot;

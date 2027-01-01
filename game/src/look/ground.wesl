@@ -93,6 +93,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let V = to_eye / dist;
     let N = normalize(in.world_normal);
     let side = abs(lat);
+    // Only for measuring. The card can't know beforehand that it's always so.
+    @if(FLAT_GROUND) { if (view.viewport.z > 0.0) { return vec4<f32>(0.05, 0.05, 0.05, 1.0); } }
 
     let road_uv = vec2<f32>(lat, s);
     let rx = dpdx(road_uv);

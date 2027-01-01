@@ -73,6 +73,8 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     var alpha = 1.0;
     if (leaf) { alpha = clamp((c.a - 0.45) / edge + 0.5, 0.0, 1.0); }
     if (alpha < 0.02) { discard; }
+    // Only for measuring. The card can't know beforehand that it's always so.
+    @if(FLAT_SCANS) { if (view.viewport.z > 0.0) { return vec4<f32>(c.rgb * 0.2, alpha); } }
 
     let V = normalize(view.world_position - in.world.xyz);
     var N = normalize(in.normal);

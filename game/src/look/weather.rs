@@ -115,6 +115,20 @@ impl MaterialExtension for Live {
         _: &MeshVertexBufferLayoutRef,
         key: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        // Only for measuring, not to be merged: what could be saved at most.
+        for (word, name) in [
+            ("flatground", "FLAT_GROUND"),
+            ("flatleaves", "FLAT_LEAVES"),
+            ("flatfar", "FLAT_FAR"),
+            ("flatscans", "FLAT_SCANS"),
+            ("unshaded", "UNSHADED"),
+        ] {
+            if super::leaves_out(word)
+                && let Some(fragment) = &mut descriptor.fragment
+            {
+                fragment.shader_defs.push(name.into());
+            }
+        }
         if key.mesh_key.contains(MeshPipelineKey::INVERT_CULLING) {
             let side = &mut descriptor.primitive.cull_mode;
             *side = side.map(|side| match side {
