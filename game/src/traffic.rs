@@ -22,6 +22,7 @@ pub struct TrafficPlugin;
 impl Plugin for TrafficPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, (dress, place, hear, light).chain().after(DriveSet));
+        app.add_systems(Update, get_ready.after(DriveSet));
     }
 }
 
@@ -84,6 +85,43 @@ fn dress(
                 car.spawn((parts.shade(), Transform::from_xyz(0.0, 0.03, 0.0)));
                 car.spawn((Beam, parts.beam()));
             });
+    }
+}
+
+/// One near and one far, soon after the start, as small as a grain of sand: before and behind the car, where
+/// the picture and the mirror see them.
+#[derive(Component)]
+struct Grain(f32);
+
+/// Whoever drives a car with pictures on it has none of the shaders the others need. The first to come
+/// along took 59 ms of one frame.
+fn get_ready(
+    mut commands: Commands,
+    (drive, parts, early): (Res<Drive>, Res<Parts>, Early),
+    mut grains: Query<(Entity, &Grain, &mut Transform)>,
+) {
+    if early.begins(Turn::Others) {
+        for ahead in [12.0, -12.0] {
+            commands
+                .spawn((
+                    Grain(ahead),
+                    Transform::from_scale(Vec3::ZERO),
+                    Visibility::default(),
+                ))
+                .with_children(|car| {
+                    parts.near(car, 0);
+                    parts.far(car, 0);
+                    car.spawn(parts.shade());
+                });
+        }
+    }
+    for (entity, grain, mut at) in &mut grains {
+        *at = drive.between(&drive.car, &drive.car);
+        at.translation = at.transform_point(Vec3::new(0.0, 0.5, -grain.0));
+        at.scale = Vec3::splat(0.0005);
+        if early.ends(Turn::Others) {
+            commands.entity(entity).despawn();
+        }
     }
 }
 
