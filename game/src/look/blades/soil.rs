@@ -10,6 +10,7 @@ use bevy::{
     },
 };
 use road::{Ground, HALF_WIDTH, Road, SHOULDER, Surface};
+use std::ops::Range;
 
 /// Cells along a side, and metres along a cell's. blades.wesl has them too.
 const CELLS: i32 = 128;
@@ -53,38 +54,40 @@ impl Soil {
 
     /// Brings it up to date for an eye there.
     pub fn follow(&mut self, road: &Road, lie: &mut Lie, eye: Vec2, queue: &RenderQueue) {
+        // Sideways two cells at a time: each such step writes into every row.
         let middle = (eye / CELL).floor().as_ivec2();
+        let middle = IVec2::new(middle.x & !1, middle.y);
         if self.middle == Some(middle) {
             return;
         }
         self.middle = Some(middle);
         let half = CELLS / 2;
         for j in middle.y - half..middle.y + half {
-            let mut changed = false;
+            let mut changed = Vec::new();
             for i in middle.x - half..middle.x + half {
                 let cell = IVec2::new(i, j);
                 let slot = slot(cell);
                 if self.owners[slot] != cell {
                     self.owners[slot] = cell;
                     self.cells[slot] = look(road, lie, cell.as_vec2() * CELL);
-                    changed = true;
+                    changed.push(slot);
                 }
             }
-            if changed {
-                self.write(j, queue);
+            changed.sort_unstable();
+            for run in changed.chunk_by(|a, b| a + 1 == *b) {
+                self.write(run[0]..run[0] + run.len(), queue);
             }
         }
     }
 
-    fn write(&self, row: i32, queue: &RenderQueue) {
-        let first = slot(IVec2::new(0, row));
-        let cells = &self.cells[first..first + CELLS as usize];
-        let bytes: Vec<u8> = cells
+    fn write(&self, slots: Range<usize>, queue: &RenderQueue) {
+        let first = (slots.start * BYTES) as u64;
+        let bytes: Vec<u8> = self.cells[slots]
             .iter()
             .flat_map(|cell| cell.to_array())
             .flat_map(f32::to_le_bytes)
             .collect();
-        queue.write_buffer(&self.buffer, (first * BYTES) as u64, &bytes);
+        queue.write_buffer(&self.buffer, first, &bytes);
     }
 
     /// The lowest and highest ground in the square from `corner` on, if anything grows there.
