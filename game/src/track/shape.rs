@@ -101,18 +101,32 @@ impl Shape {
         }
     }
 
-    /// Puts `piece` beside the road: its z = 0 at `s`, its x = 0 at `lateral` metres to the right of
-    /// the middle, and its x pointing away from the road. Long pieces follow the bend.
-    pub fn put(&mut self, piece: &Self, road: &Road, s: f32, lateral: f32, origin: Vec3) {
+    /// Puts `piece` beside the road: its z = 0 at `s`, its x = 0 as many metres to the right of the
+    /// middle as `lateral` says for its z, and its x pointing away from the road. Long pieces follow
+    /// the bend.
+    pub fn put(
+        &mut self,
+        piece: &Self,
+        road: &Road,
+        s: f32,
+        lateral: impl Fn(f32) -> f32,
+        origin: Vec3,
+    ) {
         let first = self.places.len() as u32;
-        let side = if lateral < 0.0 { -1.0 } else { 1.0 };
+        let side = if lateral(0.0) < 0.0 { -1.0 } else { 1.0 };
+        // Most corners have their z in common with the one before.
+        let mut known = (f32::NAN, [Vec3::ZERO; 3]);
         for (at, normal) in piece.places.iter().zip(&piece.normals) {
-            let frame = road.at(s + at.z);
-            let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
-            let fwd = Vec3::new(frame.fwd.x, 0.0, frame.fwd.z).normalize();
-            let out = right * side;
-            self.places
-                .push(frame.pos + right * lateral + out * at.x + Vec3::Y * at.y - origin);
+            if known.0 != at.z {
+                let frame = road.at(s + at.z);
+                let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+                let fwd = Vec3::new(frame.fwd.x, 0.0, frame.fwd.z).normalize();
+                let mut foot = frame.pos + right * lateral(at.z);
+                foot.y = road.height(foot.x, foot.z);
+                known = (at.z, [foot - origin, right * side, fwd]);
+            }
+            let [foot, out, fwd] = known.1;
+            self.places.push(foot + out * at.x + Vec3::Y * at.y);
             self.normals
                 .push(out * normal.x + Vec3::Y * normal.y + fwd * normal.z);
         }
@@ -202,7 +216,7 @@ mod tests {
         assert_eq!(block.triangles(), 24);
         for lateral in [-9.0, 9.0] {
             let mut stood = Shape::default();
-            stood.put(&block, &road, 100.0, lateral, Vec3::ZERO);
+            stood.put(&block, &road, 100.0, |_| lateral, Vec3::ZERO);
             for (part, corners) in stood.corners.chunks(36).enumerate() {
                 let places = &stood.places[part * 24..(part + 1) * 24];
                 let middle = places.iter().sum::<Vec3>() / 24.0;

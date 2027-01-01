@@ -3,6 +3,7 @@
 //! `crates/road/src/lap.rs`. It's there to be held beside another game on a track like it, frame by
 //! frame. Nothing of it is made on the long road.
 
+mod around;
 mod ground;
 mod pieces;
 mod place;

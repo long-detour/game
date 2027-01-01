@@ -1,6 +1,6 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
-use super::{pieces, shape::Shape, stand, surface::Surfaces};
+use super::{around, pieces, shape::Shape, stand, surface::Surfaces};
 use crate::world::TheRoad;
 use bevy::{light::NotShadowCaster, prelude::*};
 use road::Road;
@@ -19,6 +19,12 @@ pub enum What {
     Gantry(f32),
     Flags(f32),
     Tower,
+    /// A low concrete wall, some of it red.
+    Wall,
+    /// Old tyres in front of the rail, red and white by turns.
+    Tyres,
+    Hoarding,
+    Mast,
 }
 
 /// Something from `from` to `to`, metres along, its front so far to the right of the middle.
@@ -28,6 +34,8 @@ pub struct Row {
     pub from: f32,
     pub to: f32,
     pub lateral: f32,
+    /// And at its far end.
+    pub end: f32,
 }
 
 const fn row(what: What, from: f32, to: f32, lateral: f32) -> Row {
@@ -36,6 +44,7 @@ const fn row(what: What, from: f32, to: f32, lateral: f32) -> Row {
         from,
         to,
         lateral,
+        end: lateral,
     }
 }
 
@@ -65,7 +74,7 @@ pub const STRAIGHT: &[Row] = &[
 /// that what's behind you isn't drawn.
 pub const STRETCH: f32 = 120.0;
 /// From before the start line to a lap's end, 5,144 metres.
-const STRETCHES: std::ops::Range<i32> = -4..39;
+const STRETCHES: std::ops::Range<i32> = -4..41;
 
 /// Puts up everything beside the lap, before the first picture.
 pub fn put_up(
@@ -74,6 +83,11 @@ pub fn put_up(
     mut meshes: ResMut<Assets<Mesh>>,
     surfaces: Res<Surfaces>,
 ) {
+    let list: Vec<Row> = STRAIGHT
+        .iter()
+        .copied()
+        .chain(around::rows(&road.0))
+        .collect();
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
             let list = STRAIGHT
@@ -97,7 +111,7 @@ pub fn put_up(
 impl Row {
     fn step(&self) -> f32 {
         match self.what {
-            What::Rail | What::Fence | What::Net => pieces::LENGTH,
+            What::Rail | What::Fence | What::Net | What::Wall | What::Tyres => pieces::LENGTH,
             _ => pieces::BAY,
         }
     }
@@ -113,6 +127,10 @@ impl Row {
             What::Gantry(across) => pieces::gantry(across),
             What::Flags(across) => pieces::flags(across),
             What::Tower => pieces::tower(),
+            What::Wall => around::wall(number),
+            What::Tyres => around::tyres(number),
+            What::Hoarding => around::hoarding(number),
+            What::Mast => around::mast(),
         }
     }
 
@@ -135,7 +153,16 @@ pub fn build<'a>(
     let mut all = Shape::default();
     for row in list {
         for (number, s) in row.within(low, high) {
-            all.put(&row.piece(number), road, s, row.lateral, origin);
+            let long = (row.to - row.from).max(1.0);
+            let lateral =
+                |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
+            // Alone in its row, it goes by where it stands.
+            let number = if row.to - row.from <= row.step() {
+                (s / row.step()) as u32
+            } else {
+                number
+            };
+            all.put(&row.piece(number), road, s, lateral, origin);
         }
     }
     (all.triangles() > 0).then_some((origin, all))
@@ -149,9 +176,14 @@ mod tests {
     #[test]
     fn every_piece_once_and_none_in_the_way() {
         let road = Road::track();
+        let list: Vec<Row> = STRAIGHT
+            .iter()
+            .copied()
+            .chain(around::rows(&road))
+            .collect();
         let mut found = 0;
         for stretch in STRETCHES {
-            let Some((origin, shape)) = build(STRAIGHT, &road, stretch) else {
+            let Some((origin, shape)) = build(&list, &road, stretch) else {
                 continue;
             };
             found += shape.triangles();
@@ -171,9 +203,7 @@ mod tests {
                 .map(|(number, _)| row.piece(number).triangles())
                 .sum::<usize>()
         };
-        assert_eq!(found, STRAIGHT.iter().map(each).sum::<usize>());
-        for row in STRAIGHT {
-            println!("{:?}: {} triangles", row.what, each(row));
-        }
+        assert_eq!(found, list.iter().map(each).sum::<usize>());
+        println!("{found} triangles");
     }
 }
