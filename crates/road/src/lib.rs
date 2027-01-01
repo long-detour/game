@@ -246,6 +246,14 @@ impl<'a> Placed<'a> {
         self.built.rows()
     }
 
+    /// Where places in the world are beside a gravel drive of this mile: metres to the right of its
+    /// middle, and past its end. `None` if it has none near any of them.
+    pub fn beside_drive(&self, places: impl Iterator<Item = Vec2>) -> Option<Vec<Vec2>> {
+        let origin = Vec2::new(self.origin.x, self.origin.z);
+        let places: Vec<_> = places.map(|p| p - origin).collect();
+        self.built.beside_drive(&places)
+    }
+
     /// Metres to the right of the road's middle, for a place in the world.
     pub fn lateral(&self, x: f32, z: f32) -> f32 {
         self.built.nearest(x - self.origin.x, z - self.origin.z).1
