@@ -140,6 +140,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // Thicker moss here and there.
             let mossy = smoothstep(0.42, 0.66, small * 0.55 + broad * 0.45 + (litter.h - 0.5) * 0.25);
             litter.c = mix(litter.c, vec3<f32>(0.072, 0.118, 0.026) * (0.4 + 2.0 * dot(litter.c, vec3<f32>(3.0))), mossy * 0.6);
+            // Low growth, in cushions. Seen flat from the road it hides the litter between.
+            let low = noise(p * 0.34 + 21.0) * 0.6 + small * 0.4;
+            let cushion = smoothstep(0.40, 0.60, low + 0.16 * smoothstep(15.0, 60.0, dist)) * smoothstep(8.0, 25.0, dist);
+            let sprigs = 0.55 + 0.9 * (noise(p * 2.7 + 31.0) - 0.15) * exp(-dist * 0.03);
+            litter.c = mix(litter.c, mix(vec3<f32>(0.040, 0.066, 0.018), vec3<f32>(0.085, 0.120, 0.030), medium) * sprigs, cushion * 0.85);
+            // Old needles lie in paler drifts.
+            litter.c *= mix(0.72, 1.30, smoothstep(0.30, 0.72, noise(p * 0.19 + 43.0)));
             let under = raised(leafy, land.h, litter.h);
             land = blend(land, litter, under);
             grassy *= 1.0 - under * 0.6;
@@ -151,7 +158,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
-        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
+        let ragged = (small - 0.5) * 2.1 + (medium - 0.5) * 1.5;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
         k = land;
         if (shore + beside > 0.0) {
