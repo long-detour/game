@@ -2,7 +2,8 @@
 // Nothing is drawn, so it's only the game's own work. Waiting for the drawing counts, too: without a
 // graphics card most of `writeBuffer` is that. `--card` draws with the computer's card, without a limit.
 // node web/profile.mjs DIST [--card] [--quality high] [--try nomirror] [--at 60] [--seconds 20]
-//   [--size 1920x1080] [--lines 45]
+//   [--size 1920x1080] [--lines 45] [--save x.cpuprofile]
+import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { open, serve, wait } from './browser.mjs';
 
@@ -12,10 +13,18 @@ const { values, positionals: [dist] } = parseArgs({
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' },
     at: { type: 'string', default: '60' }, seconds: { type: 'string', default: '20' },
     size: { type: 'string', default: '960x540' }, card: { type: 'boolean', default: false },
+    save: { type: 'string' },
     lines: { type: 'string', default: '45' },
   },
 });
 if (!dist) throw new Error('node web/profile.mjs DIST');
+
+/** A system's own name, which stands last in its type; of anything else, its name without the hashes. */
+function short(name) {
+  const plain = name.replace(/\[[0-9a-f]{12,}\]/g, '');
+  const system = plain.match(/FunctionSystem<.*\(\), ([^()]+)> as bevy_ecs::system::system::System>/);
+  return (system ? `system ${system[1]}` : plain || '(no name)').slice(0, 170);
+}
 
 /** Milliseconds of each function: alone, and with all it calls. */
 function sums({ nodes, samples, timeDeltas }) {
@@ -27,10 +36,10 @@ function sums({ nodes, samples, timeDeltas }) {
   samples.forEach((id, i) => {
     const ms = timeDeltas[i] / 1000;
     let node = byId.get(id);
-    add(alone, node.callFrame.functionName || '(no name)', ms);
+    add(alone, short(node.callFrame.functionName), ms);
     // A function that calls itself counts once.
     const seen = new Set();
-    for (; node; node = node.parent) seen.add(node.callFrame.functionName || '(no name)');
+    for (; node; node = node.parent) seen.add(short(node.callFrame.functionName));
     for (const name of seen) add(withAll, name, ms);
   });
   return { alone, withAll };
@@ -39,7 +48,7 @@ function sums({ nodes, samples, timeDeltas }) {
 function print(title, sum, frames) {
   console.log(`\n${title}, ms a frame`);
   const most = [...sum].sort((a, b) => b[1] - a[1]).slice(0, Number(values.lines));
-  for (const [name, ms] of most) console.log(`${(ms / frames).toFixed(3).padStart(8)}  ${name.slice(0, 170)}`);
+  for (const [name, ms] of most) console.log(`${(ms / frames).toFixed(3).padStart(8)}  ${name}`);
 }
 
 const site = await serve(dist);
@@ -65,6 +74,8 @@ try {
   await wait(Number(values.seconds));
   const { profile } = await browser.call('Profiler.stop');
   const frames = await browser.evaluate('window.frames_') - before;
+  // For Chrome's own view of it, under Performance, "Load profile".
+  if (values.save) await writeFile(values.save, JSON.stringify(profile));
   const now = await browser.used();
   const each = kind => `${((now[kind] - used[kind]) * 1000 / frames).toFixed(1)} ms`;
   const { alone, withAll } = sums(profile);
