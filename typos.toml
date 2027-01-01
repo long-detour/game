@@ -4,6 +4,8 @@
 lod = "lod" # level of detail
 nd = "nd" # short for n-dimensional, as in numpy's ndarray
 juni = "juni" # somebody at the roadside, in game/src/hitch/people.rs
+lolipop = "lolipop" # who made the birches
+LOLIPOP = "LOLIPOP" # the same
 
 [files]
 extend-exclude = ["*.lock", "game/assets/"]
