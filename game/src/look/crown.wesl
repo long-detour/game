@@ -1,7 +1,7 @@
 // What a plant's model (plants.wesl) and its far picture (far.wesl) share, so that nobody sees one
 // become the other: how it's lit and shaded, how it sways, and where one takes over.
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
-import long_detour::look::light::{SUN, sun_light, PI, sky_light, lamps, weather};
+import long_detour::look::light::{dull, SUN, sun_light, PI, sky_light, lamps, weather};
 
 /// `leaf`: how much light comes through one; the photograph's size in pixels; 1 for grass, 0.25 for
 /// bushes. `crown`: the middle's height, half its width and half its height, and the plant's height.
@@ -94,7 +94,8 @@ fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f
     out.sky = sky_light(n) * open + lamps(p, V) * 0.75;
     // The sky shines through leaves as the sun does, and deep in a crown they light each other: without
     // it a tree with the sun behind us is a black hole.
-    let round = sky_light(-n) * (0.5 * open) + sky_light(vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - open);
+    // Under even clouds all light comes from above, and there is less of that.
+    let round = (1.0 - 0.65 * dull()) * (sky_light(-n) * (0.5 * open) + sky_light(vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - open));
     out.sky += round * vec3<f32>(1.0, 1.08, 0.66) * (1.0 - wood);
     return out;
 }

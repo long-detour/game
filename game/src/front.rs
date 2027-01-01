@@ -157,6 +157,7 @@ mod page {
             cloud,
             wet,
             flash: 0.0,
+            dull: 0.0,
         })
     }
 }
@@ -195,6 +196,7 @@ mod tests {
             cloud: 0.1,
             wet: 0.6,
             flash: 0.0,
+            dull: 0.0,
         });
         // Softly: no frame changes it much, and after a second it's there.
         let mut before = light.day(0.3, 0.9);

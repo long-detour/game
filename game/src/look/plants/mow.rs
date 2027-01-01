@@ -59,6 +59,8 @@ pub fn mow(
             .into_iter()
             .map(|side| {
                 let verge = Verge::new(&road.0, &mut lie, stretch, side);
+                let mown = road.0.mown((stretch as f32 + 0.5) * STRETCH);
+                let tufts = if mown { 0 } else { tufts };
                 commands
                     .spawn((
                         Mesh3d(meshes.add(verge.grass(tufts).mesh())),

@@ -153,6 +153,12 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);
     let sun = lie.sun(road, p.x, p.y) * lie.woods(p.x, height + 0.2, p.y, 2.0);
-    let grows = starts * ends * (0.78 + 0.22 * clump);
+    // Cut often, it's short and never gets to be straw.
+    let (mown, dry) = if road.mown(ground.s) {
+        (0.35, dry * 0.3)
+    } else {
+        (1.0, dry)
+    };
+    let grows = starts * ends * (0.78 + 0.22 * clump) * mown;
     Vec4::new(height, grows, sun, dry)
 }
