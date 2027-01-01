@@ -1,0 +1,10 @@
+build lap48
+meadow at=60
+meadow-mild at=60&film=0.55,1.32,1.20,0.13
+meadow-more at=60&film=0.25,1.36,1.08,0.13
+forest at=900
+forest-mild at=900&film=0.55,1.32,1.20,0.13
+forest-more at=900&film=0.25,1.36,1.08,0.13
+lake at=3200
+lake-mild at=3200&film=0.55,1.32,1.20,0.13
+lake-more at=3200&film=0.25,1.36,1.08,0.13
