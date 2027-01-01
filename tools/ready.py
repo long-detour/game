@@ -47,6 +47,10 @@ if leaves=='grown': (P,N,T,I,lm),(Q,QN,QT,J,wm),tone=grown(g['meshes'][0])
 else:
     for i in g['scenes'][0]['nodes']: walk(i,np.eye(4))
     (P,N,T,I,lm),(Q,QN,QT,J,wm)=found[leaves],found[wood]
+if leaves=='grown':
+    # each bough is there twice, a front and a back a hair apart; the game draws both sides of one
+    front=np.arange(len(P)).reshape(-1,2,4)[:,0];assert len(I)==len(P)*3//2 and np.allclose(P[front],P[front+4],atol=.003)
+    N=(N[front]+N[front+4]).reshape(-1,3);N/=np.linalg.norm(N,axis=1,keepdims=True);P,T=P[front.ravel()],T[front.ravel()];I=(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
 if name in('fir','fir2'):
