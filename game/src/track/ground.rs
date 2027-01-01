@@ -12,14 +12,14 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
-use road::Road;
+use road::{Frame, Road, lap::Lap};
 
 /// Metres along between the strip's points, and how many rows make a piece.
 const ALONG: f32 = 2.5;
 const ROWS: usize = 40;
 /// Where the strip has its points: shares of the asphalt's half, then metres past its edge.
 const PAVED: [f32; 6] = [0.0, 0.25, 0.5, 0.75, 0.94, 1.0];
-const BESIDE: [f32; 7] = [0.4, 1.3, 3.0, 5.0, 8.0, 11.0, 14.0];
+const BESIDE: [f32; 10] = [0.6, 1.3, 3.0, 5.5, 8.0, 11.0, 14.0, 18.0, 22.0, 26.0];
 
 /// The grid's squares, and how many of them make a piece to each side.
 const SQUARE: f32 = 10.0;
@@ -41,7 +41,7 @@ pub fn lay(
         let from = (piece * ROWS) as f32 * step;
         let at = road.at(from).pos;
         commands.spawn((
-            Mesh3d(meshes.add(strip(road, from, step, at))),
+            Mesh3d(meshes.add(strip(road, lap, from, step, at))),
             MeshMaterial3d(skins.ground.clone()),
             Transform::from_translation(at),
             NotShadowCaster,
@@ -76,21 +76,27 @@ fn corners(road: &Road, length: f32) -> (IVec2, IVec2) {
     )
 }
 
-/// How far the strip goes to this side: on the inside of a tight bend, not past the bend's middle.
-fn reach(half: f32, curvature: f32, side: f32) -> f32 {
-    let most = half + BESIDE[BESIDE.len() - 1];
-    most.min(0.85 / (curvature * side).max(1e-4))
+/// How far the strip goes to this side: not to where another part of the lap is nearer, as in the
+/// middle of a tight bend.
+fn reach(road: &Road, frame: &Frame, side: f32) -> f32 {
+    let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+    let own = |out: &f32| {
+        let p = frame.pos + right * (frame.half_width + out) * side;
+        (road.nearest(p.x, p.z).1 * side - frame.half_width - out).abs() < 0.3
+    };
+    let out = BESIDE.iter().take_while(|out| own(out)).last();
+    frame.half_width + out.unwrap_or(&BESIDE[0])
 }
 
-fn strip(road: &Road, from: f32, step: f32, at: Vec3) -> Mesh {
+fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
     let mut sheet = Sheet::default();
     for row in 0..=ROWS {
         let s = from + row as f32 * step;
         let frame = road.at(s);
         let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
-        let half = frame.half_width;
+        let (half, bend) = (frame.half_width, lap.edges(s).bend);
         for side in [-1.0f32, 1.0] {
-            let reach = reach(half, frame.curvature, side);
+            let reach = reach(road, &frame, side);
             let paved = PAVED.iter().map(|share| share * half);
             let all = paved.chain(BESIDE.iter().map(|out| half + out));
             let mut row: Vec<f32> = all.map(|out| out.min(reach) * side).collect();
@@ -105,9 +111,8 @@ fn strip(road: &Road, from: f32, step: f32, at: Vec3) -> Mesh {
                     p.y -= 0.6;
                 }
                 sheet.positions.push(p - at);
-                // The long road's asphalt ends at 3.7 metres, and its pictures go by that.
-                let drawn = out.min(half) / half * 3.7 + (out - half).max(0.0);
-                sheet.uvs.push(Vec2::new(drawn * side, s));
+                sheet.uvs.push(Vec2::new(lateral, s));
+                sheet.edges.push(Vec2::new(half, bend));
             }
         }
     }
@@ -122,7 +127,7 @@ fn land(road: &Road, at: Vec3) -> Mesh {
             let p = at + Vec3::new(i as f32, 0.0, j as f32) * SQUARE;
             let (s, lateral) = road.nearest(p.x, p.z);
             let frame = road.at(s);
-            let inside = reach(frame.half_width, frame.curvature, lateral.signum());
+            let inside = reach(road, &frame, lateral.signum());
             let under = ((inside - 4.0 - lateral.abs()) / 4.0).clamp(0.0, 1.0);
             let y = road.height(p.x, p.z) - 0.12 - 1.5 * under;
             sheet.positions.push(Vec3::new(p.x, y, p.z) - at);
@@ -137,6 +142,8 @@ fn land(road: &Road, at: Vec3) -> Mesh {
 struct Sheet {
     positions: Vec<Vec3>,
     uvs: Vec<Vec2>,
+    /// Only the strip's: half the asphalt's width, and how it bends. `Track` in track.wesl.
+    edges: Vec<Vec2>,
 }
 
 impl Sheet {
@@ -160,7 +167,7 @@ impl Sheet {
         }
         // All of it in what light there is, no woods, no puddles, and no lake near.
         let colours = vec![Vec4::new(1.0, 1.0, 0.0, 1.0); count];
-        Mesh::new(
+        let mut mesh = Mesh::new(
             PrimitiveTopology::TriangleList,
             RenderAssetUsages::RENDER_WORLD,
         )
@@ -168,6 +175,10 @@ impl Sheet {
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
-        .with_inserted_indices(Indices::U32(indices))
+        .with_inserted_indices(Indices::U32(indices));
+        if !self.edges.is_empty() {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, self.edges);
+        }
+        mesh
     }
 }

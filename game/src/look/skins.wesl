@@ -1,0 +1,35 @@
+// The photographs of the ground, and how they are laid over each other: for ground.wesl and track.wesl.
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var colours: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var colours_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var bumps: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var bumps_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(4) var mirror: texture_2d<f32>;
+
+const ASPHALT: i32 = 0;
+const WORN: i32 = 1;
+const GRASS: i32 = 2;
+const GRAVEL: i32 = 3;
+const ROCK: i32 = 4;
+const LITTER: i32 = 5;
+
+/// Soft noise, one blotch per unit, from the last layer.
+fn noise(p: vec2<f32>) -> f32 {
+    return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
+}
+
+struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
+
+fn skin(layer: i32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, k: f32) -> Skin {
+    let c = textureSampleGrad(colours, colours_sampler, uv * k, layer, dx * k, dy * k);
+    let b = textureSampleGrad(bumps, bumps_sampler, uv * k, layer, dx * k, dy * k);
+    return Skin(c.rgb, c.a, b.xy * 2.0 - 1.0, b.z);
+}
+
+fn blend(a: Skin, b: Skin, t: f32) -> Skin {
+    return Skin(mix(a.c, b.c, t), mix(a.h, b.h, t), mix(a.n, b.n, t), mix(a.r, b.r, t));
+}
+
+/// `t` pushed towards 0 or 1 by which of the two stands higher, so gravel lies between grass.
+fn raised(t: f32, a: f32, b: f32) -> f32 {
+    return smoothstep(0.32, 0.68, t + (b - a) * 0.45 * (1.0 - abs(t * 2.0 - 1.0)));
+}
