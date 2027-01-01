@@ -20,6 +20,7 @@ pub fn follow(car: &Car, target: Vec3, speed: f32) -> Input {
             0.0
         },
         handbrake: false,
+        boost: false,
         analog: true,
         bend: 0.0,
     }

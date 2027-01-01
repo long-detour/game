@@ -4,6 +4,7 @@
 //! Y up, and the car's own frame is right = +X, up = +Y, forward = -Z.
 
 mod bent;
+mod boost;
 mod controls;
 mod driver;
 mod gearbox;
@@ -90,6 +91,8 @@ pub struct Input {
     /// Also reverses, once the car stands still.
     pub brake: f32,
     pub handbrake: bool,
+    /// Asks for the boost: see `boost.rs`.
+    pub boost: bool,
     /// The stick already moves smoothly, so it's followed more closely than keys.
     pub analog: bool,
     /// The road's own bend here, 1/m, right positive; 0 off the road. With keys, the wheel leans
@@ -150,6 +153,11 @@ pub struct Car {
     pub bent: Bent,
     /// How deep it is in a lake.
     pub water: Water,
+    /// How much boost is left, 0 to 1, and how hard it pushes now, 0 to 1.
+    pub boost: f32,
+    pub pushed: f32,
+    /// It ran out, and the key is still down.
+    spent: bool,
     since_shift: f32,
     steer_rate: f32,
     /// Seconds the same steering key has been down.
@@ -197,6 +205,9 @@ impl Car {
             knock: None,
             bent: Bent::default(),
             water: Water::default(),
+            boost: 1.0,
+            pushed: 0.0,
+            spent: false,
             since_shift: 9.0,
             steer_rate: 0.0,
             held: 0.0,
@@ -254,6 +265,7 @@ impl Car {
         let before = self.vel;
         self.controls(input);
         self.gearbox(input);
+        self.boosts(input);
 
         let hits: [Hit; 4] = std::array::from_fn(|i| {
             let p = self.pos + self.rot * (hub(i) - Vec3::Y * CG_HEIGHT);

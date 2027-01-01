@@ -19,6 +19,9 @@ struct Dial;
 struct Speed;
 #[derive(Component)]
 struct Gear;
+/// The line under them: how much boost is left.
+#[derive(Component)]
+struct Boost;
 
 /// The same part of the picture whatever the window: on a small one, and when the page draws fewer
 /// pixels to keep its pace (`web/pace.js`).
@@ -87,6 +90,19 @@ fn spawn(mut commands: Commands) {
             row.spawn((text(20.0, "1"), Gear));
             row.spawn((text(54.0, "0"), Speed));
             row.spawn(text(18.0, "km/h"));
+            row.spawn((
+                Boost,
+                Node {
+                    position_type: PositionType::Absolute,
+                    right: px(0),
+                    bottom: px(-6),
+                    height: px(4),
+                    width: percent(100),
+                    border_radius: BorderRadius::all(px(2)),
+                    ..default()
+                },
+                BackgroundColor(PALE),
+            ));
         });
 }
 
@@ -94,6 +110,7 @@ fn update(
     drive: Res<Drive>,
     mut speed: Single<&mut Text, (With<Speed>, Without<Gear>)>,
     mut gear: Single<&mut Text, (With<Gear>, Without<Speed>)>,
+    mut boost: Single<&mut Node, With<Boost>>,
 ) {
     let write = |text: &mut Text, new: String| {
         if text.0 != new {
@@ -101,6 +118,10 @@ fn update(
         }
     };
     let car = &drive.car;
+    let left = percent((car.boost * 100.0).round());
+    if boost.width != left {
+        boost.width = left;
+    }
     write(&mut speed, format!("{:.0}", car.speed().abs() * 3.6));
     write(
         &mut gear,

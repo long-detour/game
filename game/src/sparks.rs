@@ -28,6 +28,8 @@ struct Spark {
     left: f32,
     /// The road's height where it began.
     floor: f32,
+    /// From the exhaust: soon out, and it stays by the car.
+    short: bool,
 }
 
 #[derive(Resource)]
@@ -55,23 +57,46 @@ impl Sparks {
         self.due += count;
         while self.due >= 1.0 {
             self.due -= 1.0;
-            let mut random = || {
-                self.seed = self
-                    .seed
-                    .wrapping_mul(1_664_525)
-                    .wrapping_add(1_013_904_223);
-                (self.seed >> 16) as f32 / 65_535.0 - 0.5
-            };
-            let aside = Vec3::new(random(), random() * 0.8 + 0.5, random());
-            let fast = 0.55 + 0.6 * random();
-            self.all[self.next] = Spark {
+            let aside = Vec3::new(self.random(), self.random() * 0.8 + 0.5, self.random());
+            let fast = 0.55 + 0.6 * self.random();
+            let left = 0.55 + 0.6 * self.random();
+            self.keep(Spark {
                 at: at + aside * 0.08,
                 going: going * fast + aside * (1.5 + 0.22 * going.length()),
-                left: 0.55 + 0.6 * random(),
+                left,
                 floor,
-            };
-            self.next = (self.next + 1) % MOST;
+                short: false,
+            });
         }
+    }
+
+    /// One flies off with a flame from the exhaust, within half a metre of it. `car` is how fast that
+    /// goes, and `out` which way the pipe points.
+    pub fn pop(&mut self, at: Vec3, car: Vec3, out: Vec3, floor: f32) {
+        let aside = Vec3::new(self.random(), self.random() + 0.2, self.random());
+        let going = car + out * (2.0 + 2.0 * self.random()) + aside * 5.0;
+        let left = 0.14 + 0.1 * self.random();
+        self.keep(Spark {
+            at: at + aside * 0.06,
+            going,
+            left,
+            floor,
+            short: true,
+        });
+    }
+
+    fn keep(&mut self, spark: Spark) {
+        self.all[self.next] = spark;
+        self.next = (self.next + 1) % MOST;
+    }
+
+    /// From -0.5 to 0.5.
+    fn random(&mut self) -> f32 {
+        self.seed = self
+            .seed
+            .wrapping_mul(1_664_525)
+            .wrapping_add(1_013_904_223);
+        (self.seed >> 16) as f32 / 65_535.0 - 0.5
     }
 }
 
@@ -139,10 +164,11 @@ fn fly(
             spark.going.y *= -0.45;
         }
         // As the eye sees it, from a car that moves along with it.
-        let streak = (spark.going - drive.car.vel * 0.6) * 0.030;
+        let (follows, soon) = if spark.short { (1.0, 0.1) } else { (0.6, 0.5) };
+        let streak = (spark.going - drive.car.vel * follows) * 0.030;
         let to = spark.at - eye;
         let wide = streak.cross(to).normalize_or(Vec3::Y) * (0.003 + 0.0005 * to.length());
-        let heat = (spark.left / 0.5).clamp(0.0, 1.0);
+        let heat = (spark.left / soon).clamp(0.0, 1.0);
         let glow = [9.0 * heat, 4.2 * heat * heat, 1.3 * heat.powi(3), 1.0];
         let k = i * 3;
         positions[k] = (spark.at + wide).to_array();

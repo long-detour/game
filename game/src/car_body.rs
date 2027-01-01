@@ -27,7 +27,7 @@ mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
-pub use model::empty as from_artist;
+pub use model::{empty as from_artist, pipes};
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{OURS, Seat, seat};

@@ -116,6 +116,7 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
         throttle: if v < target { 1.0 } else { 0.0 },
         brake: if v > target + 1.2 { 1.0 } else { 0.0 },
         handbrake: false,
+        boost: false,
         analog: false,
         bend: bend(car, road),
     }
