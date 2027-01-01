@@ -15,6 +15,7 @@ use super::{
     ground::{Built, GroundMaterial, SLAB, Skins},
     photo,
     sky::ONLY_SHADOWS,
+    surroundings::WITH_BRANCHES,
     weather::{Lit, Live},
 };
 use crate::{beside::asset, camera::MainCamera, quality::Quality};
@@ -372,6 +373,7 @@ fn come_near(
                         Mesh3d(kind.mesh.clone()),
                         MeshMaterial3d(kind.near.clone()),
                         MeshTag::new(plant.tag),
+                        RenderLayers::layer(WITH_BRANCHES),
                         plant.at,
                         NotShadowCaster,
                         children![(
