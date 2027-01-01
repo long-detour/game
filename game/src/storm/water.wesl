@@ -31,6 +31,8 @@ const PI: f32 = 3.14159265;
 const BODY: vec3<f32> = vec3<f32>(0.80, 0.36, 2.05);
 const MIDDLE: f32 = 0.56;
 const FADES: f32 = 0.35;
+/// Under the body there's no door to cut it: there it may begin right at the tyre.
+const UNDER: f32 = 0.10;
 
 struct Drop {
     @builtin(position) position: vec4<f32>,
@@ -87,11 +89,13 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
 
     // Not in the driver's eyes, and not on the car's back: there it would lie as a grey patch.
     let clear = clamp((distance(at, view.world_position) - 0.6) / 1.2, 0.0, 1.0);
-    let left = smoothstep(0.15, 0.6, dot(axle - at, along));
-    let fade = smoothstep(0.0, 0.12, age) * pow(1.0 - age, 1.4) * left * clear;
+    let left = smoothstep(0.10, 0.35, dot(axle - at, along));
+    let fade = smoothstep(0.0, 0.04, age) * pow(1.0 - age, 1.4) * left * clear;
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
-    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, some * STRONG * sqrt(wheel.w) * fade, a);
+    // Most of it is thin, and here and there a tyre throws up a thick one.
+    let thick = 0.7 + 1.5 * c * c * c;
+    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, some * STRONG * thick * sqrt(wheel.w) * fade, a);
 }
 
 @vertex
@@ -186,6 +190,7 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
     }
     let p = vec2<f32>(x, in.uv.y * 2.0 - 1.0);
     let shape = mix(splash * 0.6, rag(p, in.own, in.age), in.spray);
-    let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
+    let out = max(abs(in.beside) - BODY, vec3<f32>(0.0)) / vec3<f32>(FADES, select(FADES, UNDER, in.beside.y < 0.0), FADES);
+    let clear = select(1.0, smoothstep(0.0, 1.0, length(out)), in.spray > 0.5);
     return vec4<f32>(in.light * mix(1.7, 1.1, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
 }
