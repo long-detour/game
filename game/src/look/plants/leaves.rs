@@ -178,8 +178,14 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
         }
     }
     let light = sheet.thinned(tree);
+    // `?try=twigs`, to compare: from far off it's no simpler than from a little way off.
+    let distant = if crate::look::leaves_out("twigs") {
+        light.clone()
+    } else {
+        light.thinned(tree).with_tall_wood(tall * 0.2)
+    };
     Model {
-        distant: light.thinned(tree).with_tall_wood(tall * 0.2).mesh(),
+        distant: distant.mesh(),
         shadow: light.mesh(),
         mesh: sheet.mesh(),
         shape,
