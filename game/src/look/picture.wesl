@@ -70,8 +70,7 @@ const THICK: f32 = 0.35;
 /// shade looks round in that, which is much less to read than all samples of the whole depth.
 @fragment
 fn halve(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    // `in.uv` lies just between two pixels of the depth. Asked there, each row got the one or the other
-    // as the card happens to round, and flat ground had bands across it.
+    // `in.uv` lies between two pixels: by rounding each row got one or the other, and flat ground had bands.
     let d = textureLoad(depth, min(vec2<i32>(in.position.xy) * 2, vec2<i32>(u.scene.zw) - 1), 0);
     let far = min(u.lens.z / max(d, 0.00001), 60000.0);
     // The texture has 16 bits, too few for how a road slopes. They hold eighths of a metre without
@@ -86,8 +85,7 @@ fn spot(uv: vec2<f32>) -> vec3<f32> {
     let at = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
     let one = textureLoad(shades, at, 0);
     let far = one.g + one.a;
-    // Where `halve` took it from: the scene's pixel, whose middle lies elsewhere than this one's.
-    // Taken for the same, a flat road becomes a staircase, and is shaded in stripes.
+    // The middle of the scene's pixel that `halve` took, not of this one, or a flat road is a staircase.
     let middle = (min(vec2<f32>(at) * 2.0, u.scene.zw - 1.0) + 0.5) / u.scene.zw;
     return vec3<f32>((middle.x * 2.0 - 1.0) * u.lens.x * far, (1.0 - middle.y * 2.0) * u.lens.y * far, -far);
 }
