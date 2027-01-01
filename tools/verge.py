@@ -28,7 +28,9 @@ if __name__=='__main__':
             for seed in range(1,many+1):
                 mesh,pictures=read(f'{glbs}/{name}_{seed}_{level}.glb');body+=pack(*mesh);note.append(len(mesh[3])//3)
         open(f'{out}/{name}.bin','wb').write(np.array([many*2],'<u4').tobytes()+body)
-        color=pictures['color'].convert('RGBA');w,h=size=color.size
+        color=pictures['color'].convert('RGBA')
+        if color.width>512: color=color.resize((512,512*color.height//color.width),Image.LANCZOS)
+        w,h=size=color.size
         color.save(f'{out}/{name}.webp',quality=76,alpha_quality=80,method=6,exact=True)
         n=np.asarray(pictures['normal'].convert('RGB').resize((w//2,h//2),Image.LANCZOS));r=np.asarray(pictures['occlusion_roughness'].convert('RGB').resize((w//2,h//2),Image.LANCZOS))
         Image.fromarray(np.dstack([n[...,:2],r[...,1]])).save(f'{out}/{name}_n.webp',quality=74,method=6)
