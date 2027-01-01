@@ -8,6 +8,8 @@ import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, hori
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var bumps: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var bumps_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(4) var mirror: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(5) var blotches: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(6) var blotches_sampler: sampler;
 
 const ASPHALT: i32 = 0;
 const WORN: i32 = 1;
@@ -16,9 +18,11 @@ const GRAVEL: i32 = 3;
 const ROCK: i32 = 4;
 const LITTER: i32 = 5;
 
-/// Soft noise, one blotch per unit, from the last layer.
+/// Soft noise, one blotch per unit: `photo::blotches`, a pixel to each, and eased from one to the next.
 fn noise(p: vec2<f32>) -> f32 {
-    return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
+    let q = p - 0.0625;
+    let f = fract(q);
+    return textureSampleLevel(blotches, blotches_sampler, (floor(q) + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r;
 }
 
 struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }

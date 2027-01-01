@@ -116,7 +116,7 @@ fn load(
         models: models(bin).into_iter().map(|m| meshes.add(m)).collect(),
         look: scans.add(live.lit(Scan {
             photo: images.add(photo::leafy(webp, 0.45)),
-            bumps: images.add(photo::layers(&[bumps], false, false)),
+            bumps: images.add(photo::layers(&[bumps], false)),
             form: Vec4::new(0.55, 0.22, REACH, 0.95),
         })),
         home,

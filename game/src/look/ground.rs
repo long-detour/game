@@ -64,6 +64,9 @@ pub struct GroundMaterial {
     /// What the wet road mirrors, from mirror.rs.
     #[texture(4)]
     mirror: Handle<Image>,
+    #[texture(5)]
+    #[sampler(6)]
+    blotches: Handle<Image>,
 }
 
 impl Material for GroundMaterial {
@@ -135,9 +138,10 @@ pub fn load(
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     let mirror = images.add(super::mirror::nothing(UVec2::ONE));
     let ground = GroundMaterial {
-        colours: images.add(photo::layers(&colours, true, true)),
-        bumps: images.add(photo::layers(&bumps, false, false)),
+        colours: images.add(photo::layers(&colours, true)),
+        bumps: images.add(photo::layers(&bumps, false)),
         mirror: mirror.clone(),
+        blotches: images.add(photo::blotches()),
     };
     commands.insert_resource(Skins {
         land: grounds.add(live.lit(GroundMaterial {

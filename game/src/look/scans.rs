@@ -189,7 +189,7 @@ fn load(
                 .collect(),
             material: scans.add(live.lit(Scan {
                 photo: images.add(photo::leafy(webp, if through > 0.0 { 0.45 } else { 0.0 })),
-                bumps: images.add(photo::layers(&[bumps], false, false)),
+                bumps: images.add(photo::layers(&[bumps], false)),
                 form: Vec4::new(through, sway, strewn.reach, bright),
             })),
             strewn,

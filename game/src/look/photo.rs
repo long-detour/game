@@ -101,32 +101,29 @@ pub fn blotch(x: i32, y: i32) -> f32 {
     ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
 }
 
-/// A square of soft blotches, 64 to a side, that repeats without a seam.
-fn soft_noise(size: u32) -> Vec<u8> {
-    let cell = |x: u32, y: u32| blotch(x as i32, y as i32);
-    let step = size / 64;
-    let mut data = Vec::with_capacity((size * size * 4) as usize);
-    for y in 0..size {
-        for x in 0..size {
-            let ease = |t: f32| t * t * (3.0 - 2.0 * t);
-            let (u, v) = (
-                ease((x % step) as f32 / step as f32),
-                ease((y % step) as f32 / step as f32),
-            );
-            let (i, j) = (x / step, y / step);
-            let near = cell(i, j) * (1.0 - u) + cell(i + 1, j) * u;
-            let far = cell(i, j + 1) * (1.0 - u) + cell(i + 1, j + 1) * u;
-            let value = ((near * (1.0 - v) + far * v) * 255.0) as u8;
-            // Alpha is never stored as a square root, so that's where the noise is.
-            data.extend([value, value, value, value]);
-        }
-    }
-    data
+/// A square of blotches, one pixel each, that repeats without a seam. Shaders look up dozens of them
+/// for one pixel of the screen, so it's as small as can be: all of it stays close to the card's hand.
+pub fn blotches() -> Image {
+    let data = (0..64)
+        .flat_map(|y| (0..64).map(move |x| (blotch(x, y) * 255.0) as u8))
+        .collect();
+    let mut image = Image::new(
+        Extent3d {
+            width: 64,
+            height: 64,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::R8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = sampler(true, 1);
+    image
 }
 
-/// Several pictures of one size, behind each other in one texture. With `noise`, the last layer is
-/// soft noise for the shaders to look up.
-pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
+/// Several pictures of one size, behind each other in one texture.
+pub fn layers(webps: &[&[u8]], srgb: bool) -> Image {
     let mut data = Vec::new();
     let (mut w, mut h, mut levels) = (0, 0, 0);
     for webp in webps {
@@ -135,10 +132,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         levels = w.max(h).ilog2() + 1;
         data.extend(with_mips(w, h, pixels, srgb, levels));
     }
-    if noise {
-        data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
-    }
-    let count = webps.len() as u32 + u32::from(noise);
+    let count = webps.len() as u32;
     let mut image = image(w, h, count, data, srgb, levels);
     image.sampler = sampler(true, slanted());
     image.texture_view_descriptor = Some(TextureViewDescriptor {
@@ -150,7 +144,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
 
 /// One picture that repeats. Its small copies keep as much leaf above the `cut` as it has itself.
 pub fn leafy(webp: &[u8], cut: f32) -> Image {
-    let mut image = layers(&[webp], true, false);
+    let mut image = layers(&[webp], true);
     let (w, h) = (image.width(), image.height());
     let levels = image.texture_descriptor.mip_level_count;
     if cut > 0.0
