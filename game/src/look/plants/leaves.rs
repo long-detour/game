@@ -5,9 +5,10 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
+use std::collections::BTreeSet;
 
 /// A mesh of leaves on its way. What `normals` and `more` hold is up to the shader it's for.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Sheet {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
@@ -26,6 +27,56 @@ impl Sheet {
         let first = self.positions.len() as u32 - 4;
         self.indices
             .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+    }
+
+    /// Every other spray of leaves, larger, and the wood if `wooden`. A spray is what hangs together.
+    fn thinned(&self, wooden: bool) -> Self {
+        // Half as many, nearly as much shade: entirely as much would stick out of the crown.
+        const LARGER: f32 = 1.3;
+        let mut out = self.clone();
+        out.indices.clear();
+        let mut odd = false;
+        let mut left = self.indices.as_slice();
+        while !left.is_empty() {
+            let many = Self::hangs_together(left);
+            let (spray, others) = left.split_at(many);
+            left = others;
+            let wood = self.uvs[spray[0] as usize][0] < 0.0;
+            odd = !odd;
+            if if wood { !wooden } else { odd } {
+                continue;
+            }
+            out.indices.extend(spray);
+            if !wood {
+                out.enlarge(spray, LARGER);
+            }
+        }
+        out
+    }
+
+    /// How many of `indices`, from the first on, are triangles that share corners with those before.
+    fn hangs_together(indices: &[u32]) -> usize {
+        let mut last = indices[..3].iter().copied().max().unwrap_or(0);
+        let more = indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .skip(1)
+            .take_while(|corners| {
+                let joined = corners.iter().any(|&corner| corner <= last);
+                last = corners.iter().copied().fold(last, u32::max);
+                joined
+            });
+        3 + 3 * more.count()
+    }
+
+    fn enlarge(&mut self, spray: &[u32], by: f32) {
+        let corners: BTreeSet<usize> = spray.iter().map(|&corner| corner as usize).collect();
+        let sum: Vec3 = corners.iter().map(|&i| Vec3::from(self.positions[i])).sum();
+        let middle = sum / corners.len() as f32;
+        for i in corners {
+            self.positions[i] = middle.lerp(Vec3::from(self.positions[i]), by).to_array();
+        }
     }
 
     pub fn mesh(self) -> Mesh {
@@ -64,8 +115,17 @@ pub struct Shape {
     pub crown: Vec3,
 }
 
+/// A plant's model.
+pub struct Model {
+    pub mesh: Mesh,
+    /// What the sun sees of it: half the sprays of leaves, each larger to make up for it,
+    /// and the wood if it's a tree. A bush's twigs are lost in the shade of its leaves.
+    pub shadow: Mesh,
+    pub shape: Shape,
+}
+
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
-pub fn plant_mesh(bin: &[u8]) -> (Mesh, Shape) {
+pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
     let mut r = Reader(bin);
     let [_, wide, tall, middle, crown_wide, crown_tall, _] = r.floats();
     let shape = Shape {
@@ -96,7 +156,11 @@ pub fn plant_mesh(bin: &[u8]) -> (Mesh, Shape) {
                 .push(first + u16::from_le_bytes(r.take()) as u32);
         }
     }
-    (sheet.mesh(), shape)
+    Model {
+        shadow: sheet.thinned(tree).mesh(),
+        mesh: sheet.mesh(),
+        shape,
+    }
 }
 
 /// A worn boulder, about a metre across: a ball cut by a few planes.
@@ -138,4 +202,29 @@ pub fn unit(a: u32, b: u32) -> f32 {
     h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
     h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
     ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shadow_has_half_the_sprays_and_all_the_wood() {
+        let mut sheet = Sheet::default();
+        for card in 0..10 {
+            for [x, y] in CARD {
+                sheet.positions.push([x + card as f32 * 5.0, y, 0.0]);
+                // The last two are wood.
+                let uv = if card < 8 { [x, y] } else { [-1.0, -1.0] };
+                sheet.uvs.push(uv);
+            }
+            sheet.close_card();
+        }
+        assert_eq!(sheet.thinned(false).indices.len(), 6 * 4);
+        let thin = sheet.thinned(true);
+        assert_eq!(thin.indices.len(), 6 * (4 + 2));
+        // Its middle stays where it was.
+        let [a, b] = [thin.indices[0], thin.indices[2]].map(|i| thin.positions[i as usize]);
+        assert!((a[0] + b[0] - 11.0).abs() < 1e-5 && (b[0] - a[0]) > 1.2);
+    }
 }

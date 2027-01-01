@@ -2,7 +2,7 @@
 //! The hill is on the right, the lake and the evening sun on the left.
 
 use crate::{
-    Kind, Land, Mile, Side,
+    Along, Kind, Land, Mile, Side,
     Step::{self, *},
     noise::{hills, smoothstep},
 };
@@ -80,6 +80,10 @@ pub fn mile() -> Mile {
     .trees(trees)
     .lay_by(805.0, 905.0, Side::Left, 9.0)
     .rail(815.0, 1015.0, Side::Left)
+    .rail(326.0, 520.0, Side::Left)
+    .row(Along::Poles, 14.0, 790.0, 8.4)
+    .row(Along::Fence, 34.0, 268.0, -9.2)
+    .row(Along::Wall, 172.0, 318.0, 11.2)
     .place(Kind::Bench, 868.0, -11.3)
     .place(Kind::BendRight, 878.0, 7.0)
     // Single oaks, where the road turns and you look at them for a while.

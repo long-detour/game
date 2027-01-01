@@ -10,6 +10,7 @@ mod mirror;
 mod photo;
 mod picture;
 mod plants;
+mod made;
 mod scans;
 mod sky;
 mod slab;
@@ -33,7 +34,7 @@ impl Plugin for LookPlugin {
             sky::SkyPlugin,
             ground::GroundPlugin,
             plants::PlantsPlugin,
-            scans::ScansPlugin,
+            (scans::ScansPlugin, made::MadePlugin),
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
             glass::GlassPlugin,

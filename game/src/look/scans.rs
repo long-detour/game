@@ -40,15 +40,15 @@ impl Plugin for ScansPlugin {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct Scan {
+pub(super) struct Scan {
     #[texture(0, dimension = "2d_array")]
     #[sampler(1)]
-    photo: Handle<Image>,
+    pub photo: Handle<Image>,
     #[texture(2, dimension = "2d_array")]
-    bumps: Handle<Image>,
+    pub bumps: Handle<Image>,
     /// How much light comes through it, 0 for a stone; how far it sways; how far off it's gone.
     #[uniform(3)]
-    form: Vec4,
+    pub form: Vec4,
 }
 
 impl Material for Scan {
