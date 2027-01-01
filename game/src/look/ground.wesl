@@ -7,7 +7,7 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, how steep they are and how fast they fade. In rain they're 20 to 60 cm across.
-@if(TRACK) const RINGS: vec3<f32> = vec3<f32>(1.15, 0.80, 1.4);
+@if(TRACK) const RINGS: vec3<f32> = vec3<f32>(1.7, 0.80, 1.4);
 @if(!TRACK) const RINGS: vec3<f32> = vec3<f32>(1.0, 0.10, 2.0);
 /// In how many of the cells a drop falls, in the rain; from where to where one sees less of it, metres.
 @if(TRACK) const MANY: vec3<f32> = vec3<f32>(0.5, 4.0, 12.0);
@@ -260,7 +260,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // How deep water stands, in parts of the stones' height. The highest stick out of it.
         @if(TRACK) let hollows = standing(edge, s);
         @if(!TRACK) let hollows = noise(vec2<f32>(lat * 0.8, s * 0.16) + 60.0) * 0.6 + noise(vec2<f32>(lat * 1.9, s * 0.55) + 80.0) * 0.3 + noise(vec2<f32>(lat * 6.0, s * 3.0) + 20.0) * 0.1;
-        @if(TRACK) let low = 0.0;
+        @if(TRACK) let low = 0.05;
         @if(!TRACK) let low = track * 0.10 + 0.10 * smoothstep(3.0, 3.7, side);
         let puddle = max(in.color.b, 0.0) * paved + (noise(vec2<f32>(lat * 1.7, s * 0.9) + 30.0) - 0.5) * 0.12;
         let deep = max(hollows + low - 0.56, (puddle - 0.16) * 0.8) * 5.0 - mix(k.h, 0.5, LEVEL) * 0.55 + (soaked - 1.0);
