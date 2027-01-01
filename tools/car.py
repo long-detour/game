@@ -10,6 +10,7 @@ import sys
 import fast_simplification
 import numpy as np
 from PIL import Image
+from car_tail import dress
 
 # The model's own sizes: where its axles are along it, and how far its wheels are from the middle.
 FRONT, REAR, RADIUS, SIDE = 1.486, -1.313, 0.384, 0.98
@@ -219,8 +220,11 @@ def convert(model):
 
 def thinned(meshes):
     for name, keep in KEEPS.items():
-        meshes[name] = [(*fewer(at, n, f, np.ones(len(at)) if o is None else o, keep)[:3], look,
-                         None if o is None else fewer(at, n, f, o, keep)[3]) for at, n, f, look, o in meshes[name]]
+        pieces = []
+        for at, normals, faces, look, open_ in meshes[name]:
+            *piece, thin = fewer(at, normals, faces, np.ones(len(at)) if open_ is None else open_, keep)
+            pieces.append((*piece, look, None if open_ is None else thin))
+        meshes[name] = pieces
     return meshes
 
 
@@ -249,4 +253,4 @@ def write(meshes, path):
 
 
 if __name__ == "__main__":
-    write(thinned(convert(Model(sys.argv[1]))), sys.argv[2])
+    write(dress(thinned(convert(Model(sys.argv[1])))), sys.argv[2])

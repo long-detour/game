@@ -24,7 +24,9 @@ fn skyline(at: vec3<f32>, r: vec3<f32>) -> f32 {
     let away = at.xz + r.xz * (11.0 / max(length(r.xz), 0.25));
     let trees = blots(vec3<f32>(away * 0.16, 3.0)) * 0.7 + blots(vec3<f32>(away * 0.7, 8.0)) * 0.3;
     let top = 0.02 + 0.50 * trees * trees;
-    return mix(0.16, 1.0, smoothstep(top - 0.07, top + 0.07, r.y));
+    // The road is darkest right below, and mirrors the sky itself the flatter one looks at it.
+    let road = mix(0.55, 0.22, clamp(-r.y * 1.6, 0.0, 1.0));
+    return mix(road, 1.0, smoothstep(top - 0.07, top + 0.07, r.y));
 }
 
 /// How rough a surface looks in a pixel in which it turns by so much, across and down. Without this
