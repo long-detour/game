@@ -81,9 +81,15 @@ pub fn mile() -> Mile {
     .lay_by(805.0, 905.0, Side::Left, 9.0)
     .rail(815.0, 1015.0, Side::Left)
     .rail(326.0, 520.0, Side::Left)
-    .row(Along::Poles, 14.0, 790.0, 8.4)
+    .row(Along::Poles, 14.0, 790.0, 9.7)
     .row(Along::Fence, 34.0, 268.0, -9.2)
-    .row(Along::Wall, 172.0, 318.0, 11.2)
+    .row(Along::Wall, 172.0, 318.0, 12.0)
+    // A place to stop above the lake, and a shed on the meadow across from it.
+    .lay_by(372.0, 452.0, Side::Left, 6.5)
+    .stands(Along::Table, 414.0, -9.9)
+    .stands(Along::Barrel, 421.5, -10.9)
+    .stands(Along::Tyre, 423.0, -10.7)
+    .stands(Along::Shed, 262.0, 33.0)
     .place(Kind::Bench, 868.0, -11.3)
     .place(Kind::BendRight, 878.0, 7.0)
     // Single oaks, where the road turns and you look at them for a while.
@@ -121,8 +127,8 @@ fn trees(l: Land) -> f32 {
     let open = if l.across < 0.0 {
         gap(430.0, 500.0) + gap(690.0, 960.0) + gap(1110.0, 1230.0)
     } else {
-        // And a meadow on the hill's side.
-        gap(190.0, 280.0) * (1.0 - smoothstep(60.0, 110.0, l.across))
+        // And a clearing on the hill's side, with single trees in it.
+        gap(190.0, 280.0) * (1.0 - smoothstep(30.0, 60.0, l.across)) * 0.78
     };
     ((woods + 0.75 * clumps) * (1.0 - open)).clamp(0.0, 0.9)
 }

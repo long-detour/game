@@ -6,11 +6,11 @@ use super::{
 };
 use crate::{
     camera::MainCamera,
-    look::{ground::reaches, leaves_out, lie::Lie},
+    look::{NOT_MIRRORED, ground::reaches, leaves_out, lie::Lie},
     quality::Quality,
     world::TheRoad,
 };
-use bevy::{light::NotShadowCaster, mesh::MeshTag, prelude::*};
+use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag, prelude::*};
 use road::{Road, Surface};
 use std::f32::consts::PI;
 
@@ -62,6 +62,7 @@ pub fn mow(
                         MeshTag::new(255 | (100 << 8)),
                         Transform::from_translation(verge.middle),
                         NotShadowCaster,
+                        RenderLayers::layer(NOT_MIRRORED),
                     ))
                     .id()
             })

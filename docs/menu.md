@@ -4,7 +4,7 @@ The game opens on the car in the low sun, with the camera going slowly to and fr
 
 | | |
 | --- | --- |
-| Car | the one you drive, with four numbers; drag to look at it from all sides |
+| Car | which one you drive, with four numbers; drag to look at it from all sides |
 | Light | morning, after rain, dusk or night for the whole drive, or as it comes |
 | Settings | the picture, the sound, the full screen. `O` goes there at once |
 | Keys | for a keyboard, a gamepad and thumbs |
@@ -24,7 +24,7 @@ Addresses with `?at=`, `?auto`, `?bench`, `?smooth` or `?crash=` go onto the roa
 
 - **An entry:** a line in `SCREENS` in `web/screens.js`, with a function that fills its page. Anything with `data-stop` can be reached with the arrow keys. `row` in `web/parts.js` makes a line with a few things to choose from.
 - **A light:** a line in `LIGHTS` in `web/screens.js`: a name, and how far night, cloud and wet are, from 0 to 1.
-- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. With two or more the page lets you choose, and the game starts again with the other one.
+- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. Whoever takes another one has it the next time too; the game starts again for it.
 - **A key:** in `KEYS` in `web/screens.js`, and in [all the keys](keys.md).
 - **Your name:** in `MADE` in `web/screens.js`. What comes from elsewhere goes into `THEIRS` if its licence asks for a credit, and into [where the pictures come from](sources.md) always.
 

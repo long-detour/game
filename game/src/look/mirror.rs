@@ -251,6 +251,10 @@ fn follow(
     if let Some(plane) = &mirror.plane {
         world = mirrored(&world, plane);
         lens.near_clip_plane = above(world, plane);
+        if plane.road {
+            // What stands further off is a line in a puddle, and the haze has it.
+            lens.far = 260.0;
+        }
     }
     *place = Transform::from_matrix(world);
     *place_now = GlobalTransform::from(world);

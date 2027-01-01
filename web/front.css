@@ -61,17 +61,19 @@
 .tip { font-size: .9em; opacity: .78; }
 .settings .tip { margin-top: 1.4em !important; }
 
-/* The car: its name, and four numbers. */
-.car h3 { font-size: 1.5em !important; margin: 0 0 .1em !important; }
-.car .by { max-width: 20em; }
+/* The cars, side by side if there are more, and four numbers. */
+.cars { display: flex; gap: 1.2em; margin-bottom: .5em; }
+#front .cars button { position: relative; font-size: 1.5em; font-weight: 500; padding: .15em 0; opacity: .7; transition: opacity .2s; }
+#front .cars button:is(.now, [aria-pressed=true]) { opacity: 1; }
+#front .cars button::before { content: ''; position: absolute; left: -1.2em; top: 50%; width: 0; height: .125em; border-radius: 1em; background: var(--road); transition: width .2s; }
+#front .cars button.now:first-child::before { width: .87em; }
+.cars [aria-pressed=true]::after, .cars .now::after { content: ''; position: absolute; inset: auto 0 -.02em; height: .1em; border-radius: 1em; background: var(--road); }
+.cars .now:not([aria-pressed=true])::after { background: #fff6e680; }
+.car .by { max-width: 20em; min-height: 2.8em; }
 .car dl { display: grid; grid-template-columns: repeat(2, 9em); gap: 1.3em 1em; margin: 2em 0 !important; }
 .car dl div { display: flex; flex-direction: column-reverse; }
 .car dd { font-size: 1.7em; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .car dt { font-size: .9em; opacity: .78; }
-.car .others { display: flex; gap: 1.5em; margin-bottom: 1.6em; }
-#front .others button { font-size: 1.25em; opacity: .75; padding: .2em 0; border-bottom: .12em solid transparent; }
-#front .others button.now { opacity: 1; border-color: #fff6e680; }
-#front .others [aria-pressed=true] { opacity: 1; border-color: var(--road); }
 
 /* The keys, in three columns where there's room. */
 #front .page.keys, #front .page.made { width: min(74em, 88vw); }

@@ -2,6 +2,7 @@
 // page, over the game's own picture. The game asks in every frame where the player is
 // (game/src/front.rs): in the title the car waits and the camera glides round it, and on the way
 // everything stands still. What's behind each entry is in `screens.js`.
+import { cameBack } from './cars.js';
 import { moves } from './moves.js';
 import { make } from './parts.js';
 import { SCREENS } from './screens.js';
@@ -224,6 +225,6 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !AT
 export function ready() {
   arrive(state);
   if (state === 'driving') return canvas.focus();
-  const first = asked.get('menu');
+  const first = asked.get('menu') ?? cameBack();
   show(entries.has(first) ? first : '');
 }

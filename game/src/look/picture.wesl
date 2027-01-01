@@ -211,7 +211,9 @@ fn sharpened(at: vec2<i32>) -> vec3<f32> {
     return clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), low * 0.9, high * 1.1);
 }
 
-const TAPS: i32 = 12;
+/// Looks along a streak: as many as it's long, between these.
+const FEWEST: f32 = 4.0;
+const MOST: f32 = 10.0;
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
@@ -219,19 +221,20 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let d = depth_at(uv);
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
-    let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
-    if (on_car(uv, d) > 0.5) { return sharp; }
     let was = u.before * clip(uv, d);
-    if (was.w <= 0.0) { return sharp; }
-    var way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
+    var way = vec2<f32>(0.0);
+    if (was.w > 0.0 && on_car(uv, d) < 0.5) {
+        way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
+    }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
-    if (long < 0.0015) { return sharp; }
+    if (long < 0.0015) { return shaded(sharpened(vec2<i32>(pixel)), open); }
     way *= min(long, 0.09) / long;
-    var sum = sharp;
+    let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
+    var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
     var all_ = 1.0;
     let dice = grain(pixel);
-    for (var i = 0; i < TAPS; i++) {
-        let at = uv + way * ((f32(i) + dice) / f32(TAPS) - 0.5);
+    for (var i = 0.0; i < taps; i += 1.0) {
+        let at = uv + way * ((i + dice) / taps - 0.5);
         if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
         // Your car doesn't smear into what goes by behind it.
         let there = textureSampleLevel(shades, smoothly, at, 0.0);

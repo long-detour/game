@@ -36,14 +36,12 @@ function light(page) {
 }
 
 function show(page) {
-  let shown = CARS.indexOf(car);
-  const name = make(page, 'h3');
+  const buttons = [];
+  const names = make(page, 'div', { className: 'cars' });
   const by = make(page, 'p', { className: 'by' });
   const figures = make(page, 'dl');
-  const other = CARS.length > 1 && make(page, 'div', { className: 'others' });
-  const fill = () => {
-    const one = CARS[shown];
-    name.textContent = one.name;
+  const tip = make(page, 'p', { className: 'tip' });
+  const fill = one => {
     by.textContent = one.by;
     figures.replaceChildren();
     for (const [number, what] of one.figures) {
@@ -51,19 +49,17 @@ function show(page) {
       make(figure, 'dt', { textContent: what });
       make(figure, 'dd', { textContent: number });
     }
+    tip.textContent = one === car ? 'Drag to look around it' : 'Take it, and the game starts again with it';
   };
-  fill();
-  if (other) {
-    for (const one of CARS) {
-      const button = make(other, 'button', { textContent: one.name, onclick: () => one !== car && take(one.id) });
-      button.dataset.stop = '';
-      button.setAttribute('aria-pressed', one === car);
-      button.addEventListener('focus', () => { shown = CARS.indexOf(one); fill(); });
-    }
+  for (const one of CARS) {
+    const button = make(names, 'button', { textContent: one.name, onclick: () => one !== car && take(one.id) });
+    button.dataset.stop = '';
+    button.setAttribute('aria-pressed', one === car);
+    button.addEventListener('focus', () => fill(one));
+    buttons.push(button);
   }
-  const turn = other ? '' : '<span class="by-keys"><kbd>←</kbd><kbd>→</kbd></span>';
-  make(page, 'p', { className: 'tip', innerHTML: `${turn}<span>Drag to look around it</span>` });
-  return { first: () => other && other.children[shown] };
+  fill(car);
+  return { first: () => buttons[CARS.indexOf(car)] };
 }
 
 /** What it does, its keys, and where it is on a gamepad. */
@@ -128,7 +124,9 @@ const MADE = [
   ['tidy-pepper-76', 'how the car drives and dents, and everybody else on the road'],
 ];
 const THEIRS = [
-  ['The car', 'CarConcept, © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, CC BY 4.0, after Free Concept Car 004 by Unity Fan. Changed.',
+  ['Ironvale GT', 'Ironvale GT 1969 by TimBorozdin, CC BY 4.0. Changed for this game.',
+    'https://sketchfab.com/3d-models/ironvale-gt-1969-muscle-coupe-game-ready-0972a5201ec442488b154b883cf88aa8'],
+  ['Concept 004', 'CarConcept, © 2024 Darmstadt Graphics Group GmbH, by Eric Chadwick, CC BY 4.0, after Free Concept Car 004 by Unity Fan. Changed for this game.',
     'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept'],
   ['Sky, ground and plants', 'From Poly Haven, given to everybody (CC0).', 'https://polyhaven.com'],
   ['The engine', 'Bevy, and the people who make it.', 'https://bevy.org'],

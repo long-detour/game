@@ -15,7 +15,7 @@ fn right_of(way: Vec3) -> Vec3 {
 }
 
 /// -1 to 1, for piece `i`.
-fn dice(i: usize, k: u32) -> f32 {
+pub fn dice(i: usize, k: u32) -> f32 {
     unit(i as u32 * 16 + k, 77) * 2.0 - 1.0
 }
 
@@ -267,5 +267,36 @@ pub fn wall(parts: &mut Three, points: &[Vec3], i: usize) {
         };
         let half = Vec3::new(0.29 + 0.04 * dice(i, k + 12), 0.11, 0.17);
         stone(stones, place, half, i as u32 * 8 + k);
+    }
+}
+
+/// Long boards on two crossed stands, a bench on each side. It stands along X.
+pub fn table(parts: &mut Three, foot: Vec3) {
+    let wood = &mut parts[Wood as usize];
+    let at = |x: f32, y: f32, z: f32| foot + Vec3::new(x, y, z);
+    let mut plank = |y: f32, z: f32, long: f32, wide: f32| {
+        board(
+            wood,
+            at(-long, y, z),
+            at(long, y, z),
+            Vec2::new(wide, 0.022),
+        );
+    };
+    for i in 0..5 {
+        let long = 0.95 + 0.012 * dice(i, 1);
+        plank(0.745, (i as f32 - 2.0) * 0.148, long, 0.068);
+    }
+    for z in [-0.78, -0.63, 0.63, 0.78] {
+        plank(0.44, z, 0.94, 0.068);
+    }
+    for x in [-0.62, 0.62] {
+        for side in [-1.0, 1.0] {
+            let (low, high) = (at(x, -0.1, side * 0.62), at(x + 0.05, 0.72, side * 0.24));
+            board(wood, low, high, Vec2::new(0.02, 0.045));
+        }
+        let (a, b) = (at(x, 0.395, -0.86), at(x, 0.395, 0.86));
+        board(wood, a, b, Vec2::new(0.02, 0.045));
+        let (a, b) = (at(x, 0.70, -0.35), at(x, 0.70, 0.35));
+        board(wood, a, b, Vec2::new(0.02, 0.03));
     }
 }

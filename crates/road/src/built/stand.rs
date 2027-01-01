@@ -3,7 +3,7 @@
 use super::Built;
 use crate::{
     HALF_WIDTH, MILE,
-    mile::{Kind, Prop, Side},
+    mile::{Along, Kind, Prop, Row, Side},
     noise::{hash, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -22,6 +22,24 @@ impl Built {
             scale: 1.0,
             variety: hash(s as i32, lateral as i32, 5),
         }
+    }
+
+    /// The poles, fences and walls.
+    pub fn rows(&self) -> Vec<Row> {
+        let row = |&(along, from, to, lateral): &(Along, f32, f32, f32)| {
+            let many = ((to - from) / along.step()) as i32;
+            let point = |i| {
+                let s = from + i as f32 * along.step();
+                self.stand(Kind::Post, s, lateral, 0.0).pos
+            };
+            let points = (0..=many).map(point).collect();
+            Row {
+                along,
+                from,
+                points,
+            }
+        };
+        self.mile.rows.iter().map(row).collect()
     }
 
     pub(super) fn stand_things(&self) -> Vec<Prop> {
@@ -87,6 +105,9 @@ impl Built {
         let mut kept: Vec<Vec2> = props.iter().map(|p| Vec2::new(p.pos.x, p.pos.z)).collect();
         // Nothing grows into the wires, a fence or a wall.
         for row in self.rows() {
+            if let [alone] = row.points[..] {
+                kept.push(Vec2::new(alone.x, alone.z));
+            }
             for ends in row.points.windows(2) {
                 let pieces = (ends[0].distance(ends[1]) / 3.0).ceil();
                 kept.extend((0..pieces as i32).map(|i| {

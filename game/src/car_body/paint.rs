@@ -6,7 +6,7 @@ use bevy::prelude::*;
 
 /// Yours is the first.
 pub const PAINTS: [(f32, f32, f32); 7] = [
-    (0.05, 0.30, 0.40),
+    (0.13, 0.46, 0.62),
     (0.42, 0.05, 0.04),
     (0.62, 0.58, 0.48),
     (0.09, 0.16, 0.09),
@@ -58,8 +58,8 @@ impl Paints {
                 .to_vec(),
             cream: add(lacquer(CREAM, 0.0)),
             chrome: add(StandardMaterial {
-                base_color: Color::srgb(0.80, 0.80, 0.81),
-                perceptual_roughness: 0.18,
+                base_color: Color::srgb(0.90, 0.90, 0.91),
+                perceptual_roughness: 0.05,
                 metallic: 1.0,
                 ..default()
             }),

@@ -20,8 +20,12 @@ let open = !chosen && !['auto', 'bench', 'smooth'].some(word => asked.has(word))
 const slow = open && Date.now() - Number(kept(SLOW)) < WEEK;
 let now = chosen ?? (slow ? 'low' : 'normal');
 
-// Your car: an artist's, or with `?car=ours` the one made in code. See car_body/model.rs.
-window.longDetourCar = () => asked.get('car') !== 'ours';
+// Your car: `?car=concept` in the address, or the one taken in the menu the last time. Their order is that of `Which` in game/src/car_body/model.rs.
+const CARS = ['ours', 'concept', 'ironvale'];
+const TAKEN = 'long-detour car';
+export const car = [asked.get('car'), kept(TAKEN)].find(name => CARS.includes(name)) ?? 'ironvale';
+export const keepCar = name => keep(TAKEN, name);
+window.longDetourCar = () => CARS.indexOf(car);
 
 // The game asks in every frame, so a change shows at once.
 window.longDetourQuality = () => NAMES.indexOf(now);

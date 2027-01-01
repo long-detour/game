@@ -50,6 +50,7 @@ A few things stay true, so that everybody's part keeps working:
 | [The car](docs/car.md) | how it drives, dents, dirt, racing yourself |
 | [The menu](docs/menu.md) | the title screen, and how to add a car, a light or an entry |
 | [Add a mile](docs/add-a-mile.md) | one new file, no engine needed |
+| [The picture](docs/picture.md) | shade, blur at speed, contrast and colour |
 | [Speed](docs/speed.md) | how to tell whether a change made it slower |
 | [Sound and the browser](docs/sound-and-browser.md) | how both work |
 
