@@ -33,6 +33,7 @@
   #loading main { position: absolute; left: var(--left); right: 24px; top: calc(13vh + clamp(250px, min(36vw, 64vh), 900px) * .15 + 28px); max-width: 36em; }
   #loading h2 { font-size: 24px; font-weight: 600; margin: 0 0 .6em; }
   #loading p { margin: 0 0 .8em; }
+  #loading button { font: inherit; font-weight: 600; color: #14161c; background: #ffc46b; border: 0; border-radius: 8px; padding: .5em 1.2em; cursor: pointer; }
   #loading .made { position: absolute; left: var(--left); right: 24px; bottom: max(3.5vh, 16px); margin: 0; font-size: 14px; }
   progress { position: absolute; opacity: 0; }
   @media (orientation: portrait) { #name { width: min(calc(100vw - 48px), 460px); } #loading main { top: calc(13vh + 100px); } }
@@ -51,6 +52,11 @@
   <p>The game is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
   <p>These have it, in their latest versions: <b>Chrome</b> and <b>Edge</b> on Windows, Mac and most Android phones, <b>Safari 26</b> on Mac, iPhone and iPad, and <b>Firefox</b> on Windows and on Macs with an Apple chip. On Linux, Chrome has it for newer graphics cards.</p>
   <p>If yours is one of them, update it, and see that graphics acceleration is on in its settings. Then come back: we'll leave the headlights on.</p>
+</template>
+<template id="broken-off">
+  <h2>The connection broke off</h2>
+  <p>Part of the game didn't arrive, though it was asked for several times. What's here is kept, so the next try has less to load.</p>
+  <p><button type="button">Try again</button></p>
 </template>
 <script src="./sound.js"></script>
 <script src="./keep.js"></script>
@@ -125,7 +131,15 @@ if (!window.isSecureContext) {
     }));
   } catch (error) {
     console.error(error);
-    fail(`It could not start: ${error.message ?? error}`);
+    // Parts of the page itself are fetched too, and then it's the browser that says so.
+    const { gaveUp } = await import('./again.js').catch(() => ({ gaveUp: () => true }));
+    if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
+      fail('');
+      message.append(document.getElementById('broken-off').content);
+      message.querySelector('button').onclick = () => location.reload();
+    } else {
+      fail(`It could not start: ${error.message ?? error}`);
+    }
   }
 }
 </script>
