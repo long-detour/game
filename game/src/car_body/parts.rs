@@ -5,6 +5,7 @@ use super::{
     coupe::{self, Shapes},
     ends,
     hazard::blinker,
+    mirrored::Mirrored,
     model::{self, Stance},
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     panels::{PANELS, Panel},
@@ -33,6 +34,7 @@ type Flat = Handle<StandardMaterial>;
 #[derive(Resource)]
 pub struct Parts {
     pub yours: Set,
+    pub mirrored: Mirrored,
     pub stance: Stance,
     /// The steering wheel of an artist's car, round its middle, until it's hung up.
     pub steering: Option<Shape>,
@@ -176,6 +178,7 @@ impl Parts {
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
         let kinds = [&coupe, &camper];
+        let mirrored = Mirrored::new(&yours, &your_wheel, rear.as_ref(), &paints, meshes);
         let own = own(&yours, &your_wheel, rear, &paints, meshes);
         let hang = |panel| hung(panel, &paints, meshes);
         let panels = apart.panels.each_ref().map(hang);
@@ -186,6 +189,7 @@ impl Parts {
             quarter: meshes.add(yours.quarter.clone().mesh()),
             drivers,
             yours: own,
+            mirrored,
             stance,
             steering: Some(apart.wheel)
                 .filter(|wheel| !wheel.positions.is_empty() && model::chosen()),

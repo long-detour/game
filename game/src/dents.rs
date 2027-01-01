@@ -14,7 +14,7 @@ pub use self::{
     bumpers::{Bumper, MOST_FALLEN},
     heard::Ears,
     lamps::broken,
-    panels::{Skin, furnish as hang_panels},
+    panels::{Panels, Skin, furnish as hang_panels},
     shards::Shards,
 };
 use crate::{

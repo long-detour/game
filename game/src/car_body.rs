@@ -12,6 +12,7 @@ mod hazard;
 mod ironvale;
 mod lids;
 mod mirror;
+mod mirrored;
 mod model;
 mod nose;
 mod paint;
@@ -65,6 +66,7 @@ impl Plugin for CarBodyPlugin {
                 hazard::blink,
                 seat::handle,
                 seat::sit,
+                mirrored::choose,
             )
                 .after(DriveSet),
         );
@@ -177,6 +179,7 @@ fn spawn(
             for i in 0..2 {
                 car.spawn((
                     TailLamp(i),
+                    mirrored::both(),
                     Lamp,
                     Metal,
                     NotShadowCaster,
@@ -184,6 +187,7 @@ fn spawn(
                     MeshMaterial3d(parts.lamp(i, false)),
                 ));
             }
+            parts.mirrored.hang(car);
             car.spawn((Quarter, parts.quarter()));
             hang_panels(car, &parts);
             // Nobody sits in the CarConcept yet.
