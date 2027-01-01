@@ -58,7 +58,7 @@ if name in('fir','fir2'):
 # only the part of the photograph its leaves use
 low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).convert('RGBA');w,h=im.size;box=[int(lo[0]*w),int(lo[1]*h),int(np.ceil(hi[0]*w)),int(np.ceil(hi[1]*h))]
 T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);firs=name in('fir','fir2','young')
-a=np.asarray(im.crop(box).resize((1536,1536) if firs else (768,768),Image.LANCZOS),'f4')/255
+a=np.asarray(im.crop(box).resize((1536,1536) if firs else (1024,1024) if leaves=="grown" else (768,768),Image.LANCZOS),'f4')/255
 if firs: a=boughs(a)
 # an evening's green, not a toy's
 if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.85,.98,.925]
