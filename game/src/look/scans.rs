@@ -177,7 +177,7 @@ fn load(
 }
 
 /// The models in one of `tools/scan.py`'s files.
-fn models(bin: &[u8]) -> Vec<Mesh> {
+pub(super) fn models(bin: &[u8]) -> Vec<Mesh> {
     let long = |at: usize| u32::from_le_bytes(std::array::from_fn(|i| bin[at + i])) as usize;
     let short = |at: usize| u16::from_le_bytes([bin[at], bin[at + 1]]);
     let mut at = 4;
