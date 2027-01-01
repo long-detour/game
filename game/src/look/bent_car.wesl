@@ -133,7 +133,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // pigment than metal in the way, so the colour is deeper.
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
         // What faces the road gets little light from the sky.
-        let low = mix(0.35, 1.0, smoothstep(-0.5, 0.35, normalize(in.world_normal).y));
+        let low = mix(0.55, 1.0, smoothstep(-0.5, 0.35, normalize(in.world_normal).y));
         pbr.diffuse_occlusion = min(pbr.diffuse_occlusion, vec3<f32>(low));
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
@@ -238,6 +238,11 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
         out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
+        // Trim and small parts stand right beside the headlamps. One dazzling speck of them would take
+        // a whole pixel, and its neighbour none: a row of dashes.
+        let small = made.kind == 8u || (pbr.material.metallic < 0.9 && pbr.material.clearcoat < 0.5 && max(glow.r, glow.g) == 0.0);
+        let bright = max(out.color.r, max(out.color.g, out.color.b));
+        if (small && bright > 1.0) { out.color = vec4<f32>(out.color.rgb / bright, out.color.a); }
     } else {
         out.color = pbr.material.base_color;
     }
