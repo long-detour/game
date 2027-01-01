@@ -1,4 +1,4 @@
-"""verge.py GLBS OUT: packs the plants beside the road, grown by webgpu-biome, as `tools/scan.py` packs scans.
+"""verge.py GLBS OUT [NAME...]: packs the plants beside the road, grown by webgpu-biome, as `tools/scan.py` packs scans.
 
 GLBS has NAME_SEED_LEVEL.glb, as its `plantGlb(species, {seed, day}).file(level)` gives them; `docs/sources.md` says
 which day. In OUT/NAME.bin come all plants of a kind as they look nearby, then as many light ones for further off."""
@@ -7,7 +7,8 @@ import numpy as np
 from PIL import Image
 from scan import pack
 # Kind: how many different ones.
-KINDS={'cowParsley':2,'fireweed':2,'lupin':2,'yarrow':1,'oxeyeDaisy':2,'goldenrod':1,'meadowsweet':1,'stingingNettle':1,'spearThistle':1,'broadDock':1}
+KINDS={'cowParsley':2,'fireweed':2,'lupin':2,'yarrow':1,'oxeyeDaisy':2,'goldenrod':1,'meadowsweet':1,'stingingNettle':1,'spearThistle':1,'broadDock':1,
+ 'bilberry':2,'bracken':2,'ladyFern':2,'foxglove':1,'heather':1}
 NUMBERS={5126:'f4',5125:'u4',5123:'u2',5121:'u1'};WIDE={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4}
 def read(file):
     b=open(file,'rb').read();long=struct.unpack('<I',b[12:16])[0];g=json.loads(b[20:20+long]);b=b[28+long:]
@@ -21,6 +22,7 @@ def read(file):
 if __name__=='__main__':
     glbs,out=sys.argv[1:3]
     for name,many in KINDS.items():
+        if sys.argv[3:] and name not in sys.argv[3:]: continue
         body=b'';note=[]
         for level in(1,2):
             for seed in range(1,many+1):

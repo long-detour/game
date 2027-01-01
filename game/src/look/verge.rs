@@ -45,6 +45,8 @@ struct Home {
     share: f32,
     /// Times its real size, from and to.
     size: (f32, f32),
+    /// Under trees, or else in the open.
+    shade: bool,
 }
 
 const fn home(out: [f32; 3], patch: f32, share: f32, size: (f32, f32)) -> Home {
@@ -53,6 +55,15 @@ const fn home(out: [f32; 3], patch: f32, share: f32, size: (f32, f32)) -> Home {
         patch,
         share,
         size,
+        shade: false,
+    }
+}
+
+/// What grows under trees.
+const fn woods(out: [f32; 3], patch: f32, share: f32, size: (f32, f32)) -> Home {
+    Home {
+        shade: true,
+        ..home(out, patch, share, size)
     }
 }
 
@@ -94,6 +105,11 @@ fn load(
         "goldenrod" home([6.5, 9.5, 18.0], 13.0, 0.34, (0.8, 1.2)),
         "spearThistle" home([6.5, 9.0, 18.0], 6.0, 0.16, (0.7, 1.2)),
         "stingingNettle" home([7.5, 11.0, 14.0], 11.0, 0.32, (0.8, 1.3)),
+        "bilberry" woods([8.0, 20.0, 46.0], 9.0, 0.62, (0.9, 1.5)),
+        "bracken" woods([8.5, 17.0, 40.0], 14.0, 0.46, (0.8, 1.25)),
+        "ladyFern" woods([7.0, 14.0, 34.0], 7.0, 0.40, (0.8, 1.3)),
+        "foxglove" woods([7.5, 11.0, 20.0], 8.0, 0.26, (0.8, 1.2)),
+        "heather" woods([8.0, 14.0, 30.0], 8.0, 0.30, (0.9, 1.5)),
         "fireweed" home([7.5, 13.0, 24.0], 22.0, 0.48, (0.85, 1.3)),
     ];
     let kinds = all.map(|(bin, webp, bumps, home)| Kind {
@@ -118,6 +134,9 @@ const WHOLE: f32 = 17.0;
 /// Places tried on each side of a stretch, in the normal setting, and how far out they go.
 const PLACES: f32 = 75.0;
 const WIDE: (f32, f32) = (4.9, 24.0);
+/// The same for what grows under trees.
+const SHADY_PLACES: f32 = 60.0;
+const SHADY: (f32, f32) = (7.0, 44.0);
 
 struct Plant {
     entity: Entity,
@@ -210,6 +229,9 @@ impl Home {
     }
 }
 
+/// From this number on a plant is one for the shade.
+const SECOND: u32 = 100_000;
+
 struct Bed<'a> {
     road: &'a Road,
     kinds: &'a [Kind],
@@ -218,7 +240,11 @@ struct Bed<'a> {
 
 impl Bed<'_> {
     fn plant(&self, places: f32, lie: &mut Lie, commands: &mut Commands) -> Vec<Plant> {
-        (0..(places * 2.0) as u32)
+        let open = (places * 2.0) as u32;
+        let shady = (places * 2.0 * SHADY_PLACES / PLACES) as u32;
+        // The second lot has numbers of its own, so that more of the first change none of it.
+        (0..open)
+            .chain(SECOND..SECOND + shady)
             .filter_map(|i| self.one(i, lie, commands))
             .collect()
     }
@@ -226,10 +252,13 @@ impl Bed<'_> {
     fn one(&self, i: u32, lie: &mut Lie, commands: &mut Commands) -> Option<Plant> {
         let dice = |k| unit(self.stretch as u32 ^ 0x3a7d, i * 8 + k);
         let side = if i.is_multiple_of(2) { -1.0 } else { 1.0 };
-        let out = WIDE.0 + (WIDE.1 - WIDE.0) * dice(0).powf(1.5);
+        let shade = i >= SECOND;
+        let (from, to) = if shade { SHADY } else { WIDE };
+        let out = from + (to - from) * dice(0).powf(1.5);
         let s = (self.stretch as f32 + dice(1)) * STRETCH;
         let p = self.road.beside(s, side * out);
         let suits = self.kinds.iter().enumerate();
+        let suits = suits.filter(|(_, kind)| kind.home.shade == shade);
         let suits = suits.map(|(k, kind)| (k, kind.home.suits(k, p, out)));
         let (k, well) = suits.max_by(|a, b| a.1.total_cmp(&b.1))?;
         // Thick in the middle of a patch, single ones at its edge, and some on their own.
@@ -237,8 +266,9 @@ impl Bed<'_> {
             return None;
         }
         let ground = self.road.ground(p.x, p.z);
-        let shady = lie.wooded(p.x, p.z) > 0.55;
-        if ground.surface != Surface::Grass || shady || self.taken(p) {
+        // Some of each stand among the others where the woods begin.
+        let here = lie.wooded(p.x, p.z) > if shade { 0.35 } else { 0.55 };
+        if ground.surface != Surface::Grass || here != shade || self.taken(p) {
             return None;
         }
         let kind = &self.kinds[k];
