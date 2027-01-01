@@ -11,7 +11,7 @@ cargo run -p long-detour -- --screenshot out.png --at 785          # a picture, 
 cargo run -p long-detour                                           # in a window
 ```
 
-The first two build only what they need, so begin with the first: the second builds the whole engine once, which takes a while. Pictures need no graphics card: Mesa's `mesa-vulkan-drivers` is enough. `--help` lists the rest.
+The first two build only what they need, so begin with the first: the second builds the whole engine once, which takes a while. Pictures need no graphics card: Mesa's `mesa-vulkan-drivers` is enough. `--at 45 --cam 12,0.35,-66,38,-3` puts the camera anywhere: x, y, z in metres, then how far it turns left and up, in degrees. In the browser it's `?at=45&cam=12,0.35,-66,38,-3`. `--help` lists the rest.
 
 In a browser:
 

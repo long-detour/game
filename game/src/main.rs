@@ -43,6 +43,7 @@ mod shore;
 mod shot;
 mod sound;
 mod sparks;
+mod stand;
 mod storm;
 mod touch;
 mod traffic;
@@ -139,7 +140,7 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
-    .add_plugins((hitch::HitchPlugin,))
+    .add_plugins((hitch::HitchPlugin, stand::StandPlugin))
     .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,
