@@ -57,6 +57,12 @@ struct Picture {
     sun: Vec4,
     /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
+    /// Which way is up, seen from the camera; how high it is above the ground the mist lies on.
+    up: Vec4,
+    /// Which way the sun is, seen from the camera; how thick the mist is on the ground, per metre.
+    sunward: Vec4,
+    /// The mist's own light; how much of the sun is in it.
+    mist: Vec4,
 }
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
@@ -80,6 +86,7 @@ fn follow(
     camera: Single<(&Camera, &GlobalTransform, &mut Picture)>,
     (drive, weather, time): (Res<Drive>, Res<Weather>, Res<Time>),
     mut last: Local<Option<(DMat4, Vec3)>>,
+    mut ground: Local<Option<f32>>,
 ) {
     let (camera, eye, mut picture) = camera.into_inner();
     let lens = camera.clip_from_view();
@@ -102,6 +109,8 @@ fn follow(
     };
     let place = sun.truncate().truncate() / sun.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
     let dt = time.delta_secs();
+    let low = settled(&mut ground, drive.pose().translation.y, dt);
+    let (up, sunward, mist) = mist(&weather, eye, here.y - low);
     // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
     let away = eye.forward().dot(-sun_direction()).max(0.0);
     let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
@@ -125,5 +134,35 @@ fn follow(
             open,
             time.elapsed_secs_wrapped(),
         ),
+        up,
+        sunward,
+        mist,
     };
+}
+
+/// How high the mist lies: on the land round the road. It doesn't jump with the car.
+fn settled(last: &mut Option<f32>, road: f32, dt: f32) -> f32 {
+    let now = last
+        .filter(|was| (was - road).abs() < 15.0)
+        .map_or(road, |was| was + (road - was) * (1.0 - (-dt * 0.5).exp()));
+    *last = Some(now);
+    now
+}
+
+/// Mist after the rain, thickest on the ground. Its colours are those of `horizon` in light.wesl.
+fn mist(weather: &Weather, eye: &GlobalTransform, high: f32) -> (Vec4, Vec4, Vec4) {
+    let from_world = eye.rotation().inverse();
+    let thick = if super::leaves_out("nomist") {
+        0.0
+    } else {
+        0.021 * (0.35 + 0.65 * weather.wet)
+    };
+    let left = (Vec3::new(-4.1, -3.5, -2.75) * weather.night).exp();
+    let fair = Vec3::new(0.300, 0.285, 0.330);
+    let light = fair.lerp(Vec3::new(0.125, 0.140, 0.160), weather.cloud) * left * 0.8;
+    (
+        (from_world * Vec3::Y).extend(high),
+        (from_world * sun_direction()).extend(thick),
+        light.extend((-6.5 * weather.night).exp() * (1.0 - weather.cloud) * 0.8),
+    )
 }
