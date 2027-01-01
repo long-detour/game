@@ -311,7 +311,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let flat_ = normalize(mix(N, n, 0.35 + 0.65 * pool));
         let strong = film * pow(1.0 - k.r, 3.0) * (0.02 + 0.98 * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
         var stands = vec4<f32>(0.0);
-        if (weather.mirror.y == 2.0) { stands = mirrored(in.world_position.xyz, V, flat_, k.r, dist, in.position.xy); }
+        if (weather.mirror.y >= 2.0) { stands = mirrored(in.world_position.xyz, V, flat_, k.r, dist, in.position.xy); }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
         shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);

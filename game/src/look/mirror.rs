@@ -56,6 +56,7 @@ pub struct Plane {
     up: Vec3,
     height: f32,
     road: bool,
+    branches: bool,
 }
 
 impl Plane {
@@ -64,12 +65,17 @@ impl Plane {
             up: Vec3::Y,
             height: level,
             road: false,
+            branches: true,
         }
     }
 
     /// For `mirror` in light.wesl.
     pub fn numbers(&self) -> [f32; 4] {
-        let kind = if self.road { 2.0 } else { 1.0 };
+        let kind = match (self.road, self.branches) {
+            (false, _) => 1.0,
+            (true, false) => 2.0,
+            (true, true) => 3.0,
+        };
         [self.height, kind, self.up.x, self.up.z]
     }
 }
@@ -84,6 +90,8 @@ pub struct Mirror {
     rehearses: u8,
     /// To measure what it costs.
     off: bool,
+    /// To compare: trees in the wet road with all their branches, as in the lake.
+    branches: bool,
 }
 
 impl FromWorld for Mirror {
@@ -94,6 +102,7 @@ impl FromWorld for Mirror {
             plane: None,
             rehearses: if shot { 0 } else { 6 },
             off: super::leaves_out("nomirror"),
+            branches: super::leaves_out("roadbranches"),
         }
     }
 }
@@ -233,6 +242,7 @@ fn look_at_the_road(
         up,
         height: up.dot(from.pos),
         road: true,
+        branches: mirror.branches,
     };
     if main.translation().dot(up) > plane.height + 0.05 {
         mirror.plane = Some(plane);
@@ -283,7 +293,7 @@ fn follow(
 /// there each has its far picture instead, and nobody can tell: `far.wesl`.
 fn trees_of(plane: Option<Plane>) -> RenderLayers {
     let all = RenderLayers::from_layers(&EVERYTHING);
-    if plane.is_some_and(|plane| plane.road) {
+    if plane.is_some_and(|plane| !plane.branches) {
         all.without(WITH_BRANCHES)
     } else {
         all
