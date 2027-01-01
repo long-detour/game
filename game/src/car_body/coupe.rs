@@ -4,6 +4,7 @@ use super::{
     ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR, bays,
     doors::{self, Cutout, Piece},
     ends, lids,
+    mirror::mirror,
     nose::nose,
     paint::PAINTS,
     panels::{BONNET, BOOT, PANELS, Panel},
@@ -337,31 +338,6 @@ fn details(s: &mut Shapes, flip: Vec3) {
     mirror(door, foot + Vec3::new(0.105, 0.125, 0.0), flip);
 }
 
-/// A wing mirror: a round-cornered shell with its glass a little way in.
-fn mirror(chrome: &mut Shape, at: Vec3, flip: Vec3) {
-    const SIZE: Vec3 = Vec3::new(0.082, 0.052, 0.058);
-    // Round the glass: nearly a box, flat at the back.
-    let edge = |c: usize| {
-        let (sin, cos) = (TAU * (c % 32) as f32 / 32.0).sin_cos();
-        let round = |v: f32| v.signum() * v.abs().powf(0.55);
-        Vec2::new(round(cos), round(sin))
-    };
-    let shell = |k: f32, c: usize| {
-        let (sin, cos) = (k * PI / 2.0).sin_cos();
-        (edge(c) * sin).extend(-cos)
-    };
-    chrome.grid(9, 33, at * flip, |r, c| {
-        (at + shell(r as f32 / 8.0, c) * SIZE) * flip
-    });
-    chrome.grid(3, 33, (at - Vec3::Z) * flip, |r, c| {
-        let (out, back) = [(1.0, 0.0), (0.93, 0.002), (0.90, -0.006)][r];
-        (at + (edge(c) * out).extend(0.0) * SIZE + Vec3::Z * back) * flip
-    });
-    chrome.grid(2, 33, (at - Vec3::Z) * flip, |r, c| {
-        (at + (edge(c) * 0.90 * r as f32).extend(0.0) * SIZE - Vec3::Z * 0.006) * flip
-    });
-}
-
 fn inside(s: &mut Shapes) {
     s.matte.colour = cloth(SEAT);
     for x in [-0.33, 0.33] {
@@ -398,7 +374,7 @@ mod tests {
         let parts = [&shut.paint, &shut.matte, &shut.chrome, &shut.glass];
         let count = parts.map(|shape| shape.indices.len() / 3);
         println!("paint, matte, chrome, glass: {count:?} triangles");
-        // Four times in a frame: in the picture and in three maps of the shadows.
+        // It's always near, so this is in every frame.
         for (name, shape) in [("wheel", ends::wheel().0), ("rim", ends::wheel().1)] {
             println!("{name}: {} triangles", shape.indices.len() / 3);
         }

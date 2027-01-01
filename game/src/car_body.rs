@@ -9,6 +9,7 @@ mod doors;
 mod ends;
 mod hazard;
 mod lids;
+mod mirror;
 mod nose;
 mod paint;
 mod panels;
