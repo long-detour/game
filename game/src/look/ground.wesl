@@ -282,7 +282,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(MANY.y, MANY.z, dist);
-        let water = max(pool, sheet);
+        let water = pool + sheet;
         if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, MANY.x, cloud()), RINGS.z, globals.time) * close * water * RINGS.y; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
         let waved = 1.0 - smoothstep(NEAR.x, NEAR.y, dist);
