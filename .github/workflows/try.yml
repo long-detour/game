@@ -1,0 +1,36 @@
+name: Try
+# A build for the browser and nothing else, for a look on a real graphics card before a change is
+# ready. Push to a branch whose name starts with "try/", as often as you like: some minutes later the
+# game lies in the run, as "dist". GitHub builds several at once, each on a computer of its own.
+on:
+  push:
+    branches: ["try/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_NET_RETRY: 10
+
+jobs:
+  # It has the same name and key as the job in ci.yml, so that it finds what was built on main.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: false
+      - run: web/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 3
