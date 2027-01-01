@@ -258,8 +258,8 @@ pub fn tower() -> Shape {
             out.face([middle + low, a + low, b + low, middle + low], SHADE);
         }
     };
-    ring(Stuff::Glass, 7.5, (0.0, 15.0), [0.02, 0.028, 0.035]);
-    for floor in 0..4 {
+    ring(Stuff::Glass, 7.5, (0.0, 18.6), [0.02, 0.028, 0.035]);
+    for floor in 0..5 {
         let y = 3.4 + floor as f32 * 3.6;
         ring(
             Stuff::Concrete,
@@ -274,6 +274,6 @@ pub fn tower() -> Shape {
             [2.2, 2.2, 2.1],
         );
     }
-    ring(Stuff::Concrete, 11.5, (15.2, 15.7), PALE);
+    ring(Stuff::Concrete, 11.5, (18.8, 19.3), PALE);
     out
 }
