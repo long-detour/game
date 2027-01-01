@@ -121,6 +121,15 @@ impl<'a> Plot<'a> {
                         let leafy = (prop.variety > 0.6) as usize;
                         self.tree(OAK + leafy, i, prop, p, (sun, lie), 0.0);
                     }
+                    // In the woods, every other bush is a young fir.
+                    Kind::Bush if prop.variety < 0.5 && lie.wooded(p.x, p.z) > 0.1 => {
+                        let size = 0.16 + 0.5 * prop.variety;
+                        let young = Prop {
+                            scale: prop.scale * size,
+                            ..*prop
+                        };
+                        self.tree(PINE + 2, i, &young, p, (sun, lie), 0.0);
+                    }
                     Kind::Bush => {
                         let side = road.nearest(p.x, p.z).1.abs();
                         let bare = ((side - GRASS + 8.0) / 8.0).clamp(0.0, 1.0);
