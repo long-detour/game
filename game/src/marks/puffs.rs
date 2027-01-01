@@ -193,7 +193,7 @@ pub fn show(
         // It rests on the ground, not in it.
         let at = puff.at + Vec3::Y * size * 0.75;
         // Not in the driver's eyes.
-        let clear = ((at.distance(camera.translation) - 2.5) / 4.0).clamp(0.0, 1.0);
+        let clear = ((at.distance(camera.translation) - 1.2) / 1.5).clamp(0.0, 1.0);
         let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
         // Too faint to see is still drawn, unless it's left out.
         if fade < 0.006 {

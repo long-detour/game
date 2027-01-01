@@ -70,9 +70,9 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let size = 0.12 + 0.75 * sqrt(age) * (0.7 + 0.6 * seed.z);
     let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.08 + size * 0.7, 0.0);
     // Not in the driver's eyes.
-    let clear = clamp((distance(at, view.world_position) - 2.5) / 4.0, 0.0, 1.0);
+    let clear = clamp((distance(at, view.world_position) - 1.2) / 1.5, 0.0, 1.0);
     let fade = (1.0 - age) * min(age * 10.0, 1.0);
-    return Placed(at, size, size * 2.0, age, 0.6 * wheel.w * fade * clear, 0.0);
+    return Placed(at, size, size * 2.0, age, 0.9 * wheel.w * fade * clear, 0.0);
 }
 
 @vertex
@@ -113,7 +113,7 @@ fn vertex(v: Vertex) -> Drop {
     let dark = smoothstep(0.3, 0.7, night());
     let near = 1.0 / (1.0 + 0.04 * dot(world - car, world - car));
     let behind = 1.0 / (1.0 + 0.7 * dot(world - back, world - back));
-    let own = dark * (vec3<f32>(0.060, 0.070, 0.085) * near + vec3<f32>(0.050, 0.004, 0.003) * behind);
+    let own = dark * (vec3<f32>(0.10, 0.11, 0.13) * near + vec3<f32>(0.16, 0.014, 0.010) * behind);
     out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own, world));
     // Too faint to see: not drawn at all.
     if (p.strength < 0.01) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
