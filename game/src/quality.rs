@@ -33,6 +33,9 @@ pub struct Has {
     /// How large the image is that the lake mirrors its shore from, as a part of the window's width
     /// and height. 0: it mirrors only the sky.
     pub mirror: f32,
+    /// Whether your car mirrors what stands round it: `look/surroundings.rs`. Without, it mirrors the
+    /// sky over a guessed line of trees.
+    pub round: bool,
 }
 
 impl Quality {
@@ -46,6 +49,7 @@ impl Quality {
             branches: 1.0,
             grass: 1.0,
             mirror: 0.0,
+            round: true,
         };
         match self {
             Self::Low => Has {
@@ -53,6 +57,7 @@ impl Quality {
                 shaded: 60.0,
                 branches: 0.7,
                 grass: 0.6,
+                round: false,
                 ..NORMAL
             },
             Self::Normal => NORMAL,

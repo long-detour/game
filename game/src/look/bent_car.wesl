@@ -10,6 +10,7 @@ import bevy_pbr::render::{
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::beads;
+import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -172,15 +173,27 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 }
     pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
     pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
+    var mirrors = vec3<f32>(0.0);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
         var facing_out = normalize(in.world_normal);
 @if(STANDARD_MATERIAL_CLEARCOAT)
         facing_out = pbr.clearcoat_N;
-        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, facing_out), select(0.0, 1.0, chrome));
+        let r = reflect(-pbr.V, facing_out);
+        if (in.on.w > 0.5 && is_seen()) {
+            let there = seen(r);
+            pbr.specular_occlusion = 1.0 - there.a;
+            // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
+            let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
+            let metal = pbr.material.metallic * (1.0 - coat) * (1.0 - 0.5 * pbr.material.perceptual_roughness);
+            mirrors = there.rgb * (coat + metal * pbr.material.base_color.rgb);
+        } else {
+            pbr.specular_occlusion = skyline(in.world_position.xyz, r, select(0.0, 1.0, chrome));
+        }
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
+        out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
     } else {
         out.color = pbr.material.base_color;
     }

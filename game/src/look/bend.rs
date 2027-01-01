@@ -13,7 +13,9 @@ use bevy::{
     render::{
         render_resource::{
             AsBindGroup, AsBindGroupError, BindGroupBuilder, BindGroupLayout, BindGroupLayoutEntry,
-            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, ShaderStages,
+            BindingType, Buffer, BufferBindingType, BufferDescriptor, BufferUsages, FilterMode,
+            Sampler, SamplerBindingType, SamplerDescriptor, ShaderStages, Texture,
+            TextureSampleType, TextureViewDescriptor, TextureViewDimension,
             UnpreparedBindingResource,
         },
         renderer::{RenderDevice, RenderQueue},
@@ -40,7 +42,12 @@ pub type CarMaterial = ExtendedMaterial<StandardMaterial, Bends>;
 
 /// One buffer for all cars, shared by all their materials.
 #[derive(Resource, Asset, TypePath, Clone)]
-pub struct Bends(Buffer);
+pub struct Bends {
+    buffer: Buffer,
+    /// What stands round your car: see surroundings.rs.
+    round: Texture,
+    sampler: Sampler,
+}
 
 pub struct BendPlugin;
 
@@ -50,6 +57,7 @@ impl Plugin for BendPlugin {
         load_shader_library!(app, "beads.wesl");
         load_shader_library!(app, "bent.wesl");
         load_shader_library!(app, "stuff.wesl");
+        load_shader_library!(app, "surroundings.wesl");
         embedded_asset!(app, "bent_car.wesl");
         embedded_asset!(app, "bent_shadow.wesl");
         app.add_plugins(MaterialPlugin::<CarMaterial>::default())
@@ -76,7 +84,15 @@ fn prepare(mut commands: Commands, device: Res<RenderDevice>, queue: Res<RenderQ
             Vec4::ZERO,
         ]),
     );
-    commands.insert_resource(Bends(buffer));
+    commands.insert_resource(Bends {
+        buffer,
+        round: super::surroundings::cube(&device),
+        sampler: device.create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..default()
+        }),
+    });
 }
 
 fn bytes(numbers: &[Vec4]) -> Vec<u8> {
@@ -99,19 +115,29 @@ impl Bends {
 
     /// Tells the windows of the rain and the wipers: see glass.rs.
     pub fn wet(&self, queue: &RenderQueue, glass: Vec4) {
-        queue.write_buffer(&self.0, (2 * VEC4) as u64, &bytes(&[glass]));
+        queue.write_buffer(&self.buffer, (2 * VEC4) as u64, &bytes(&[glass]));
     }
 
     /// Tells the paint of your car how much dust and mud is on it: see dirt.rs.
     pub fn soil(&self, queue: &RenderQueue, [dust, mud]: [f32; 2]) {
-        let dirt = Vec4::new(dust, mud, 0.0, 0.0);
-        queue.write_buffer(&self.0, (3 * VEC4) as u64, &bytes(&[dirt]));
+        let dirt = [dust, mud].map(f32::to_le_bytes);
+        queue.write_buffer(&self.buffer, (3 * VEC4) as u64, dirt.as_flattened());
+    }
+
+    /// Tells your car which way it looks, for what it mirrors: see surroundings.rs.
+    pub fn head(&self, queue: &RenderQueue, ahead: Vec2) {
+        let ahead = ahead.to_array().map(f32::to_le_bytes);
+        queue.write_buffer(&self.buffer, (3 * VEC4 + 8) as u64, ahead.as_flattened());
+    }
+
+    pub fn cube(&self) -> &Texture {
+        &self.round
     }
 
     /// Sends how far each point of car `slot` (0 is you) has moved. Only when that has changed.
     pub fn send(&self, queue: &RenderQueue, slot: usize, moved: &[Vec3; POINTS]) {
         let from = (HEAD + slot * POINTS) * VEC4;
-        queue.write_buffer(&self.0, from as u64, &bytes(&with_strain(moved)));
+        queue.write_buffer(&self.buffer, from as u64, &bytes(&with_strain(moved)));
     }
 }
 
@@ -186,22 +212,53 @@ impl AsBindGroup for Bends {
         _: bool,
         output: &mut BindGroupBuilder,
     ) -> Result<(), AsBindGroupError> {
-        let whole = UnpreparedBindingResource::Buffer(self.0.clone());
-        output.binding_resources.push((BINDING, whole));
+        let whole = UnpreparedBindingResource::Buffer(self.buffer.clone());
+        let round = self.round.create_view(&TextureViewDescriptor {
+            dimension: Some(TextureViewDimension::Cube),
+            ..default()
+        });
+        output.binding_resources.extend([
+            (BINDING, whole),
+            (
+                BINDING + 1,
+                UnpreparedBindingResource::TextureView(TextureViewDimension::Cube, round),
+            ),
+            (
+                BINDING + 2,
+                UnpreparedBindingResource::Sampler(
+                    SamplerBindingType::Filtering,
+                    self.sampler.clone(),
+                ),
+            ),
+        ]);
         Ok(())
     }
 
     fn bind_group_layout_entries(_: &RenderDevice, _: bool) -> Vec<BindGroupLayoutEntry> {
-        vec![BindGroupLayoutEntry {
-            binding: BINDING,
+        let entry = |binding, ty| BindGroupLayoutEntry {
+            binding,
             visibility: ShaderStages::VERTEX_FRAGMENT,
-            ty: BindingType::Buffer {
-                ty: BufferBindingType::Storage { read_only: true },
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
+            ty,
             count: None,
-        }]
+        };
+        let buffer = BindingType::Buffer {
+            ty: BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        };
+        let round = BindingType::Texture {
+            sample_type: TextureSampleType::Float { filterable: true },
+            view_dimension: TextureViewDimension::Cube,
+            multisampled: false,
+        };
+        vec![
+            entry(BINDING, buffer),
+            entry(BINDING + 1, round),
+            entry(
+                BINDING + 2,
+                BindingType::Sampler(SamplerBindingType::Filtering),
+            ),
+        ]
     }
 }
 
