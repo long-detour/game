@@ -274,7 +274,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
-        let water = max(pool, 0.7 * sheet);
+        let water = max(pool, sheet);
         if (close * water > 0.0) { ripple = rings(p, mix(0.25, 0.9, cloud())) * close * water * 0.10; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
         if (close * sheet > 0.0) {
@@ -282,7 +282,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let here = noise(w) + 0.5 * noise(w * 2.3 + 9.0);
             let east = noise(w + vec2<f32>(0.35, 0.0)) + 0.5 * noise((w + vec2<f32>(0.35, 0.0)) * 2.3 + 9.0);
             let south = noise(w + vec2<f32>(0.0, 0.35)) + 0.5 * noise((w + vec2<f32>(0.0, 0.35)) * 2.3 + 9.0);
-            ripple += vec2<f32>(here - east, here - south) * sheet * close * 0.24;
+            ripple += vec2<f32>(here - east, here - south) * sheet * close * 0.16;
         }
     }
 
@@ -324,7 +324,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let film = soaked * max(paved, pool);
     var shown = vec3<f32>(0.0);
     if (film > 0.0) {
-        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, sheet)));
+        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
         // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
         // behind the car, too, and not only towards the sun.
         let least = mix(0.02, 0.10, sheet);
@@ -333,7 +333,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         if (weather.mirror.y >= 2.0) {
             // It comes up softly: `faint` in mirror.rs.
             let up = smoothstep(0.0, 1.0, 1.0 - fract(weather.mirror.y) / 0.99);
-            stands = mirrored(in.world_position.xyz, V, flat_, k.r, dist, in.position.xy) * up;
+            // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
+            stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
         }
         c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
