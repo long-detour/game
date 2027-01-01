@@ -94,7 +94,8 @@ pub fn breath(
             pose.transform_point(pipe * side),
             pose.rotation * (out * side),
             car.vel,
-            0.42 + 0.15 * car.throttle,
+            // Under a storm's clouds there's little light for it to catch.
+            (0.42 + 0.15 * car.throttle) * (1.0 - 0.6 * weather.cloud * (1.0 - weather.dull)),
         );
     }
 }

@@ -90,6 +90,8 @@ struct Picture {
 /// The evening's: what lies in the shade can just be read, and trees and grass have body. By night the
 /// shade is lifted more, see `film.wesl`.
 const FAIR: Vec4 = Vec4::new(0.55, 1.32, 1.20, 0.13);
+/// A storm's: it's dark enough as it is.
+const STORM: Vec4 = Vec4::new(0.85, 1.28, 1.34, 0.13);
 /// An even grey day's: under a roof it's black, and a bright cloud is white. Worked out from how bright
 /// the same things are in another game's rain, through the film curve that comes after (Tony McMapface).
 const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
@@ -119,7 +121,7 @@ fn scene(all: UVec2) -> Vec4 {
 fn film(weather: &Weather) -> Vec4 {
     static ASKED: OnceLock<Option<Vec4>> = OnceLock::new();
     let asked = ASKED.get_or_init(|| <[f32; 4]>::try_from(page::film()).ok().map(Vec4::from));
-    asked.unwrap_or(FAIR.lerp(GREY, weather.dull))
+    asked.unwrap_or(FAIR.lerp(STORM, weather.cloud).lerp(GREY, weather.dull))
 }
 
 fn develop(
