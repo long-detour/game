@@ -23,7 +23,7 @@
   // Waits there until somebody asks for more.
   let limit = from;
   let reached = () => {};
-  const fresh = () => ({ draws: 0, triangles: 0, groups: 0, bytes: 0, buffers: 0 });
+  const fresh = () => ({ draws: 0, triangles: 0, groups: 0, bytes: 0, buffers: 0, anew: 0 });
   let now = fresh();
   let answers = [];
   let wrong = null;
@@ -102,10 +102,14 @@
     return device;
   };
 
+  // A mesh takes more than this, and what the engine makes for its own numbers nearly always less: of
+  // 11 buffers a frame at mile 4, 4 were smaller than 2 kB, none between that and 4 kB, 7 larger.
+  const LARGE = 4096;
   // Indirect draws keep their numbers in a buffer, and we want to read it.
   const makeBuffer = DEVICE.prototype.createBuffer;
   DEVICE.prototype.createBuffer = function (what) {
-    now.buffers += 1;
+    now.anew += 1;
+    if (what.size >= LARGE) now.buffers += 1;
     if (what.mappedAtCreation) now.bytes += what.size;
     const indirect = what.usage & GPUBufferUsage.INDIRECT;
     return makeBuffer.call(this, indirect ? { ...what, usage: what.usage | GPUBufferUsage.COPY_SRC } : what);
