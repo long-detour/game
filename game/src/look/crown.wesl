@@ -98,3 +98,26 @@ fn lit(p: vec3<f32>, n: vec3<f32>, V: vec3<f32>, open: f32, passes: f32, wood: f
     out.sky += round * vec3<f32>(1.0, 1.08, 0.66) * (1.0 - wood);
     return out;
 }
+
+/// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
+fn gives_way(p: vec3<f32>, root: vec3<f32>, grass: bool) -> vec3<f32> {
+    let arm = p - weather.car.xyz;
+    if (dot(arm, arm) > 80.0) { return p; }
+    let ahead = weather.ahead.xyz;
+    let right = normalize(vec3<f32>(-ahead.z, 0.0, ahead.x));
+    let along = dot(arm, ahead);
+    let aside = dot(arm, right);
+    let there = (1.0 - smoothstep(2.15, 2.6, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
+    let high = arm.y - ahead.y * along;
+    if (grass) {
+        let under = there * (1.0 - smoothstep(0.85, 1.1, abs(aside)));
+        // Just below the ground: lying on it, the blades' wide pictures would show.
+        return p - vec3<f32>(0.0, max(high + 0.12, 0.0) * under, 0.0);
+    }
+    // One that stands in the car's way goes under it, one beside that leans out.
+    let stands = dot(root - weather.car.xyz, right);
+    let under = 1.0 - smoothstep(0.65, 0.95, abs(stands));
+    let side = sign(stands);
+    let out = max(1.0 + 0.12 * high - aside * side, 0.0) * (1.0 - smoothstep(1.5, 2.3, high));
+    return p + there * mix(right * side * out, vec3<f32>(0.0, -0.9 * max(high - 0.08, 0.0), 0.0), under);
+}

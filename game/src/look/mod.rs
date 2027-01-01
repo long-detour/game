@@ -15,6 +15,7 @@ mod plants;
 mod scans;
 mod sky;
 mod slab;
+mod verge;
 mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
@@ -35,7 +36,7 @@ impl Plugin for LookPlugin {
             sky::SkyPlugin,
             ground::GroundPlugin,
             (plants::PlantsPlugin, blades::BladesPlugin),
-            (scans::ScansPlugin, made::MadePlugin),
+            (scans::ScansPlugin, verge::VergePlugin, made::MadePlugin),
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
             glass::GlassPlugin,

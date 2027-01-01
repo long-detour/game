@@ -150,8 +150,9 @@ pub enum Along {
     Tyre,
     /// A large red barn.
     Barn,
-    /// An old rowing boat, pulled up on the shore.
-    Boat,
+    /// A gate that stands open, between two posts: `Row::leaf`.
+    Gate,
+    Letterbox,
 }
 
 impl Along {
@@ -161,6 +162,7 @@ impl Along {
             Along::Poles => 36.0,
             Along::Fence => 2.6,
             Along::Wall => 0.8,
+            Along::Gate => 4.0,
             _ => 1.0,
         }
     }
@@ -173,6 +175,20 @@ pub struct Row {
     /// How far along the mile the first point is; the others follow by `Along::step`.
     pub from: f32,
     pub points: Vec<Vec3>,
+}
+
+impl Row {
+    /// Where an open gate ends: it hangs on the first post and has swung away from the road, which
+    /// is on the left of somebody who goes from the first post to the second.
+    pub fn leaf(&self) -> Option<Vec3> {
+        let [hung, other] = self.points[..] else {
+            return None;
+        };
+        let way = other - hung;
+        let inwards = Vec3::new(-way.z, 0.0, way.x);
+        let open = inwards * 0.93 - Vec3::new(way.x, 0.0, way.z) * 0.28;
+        (self.along == Along::Gate).then(|| hung + open)
+    }
 }
 
 type LandFn = Box<dyn Fn(Land) -> f32 + Send + Sync>;
@@ -190,6 +206,7 @@ pub struct Mile {
     pub(crate) lay_bys: Vec<LayBy>,
     pub(crate) rails: Vec<(f32, f32, Side)>,
     pub(crate) rows: Vec<(Along, f32, f32, f32)>,
+    pub(crate) drives: Vec<Vec<(f32, f32)>>,
     pub(crate) placed: Vec<(Kind, f32, f32)>,
     pub(crate) storm: Option<(f32, f32)>,
     pub(crate) puddles: Vec<Puddle>,
@@ -228,6 +245,7 @@ impl Mile {
             lay_bys: vec![],
             rails: vec![],
             rows: vec![],
+            drives: vec![],
             placed: vec![],
             storm: None,
             puddles: vec![],
@@ -289,6 +307,14 @@ impl Mile {
     /// A single thing of that sort.
     pub fn stands(self, along: Along, s: f32, lateral: f32) -> Self {
         self.row(along, s, s, lateral)
+    }
+
+    /// A gravel drive with two wheel tracks, through places given as a distance along and metres to
+    /// the right of the middle. It begins at the road's edge.
+    pub fn drive(mut self, through: &[(f32, f32)]) -> Self {
+        assert!(through.len() >= 2);
+        self.drives.push(through.to_vec());
+        self
     }
 
     /// A storm between these distances: rain, a dark sky, a wet and slippery road. It comes and
