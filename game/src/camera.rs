@@ -61,8 +61,14 @@ struct Rig {
     time: f32,
 }
 
-const NARROW: f32 = 46.0;
-const WIDE: f32 = 64.0;
+/// Degrees of view, standing and at `FAST`, m/s. The camera doesn't fall back for it, or the car would
+/// shrink twice: it fills a third of the picture's width standing, and still a quarter at speed.
+const NARROW: f32 = 62.0;
+const WIDE: f32 = 75.0;
+const FAST: f32 = 42.0;
+/// From the car's middle, metres. At its roof, so that the road rushes towards you.
+const BACK: f32 = 4.2;
+const UP: f32 = 1.15;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
     if let Some(shot) = shot {
@@ -113,9 +119,11 @@ impl Rig {
     fn shake(&self, car: &Car, fast: f32) -> Vec3 {
         let rough = car.wheels.iter().map(|w| w.rough).sum::<f32>() / 4.0;
         let shake =
-            (rough * 1.2 + 0.0012 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
+            (rough * 1.2 + 0.004 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
         let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
-        Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake
+        // It breathes a little, as if somebody held it.
+        let breath = Vec3::new(wave(0.7, 0.43), wave(1.1, 0.61), 0.0) * 0.012;
+        Vec3::new(wave(61.0, 37.0), wave(73.0, 43.0), 0.0) * shake + breath
     }
 
     /// From the driver's seat. The head goes where the car doesn't: back when it pulls away, out in
@@ -179,22 +187,23 @@ impl Rig {
         jump(&mut self.lead, lead, ease(0.35));
         self.time += dt;
 
-        let fast = (self.speed / 50.0).min(1.0);
+        let fast = (self.speed / FAST).min(1.0);
         let shake = self.shake(car, fast);
         let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
-        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.8);
+        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.85);
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.
-                let back = 5.3 + 0.9 * fast + self.push.clamp(-11.0, 6.0) * 0.07;
+                let back = BACK + 0.1 * fast + self.push.clamp(-9.0, 6.0) * 0.09;
                 let car_at = pose.translation.with_y(self.height);
-                let up = 2.0 - 0.15 * fast - self.slope * back * 0.8;
+                let up = UP - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(lowest(road, car, eye));
-                let look = car_at + now * 6.0 + Vec3::Y * (1.05 + self.slope * 6.0);
+                let look = car_at + now * 6.0 + Vec3::Y * (0.50 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
                 place.rotate_y(-self.lead);
-                place.rotate_local_z(-self.pull * 0.0035);
+                place.rotate_local_z(-self.pull * 0.006 + shake.x * 0.25);
+                place.rotate_local_x(shake.y * 0.25);
                 (place, fov)
             }
             View::Bonnet => {
@@ -371,12 +380,12 @@ mod tests {
             let f = at(t);
             1.0 / (f.2.to_radians() * 0.5).tan()
         };
-        within("view standing still, degrees", at(0.1).2, 44.0, 50.0);
+        within("view standing still, degrees", at(0.1).2, 60.0, 66.0);
         within(
             "view at the end of 6 s of full throttle",
             at(6.0).2,
-            53.0,
-            64.0,
+            66.0,
+            75.0,
         );
         within(
             "the car looks this much larger after braking",

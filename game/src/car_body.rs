@@ -3,6 +3,7 @@
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
 mod bays;
+mod cabin;
 mod camper;
 mod coupe;
 mod doors;
@@ -82,11 +83,12 @@ fn place(
     mut wheels: Query<(&WheelOf, &mut Transform), Without<Body>>,
 ) {
     **body = drive.pose();
+    let back = drive.lean().inverse();
     for (which, mut transform) in &mut wheels {
         let wheel = drive.car.wheels[which.0];
-        transform.translation = parts.stance.place(wheel.centre);
+        transform.translation = back * parts.stance.place(wheel.centre);
         transform.rotation =
-            Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
+            back * Quat::from_rotation_y(-wheel.steer) * Quat::from_rotation_x(-wheel.angle);
     }
 }
 

@@ -53,7 +53,7 @@ fn foam(p: vec2<f32>, t: f32) -> f32 {
 /// What the water at `p` mirrors, already lit, hazed and exposed, and 1 if there's an image of it at all:
 /// else it mirrors the sky's photograph. A ripple turns the look aside, more so for what stands further off.
 fn shore(p: vec3<f32>, w: vec2<f32>, dist: f32) -> vec4<f32> {
-    if (weather.mirror.y == 0.0 || abs(p.y - weather.mirror.x) > 0.05) { return vec4<f32>(0.0); }
+    if (weather.mirror.y != 1.0 || abs(p.y - weather.mirror.x) > 0.05) { return vec4<f32>(0.0); }
     let along = normalize(p.xz - view.world_position.xz + vec2<f32>(0.0, 0.0001));
     let flat = normalize(p - view.world_position);
     let far = clamp(dist * 0.6, 4.0, 60.0);

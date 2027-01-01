@@ -19,8 +19,8 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// how white the lake is round it. `ring`: where
 /// something fell into it, how far the waves have run from there, and how high they are. `struck`: where the tree
 /// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
-/// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: how
-/// high the water stands that mirrors its shore, and 1 if any does.
+/// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: the
+/// plane that mirrors what stands on it: how high it lies, 1 for water or 2 for the wet road (0 none), and its normal's x and z.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
 struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;

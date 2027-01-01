@@ -22,6 +22,8 @@ use bevy::{light::NotShadowCaster, prelude::*};
 
 /// How coarse the others are near you, metres.
 const CLOSE_BY: f32 = 0.035;
+/// And what's within, which one sees through glass.
+const FROM_OUTSIDE: f32 = 0.14;
 
 pub type Material = Handle<CarMaterial>;
 /// On the road under it, and never bent.
@@ -115,6 +117,7 @@ impl Parts {
             (coupe.clone(), wheel.clone(), Stance::OURS)
         };
         coupe = coupe.shut();
+        coupe.cabin = coupe.cabin.simpler(FROM_OUTSIDE);
         let yours = apart.shut();
         let (steering, quarter) = (coupe.wheel.clone(), coupe.quarter.clone());
         coupe.matte.join(&steering);

@@ -28,17 +28,14 @@ pub fn plastic(c: u32) -> LinearRgba {
     made_of(3.0, c)
 }
 /// Creased, with a soft sheen: seats, door panels.
-#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn leather(c: u32) -> LinearRgba {
     made_of(4.0, c)
 }
 /// A short pile: the floor.
-#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn carpet(c: u32) -> LinearRgba {
     made_of(5.0, c)
 }
 /// Brushed, duller than chrome: pedals, a crank, a dial's ring. Its colour is that of the metal.
-#[allow(dead_code, reason = "the cabin and the lids are about to use it, #207")]
 pub fn steel(c: u32) -> LinearRgba {
     made_of(6.0, c)
 }
@@ -92,9 +89,11 @@ impl Shape {
                 .max_by(|&a, &b| n[a].abs().total_cmp(&n[b].abs()))
                 .unwrap();
             let face = axis as i32 * 2 + i32::from(n[axis] > 0.0);
+            // Nor does one stuff run into another: see `made_of`.
+            let stuff = ((c[3] - 1e-3) / 2.0).max(0.0) as i32;
             let next = simple.positions.len() as u32;
             let (at, count) = kept
-                .entry([cell[0], cell[1], cell[2], face])
+                .entry([cell[0], cell[1], cell[2], face + 6 * stuff])
                 .or_insert((next, 0.0));
             let i = *at as usize;
             if *at == next {

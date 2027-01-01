@@ -30,7 +30,7 @@ fn vertex(v: Vertex) -> Streak {
     let at = fract(seed + (fall * globals.time - view.world_position) / BOX) - 0.5;
     let middle = view.world_position + at * BOX;
     // What the eye sees in a moment.
-    let streak = (fall - now.going.xyz) * 0.018;
+    let streak = (fall - now.going.xyz) * 0.028;
     let to_eye = view.world_position - middle;
     let dist = length(to_eye);
     let side = normalize(cross(streak, to_eye) + vec3<f32>(0.0001, 0.0, 0.0));

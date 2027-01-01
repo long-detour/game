@@ -7,7 +7,7 @@ use crate::{
     camera::MainCamera,
     drive::Drive,
     early::{Early, Turn},
-    look::{Lit, Live, NOT_MIRRORED, leaves_out},
+    look::{Lit, Live, NOT_MIRRORED, Weather, leaves_out},
     world::TheRoad,
 };
 use bevy::{
@@ -40,7 +40,7 @@ impl Plugin for WaterPlugin {
 
 const BURSTS: u32 = 450;
 /// For each wheel.
-const SPRAY: u32 = 30;
+const SPRAY: u32 = 48;
 /// Points along the road, and metres from one to the next, as in the shader.
 const POINTS: usize = 16;
 const STEP: f32 = 2.0;
@@ -129,20 +129,23 @@ pub struct Before {
 }
 
 pub fn water(
-    (storm, drive, road, time): (Res<Storm>, Res<Drive>, Res<TheRoad>, Res<Time>),
+    (storm, weather): (Res<Storm>, Res<Weather>),
+    (drive, road, time): (Res<Drive>, Res<TheRoad>, Res<Time>),
     camera: Single<&Transform, With<MainCamera>>,
     drawn: Single<(&MeshMaterial3d<Lit<Water>>, &mut Visibility), With<WaterMesh>>,
     (waters, queue, early): (Res<Assets<Lit<Water>>>, Res<RenderQueue>, Early),
     mut before: Local<Before>,
 ) {
     let (material, mut visible) = drawn.into_inner();
-    let wanted = if storm.rain > 0.0 || early.getting_ready(Turn::Splashes) {
+    // A road stays wet when the rain is over.
+    let wet = storm.rain.max(weather.wet);
+    let wanted = if wet > 0.0 || early.getting_ready(Turn::Splashes) {
         Visibility::Visible
     } else {
         Visibility::Hidden
     };
     visible.set_if_neq(wanted);
-    let Some(water) = waters.get(&material.0).filter(|_| storm.rain > 0.0) else {
+    let Some(water) = waters.get(&material.0).filter(|_| wet > 0.0) else {
         return;
     };
     let mut now = [Vec4::ZERO; NUMBERS];
@@ -156,7 +159,7 @@ pub fn water(
     let eye = road.0.nearest(camera.translation.x, camera.translation.z).0;
     now[1] = before.turning.extend(eye.rem_euclid(30.0));
     for i in 0..4 {
-        before.thrown[i] += (thrown(&drive, &road, i, storm.rain) - before.thrown[i]) * soon;
+        before.thrown[i] += (thrown(&drive, &road, i, wet) - before.thrown[i]) * soon;
         now[2 + i] = drive.car.wheels[i].contact.extend(before.thrown[i]);
     }
     for i in 0..POINTS {
@@ -170,7 +173,7 @@ pub fn water(
 }
 
 /// How much spray a wheel throws up, 0 to 1: faster is more, and a puddle much more.
-fn thrown(drive: &Drive, road: &TheRoad, wheel: usize, rain: f32) -> f32 {
+fn thrown(drive: &Drive, road: &TheRoad, wheel: usize, wet: f32) -> f32 {
     let wheel = &drive.car.wheels[wheel];
     let ground = road.0.ground(wheel.contact.x, wheel.contact.z);
     if wheel.load < 100.0 || ground.surface != Surface::Asphalt {
@@ -178,5 +181,5 @@ fn thrown(drive: &Drive, road: &TheRoad, wheel: usize, rain: f32) -> f32 {
     }
     let fast = ((drive.car.vel.length() - 5.0) / 20.0).clamp(0.0, 1.2);
     let deep = (road.0.puddle(ground.s, ground.lateral) * 3.0).min(1.0);
-    (rain * fast * (0.6 + 0.4 * deep)).min(1.0)
+    (wet * fast * (0.6 + 0.4 * deep)).min(1.0)
 }
