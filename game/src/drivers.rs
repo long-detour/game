@@ -155,6 +155,7 @@ impl Place {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::car_body::{Which, which};
 
     #[test]
     fn the_hands_stay_on_the_rim() {
@@ -179,7 +180,9 @@ mod tests {
     #[test]
     fn whoever_drives_fits_in_the_car() {
         let places = || [Place::coupe(0.0), Place::yours(0.0), Place::camper()];
-        for (place, roof) in places().into_iter().zip([1.29, 1.16, 1.74]) {
+        // The pickup's cab is higher than the others' roofs.
+        let yours = if which() == Which::Howl { 1.19 } else { 1.16 };
+        for (place, roof) in places().into_iter().zip([1.29, yours, 1.74]) {
             for clothes in &DRIVERS {
                 let shape = place.taken(clothes);
                 let top = shape.positions.iter().map(|p| p[1]).fold(0.0, f32::max);
