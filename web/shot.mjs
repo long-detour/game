@@ -123,11 +123,11 @@ console.log(`starting took ${loaded.game.toFixed(1)} s of the game's own work`);
 await browser.draw(false);
 await frames(4);
 const first = await picture('start');
-// The gravel right of the car. Without the ground's photographs it's nearly black (28; 81 with
-// them): see `layers` in game/src/look/photo.rs.
+// The gravel right of the car, wet from the rain. It's 47 to 50 with the ground's photographs and 6
+// without them: see `layers` in game/src/look/photo.rs.
 const gravel = await brightness(first, [0.83, 0.92, 0.77, 0.84]);
 console.log(`the gravel's brightness: ${gravel?.toFixed(0)} of 255`);
-if (!(gravel > 50)) problems.push('The ground is black: its photographs are missing');
+if (!(gravel > 25)) problems.push('The ground is black: its photographs are missing');
 
 await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
