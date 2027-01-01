@@ -158,11 +158,28 @@ impl Built {
                     kind,
                     pos: Vec3::new(x, height, z),
                     yaw: pick * 61.0,
-                    scale: 0.7 + 0.65 * size,
+                    scale: aged(kind, size),
                     variety: hash(column, row, 6),
                 });
             }
         }
+    }
+}
+
+/// How tall a tree is, 1 for most: three in ten are young, and one in eight is old and stands above
+/// the others, so the woods have no even top.
+/// Bushes and rocks are of any size. `dice` is 0 to 1.
+fn aged(kind: Kind, dice: f32) -> f32 {
+    if !matches!(kind, Kind::Pine | Kind::Broadleaf) {
+        0.7 + 0.65 * dice
+    } else if dice < 0.3 {
+        0.5 + 0.9 * dice
+    } else if dice < 0.875 {
+        0.77 + 0.7 * (dice - 0.3)
+    } else {
+        // A birch that towers over firs looks like a palm.
+        let most = if kind == Kind::Pine { 0.5 } else { 0.1 };
+        1.2 + most * (dice - 0.875) / 0.125
     }
 }
 
