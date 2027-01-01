@@ -3,7 +3,7 @@
 use super::{BUSH, Branches, Garden, Nursery, Plant, ROCK, YOUNG};
 use crate::{
     camera::MainCamera,
-    look::{ground::SLAB, sky::ONLY_SHADOWS, surroundings::WITH_BRANCHES},
+    look::{ground::SLAB, mirror::MIRRORED_TREES, sky::ONLY_SHADOWS, surroundings::WITH_BRANCHES},
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag, prelude::*};
 
@@ -101,6 +101,15 @@ fn put(plant: &Plant, level: usize, nursery: &Nursery, commands: &mut Commands) 
         RenderLayers::layer(ONLY_SHADOWS),
     ));
     let shade = shade.id();
+    // The mirror is drawn at a third of the width, where a tree at your side is as small as one far off.
+    let mirrored = commands.spawn((
+        Mesh3d(kind.seen(simplest(plant.species))),
+        MeshMaterial3d(kind.near.clone()),
+        MeshTag::new(plant.tag),
+        NotShadowCaster,
+        RenderLayers::layer(MIRRORED_TREES),
+    ));
+    let mirrored = mirrored.id();
     let mut tree = commands.spawn((
         Mesh3d(kind.seen(level)),
         MeshMaterial3d(kind.near.clone()),
@@ -110,7 +119,7 @@ fn put(plant: &Plant, level: usize, nursery: &Nursery, commands: &mut Commands) 
         RenderLayers::layer(WITH_BRANCHES),
     ));
     Near {
-        entity: tree.add_child(shade).id(),
+        entity: tree.add_children(&[shade, mirrored]).id(),
         shade: Some(shade),
         level,
     }

@@ -5,7 +5,7 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
-    surroundings::EVERYTHING,
+    surroundings::{EVERYTHING, WITH_BRANCHES},
 };
 use crate::{
     camera::MainCamera,
@@ -31,6 +31,8 @@ use bevy::{
 pub const NOT_MIRRORED: usize = 1;
 /// For what stands in for something in the mirror, and nobody else sees: see `car_body/mirrored.rs`.
 pub const ONLY_MIRRORED: usize = 6;
+/// For the near trees as the mirror has them, with fewer and larger sprays: see `plants/near.rs`.
+pub const MIRRORED_TREES: usize = 7;
 
 /// So many seconds until the wet road mirrors all it can.
 const COMES_UP: f32 = 1.5;
@@ -138,7 +140,7 @@ fn spawn(
     };
     commands.spawn((
         MirrorCamera,
-        RenderLayers::from_layers(&EVERYTHING),
+        seen_in_it(),
         Camera3d::default(),
         crate::night::small_grid(),
         Camera {
@@ -160,6 +162,15 @@ fn spawn(
         EnvironmentMapLight::default(),
         Exposure::default(),
     ));
+}
+
+fn seen_in_it() -> RenderLayers {
+    let all = RenderLayers::from_layers(&EVERYTHING);
+    // To compare the two.
+    if super::leaves_out("wholetrees") {
+        return all;
+    }
+    all.without(WITH_BRANCHES).with(MIRRORED_TREES)
 }
 
 /// The image is as large as the setting says, a part of the window.

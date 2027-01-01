@@ -128,7 +128,7 @@ pub fn choose(
     mut never: Local<Option<bool>>,
 ) {
     // To compare the two.
-    let never = *never.get_or_insert_with(|| leaves_out("wholemirror"));
+    let never = *never.get_or_insert_with(|| leaves_out("wholecar"));
     let whole = !never && drive.wreck.taken == 0.0 && !panels.any_apart();
     let (sees, misses) = if whole {
         (ONLY_MIRRORED, YOURS)
