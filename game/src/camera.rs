@@ -66,9 +66,9 @@ struct Rig {
 const NARROW: f32 = 62.0;
 const WIDE: f32 = 75.0;
 const FAST: f32 = 42.0;
-/// From the car's middle, metres. At its roof, so that the road rushes towards you.
+/// From the car's middle, metres. Just over its roof, so that the road rushes towards you.
 const BACK: f32 = 4.2;
-const UP: f32 = 1.15;
+const UP: f32 = 1.34;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
     if let Some(shot) = shot {
@@ -194,12 +194,12 @@ impl Rig {
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.
-                let back = BACK + 0.1 * fast + self.push.clamp(-9.0, 6.0) * 0.09;
+                let back = BACK + 0.45 * fast + self.push.clamp(-9.0, 6.0) * 0.08;
                 let car_at = pose.translation.with_y(self.height);
                 let up = UP - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(lowest(road, car, eye));
-                let look = car_at + now * 6.0 + Vec3::Y * (0.50 + self.slope * 6.0);
+                let look = car_at + now * 6.0 + Vec3::Y * (0.55 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
                 place.rotate_y(-self.lead);
                 place.rotate_local_z(-self.pull * 0.006 + shake.x * 0.25);

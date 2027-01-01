@@ -66,13 +66,13 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let own = vec3<f32>(hash(vec2<f32>(floor(turn), seed.y * 517.0)), hash(vec2<f32>(seed.y * 311.0, floor(turn))), seed.z) - 0.5;
     let t = age * HANGS;
     let was = wheel.xyz - water.going.xyz * t + 0.5 * water.turning.xyz * t * t;
-    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(2.2, 0.9, 2.2) + vec3<f32>(0.0, 1.5, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
-    let size = 0.12 + 0.75 * sqrt(age) * (0.7 + 0.6 * seed.z);
+    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(2.6, 1.0, 2.6) + vec3<f32>(0.0, 1.0, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
+    let size = 0.10 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z);
     let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.08 + size * 0.7, 0.0);
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 1.2) / 1.5, 0.0, 1.0);
     let fade = (1.0 - age) * min(age * 10.0, 1.0);
-    return Placed(at, size, size * 2.0, age, 0.9 * wheel.w * fade * clear, 0.0);
+    return Placed(at, size, size * 2.0, age, 0.75 * wheel.w * fade * clear, own.x + 0.5);
 }
 
 @vertex
@@ -120,6 +120,25 @@ fn vertex(v: Vertex) -> Drop {
     return out;
 }
 
+/// Smooth noise, 0 to 1.
+fn clouds(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let t = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p - i);
+    return mix(
+        mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), t.x),
+        mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), t.x),
+        t.y,
+    );
+}
+
+/// A cloud of drops: torn, with single ones thrown out of it, and thinner as it grows.
+fn torn(uv: vec2<f32>, ball: f32, own: f32, age: f32) -> f32 {
+    let p = uv * 2.2 + vec2<f32>(own * 97.0, own * 53.0 - age * 1.5);
+    let cloud = 0.65 * clouds(p) + 0.35 * clouds(p * 2.7);
+    let drops = smoothstep(0.80, 0.95, clouds(uv * 15.0 + own * 31.0));
+    return sqrt(ball) * (1.3 * smoothstep(0.38, 0.80, cloud) + 0.7 * drops * (1.0 - age));
+}
+
 @fragment
 fn fragment(in: Drop) -> @location(0) vec4<f32> {
     let x = in.uv.x;
@@ -137,7 +156,8 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
         let off = vec2<f32>(x - (a - 0.5) * (0.3 + 1.7 * in.age), in.uv.y - up);
         splash = max(splash, smoothstep(0.07 + 0.07 * b, 0.03, length(off)) * step(0.4, fract(a * 7.0 + b)) * step(0.0, t));
     }
-    let shape = mix(splash * 0.6, ball * ball * (3.0 - 2.0 * ball), in.spray);
+    let cloud = torn(vec2<f32>(x, in.uv.y * 2.0 - 1.0), ball * ball * (3.0 - 2.0 * ball), in.own, in.age);
+    let shape = mix(splash * 0.6, cloud, in.spray);
     let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
     return vec4<f32>(in.light * mix(1.7, 1.6, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
 }

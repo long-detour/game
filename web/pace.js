@@ -6,8 +6,9 @@ import { lower } from './quality.js';
 
 const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
-// A screen with very fine pixels has four times as many as the game needs.
-const MOST_PIXELS = 1920 * 1200;
+// 85% of the width and height of 1920x1080, stretched: a quarter less to draw, and hardly softer, as
+// the last step of the picture sharpens it. A screen with very fine pixels has far more than that.
+const MOST_PIXELS = 1632 * 918;
 let wanted = 1;
 let scale = 1;
 
