@@ -146,6 +146,9 @@ impl Cut {
     }
 }
 
+/// How much of the sky's light comes back up from below.
+const BOUNCED: f32 = 0.6;
+
 fn seen(all: &[Blocker], at: Vec2, normal: Vec3) -> f32 {
     let (mut light, mut most) = (0.0, 0.0);
     for way in ways() {
@@ -159,7 +162,8 @@ fn seen(all: &[Blocker], at: Vec2, normal: Vec3) -> f32 {
         light += weight * through;
         most += weight;
     }
-    light / most
+    // What looks down is lit by the ground and the seats, which see the sky themselves.
+    (light / most).max(BOUNCED * -normal.y)
 }
 
 #[cfg(test)]
@@ -173,6 +177,8 @@ mod tests {
         let mut sees = |x: f32, y: f32, normal| cut.open(Vec2::new(19.0 + x, y), normal);
         let (front, last) = (sees(1.0, 3.2, Vec3::Y), sees(8.5, 7.2, Vec3::Y));
         let (gallery, top) = (sees(11.0, 11.0, -Vec3::X), sees(4.0, 18.0, Vec3::Y));
+        let under = sees(4.0, 14.0, -Vec3::Y);
+        assert!(under > 0.3 && under < top, "roof from below {under}, from above {top}");
         println!("front {front}, last row {last}, gallery {gallery}, roof {top}");
         assert!(top > 0.95);
         assert!(front < 0.6 && last < 0.35 && last < front);

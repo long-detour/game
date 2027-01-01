@@ -141,7 +141,7 @@ impl Row {
             What::Rail => pieces::rail(),
             What::Fence => pieces::fence(),
             What::Net => pieces::net(),
-            What::Stand(rows) => stand::stand(rows, [1.8, 1.8, 1.8], number),
+            What::Stand(rows) => stand::stand(rows, [3.2, 3.2, 3.2], number),
             What::Garages => pits::garage(number),
             What::PitWall => pits::pit_wall(number),
             What::PitLane => pits::pit_lane(),
