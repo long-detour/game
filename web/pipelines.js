@@ -92,15 +92,10 @@ const next = window.requestAnimationFrame.bind(window);
 const cancel = window.cancelAnimationFrame.bind(window);
 // A frame that waits is asked for again and gets a new number; the game may cancel it by the first.
 const numbers = new Map();
-// When the browser began the frame that's being made. Frames are shown this far apart, however long
-// each took to make, so the game moves by it: `game/src/clock.rs`.
-let began = performance.now();
-window.longDetourFrame = () => began;
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
     if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
     numbers.delete(first);
-    began = time;
     callback(time);
   });
   return first;

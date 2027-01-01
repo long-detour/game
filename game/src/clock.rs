@@ -27,7 +27,7 @@ fn tick(mut strategy: ResMut<bevy::time::TimeUpdateStrategy>, mut before: Local<
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
-        /// When the browser began this frame, ms: `web/pipelines.js`.
+        /// When the browser began this frame, ms: `web/pace.js`.
         #[wasm_bindgen(js_name = longDetourFrame)]
         fn long_detour_frame() -> f64;
     }

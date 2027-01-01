@@ -9,6 +9,15 @@ const fixed = Number(new URLSearchParams(location.search).get('scale'));
 // 85% of the width and height of 1920x1080, stretched: a quarter less to draw, and hardly softer, as
 // the last step of the picture sharpens it. A screen with very fine pixels has far more than that.
 const MOST_PIXELS = 1632 * 918;
+// When the browser began the frame that's being made. Frames are shown this far apart, however long
+// each took to make, so the game moves by it: `game/src/clock.rs`. In this file, as every page has it.
+let began = performance.now();
+window.longDetourFrame = () => began;
+const ask = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = callback => ask(time => {
+  began = time;
+  callback(time);
+});
 let wanted = 1;
 let scale = 1;
 // Where on the road the car is, and since when.
