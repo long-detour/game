@@ -4,6 +4,7 @@
 //! frame. Nothing of it is made on the long road.
 
 mod around;
+mod balloon;
 mod ground;
 mod light;
 mod models;

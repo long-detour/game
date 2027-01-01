@@ -1,7 +1,7 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
 use super::{
-    around,
+    around, balloon,
     light::Cuts,
     models::{Model, Models},
     pieces, pits,
@@ -34,6 +34,8 @@ pub enum What {
     /// Old tyres in front of the rail, red and white by turns.
     Tyres,
     Hoarding,
+    /// A hot-air balloon, its basket so many metres up.
+    Balloon(f32),
     /// What people brought with them.
     Brought(Model),
 }
@@ -151,6 +153,7 @@ impl Row {
             What::Wall => around::wall(number),
             What::Tyres => around::tyres(number),
             What::Hoarding => around::hoarding(number),
+            What::Balloon(up) => balloon::balloon(up, number),
             What::Brought(model) => models.get(model).clone(),
         }
     }
