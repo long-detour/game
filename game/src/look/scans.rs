@@ -84,7 +84,8 @@ struct Strewn {
     from: f32,
     to: f32,
     crowd: f32,
-    /// So many on each side under the trees further out, simple ones: 0, or its file has such models.
+    /// So many on each side under the trees further out in the high setting, simple ones: 0, or its
+    /// file has such models.
     under: f32,
     /// How many times its real size, from and to.
     size: (f32, f32),
@@ -255,7 +256,7 @@ fn lay(
                 road: &road.0,
                 stretch,
                 kind,
-                more: quality.has().grass.sqrt(),
+                more: quality.has().grass,
             };
             let things = plot.strew(all, &mut lie, &mut commands);
             laid.0.insert((stretch, kind), things);
@@ -278,7 +279,9 @@ struct Plot<'a> {
 impl Plot<'_> {
     fn strew(&self, kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Vec<Entity> {
         let strewn = &kind.strewn;
-        let many = [strewn.many, strewn.under].map(|many| many * 2.0 * self.more);
+        // Most of a picture's triangles would be undergrowth: an ordinary laptop draws half of it.
+        let under = strewn.under * self.more * 0.5;
+        let many = [strewn.many * self.more.sqrt(), under].map(|many| many * 2.0);
         let mut things = vec![];
         for (under, many) in [false, true].into_iter().zip(many) {
             for i in 0..many.ceil() as u32 {
