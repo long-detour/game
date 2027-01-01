@@ -9,9 +9,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from car import CARPET, CLOTH, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
+from car import CARPET, CLOTH, JOINT, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
 from ironvale_lamps import dress, outwards
-from ironvale_skin import Bonnet
+from ironvale_skin import Bonnet, joint
 
 WHEELBASE, AXLE = 2.55, 1.4
 SCALE = WHEELBASE / (2 * AXLE)
@@ -185,7 +185,8 @@ def keep(name, mesh, count):
     if name.startswith(ROUND):
         return 1
     if mesh == "paint":
-        return 0.9 if "valance" in name or "splash" in name else 0.6
+        # See tools/zebra.py: with less, these get smudges in what they mirror.
+        return 0.9 if any(part in name for part in ("valance", "splash", "rear_quarters")) else 0.6
     if mesh == "glass":
         return 0.35
     return 0.2 if count > 600 else 0.35
@@ -303,6 +304,10 @@ def convert(model):
                 elif where != "body":
                     mesh = f"{where} {mesh}"
                 meshes[mesh].append(piece)
+    for name, where, part, at, normals in body:
+        if name in ("Door_L", "Door_R"):
+            line = joint(at, normals, part["faces"])
+            meshes[f"{where} matte"].append((*line, (0.01, 0.01, 0.01, 1.0 + 2.0 * JOINT), np.full(len(line[0]), 0.1)))
     middle = lambda start: [(at.min(0) + at.max(0)) / 2 for name, _, _, at, _ in body if name.startswith(start)]
     dress(meshes, middle("Parabola"), middle("Plate_blank")[0])
     return meshes

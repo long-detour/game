@@ -21,7 +21,7 @@ SCALE = WHEELBASE / (FRONT - REAR)
 LEFT_OUT = ("License Plate", "InteriorSteeringEmblem")
 
 # Each of the model's materials: which of our meshes, its colour, and what it's made of (shape.rs).
-RUBBER, CLOTH, PLASTIC, LEATHER, CARPET, STEEL = 1, 2, 3, 4, 5, 6
+RUBBER, CLOTH, PLASTIC, LEATHER, CARPET, STEEL, JOINT = 1, 2, 3, 4, 5, 6, 7
 MADE_OF = {
     "Paint 1": ("paint", (1.0, 1.0, 1.0), 0),
     "Paint 2": ("paint", (0.10, 0.06, 0.06), 0),
