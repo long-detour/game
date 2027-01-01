@@ -68,13 +68,17 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
 
     let V = normalize(view.world_position - in.world.xyz);
     var N = normalize(in.normal);
-    if (leaf && dot(N, V) < 0.0) { N = -N; }
+    if (leaf) {
+        if (dot(N, V) < 0.0) { N = -N; }
+        // Many small leaves together are lit as one bush is, not each by itself.
+        N = normalize(N + vec3<f32>(0.0, 1.1, 0.0));
+    }
     let n = bumped(N, b.xy * 2.0 - 1.0, dpx, dpy, dux, duy);
     let soaked = wet();
     var base = c.rgb * in.tag.z;
     var r = b.z;
     // Stones drink the rain and darken; on leaves it lies as a film.
-    if (leaf) { base *= 1.0 - 0.18 * soaked; r = mix(r, r * 0.55, soaked); } else { base *= 1.0 - 0.42 * soaked; r = mix(r, r * 0.55, soaked); }
+    if (leaf) { base *= 1.5 * mix(vec3<f32>(1.0), vec3<f32>(0.82, 0.92, 0.72), soaked); r = mix(r, r * 0.6, soaked); } else { base *= 1.0 - 0.42 * soaked; r = mix(r, r * 0.55, soaked); }
 
     let sun = in.tag.x * sunshine(in.world, N, in.position.xy, in.tag.y);
     let nl = dot(n, SUN);
@@ -93,6 +97,6 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     light += sun_light() * sun * max(nl, 0.0) * min(a2 / (PI * q * q) * F * 0.25 / max(nv, 0.25), 3.0);
     let R = reflect(-V, n);
     let smooth_ = 1.0 - r;
-    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open;
+    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * select(1.0, 0.35, leaf);
     return vec4<f32>(exposed(hazed(max(light, vec3<f32>(0.0)), in.world.xyz)), alpha);
 }
