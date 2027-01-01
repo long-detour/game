@@ -35,6 +35,10 @@ Add `?smooth` to the address, on a computer with a real graphics card: `http://l
 
 What the game asks the browser for in a frame and lets go of again piles up until the browser clears it away, every 20 seconds or so, and that frame comes late. So `web/reuse.js` hands out again what is the same as before. `?try=noreuse` goes without it. In Rust the same holds: a material you change every frame gets new buffers each time. Give it a buffer and write into that, as `game/src/storm.rs` does.
 
+## The far shadow map, every second frame
+
+`high` has two shadow maps and `ultra` three. The nearest has your car in it and is new in every frame. The others hold most of the trees in view, and hardly anything in them moves, so they're drawn every second frame and used once more in between, seen from where they were drawn (`game/src/look/far_shade.rs`; the engine's part is `Cascade::keep`, in our copy of Bevy). `?try=eachshade` draws them every time. By silver-cocoa-53.
+
 ## A quick start
 
 Whoever opens the game waits until it's loaded, and every merge puts a new one online. So the pictures and models of `game/assets` aren't part of the game's file in the browser: `web/build.sh` puts them beside it, `web/beside.js` fetches all of it and keeps it in the browser, by what's in each file. After a merge a player loads only what changed, which is mostly the code.
