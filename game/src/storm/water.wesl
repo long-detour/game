@@ -59,23 +59,35 @@ fn burst(seed: vec3<f32>) -> Placed {
     return Placed(at, size, size * 2.0, age, falls * (1.0 - age) * (1.0 - smoothstep(18.0, REACH, ahead)), place.x);
 }
 
-/// It left its wheel a moment ago, where the wheel was then, and slows down in the air.
+/// It left its wheel a moment ago, where the wheel was then, and slows down in the air. Two kinds, as on
+/// a real road: the tread throws up fine mist behind it, and the tyre pushes a low wave out to its side.
 fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
-    let turn = globals.time / HANGS + seed.x;
+    let wave = step(0.5, fract(seed.z * 7.31));
+    let hangs = mix(HANGS, 0.42, wave);
+    let turn = globals.time / hangs + seed.x;
     let age = fract(turn);
     let own = vec3<f32>(hash(vec2<f32>(floor(turn), seed.y * 517.0)), hash(vec2<f32>(seed.y * 311.0, floor(turn))), seed.z) - 0.5;
-    let t = age * HANGS;
+    let t = age * hangs;
     let was = wheel.xyz - water.going.xyz * t + 0.5 * water.turning.xyz * t * t;
-    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(3.0, 0.5, 3.0) + vec3<f32>(0.0, 0.45, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
-    let size = 0.10 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z);
-    let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.05 + size * 0.45, 0.0);
-    // Not in the driver's eyes.
-    let clear = clamp((distance(at, view.world_position) - 1.2) / 1.5, 0.0, 1.0);
-    // Low, and not before it has left the car's back: it would lie on that as a grey patch.
+
+    let side = normalize(water.wheels[1].xyz - water.wheels[0].xyz);
     let axle = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
+    let hand = sign(dot(wheel.xyz - axle, side));
+    let mist = water.going.xyz * 0.25 + own * vec3<f32>(3.0, 0.5, 3.0) + vec3<f32>(0.0, 0.45, 0.0);
+    let pushed = water.going.xyz * 0.55 + side * hand * (3.2 + 3.0 * own.x) + vec3<f32>(0.0, 1.5 + 1.6 * own.y, 0.0);
+    let drift = mix(mist, pushed, wave) * (1.0 - exp(-1.8 * t)) / 1.8 - vec3<f32>(0.0, 4.9 * wave * t * t, 0.0);
+    let size = mix(0.10 + 0.50 * sqrt(age) * (0.7 + 0.6 * seed.z), 0.07 + 0.26 * sqrt(age), wave);
+    let from_ = was + side * hand * 0.14 * wave + own * mix(0.25, 0.10, wave);
+    let at = from_ + drift + vec3<f32>(0.0, 0.05 + size * 0.45, 0.0);
+
+    // Not in the driver's eyes.
+    let clear = clamp((distance(at, view.world_position) - 0.8) / 1.2, 0.0, 1.0);
+    // Beside the car, or once it has left its back: on that it would lie as a grey patch.
     let left = dot(axle - at, normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0)));
-    let fade = (1.0 - age) * min(age * 10.0, 1.0) * smoothstep(0.9, 1.6, left);
-    return Placed(at, size * 1.3, size * 1.3, age, 0.75 * wheel.w * fade * clear, own.x + 0.5);
+    let beside = smoothstep(0.98, 1.20, abs(dot(at - axle, side)));
+    let fade = (1.0 - age) * min(age * 10.0, 1.0) * max(smoothstep(0.9, 1.5, left), beside);
+    let strong = mix(0.75, 0.95, wave);
+    return Placed(at, size * mix(1.3, 1.7, wave), size * 1.3, age, strong * wheel.w * fade * clear, own.x + 0.5);
 }
 
 @vertex

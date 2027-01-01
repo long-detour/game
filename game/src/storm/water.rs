@@ -40,7 +40,7 @@ impl Plugin for WaterPlugin {
 
 const BURSTS: u32 = 450;
 /// For each wheel.
-const SPRAY: u32 = 48;
+const SPRAY: u32 = 72;
 /// Points along the road, and metres from one to the next, as in the shader.
 const POINTS: usize = 16;
 const STEP: f32 = 2.0;
