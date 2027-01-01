@@ -12,7 +12,8 @@ const SKIP = address.has('crash') ? 1 : 4;
 const fresh = () => ({ own: 0, shaders: 0, buffers: 0, textures: 0 });
 let now = fresh();
 let where = NaN;
-window.longDetourHere = s => { where = s; };
+const told = window.longDetourHere;
+window.longDetourHere = s => { where = s; told(s); };
 
 // Listens to what the game asks of the browser, without changing it.
 for (const [name, what] of [
