@@ -296,6 +296,13 @@ impl Plot<'_> {
         unit((self.stretch * 16) as u32 + self.kind as u32, i * 16 + k)
     }
 
+    /// Whether a wall, a fence or a tree stands there.
+    fn taken(&self, p: Vec3) -> bool {
+        let mut solids = vec![];
+        self.road.solids_near(p.x, p.z, 1.0, &mut solids);
+        solids.iter().any(|solid| solid.distance(p.xz()) < 0.35)
+    }
+
     fn one(
         &self,
         (i, under): (u32, bool),
@@ -315,16 +322,9 @@ impl Plot<'_> {
         let p = self.road.beside(s, side * out);
         let ground = self.road.ground(p.x, p.z);
         // Nothing stands in a lay-by.
-        if ground.surface != Surface::Grass && out > 5.2 {
-            return None;
-        }
-        if under && lie.wooded(p.x, p.z) < 0.05 {
-            return None;
-        }
-        // Nor in a wall, a fence or a tree.
-        let mut solids = vec![];
-        self.road.solids_near(p.x, p.z, 1.0, &mut solids);
-        if solids.iter().any(|solid| solid.distance(p.xz()) < 0.35) {
+        let paved = ground.surface != Surface::Grass && out > 5.2;
+        let bare = under && lie.wooded(p.x, p.z) < 0.05;
+        if paved || bare || self.taken(p) {
             return None;
         }
         let stone = strewn.leaf.0 == 0.0;

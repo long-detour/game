@@ -239,7 +239,7 @@ fn load(
         (plant!("shrub", "shrub"), 0.75, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
-    let [conifer, birch] = [
+    let barks = [
         asset!("plants/conifer-bark.webp"),
         asset!("plants/birch-bark.webp"),
     ]
@@ -270,11 +270,7 @@ fn load(
                         photo,
                         form: form.clone(),
                         relief: Some(images.add(photo::numbers(relief, photo::Tiles::plain(2, 2)))),
-                        bark: Some(if (OAK..BUSH).contains(&i) {
-                            birch.clone()
-                        } else {
-                            conifer.clone()
-                        }),
+                        bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
                     })),
                     far: fars.add(live.lit(Far {
                         photo: images.add(image),
@@ -288,21 +284,25 @@ fn load(
             },
         )
         .collect();
-    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
         rock: skins.land.clone(),
-        grass: leaves.add(live.lit(Leaves {
-            photo: images.add(image),
-            form: Form {
-                leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
-                ..default()
-            },
-            relief: None,
-            bark: None,
-        })),
+        grass: leaves.add(live.lit(grass(&mut images))),
     });
+}
+
+fn grass(images: &mut Assets<Image>) -> Leaves {
+    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
+    Leaves {
+        photo: images.add(image),
+        form: Form {
+            leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
+            ..default()
+        },
+        relief: None,
+        bark: None,
+    }
 }
 
 /// How far trees have all their branches, and how much grass grows, in this setting.
