@@ -135,6 +135,7 @@ fn spawn(
         MirrorCamera,
         RenderLayers::from_layers(&EVERYTHING),
         Camera3d::default(),
+        crate::night::small_grid(),
         Camera {
             order: -1,
             is_active: false,
