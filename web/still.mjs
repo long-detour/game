@@ -39,16 +39,20 @@ async function take(name) {
   try {
     await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `
       window.frames_ = 0;
+      window.draw_(false);
       (function tick() { window.frames_++; requestAnimationFrame(tick); })();` });
     const asks = `plain&scale=1&still=${MOMENT}&quality=${values.quality}&try=${values.try}&${PLACES[name]}`;
     await browser.call('Page.navigate', { url: `${site.address}?${asks}` });
     await wait(0.5);
     if (!await browser.started()) throw new Error(`${name}: the game did not start`);
-    await browser.draw(false);
     await browser.evaluate('window.frames_ = 0');
     // Once it stands still it goes on for a while: whatever is still loading arrives.
     const enough = MOMENT * 60 + 120;
-    while (await browser.evaluate('window.frames_') < enough) await wait(0.5);
+    const said = Date.now();
+    for (let n = 0, told = 0; n < enough; await wait(0.5)) {
+      n = await browser.evaluate('window.frames_');
+      if (Date.now() - said > (told + 1) * 20_000) console.log(`${name}: frame ${n} of ${enough}, ${20 * ++told} s`);
+    }
     await writeFile(join(out, `${name}.png`), await browser.picture());
     console.log(`${name}, after ${Math.round(performance.now() / 1000)} s`);
   } finally {
