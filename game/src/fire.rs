@@ -9,6 +9,7 @@ use crate::{
     look::{NOT_MIRRORED, leaves_out},
     sparks::Sparks,
     storm::{chance, mesh},
+    world::TheRoad,
 };
 use bevy::{
     asset::embedded_asset,
@@ -57,7 +58,7 @@ const HOT: f32 = 4200.0;
 const REST: f32 = 0.9;
 /// So many vectors, as `Flames` in `fire.wesl`.
 const NUMBERS: usize = BEFORE + KEPT + 1;
-const BEFORE: usize = 5;
+const BEFORE: usize = 4 + 8;
 
 #[derive(Clone, Copy, Default)]
 struct Burst {
@@ -273,10 +274,20 @@ fn light(
     }
 }
 
+/// The corners of a flame's light on the road: it reaches further back than forward, as the flame does.
+fn glow(pipe: Vec3, out: Vec3, height: impl Fn(f32, f32) -> f32) -> [Vec3; 4] {
+    let flat = out.with_y(0.0).normalize_or(Vec3::Z);
+    let beside = Vec3::new(-flat.z, 0.0, flat.x);
+    [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]].map(|[x, y]: [f32; 2]| {
+        let at = pipe + flat * (0.55 + y * 1.5) + beside * x * 0.95;
+        at.with_y(height(at.x, at.z) + 0.03)
+    })
+}
+
 fn burn(
     (drive, bursts, early): (Res<Drive>, Res<Bursts>, Early),
     drawn: Single<(&MeshMaterial3d<Fire>, &mut Visibility, &mut Transform), With<Flames>>,
-    (fires, mut sent): (Res<Assets<Fire>>, ResMut<Sent>),
+    (fires, road, mut sent): (Res<Assets<Fire>>, Res<TheRoad>, ResMut<Sent>),
 ) {
     let (material, mut visible, mut place) = drawn.into_inner();
     let burns = bursts.burns();
@@ -297,14 +308,18 @@ fn burn(
     let (pipe, out) = pipes();
     let mirrored = Vec3::new(-1.0, 1.0, 1.0);
     let mut now = [Vec4::ZERO; NUMBERS];
-    now[0] = drive.car.vel.extend(pose.translation.y);
-    // The car stands on the road as steeply as that goes, and the body's own lean isn't in this.
-    let up = drive.car.model().1 * Vec3::Y;
-    now[1] = pose.transform_point(pipe * mirrored).extend(up.x / up.y);
-    now[2] = pose.transform_point(pipe).extend(up.z / up.y);
+    now[0] = drive.car.vel.extend(0.0);
+    now[1] = pose.transform_point(pipe * mirrored).extend(0.0);
+    now[2] = pose.transform_point(pipe).extend(0.0);
     // Which way the right one points. The left one's is turned at the car's middle.
     now[3] = (pose.rotation * out).extend(out.x);
-    now[4] = pose.translation.extend(0.0);
+    for (k, side) in [mirrored, Vec3::ONE].into_iter().enumerate() {
+        let at = pose.transform_point(pipe * side);
+        let corners = glow(at, pose.rotation * (out * side), |x, z| road.0.height(x, z));
+        for (to, corner) in now[4 + 4 * k..].iter_mut().zip(corners) {
+            *to = corner.extend(0.0);
+        }
+    }
     for (to, burst) in now[BEFORE..].iter_mut().zip(&bursts.all) {
         *to = Vec4::new(burst.age, burst.lasts, burst.strong, 0.0);
     }

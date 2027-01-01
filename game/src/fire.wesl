@@ -5,15 +5,15 @@ import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals
 import long_detour::look::light::{exposed, hash};
 
 struct Flames {
-    /// How the car moves, m/s; the height of the road under it.
+    /// How the car moves, m/s.
     going: vec4<f32>,
-    /// Where the left and the right pipe end; and how much lower the road is a metre to x, and to z.
+    /// Where the left and the right pipe end.
     left: vec4<f32>,
     right: vec4<f32>,
     /// Which way the right one points, and how much of that is to the side.
     out: vec4<f32>,
-    /// The car's middle, on the road.
-    middle: vec4<f32>,
+    /// Where on the road the corners of their light lie, the left one's first.
+    glow: array<vec4<f32>, 8>,
     /// Seconds since each burst began, how long it burns, how strong it is, and 1 if it's the boost.
     bursts: array<vec4<f32>, 5>,
 }
@@ -61,14 +61,10 @@ fn vertex(v: Vertex) -> Puff {
         let burns = burnt(0.03);
         puff.strength = burns.x;
         puff.blue = burns.y;
-        // It reaches further back than forward, as the flame does.
-        let flat = normalize(vec3<f32>(out.x, 0.0, out.z));
-        let beside = vec3<f32>(-flat.z, 0.0, flat.x);
-        let off = flat * (0.55 + puff.uv.y * 1.5) + beside * puff.uv.x * 0.95;
-        // It lies on the road, which may go up or down.
-        let from_middle = pipe.xz + off.xz - flames.middle.xz;
-        let down = dot(from_middle, vec2<f32>(flames.left.w, flames.right.w));
-        puff.position = position_world_to_clip(vec3<f32>(pipe.x, flames.going.w + 0.04 - down, pipe.z) + off);
+        let corner = u32(side > 0.0) * 4u + u32(puff.uv.y > 0.0) * 2u + u32(puff.uv.x > 0.0);
+        puff.position = position_world_to_clip(flames.glow[corner].xyz);
+        // As if it were 25 cm nearer, so that a bump in the road between its corners doesn't cut it.
+        puff.position.z *= puff.position.w / max(puff.position.w - 0.25, 0.1);
     } else {
         let lives = LIVES * mix(0.55, 1.0, v.position.z);
         let turn = globals.time / lives + v.position.y;
