@@ -134,6 +134,11 @@ fn place(hinge: &Hinge, angle: f32, wreck: &Wreck) -> Transform {
 }
 
 impl Panels {
+    /// Whether anything is open or gone.
+    pub fn any_apart(&self) -> bool {
+        self.each.iter().any(Moving::apart)
+    }
+
     /// Another car, or the same one before a crash that's watched again.
     fn renew(&mut self, drive: &Drive) {
         *self = Self {
@@ -231,7 +236,7 @@ pub fn show(
     mut skins: Query<(&Skin, &mut Mesh3d)>,
     mut open: Local<bool>,
 ) {
-    let apart = panels.each.iter().any(Moving::apart);
+    let apart = panels.any_apart();
     if *open != apart {
         *open = apart;
         for (skin, mut mesh) in &mut skins {

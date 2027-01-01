@@ -26,6 +26,8 @@ use bevy::{
 /// For what only your own eyes see, and the lake doesn't mirror: the water itself, rain,
 /// and what brings its own mirror image.
 pub const NOT_MIRRORED: usize = 1;
+/// For what stands in for something in the mirror, and nobody else sees: see `car_body/mirrored.rs`.
+pub const ONLY_MIRRORED: usize = 6;
 
 /// So many seconds until the wet road mirrors all it can.
 const COMES_UP: f32 = 1.5;
@@ -112,7 +114,7 @@ impl FromWorld for Mirror {
 }
 
 #[derive(Component)]
-struct MirrorCamera;
+pub struct MirrorCamera;
 
 /// Before there's anything to mirror, and on `low` and `normal`: one pixel with nothing in it.
 pub fn nothing(size: UVec2) -> Image {

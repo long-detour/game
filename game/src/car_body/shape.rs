@@ -79,14 +79,28 @@ impl Shape {
     /// The same with fewer triangles: corners within `size` metres that face much the same way
     /// become one. Your own car keeps all of its own.
     pub fn simpler(&self, size: f32) -> Shape {
-        let mut kept: HashMap<[i32; 4], (u32, f32)> = HashMap::new();
+        let plain = Shape {
+            places: vec![],
+            ..self.clone()
+        };
+        plain.coarser(size)
+    }
+
+    /// The same, and a car that its maker painted keeps its places on the picture.
+    pub fn coarser(&self, size: f32) -> Shape {
+        /// Further apart on the picture than this part of it, they're on two pieces of it.
+        const PIECE: f32 = 32.0;
+        let mut kept: HashMap<[i32; 6], (u32, f32)> = HashMap::new();
         let mut simple = Shape {
             colour: self.colour,
             ..default()
         };
         let mut to = Vec::with_capacity(self.positions.len());
-        for ((p, n), c) in self.positions.iter().zip(&self.normals).zip(&self.colours) {
+        let all = self.positions.iter().zip(&self.normals).zip(&self.colours);
+        for (corner, ((p, n), c)) in all.enumerate() {
             let cell = p.map(|v| (v / size).round() as i32);
+            let place = self.places.get(corner).copied();
+            let [u, v] = place.map_or([0; 2], |place| place.map(|v| (v * PIECE) as i32));
             // Which of six ways it faces, so that edges stay edges.
             let axis = (0..3)
                 .max_by(|&a, &b| n[a].abs().total_cmp(&n[b].abs()))
@@ -96,13 +110,14 @@ impl Shape {
             let stuff = ((c[3] - 1e-3) / 2.0).max(0.0) as i32;
             let next = simple.positions.len() as u32;
             let (at, count) = kept
-                .entry([cell[0], cell[1], cell[2], face + 6 * stuff])
+                .entry([cell[0], cell[1], cell[2], face + 6 * stuff, u, v])
                 .or_insert((next, 0.0));
             let i = *at as usize;
             if *at == next {
                 simple.positions.push(*p);
                 simple.normals.push(*n);
                 simple.colours.push(*c);
+                simple.places.extend(place);
             } else {
                 // The middle of all that fall together.
                 for k in 0..3 {
