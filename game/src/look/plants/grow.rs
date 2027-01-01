@@ -1,7 +1,7 @@
 //! What stands in each new slab, and its far pictures.
 
 use super::{
-    BUSH, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
+    BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet, unit},
     mow::GRASS,
 };
@@ -95,6 +95,13 @@ fn around(sheet: &Sheet) -> Aabb {
     Aabb::from_min_max(low - more, high + more + Vec3::Y * 30.0)
 }
 
+/// Whether light reaches a tree's foot, 0 to 1: beside the road, and where few others stand.
+fn in_the_light(side: f32, wooded: f32) -> f32 {
+    let beside = 1.0 - ((side - 16.0) / 14.0).clamp(0.0, 1.0);
+    let alone = 1.0 - ((wooded - 0.45) / 0.3).clamp(0.0, 1.0);
+    beside.max(alone)
+}
+
 /// The plants of one slab on their way.
 struct Plot<'a> {
     nursery: &'a Nursery,
@@ -131,11 +138,17 @@ impl<'a> Plot<'a> {
                 let more = (prop.variety > 0.5) as usize;
                 match prop.kind {
                     Kind::Pine => {
-                        // One pine, then firs with branches down to the ground.
+                        let side = road.nearest(p.x, p.z).1.abs();
+                        let light = in_the_light(side, lie.wooded(p.x, p.z));
+                        // One pine, then firs. Those with boughs down to the ground need light there.
                         let which = (prop.variety * 4.0).floor().min(3.0) as usize;
-                        let species = PINE + [0, 1, 1, 2][which];
-                        self.tree(species, i, prop, p, (sun, lie), 0.0);
-                        if road.nearest(p.x, p.z).1.abs() > EDGE {
+                        let firs = if light > 0.5 {
+                            [0, 1, 2, 2]
+                        } else {
+                            [0, 1, 1, 2]
+                        };
+                        self.tree(PINE + firs[which], i, prop, p, (sun, lie), light);
+                        if side > EDGE {
                             self.under(i, prop, p, (sun, lie));
                         }
                     }
@@ -206,8 +219,8 @@ impl<'a> Plot<'a> {
         });
     }
 
-    /// A tree or a bush at `p`, where the hills let this much `sun` through. On `bare` ground, 1, no
-    /// grass grows.
+    /// A tree or a bush at `p`, where the hills let this much `sun` through. Where nothing hides its
+    /// stem, `bare` is 1: a bush where no grass grows, or a fir in the light.
     fn tree(
         &mut self,
         species: usize,
@@ -226,6 +239,9 @@ impl<'a> Plot<'a> {
         let stem = match species.checked_sub(BUSH) {
             Some(0) => 0.15 * half * bare,
             Some(_) => 0.3 * half,
+            // This fir has no boughs below two metres, as in the shade they die. In the light it
+            // stands that much deeper, and they reach the grass.
+            None if species == FIR => 1.9 * prop.scale * bare,
             None => 0.0,
         };
         // What reaches its foot and its top past the other trees.

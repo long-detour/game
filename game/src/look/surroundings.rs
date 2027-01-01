@@ -137,6 +137,7 @@ fn spawn(mut commands: Commands, bends: Res<Bends>, mut views: ResMut<ManualText
     commands.spawn((
         Round,
         Camera3d::default(),
+        crate::night::small_grid(),
         Camera {
             order: ORDER,
             is_active: false,

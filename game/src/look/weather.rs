@@ -65,6 +65,23 @@ pub struct Weather {
     pub dull: f32,
 }
 
+impl Weather {
+    /// From one value of `night` to another, softly.
+    fn ease(&self, from: f32, to: f32) -> f32 {
+        let t = ((self.night - from) / (to - from)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+
+    /// The light from where the sun stands, late at night the moon's: `sun_light` in light.wesl.
+    pub fn sun(&self) -> Vec3 {
+        let day = Vec3::new(8.6, 4.9, 2.05)
+            * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), self.ease(0.0, 0.4))
+            * (1.0 - self.ease(0.15, 0.42));
+        let moon = Vec3::new(0.26, 0.36, 0.56) * self.ease(0.62, 0.95);
+        (day + moon) * (1.0 - self.cloud).powi(2)
+    }
+}
+
 /// A material of ours that knows the weather: `Weather` in light.wesl is its binding 20.
 pub type Lit<M> = ExtendedMaterial<M, Live>;
 
@@ -240,17 +257,13 @@ fn shine(
     } = *weather;
     // As `through` in light.wesl.
     let through = 1.0 + 3.0 * dull;
-    let ease = |from: f32, to: f32| {
-        let t = ((night - from) / (to - from)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
     let left = (Vec3::new(-4.1, -3.5, -2.75) * night).exp();
 
     fog.directional_light_color = Color::linear_rgba(
         1.0,
         0.75,
         0.5,
-        0.12 * (1.0 - ease(0.0, 0.4)) * (1.0 - cloud),
+        0.12 * (1.0 - weather.ease(0.0, 0.4)) * (1.0 - cloud),
     );
     let air = Vec3::new(0.33, 0.31, 0.34) * 0.8 * left * (1.0 - 0.55 * cloud) * (1.0 + 1.6 * dull)
         + Vec3::new(0.7, 0.8, 1.0) * flash;
@@ -270,14 +283,11 @@ fn shine(
     }
     sky.intensity =
         UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) * through + 2.0 * flash);
-    let day = Vec3::new(8.6, 4.9, 2.05)
-        * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), ease(0.0, 0.4))
-        * (1.0 - ease(0.15, 0.42));
-    let light = (day + Vec3::new(0.26, 0.36, 0.56) * ease(0.62, 0.95)) * (1.0 - cloud).powi(2);
+    let light = weather.sun();
     let most = light.max_element().max(1e-4);
     sun.illuminance = most * UNIT;
     sun.color = Color::linear_rgb(light.x / most, light.y / most, light.z / most);
     if let Some(mut shafts) = shafts {
-        shafts.intensity = 1.6 * (1.0 - ease(0.1, 0.4)) * (1.0 - cloud);
+        shafts.intensity = 1.6 * (1.0 - weather.ease(0.1, 0.4)) * (1.0 - cloud);
     }
 }

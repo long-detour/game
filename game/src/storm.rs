@@ -297,7 +297,7 @@ fn rain(
     if wanted == Visibility::Visible
         && let Some(rain) = rains.get(&material.0)
     {
-        let light = 0.34 * (1.0 - 0.85 * weather.night) + 2.0 * storm.flash;
+        let light = 0.34 * (1.0 - 0.85 * weather.night) + 0.5 * storm.flash;
         let now = [drive.car.vel.extend(storm.rain), FALL.extend(light)];
         let numbers = now.iter().flat_map(|v| v.to_array());
         let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();

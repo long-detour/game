@@ -8,6 +8,10 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 **The limits went up once, on New Year's Day 2027,** from 350 to 430 things drawn, 500,000 to 620,000 triangles and 15 to 21 MB, when the first stretch of road, its woods and your car were made anew. On a MacBook Air M5 the normal setting held 60 pictures a second with it, as before.
 
+**And for the second time the same day,** to 5 % above what was counted: 741,000 triangles, and at the first metres, which hadn't been counted before, 851,000 and 498 things drawn. What was online until then had 874,622 triangles there; at the lake it went from 584,685 to 705,618. It bought the new trees, grass and undergrowth, the mirrors in the road and the car. On a quiet MacBook Air M5 even the high setting held 60 without a late frame, in drives of six seconds. **Nobody has tried it on an ordinary laptop yet,** so the goal stays 620,000 everywhere: whoever makes something cheaper, lower the limit with it.
+
+**Buffers made anew have two limits:** 8 a frame of 4 kB and more, which catches a mesh that's rewritten every frame, and 16 of any size. Of about 11 a frame at mile 4, 4 are tiny ones in which the engine keeps its own numbers. What a tiny one costs on a real card, nobody has measured.
+
 ## With one: did it get slower?
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
