@@ -33,7 +33,7 @@ impl Car {
     }
 
     /// m/s², ahead.
-    pub(crate) fn push(&self) -> f32 {
+    pub(crate) fn boosted(&self) -> f32 {
         PUSH * self.pushed * ((FASTEST - self.speed()) / 12.0).clamp(0.0, 1.0)
     }
 }

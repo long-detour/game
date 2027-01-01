@@ -214,13 +214,23 @@ fn light(
     mut bursts: ResMut<Bursts>,
     mut sparks: ResMut<Sparks>,
     mut without: Local<Option<bool>>,
+    mut kept: Local<Option<(bool, bool)>>,
 ) {
     let car = &drive.car;
     let dt = time.delta_secs().min(0.1);
     if dt == 0.0 || drive.empty || *without.get_or_insert_with(|| leaves_out("nofire")) {
         return;
     }
-    bursts.push(dt, car.pushed);
+    // For pictures: `burns` and `boosts` keep a flame alight.
+    let (burns, boosts) = *kept.get_or_insert_with(|| (leaves_out("burns"), leaves_out("boosts")));
+    if burns {
+        bursts.all[0] = Burst {
+            age: 0.12,
+            lasts: 0.3,
+            strong: 1.0,
+        };
+    }
+    bursts.push(dt, if boosts { 1.0 } else { car.pushed });
     if bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm) {
         let pose = drive.pose();
         let (pipe, out) = pipes();
