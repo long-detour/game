@@ -250,6 +250,20 @@ pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     (image, Vec2::new(w as f32, h as f32))
 }
 
+/// Only where there's something in an atlas, for the shadows: its alpha, from the second largest copy.
+/// Four times less to read than with the colours.
+pub fn outline(atlas: &Image) -> Image {
+    let (w, h) = (atlas.width(), atlas.height());
+    let (half_w, half_h) = (w / 2, h / 2);
+    let (from, many) = (4 * w * h, half_w * half_h);
+    let alpha = atlas.data.iter().flatten().skip(from as usize + 3);
+    let data = alpha.step_by(4).take(many as usize).copied().collect();
+    let mut outline = image(half_w, half_h, 1, data, false, 1);
+    outline.texture_descriptor.format = TextureFormat::R8Unorm;
+    outline.sampler = sampler(false, 1);
+    outline
+}
+
 /// One picture that repeats, on its own: `layers` makes stacks.
 pub fn repeating(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);
