@@ -11,6 +11,8 @@ import meshoptimizer as mo
 from meshoptimizer import simplifier
 from PIL import Image
 FOLD=4.0
+# These also grow under the trees: after their models come as many simple ones, for there.
+UNDER=('fern_02','shrub_03','nettle_plant')
 # The library doesn't say what its function takes.
 _p,_z,_f=ctypes.c_void_p,ctypes.c_size_t,ctypes.c_float
 simplifier.lib.meshopt_simplifyWithAttributes.argtypes=[_p,_p,_z,_p,_z,_z,_p,_z,_p,_z,_p,_z,_f,ctypes.c_uint,_p]
@@ -107,8 +109,9 @@ if __name__=='__main__':
             if isinstance(part,int): found=[turf(part,most,models)];most=10**6
             else: found=[m for m in models if part in m[0]]
             if not found: print('  none with',part,[m[0] for m in models]);continue
-            _,P,N,T,I=found[0]
+            _,P,N,T,I=found[0];spare=[] if k==0 else spare
             # A stone sits in the ground, it doesn't stand on it.
             if ('rock' in name or 'boulder' in name) and P[:,1].min()>-.15*P[:,1].max(): P=P-np.array([0,.4*P[:,1].max(),0],'f4')
-            J=fewer(P,N,T,I,most,leaves);body+=pack(P,N,T,J);k+=1;note.append(f'{len(I)//3}>{len(J)//3}')
+            J=fewer(P,N,T,I,most,leaves);body+=pack(P,N,T,J);k+=1;spare+=[pack(P,N,T,fewer(P,N,T,I,most//4,leaves))] if leaves and name in UNDER else [];note.append(f'{len(I)//3}>{len(J)//3}')
+        body+=b''.join(spare);k+=len(spare)
         open(f'{out}/{name}.bin','wb').write(np.array([k],'<u4').tobytes()+body);pictures(out,name,size,leaves,folder);print(name,k,len(body)//1000,'kB',*note)

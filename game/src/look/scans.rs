@@ -83,6 +83,8 @@ struct Strewn {
     from: f32,
     to: f32,
     crowd: f32,
+    /// So many on each side under the trees further out, simple ones: 0, or its file has such models.
+    under: f32,
     /// How many times its real size, from and to.
     size: (f32, f32),
     /// How far off it's there.
@@ -103,7 +105,7 @@ macro_rules! scans {
 }
 
 const fn strewn(
-    many: f32,
+    (many, under): (f32, f32),
     (from, to, crowd): (f32, f32, f32),
     size: (f32, f32),
     reach: f32,
@@ -111,6 +113,7 @@ const fn strewn(
 ) -> Strewn {
     Strewn {
         many,
+        under,
         from,
         to,
         crowd,
@@ -135,6 +138,8 @@ const STRETCH: f32 = 8.0;
 const UNTIL: f32 = 800.0;
 /// The furthest any of them is there.
 const FURTHEST: f32 = 120.0;
+/// Metres from the road's middle, where the woods have undergrowth.
+const UNDER: (f32, f32) = (17.0, 52.0);
 
 #[derive(Resource, Default)]
 struct Laid(HashMap<(i32, usize), Vec<Entity>>);
@@ -147,19 +152,19 @@ fn load(
     live: Res<Live>,
 ) {
     let all = scans![
-        "rock_moss_set_01" strewn(2.0, (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0)),
-        "rock_09" strewn(0.5, (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0)),
-        "namaqualand_boulder_04" strewn(0.35, (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0)),
-        "dead_tree_trunk_02" strewn(0.06, (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
-        "tree_stump_01" strewn(0.05, (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
-        "dry_branches_medium_01" strewn(0.5, (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
-        "fern_02" strewn(2.5, (6.5, 24.0, 1.2), (1.3, 2.4), 60.0, (0.5, 0.25)),
-        "shrub_03" strewn(2.0, (6.5, 22.0, 1.3), (1.6, 3.2), 65.0, (0.5, 0.3)),
-        "weed_plant_02" strewn(3.0, (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05)),
-        "nettle_plant" strewn(2.0, (5.2, 12.0, 1.3), (3.0, 5.0), 42.0, (0.5, 0.3)),
-        "dandelion_01" strewn(2.5, (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05)),
-        "grass_medium_01" strewn(7.0, (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3)),
-        "grass_bermuda_01" strewn(6.0, (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2)),
+        "rock_moss_set_01" strewn((2.0, 0.0), (6.0, 50.0, 1.4), (0.15, 1.3), 120.0, (0.0, 0.0)),
+        "rock_09" strewn((0.5, 0.0), (8.0, 28.0, 1.0), (2.5, 15.0), 120.0, (0.0, 0.0)),
+        "namaqualand_boulder_04" strewn((0.35, 0.0), (9.0, 62.0, 0.8), (0.3, 1.5), 120.0, (0.0, 0.0)),
+        "dead_tree_trunk_02" strewn((0.06, 0.0), (9.0, 26.0, 1.0), (0.8, 1.2), 110.0, (0.0, 0.0)),
+        "tree_stump_01" strewn((0.05, 0.0), (9.0, 24.0, 1.0), (0.8, 1.3), 90.0, (0.0, 0.0)),
+        "dry_branches_medium_01" strewn((0.5, 0.0), (5.5, 24.0, 1.2), (0.7, 1.3), 50.0, (0.0, 0.0)),
+        "fern_02" strewn((2.5, 8.0), (6.5, 24.0, 1.2), (1.3, 2.4), 80.0, (0.5, 0.25)),
+        "shrub_03" strewn((2.0, 3.0), (6.5, 22.0, 1.3), (1.6, 3.2), 80.0, (0.5, 0.3)),
+        "weed_plant_02" strewn((3.0, 0.0), (4.2, 8.0, 1.5), (1.6, 2.8), 30.0, (0.4, 0.05)),
+        "nettle_plant" strewn((2.0, 3.0), (5.2, 12.0, 1.3), (3.0, 5.0), 60.0, (0.5, 0.3)),
+        "dandelion_01" strewn((2.5, 0.0), (4.2, 9.0, 1.4), (1.6, 2.6), 28.0, (0.5, 0.05)),
+        "grass_medium_01" strewn((7.0, 0.0), (4.3, 9.0, 1.5), (1.4, 2.8), 34.0, (0.6, 0.3)),
+        "grass_bermuda_01" strewn((6.0, 0.0), (4.05, 8.0, 1.6), (1.1, 1.7), 26.0, (0.6, 0.2)),
     ];
     let kinds = all.map(|(bin, webp, bumps, strewn)| {
         let (through, sway) = strewn.leaf;
@@ -271,12 +276,19 @@ struct Plot<'a> {
 
 impl Plot<'_> {
     fn strew(&self, kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Vec<Entity> {
-        let most = (kind.strewn.many * 2.0 * self.more).ceil() as u32;
-        let many = kind.strewn.many * 2.0 * self.more;
-        (0..most)
-            .filter(|&i| i as f32 + self.dice(i, 9) < many)
-            .filter_map(|i| self.one(i, kind, lie, commands))
-            .collect()
+        let strewn = &kind.strewn;
+        let many = [strewn.many, strewn.under].map(|many| many * 2.0 * self.more);
+        let mut things = vec![];
+        for (under, many) in [false, true].into_iter().zip(many) {
+            for i in 0..many.ceil() as u32 {
+                // The others' dice again would put these beside them.
+                let i = i + if under { 1000 } else { 0 };
+                if (i % 1000) as f32 + self.dice(i, 9) < many {
+                    things.extend(self.one((i, under), kind, lie, commands));
+                }
+            }
+        }
+        things
     }
 
     /// 0 to 1 for thing `i`: `k` tells its numbers apart.
@@ -284,16 +296,29 @@ impl Plot<'_> {
         unit((self.stretch * 16) as u32 + self.kind as u32, i * 16 + k)
     }
 
-    fn one(&self, i: u32, kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Option<Entity> {
+    fn one(
+        &self,
+        (i, under): (u32, bool),
+        kind: &Kind,
+        lie: &mut Lie,
+        commands: &mut Commands,
+    ) -> Option<Entity> {
         let dice = |k| self.dice(i, k);
         let strewn = &kind.strewn;
         let side = if dice(0) < 0.5 { -1.0 } else { 1.0 };
-        let out = strewn.from + (strewn.to - strewn.from) * dice(1).powf(strewn.crowd);
+        let out = if under {
+            UNDER.0 + (UNDER.1 - UNDER.0) * dice(1)
+        } else {
+            strewn.from + (strewn.to - strewn.from) * dice(1).powf(strewn.crowd)
+        };
         let s = (self.stretch as f32 + dice(2)) * STRETCH;
         let p = self.road.beside(s, side * out);
         let ground = self.road.ground(p.x, p.z);
         // Nothing stands in a lay-by.
         if ground.surface != Surface::Grass && out > 5.2 {
+            return None;
+        }
+        if under && lie.wooded(p.x, p.z) < 0.08 {
             return None;
         }
         let stone = strewn.leaf.0 == 0.0;
@@ -313,13 +338,20 @@ impl Plot<'_> {
         let at = Transform::from_translation(p.with_y(height - 0.02))
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
-        let model = (dice(5) * kind.models.len() as f32) as usize;
+        let simple = strewn.under > 0.0;
+        let models = kind.models.len() / if simple { 2 } else { 1 };
+        let model = ((dice(5) * models as f32) as usize).min(models - 1);
+        let model = if simple && out > UNDER.0 {
+            model + models
+        } else {
+            model
+        };
         let sun = lie.sun(self.road, p.x, p.z);
         let woods = lie.woods(p.x, height + 0.2, p.z, 2.0);
         let tint = 0.8 + 0.4 * dice(6);
         let tag = [sun * 255.0, tint * 100.0, woods * 255.0, 255.0].map(|n| n as u8);
         let mut thing = commands.spawn((
-            Mesh3d(kind.models[model.min(kind.models.len() - 1)].clone()),
+            Mesh3d(kind.models[model].clone()),
             MeshMaterial3d(kind.material.clone()),
             MeshTag::new(u32::from_le_bytes(tag)),
             at,
