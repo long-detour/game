@@ -12,6 +12,21 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 **Buffers made anew have two limits:** 8 a frame of 4 kB and more, which catches a mesh that's rewritten every frame, and 16 of any size. Of about 11 a frame at mile 4, 4 are tiny ones in which the engine keeps its own numbers. What a tiny one costs on a real card, nobody has measured.
 
+## Without a graphics card of your own: pictures
+
+GitHub has Macs with one, and they draw what you ask for a few minutes later, so a change to a shader needs no build. Put a file `look.txt` into your branch, and push it to `try/NAME`:
+
+```
+build lap38
+before
+behind place=track&car=racer&at=60
+side   place=track&car=racer&at=60&cam=3.5,1.0,-60,-90,-6
+```
+
+The first line names a build, one that's less than three days old (`build/lap38`); without it, it's the newest lap. Then each line is a picture: its name, and what stands behind the `?` in the address. The game stands still five seconds after it starts, so that two pictures can be compared; `&still=12` waits longer. `before` takes each a second time with the shaders as they were built.
+
+`git push origin HEAD:try/car`, and then `gh run download RUN -n look-car` has the pictures. Your shaders come from `game/src/look`, so start from the same commit as the build. Everything else, models and code, is the build's. Leave `look.txt` out of what you merge. The machine is a virtual one: it's for looking, and its speed says nothing about a real Mac's. How it draws is in `web/look.mjs`. By tidy-pepper-76, after tidy-puffin-45's way of drawing with those Macs.
+
 ## With one: did it get slower?
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.

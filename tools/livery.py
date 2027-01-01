@@ -5,9 +5,13 @@ from PIL import Image, ImageFilter
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import distance_transform_edt
 
-# How high the blue reaches, metres, from the nose to behind the roof: it begins as a lip and takes in the whole tail.
+# How high the blue reaches, metres, from the nose to the tail: it begins as a lip and rises to the haunches. What's
+# flat on top stays pale, as that's where one sees the clouds from behind.
 ALONG = [-2.3, -1.9, -1.3, -0.6, 0.1, 0.7, 1.15, 1.5, 1.8, 2.5]
-HIGH = [0.27, 0.31, 0.36, 0.40, 0.47, 0.60, 0.80, 1.10, 1.50, 2.00]
+HIGH = [0.27, 0.31, 0.36, 0.40, 0.47, 0.57, 0.64, 0.68, 0.70, 0.70]
+# Up to where its foot is black, which makes the tail lighter to look at: nowhere before the rear wheels.
+FOOT = [-1, -1, -1, -1, -1, -1, 0.0, 0.22, 0.34, 0.50]
+BLACK = np.array([17, 18, 21])
 # The edge between them, and how wide the change from one colour to the next is.
 EDGE, SOFT = 0.022, 0.003
 SPOTS = 1024
@@ -47,6 +51,8 @@ def painted(of, paint, light, at, colours):
     step = lambda by: ((over - by) / SOFT + 0.5).clip(0, 1)[..., None]
     to = low + (edge - low) * step(0)
     to = to + (high - to) * step(EDGE)
+    over = at[..., 1] - PchipInterpolator(ALONG, FOOT)(at[..., 2].clip(ALONG[0], ALONG[-1]))
+    to = BLACK + (to - BLACK) * step(0)
     return np.where(paint[..., None], to * light[..., None], of)
 
 
