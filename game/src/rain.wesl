@@ -41,7 +41,7 @@ fn vertex(v: Vertex) -> Streak {
     let dist = length(to_eye);
     let side = normalize(cross(streak, to_eye) + vec3<f32>(0.0001, 0.0, 0.0));
     // Never finer than a pixel, but fainter instead.
-    let pixel = dist * 2.0 / (view.clip_from_view[1][1] * view.viewport.w);
+    let pixel = dist * 2.0 / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
     let wide = max(0.0045, pixel * 0.7);
     let p = middle + streak * (v.uv.y - 0.5) + side * wide * v.uv.x;
     out.position = position_world_to_clip(p);
