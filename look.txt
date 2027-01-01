@@ -1,0 +1,5 @@
+build bank
+b1700 place=track&car=racer&at=1700
+b2800 place=track&car=racer&at=2760
+b3550 place=track&car=racer&at=3520
+b4000 place=track&car=racer&at=3960
