@@ -1,4 +1,4 @@
-// Grass, blade by blade: see blades.rs for what a tile's mesh holds.
+// Grass, blade by blade: see blades/tile.rs for what a mesh holds.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
 import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{wind, lit}};
 
@@ -38,7 +38,7 @@ fn dice(at: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(v >> vec3<u32>(8u)) / 16777216.0;
 }
 
-/// Which share of the blades is still there that far off. `LEVELS` in blades.rs goes by it.
+/// Which share of the blades is still there that far off. `LEVELS` in blades/tile.rs goes by it.
 fn standing(away: f32) -> f32 { return pow(4.0 / max(away, 4.0), 1.2); }
 
 /// How far the car presses the grass down here, 0 to 1. Behind it, it takes a while to rise.
@@ -50,6 +50,20 @@ fn pressed(p: vec3<f32>) -> f32 {
     let aside = dot(arm, normalize(vec3<f32>(-ahead.z, 0.0, ahead.x)));
     let there = (1.0 - smoothstep(2.1, 2.5, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
     return there * (1.0 - smoothstep(0.85, 1.15, abs(aside)));
+}
+
+/// Where the air goes that the car drags along: with it and away from it, more the faster it is.
+fn draught(p: vec3<f32>) -> vec2<f32> {
+    let arm = p - weather.car.xyz;
+    if (dot(arm, arm) > 500.0) { return vec2<f32>(0.0); }
+    let fast = clamp((weather.car.w - 0.8) / 3.2, 0.0, 1.0);
+    let ahead = normalize(weather.ahead.xz);
+    let right = vec2<f32>(-ahead.y, ahead.x);
+    let along = dot(arm.xz, ahead);
+    let aside = dot(arm.xz, right);
+    let near = exp(-0.35 * max(abs(aside) - 1.0, 0.0)) * (1.0 - smoothstep(0.0, 3.5, along)) * smoothstep(-5.0 - 13.0 * fast, -2.0, along);
+    let flutter = 0.75 + 0.25 * sin(globals.time * 15.0 + p.x * 3.0 + p.z * 1.7);
+    return (ahead * 0.75 + right * sign(aside) * 0.6) * (fast * near * flutter);
 }
 
 /// Half a blade's width at `up`, 0 to 1, in metres.
@@ -69,8 +83,10 @@ fn bent(root: vec3<f32>, lean: vec2<f32>, tall: f32, droop: f32, under: f32) -> 
     // Wind: a wave over the meadow, and each blade's own trembling.
     let sway = wind(root) + 0.05 * sin(globals.time * 4.3 + root.x * 9.0 + root.z * 7.0);
     let blown = vec3<f32>(1.0, 0.0, 0.5) * sway * tall;
-    out.middle += blown * 0.30;
-    out.tip += blown * 0.95 - vec3<f32>(0.0, 0.25 * abs(sway) * tall, 0.0);
+    let swept = draught(root);
+    let blast = vec3<f32>(swept.x, -0.35 * length(swept), swept.y) * tall;
+    out.middle += blown * 0.30 + blast * 0.35;
+    out.tip += blast + blown * 0.95 - vec3<f32>(0.0, 0.25 * abs(sway) * tall, 0.0);
     // The car lays them down the way it goes.
     let ahead = weather.ahead.xyz * tall;
     out.middle = mix(out.middle, root + ahead * 0.5 + vec3<f32>(0.0, 0.03, 0.0), under);
@@ -82,9 +98,9 @@ fn bent(root: vec3<f32>, lean: vec2<f32>, tall: f32, droop: f32, under: f32) -> 
 fn coloured(dry: f32, tuft: f32, own: f32, up: f32, stalk: bool) -> vec3<f32> {
     let straw = vec3<f32>(0.42, 0.33, 0.155);
     if (stalk) { return mix(straw * 0.8, vec3<f32>(0.47, 0.345, 0.25), smoothstep(0.7, 0.85, up)); }
-    let green = mix(vec3<f32>(0.085, 0.175, 0.042), vec3<f32>(0.175, 0.250, 0.065), own);
+    let green = mix(vec3<f32>(0.066, 0.168, 0.042), vec3<f32>(0.145, 0.240, 0.065), own);
     // Most tufts are of one mind, with a dead blade here and there.
-    let old = clamp(smoothstep(0.45, 1.35, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
+    let old = clamp(smoothstep(0.60, 1.45, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
     return mix(green, straw, old * (1.0 - 0.25 * weather.wet));
 }
 
@@ -145,7 +161,7 @@ fn vertex(packed: Vertex) -> Blade {
     // Down between the blades it's dark, and so low a sun only finds their upper ends.
     let level = clamp((p.y - ground.x) / (size * 0.85), 0.0, 1.0);
     let open = mix(0.10, 1.0, smoothstep(0.0, 1.0, level));
-    let passes = select(0.75, 1.15, stalk && up > 0.7);
+    let passes = select(0.48, 1.15, stalk && up > 0.7);
     let light = lit(p, n, V, open, passes, 0.0);
     let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
     let finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));

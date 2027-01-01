@@ -12,7 +12,11 @@ use crate::{
     },
     world::TheRoad,
 };
-use bevy::{camera::primitives::Aabb, light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::{primitives::Aabb, visibility::VisibilityRange},
+    light::NotShadowCaster,
+    prelude::*,
+};
 use road::{Kind, Prop, Road};
 use std::f32::consts::TAU;
 
@@ -50,8 +54,9 @@ pub fn grow(
             .sheets
             .into_iter()
             .zip(&nursery.species)
-            .filter(|(sheet, _)| !sheet.positions.is_empty())
-            .map(|(sheet, kind)| {
+            .enumerate()
+            .filter(|(_, (sheet, _))| !sheet.positions.is_empty())
+            .map(|(species, (sheet, kind))| {
                 let around = around(&sheet);
                 commands
                     .spawn((
@@ -59,12 +64,23 @@ pub fn grow(
                         MeshMaterial3d(kind.far.clone()),
                         Transform::from_translation(middle),
                         around,
+                        VisibilityRange::abrupt(0.0, seen_from(species)),
                         NotShadowCaster,
                     ))
                     .id()
             })
             .collect();
         garden.slabs.insert(index, (plot.plants, entities));
+    }
+}
+
+/// How far off a slab's plants of a kind are there. A bush is only a few pixels high from here on,
+/// and every kind in every slab is one more thing to draw.
+fn seen_from(species: usize) -> f32 {
+    match species {
+        YOUNG => 700.0,
+        BUSH.. => 450.0,
+        _ => f32::MAX,
     }
 }
 
