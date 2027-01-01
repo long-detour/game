@@ -6,9 +6,12 @@ mod glyphs;
 pub use self::glyphs::glyph;
 
 /// A picture to draw on, linear 0 to 1, that becomes an sRGB texture.
+/// It can be a strip of a taller one: what's painted above and below it is left out.
 pub struct Plate {
     pub width: usize,
     pub height: usize,
+    /// Which row of the whole picture its first one is.
+    top: usize,
     pub pixels: Vec<[f32; 3]>,
 }
 
@@ -16,20 +19,27 @@ pub type Point = (f32, f32);
 
 impl Plate {
     pub fn new(width: usize, height: usize) -> Self {
+        Self::strip(width, 0, height)
+    }
+
+    /// The `height` rows from `top` down.
+    pub fn strip(width: usize, top: usize, height: usize) -> Self {
         Self {
             width,
             height,
+            top,
             pixels: vec![[0.0; 3]; width * height],
         }
     }
 
     /// Paints where `inside` is above 0; it's a distance in pixels, so edges come out smooth.
     fn paint(&mut self, from: Point, to: Point, colour: [f32; 3], inside: impl Fn(Point) -> f32) {
-        let clip = |v: f32, max: usize| (v.max(0.0) as usize).min(max);
-        for y in clip(from.1 - 2.0, self.height)..clip(to.1 + 3.0, self.height) {
-            for x in clip(from.0 - 2.0, self.width)..clip(to.0 + 3.0, self.width) {
+        let columns = clip(from.0 - 2.0, 0, self.width)..clip(to.0 + 3.0, 0, self.width);
+        let (top, end) = (self.top, self.top + self.height);
+        for y in clip(from.1 - 2.0, top, end)..clip(to.1 + 3.0, top, end) {
+            for x in columns.clone() {
                 let cover = (inside((x as f32 + 0.5, y as f32 + 0.5)) + 0.5).clamp(0.0, 1.0);
-                let pixel = &mut self.pixels[y * self.width + x];
+                let pixel = &mut self.pixels[(y - top) * self.width + x];
                 for (old, new) in pixel.iter_mut().zip(colour) {
                     *old += (new - *old) * cover;
                 }
@@ -100,47 +110,66 @@ impl Plate {
     }
 
     /// RGBA bytes with every smaller size after it, so far signs don't flicker.
-    pub fn into_mips(self) -> (Vec<u8>, u32) {
-        let srgb = |v: f32| {
-            let v = if v < 0.0031308 {
-                v * 12.92
-            } else {
-                1.055 * v.powf(1.0 / 2.4) - 0.055
-            };
-            (v * 255.0 + 0.5) as u8
-        };
-        let (mut w, mut h, mut level) = (self.width, self.height, self.pixels);
-        let (mut bytes, mut levels) = (vec![], 0);
-        loop {
+    pub fn into_mips(mut self) -> (Vec<u8>, u32) {
+        let (mut bytes, mut levels) = (vec![], 1);
+        self.write(&mut bytes);
+        while self.width > 1 || self.height > 1 {
+            self = self.halved();
+            self.write(&mut bytes);
             levels += 1;
-            // Most of a sign is one colour, and the curve is slow: only work out what changes.
-            let (mut last, mut made) = ([-1.0; 3], [0; 4]);
-            for &p in &level {
-                if p != last {
-                    (last, made) = (p, [srgb(p[0]), srgb(p[1]), srgb(p[2]), 255]);
-                }
-                bytes.extend(made);
+        }
+        (bytes, levels)
+    }
+
+    /// Adds its pixels to `bytes`, as sRGB with full alpha.
+    pub fn write(&self, bytes: &mut Vec<u8>) {
+        // Most of a sign is one colour, and the curve is slow: only work out what changes.
+        let (mut last, mut made) = ([-1.0; 3], [0; 4]);
+        for &p in &self.pixels {
+            if p != last {
+                (last, made) = (p, [srgb(p[0]), srgb(p[1]), srgb(p[2]), 255]);
             }
-            if w == 1 && h == 1 {
-                return (bytes, levels);
-            }
-            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-            let mut next = Vec::with_capacity(nw * nh);
-            for y in 0..nh {
-                for x in 0..nw {
-                    let mut sum = [0.0; 3];
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let at = (y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1);
-                        for (s, v) in sum.iter_mut().zip(level[at]) {
-                            *s += v / 4.0;
-                        }
-                    }
-                    next.push(sum);
-                }
-            }
-            (w, h, level) = (nw, nh, next);
+            bytes.extend(made);
         }
     }
+
+    /// The same at half the size.
+    pub fn halved(&self) -> Self {
+        let (w, h) = (self.width, self.height);
+        let (width, height) = ((w / 2).max(1), (h / 2).max(1));
+        let mut pixels = Vec::with_capacity(width * height);
+        for y in 0..height {
+            for x in 0..width {
+                let mut sum = [0.0; 3];
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let at = (y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1);
+                    for (s, v) in sum.iter_mut().zip(self.pixels[at]) {
+                        *s += v / 4.0;
+                    }
+                }
+                pixels.push(sum);
+            }
+        }
+        Self {
+            width,
+            height,
+            top: self.top / 2,
+            pixels,
+        }
+    }
+}
+
+fn clip(v: f32, min: usize, max: usize) -> usize {
+    (v.max(0.0) as usize).clamp(min, max)
+}
+
+fn srgb(v: f32) -> u8 {
+    let v = if v < 0.0031308 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    };
+    (v * 255.0 + 0.5) as u8
 }
 
 pub const GAP: f32 = 0.27;
