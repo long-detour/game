@@ -9,7 +9,7 @@ mod words;
 
 use crate::{
     camera::{CameraSet, Fixed, MainCamera},
-    car_body::EYE,
+    car_body::seat,
     drive::{Drive, Driver},
     replay::Tape,
     shot::Shot,
@@ -119,7 +119,7 @@ fn beside(drive: &Drive, road: &TheRoad) -> Legs {
     let free = |spot: &Vec3| {
         car::Ground::solid(road, *spot + Vec3::Y * 0.5, 0.35).is_none_or(|(_, deep)| deep <= 0.0)
     };
-    let doors = [EYE.x.signum(), -EYE.x.signum()].map(|side| {
+    let doors = [seat().eye.x.signum(), -seat().eye.x.signum()].map(|side| {
         // Behind the open door.
         let spot = pose.transform_point(Vec3::new(side * 1.45, 0.0, 0.55));
         spot.with_y(road.0.height(spot.x, spot.z))

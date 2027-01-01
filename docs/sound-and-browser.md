@@ -12,7 +12,7 @@ The browser version draws with WebGPU only. Chrome and Edge have it on Windows, 
 
 ## Building it
 
-`web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
+`web/build.sh` makes `dist/`, a plain static site; serve it from `localhost` or over https, as browsers offer WebGPU nowhere else. `node web/shot.mjs out` opens it in headless Chromium with WebGPU worked out by the processor, so it needs no graphics card. It drives, slides, opens the menu, takes pictures, looks at the page for browsers without WebGPU, and fails if something is wrong. What it can't tell is how fast the game is on a real card. If the graphics card can't keep 60 frames a second, `web/pace.js` draws fewer pixels until it can; `?scale=0.7` in the address sets that by hand.
 
 ## Where it goes online
 

@@ -72,6 +72,15 @@ const frames = async count => {
   }
 };
 
+// Esc opens the menu, and Esc again drives on.
+const menu = async () => {
+  for (const [state, name] of [[2, 'open'], [0, 'close']]) {
+    await key('keyDown', 'Escape', 27);
+    await key('keyUp', 'Escape', 27);
+    if (await evaluate('window.longDetourFront()') !== state) problems.push(`Esc does not ${name} the menu`);
+  }
+};
+
 const began = Date.now();
 // Counts frames, and listens in on what the game tells the sound: speed comes first.
 await call('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -102,7 +111,8 @@ await call('Page.addScriptToEvaluateOnNewDocument', { source: `
     device.addEventListener('uncapturederror', ({ error }) => window.errors_.push(error.message.slice(0, 600)));
     return device;
   };` });
-await call('Page.navigate', { url: `${site.address}?scale=1` });
+// The start of the road, without the title before it.
+await call('Page.navigate', { url: `${site.address}?scale=1&at=6` });
 await wait(1);
 if (!await browser.started()) await finish(1);
 console.log(`ready after ${((Date.now() - began) / 1000).toFixed(1)} s`);
@@ -113,11 +123,11 @@ console.log(`starting took ${loaded.game.toFixed(1)} s of the game's own work`);
 await browser.draw(false);
 await frames(4);
 const first = await picture('start');
-// The gravel right of the car. Without the ground's photographs it's nearly black (28; 81 with
-// them): see `layers` in game/src/look/photo.rs.
+// The gravel right of the car, wet from the rain. It's 47 to 50 with the ground's photographs and 6
+// without them: see `layers` in game/src/look/photo.rs.
 const gravel = await brightness(first, [0.83, 0.92, 0.77, 0.84]);
 console.log(`the gravel's brightness: ${gravel?.toFixed(0)} of 255`);
-if (!(gravel > 50)) problems.push('The ground is black: its photographs are missing');
+if (!(gravel > 25)) problems.push('The ground is black: its photographs are missing');
 
 await key('keyDown', 'ArrowUp', 38);
 const start = Date.now();
@@ -132,7 +142,10 @@ console.log(`speed ${(speed * 3.6).toFixed(0)} km/h`);
 if (!(speed > 1)) problems.push('The car does not move');
 const sound = await evaluate('window.longDetourSoundState()');
 if (sound !== 'running') problems.push(`The sound is ${sound}`);
-if (quick) await finish(await report());
+if (quick) {
+  await menu();
+  await finish(await report());
+}
 // Several keys at once: gas, right and handbrake must turn the car, and must not scroll the page.
 await evaluate('window.slip_ = 0');
 await key('keyDown', 'ArrowRight', 39);
@@ -164,6 +177,7 @@ const saved = await evaluate('window.saved_ ? window.saved_.size : 0');
 console.log(`photo mode saved ${(saved / 1000).toFixed(0)} kB`);
 if (!(saved > 10_000)) problems.push('Photo mode does not save a picture');
 await press('KeyP', 80);
+await menu();
 if (await evaluate('scrollX + scrollY')) problems.push('The keys scroll the page');
 clearTimeout(deadline);
 await finish(await report());

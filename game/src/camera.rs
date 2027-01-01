@@ -7,7 +7,7 @@ mod view;
 pub use view::View;
 
 use crate::{
-    car_body::EYE,
+    car_body::seat,
     drive::{Drive, DriveSet},
     world::TheRoad,
 };
@@ -46,7 +46,7 @@ impl Plugin for CameraPlugin {
 
 /// What the camera remembers from frame to frame.
 #[derive(Resource, Default)]
-struct Rig {
+pub struct Rig {
     /// Which way it looks, radians to the right of -Z; `None` until the first frame.
     heading: Option<f32>,
     /// Smoothed: the car's push forward (m/s²), its pull to the side, its speed.
@@ -87,7 +87,7 @@ fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view:
     ));
 }
 
-fn follow(
+pub fn follow(
     drive: Res<Drive>,
     road: Res<TheRoad>,
     time: Res<Time>,
@@ -130,7 +130,7 @@ impl Rig {
     /// a bend.
     fn seat(&self, pose: Transform, shake: Vec3) -> Transform {
         let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
-        let eye = pose.transform_point(EYE + sway.clamp_length_max(0.035));
+        let eye = pose.transform_point(seat().eye + sway.clamp_length_max(0.035));
         let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
         place.rotate_local_y(-self.lead * 0.5 - self.glance.now);
         place.rotate_local_x(-0.05);

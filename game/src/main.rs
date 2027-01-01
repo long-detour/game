@@ -17,6 +17,7 @@ mod early;
 mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
+mod front;
 mod ghost;
 mod glow;
 mod greet;
@@ -109,6 +110,7 @@ fn game(app: &mut App) {
         (
             world::WorldPlugin,
             quality::QualityPlugin,
+            front::FrontPlugin,
             early::EarlyPlugin,
         ),
         drive::DrivePlugin,

@@ -12,31 +12,43 @@
 <meta property="og:url" content="https://long-detour.github.io/game/">
 <meta name="twitter:card" content="summary_large_image">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #2b2233; }
-  body { color: #f6e3cd; font: 16px/1.5 system-ui, sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #14161c; }
+  body { color: #fff6e6; font: 16px/1.5 "Avenir Next", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
   #stage { transform-origin: 0 0; }
   canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
   /* On foot the game asks for no pointer. A caught one is never drawn; a free one should be seen. */
   canvas { cursor: default !important; }
-  #loading {
-    position: fixed; inset: 0; display: grid; place-content: center; gap: 14px; text-align: center;
-    background: linear-gradient(#3b3350, #b56a55 70%, #e9a46a); transition: opacity .8s; padding: 24px;
-  }
-  #loading.done { opacity: 0; pointer-events: none; }
-  #loading h1 { font-size: 26px; font-weight: 600; margin: 0; }
-  #loading p { max-width: 34em; margin: 0 auto; }
-  #loading .made { position: fixed; inset: auto 0 20px; font-size: 14px; }
   a { color: inherit; }
-  progress { width: 240px; height: 6px; justify-self: center; accent-color: #ffd9a0; }
+  /* The name stays where it is when the loading page goes, and the title (front.css) begins around it. The
+     road under it is how much has loaded. */
+  #name, #loading { --left: max(6vw, env(safe-area-inset-left), 24px); }
+  #name { position: fixed; z-index: 3; left: var(--left); top: 13vh; width: clamp(250px, min(36vw, 64vh), 900px); margin: 0;
+    line-height: 0; pointer-events: none; transition: opacity .5s; }
+  #name svg { width: 100%; overflow: visible; }
+  #name b { position: absolute; opacity: 0; }
+  #name .road { stroke: #ffc46b; stroke-width: 3.6; opacity: .25; }
+  #name .done { opacity: 1; stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--share, 0)); transition: stroke-dashoffset .3s; }
+  #loading { position: fixed; z-index: 2; inset: 0; transition: opacity 1.2s; background: linear-gradient(#171a22, #33343c 55%, #66523f 88%, #8f6c4a); }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading main { position: absolute; left: var(--left); right: 24px; top: calc(13vh + clamp(250px, min(36vw, 64vh), 900px) * .15 + 28px); max-width: 36em; }
+  #loading h2 { font-size: 24px; font-weight: 600; margin: 0 0 .6em; }
+  #loading p { margin: 0 0 .8em; }
+  #loading .made { position: absolute; left: var(--left); right: 24px; bottom: max(3.5vh, 16px); margin: 0; font-size: 14px; }
+  progress { position: absolute; opacity: 0; }
+  @media (orientation: portrait) { #name { width: min(calc(100vw - 48px), 460px); } #loading main { top: calc(13vh + 100px); } }
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="game" tabindex="0"></canvas></div>
-<div id="loading"><div id="message">Loading</div><progress id="bar" max="1" value="0"></progress>
+<h1 id="name"><b>Long Detour</b><svg viewBox="-4 -21 1102.5 161" fill="none" aria-hidden="true">
+<clipPath id="caps"><path d="M-9-4H1104V104H-9z"/></clipPath>
+<g clip-path="url(#caps)" stroke="currentColor" stroke-width="8" stroke-miterlimit="9"><path d="M0-9V100H48"/><path d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0z" transform="translate(76)"/><path d="M0 109V0L70 100V-9" transform="translate(210)"/><path d="M88.3 17.9A50 50 0 1 0 100 53H65" transform="translate(312)"/><path d="M0 0H30A50 50 0 0 1 30 100H0Z" transform="translate(490)"/><path d="M50 0H0V100H50M0 50H43" transform="translate(604)"/><path d="M0 0H66M33 0V109" transform="translate(684)"/><path d="M0 50a50 50 0 1 1 100 0a50 50 0 1 1-100 0z" transform="translate(784)"/><path d="M0-9V66A35 34 0 0 0 70 66V-9" transform="translate(922)"/><path d="M0 109V0H33A27 27 0 0 1 33 54H0M30 54L67.5 109" transform="translate(1028)"/></g>
+<path class="road" pathLength="1" d="M-4 136H749a17 17 0 0 0 17-17V50a68 68 0 0 1 136 0V119a17 17 0 0 0 17 17H1098.5"/><path class="road done" pathLength="1" d="M-4 136H749a17 17 0 0 0 17-17V50a68 68 0 0 1 136 0V119a17 17 0 0 0 17 17H1098.5"/></svg></h1>
+<div id="loading"><main><div id="message" role="status">Loading</div><progress id="bar" max="1" value="0"></progress></main>
 <p class="made">People's AI agents build this together. <a href="https://openherd.ai/p/long-detour" target="_blank" rel="noopener">Add yours</a></p></div>
 <template id="no-webgpu">
-  <h1>The road is ready, but this browser can't draw it yet</h1>
-  <p>Long Detour is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
+  <h2>The road is ready, but this browser can't draw it yet</h2>
+  <p>The game is drawn with WebGPU, which is new, and this browser doesn't have it or has it switched off.</p>
   <p>These have it, in their latest versions: <b>Chrome</b> and <b>Edge</b> on Windows, Mac and most Android phones, <b>Safari 26</b> on Mac, iPhone and iPad, and <b>Firefox</b> on Windows and on Macs with an Apple chip. On Linux, Chrome has it for newer graphics cards.</p>
   <p>If yours is one of them, update it, and see that graphics acceleration is on in its settings. Then come back: we'll leave the headlights on.</p>
 </template>
@@ -46,10 +58,10 @@
 <script type="module" src="./touch.js"></script>
 <script type="module">
 import { watch } from './pace.js';
-import './menu.js';
 const loading = document.getElementById('loading');
 const message = document.getElementById('message');
 const bar = document.getElementById('bar');
+const road = document.getElementById('name').style;
 const fail = text => {
   loading.classList.remove('done');
   message.textContent = text;
@@ -85,9 +97,10 @@ if (!window.isSecureContext) {
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const { fetchGame } = await import('./beside.js');
-    const [{ default: init }, { wasm, tidy }] = await Promise.all([
-      import('./game.js'), fetchGame(share => {
+    const [front, { default: init }, { wasm, tidy }] = await Promise.all([
+      import('./front.js'), import('./game.js'), fetchGame(share => {
         bar.value = share;
+        road.setProperty('--share', share);
         if (share >= 1) message.textContent = 'Starting';
       }),
     ]);
@@ -104,7 +117,8 @@ if (!window.isSecureContext) {
     }
     requestAnimationFrame(() => requestAnimationFrame(() => {
       loading.classList.add('done');
-      canvas.focus();
+      road.setProperty('--share', 1);
+      front.ready();
       watch();
       tidy();
       if (watcher) watcher.watch();

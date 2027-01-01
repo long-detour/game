@@ -5,6 +5,7 @@ use super::{
     Body,
     cabin::{DIAL_Y, DIAL_Z, DIALS, STEEL, points, scales},
     coupe::BLACK,
+    model::{Which, chosen, which},
     paint::WARM,
     parts::{Material, Parts},
     shape::{Shape, hex, steel},
@@ -16,15 +17,95 @@ use crate::{
 use bevy::{light::NotShadowCaster, prelude::*};
 use std::f32::consts::TAU;
 
-/// The eyes of whoever drives, in the car.
-pub const EYE: Vec3 = Vec3::new(-0.33, 1.085, 0.17);
+/// What's round whoever drives, in the car.
+#[derive(Clone, Copy)]
+pub struct Seat {
+    /// Their eyes, and where their feet would be if they stood up.
+    pub eye: Vec3,
+    pub feet: Vec3,
+    /// The middle of the steering wheel, how far it leans towards them, and how large it is.
+    wheel: Vec3,
+    lean: f32,
+    rim: f32,
+    /// The middle of each dial with a needle, speed and revolutions, and what it shows at most: km/h
+    /// and turns a minute.
+    dials: [(Vec3, f32); 2],
+    /// So many times as long as ours.
+    needle: f32,
+    /// How far a needle turns from the left to the right, radians.
+    sweep: f32,
+    /// How far the knees are bent, radians. In a low car the legs are nearly straight.
+    pub knees: f32,
+}
 
-/// The middle of the steering wheel. It leans towards the driver.
-const WHEEL: Vec3 = Vec3::new(-0.33, 0.905, -0.10);
-const LEAN: f32 = -0.42;
+/// In the coupe made in code, which others drive too.
+pub const OURS: Seat = Seat {
+    eye: Vec3::new(-0.33, 1.085, 0.17),
+    feet: Vec3::new(-0.33, -0.51, 0.04),
+    wheel: Vec3::new(-0.33, 0.905, -0.10),
+    lean: -0.42,
+    rim: RIM,
+    dials: [
+        (Vec3::new(DIALS[0].0, DIAL_Y, DIAL_Z + 0.003), DIALS[0].1),
+        (Vec3::new(DIALS[1].0, DIAL_Y, DIAL_Z + 0.003), DIALS[1].1),
+    ],
+    needle: 1.0,
+    sweep: 0.0,
+    knees: 0.35,
+};
+
+/// Its own numbers are miles an hour.
+const IRONVALE: Seat = Seat {
+    eye: Vec3::new(-0.3635, 0.965, 0.17),
+    feet: Vec3::new(-0.3635, -0.63, 0.04),
+    wheel: Vec3::new(-0.3635, 0.7085, -0.103),
+    lean: -0.452,
+    rim: 0.170,
+    dials: [
+        (Vec3::new(-0.4265, 0.6655, -0.293), 160.0 * 1.609),
+        (Vec3::new(-0.287, 0.6655, -0.293), 8000.0),
+    ],
+    needle: 1.35,
+    sweep: 4.18879,
+    knees: 0.05,
+};
+
+pub fn seat() -> &'static Seat {
+    if which() == Which::Ironvale {
+        &IRONVALE
+    } else {
+        &OURS
+    }
+}
+
 const RIM: f32 = 0.155;
 /// How much further the steering wheel turns than the front wheels do.
 const GEARING: f32 = 5.0;
+
+impl Seat {
+    /// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
+    pub fn rim(&self, steer: f32, most: f32) -> Transform {
+        let turn = (steer * GEARING).clamp(-most, most);
+        self.turned(turn / GEARING)
+            .with_scale(Vec3::splat(self.rim))
+    }
+
+    /// The steering wheel, when the front wheels point `steer` radians to the right.
+    fn turned(&self, steer: f32) -> Transform {
+        Transform::from_translation(self.wheel).with_rotation(
+            Quat::from_rotation_x(self.lean) * Quat::from_rotation_z(-steer * GEARING),
+        )
+    }
+
+    /// How far a needle has turned at this share of its dial, radians to the right of upwards.
+    fn points(&self, share: f32) -> f32 {
+        if self.sweep > 0.0 {
+            (share.clamp(0.0, 1.0) - 0.5) * self.sweep
+        } else {
+            points(share)
+        }
+    }
+}
 
 /// Seen from this seat only.
 #[derive(Component)]
@@ -75,7 +156,7 @@ pub fn wheel() -> Shape {
 
 /// The same where it is in the car while that goes straight on, for those nobody looks out of.
 pub fn wheel_in_place() -> Shape {
-    let (mut s, at) = (wheel(), turned(0.0));
+    let (mut s, at) = (wheel(), OURS.turned(0.0));
     for p in &mut s.positions {
         *p = (at * Vec3::from(*p)).to_array();
     }
@@ -103,11 +184,11 @@ pub fn glowing() -> StandardMaterial {
 
 pub fn furnish(
     car: &mut ChildSpawnerCommands,
-    parts: &Parts,
+    parts: &mut Parts,
     glow: Material,
     meshes: &mut Assets<Mesh>,
 ) {
-    let matte = &parts.paints.matte;
+    let matte = &parts.paints.matte.clone();
     let mut part = |shape: Shape, material: &Material, at: Transform| {
         car.spawn((
             Mesh3d(meshes.add(shape.mesh())),
@@ -116,13 +197,19 @@ pub fn furnish(
         ))
         .id()
     };
-    let wheel = part(wheel(), matte, turned(0.0));
-    let mut within = vec![part(scales(), &glow, Transform::IDENTITY)];
-    let needles = DIALS.map(|(x, _)| {
+    let (seat, theirs) = (seat(), parts.steering.take());
+    let wheel = part(theirs.unwrap_or_else(wheel), matte, seat.turned(0.0));
+    // An artist's dials have their own strokes.
+    let mut within = Vec::new();
+    if !chosen() {
+        within.push(part(scales(), &glow, Transform::IDENTITY));
+    }
+    let needles = seat.dials.map(|(at, _)| {
+        let size = Vec3::new(1.0, seat.needle, 1.0);
         part(
             needle(),
             &glow,
-            Transform::from_xyz(x, DIAL_Y, DIAL_Z + 0.003),
+            Transform::from_translation(at).with_scale(size),
         )
     });
     within.extend(needles);
@@ -136,18 +223,6 @@ pub fn furnish(
             .entity(one)
             .insert((Within, NotShadowCaster, Visibility::Hidden));
     }
-}
-
-/// The rim, 1 long from its middle: turned with the front wheels, by at most `most` radians.
-pub fn rim(steer: f32, most: f32) -> Transform {
-    let turn = (steer * GEARING).clamp(-most, most);
-    turned(turn / GEARING).with_scale(Vec3::splat(RIM))
-}
-
-/// The steering wheel, when the front wheels point `steer` radians to the right.
-fn turned(steer: f32) -> Transform {
-    Transform::from_translation(WHEEL)
-        .with_rotation(Quat::from_rotation_x(LEAN) * Quat::from_rotation_z(-steer * GEARING))
 }
 
 pub fn sit(
@@ -176,10 +251,11 @@ pub fn handle(
 ) {
     let car = &drive.car;
     let steer = (car.wheels[0].steer + car.wheels[1].steer) / 2.0;
-    wheel.set_if_neq(turned(steer));
+    let seat = seat();
+    wheel.set_if_neq(seat.turned(steer));
     for (needle, mut at) in &mut needles {
         let now = [car.speed().abs() * 3.6, car.rpm][needle.0];
-        at.rotation = Quat::from_rotation_z(-points(now / DIALS[needle.0].1));
+        at.rotation = Quat::from_rotation_z(-seat.points(now / seat.dials[needle.0].1));
     }
 }
 
@@ -189,18 +265,22 @@ mod tests {
 
     #[test]
     fn the_wheel_turns_the_way_the_car_does() {
-        // To the right, the top of the wheel goes to the right. It faces the driver.
-        let top = turned(0.1) * (Vec3::Y * RIM);
-        assert!(top.x > WHEEL.x + 0.02 && top.y > WHEEL.y, "{top}");
-        assert!((turned(0.0).rotation * Vec3::Z).dot(EYE - WHEEL) > 0.0);
-        // Below the eyes: it doesn't hide the road.
-        assert!(top.y + 0.02 < EYE.y);
+        for seat in [OURS, IRONVALE] {
+            // To the right, the top of the wheel goes to the right. It faces the driver.
+            let top = seat.turned(0.1) * (Vec3::Y * seat.rim);
+            assert!(top.x > seat.wheel.x + 0.02 && top.y > seat.wheel.y, "{top}");
+            assert!((seat.turned(0.0).rotation * Vec3::Z).dot(seat.eye - seat.wheel) > 0.0);
+            // Below the eyes: it doesn't hide the road.
+            assert!(top.y + 0.02 < seat.eye.y);
+        }
     }
 
     #[test]
     fn needles_go_from_left_to_right() {
-        let tip = |share: f32| Quat::from_rotation_z(-points(share)) * Vec3::Y;
-        assert!(tip(0.0).x < 0.0 && tip(1.0).x > 0.0 && tip(0.5).y > 0.99);
-        assert!(tip(0.3).x < tip(0.6).x);
+        for seat in [OURS, IRONVALE] {
+            let tip = |share: f32| Quat::from_rotation_z(-seat.points(share)) * Vec3::Y;
+            assert!(tip(0.0).x < 0.0 && tip(1.0).x > 0.0 && tip(0.5).y > 0.99);
+            assert!(tip(0.3).x < tip(0.6).x);
+        }
     }
 }

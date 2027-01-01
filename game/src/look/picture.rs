@@ -55,7 +55,7 @@ struct Picture {
     lens: Vec4,
     /// Where the sun is, 0 to 1 from the top left; how bright; how dark the night is.
     sun: Vec4,
-    /// How long the shutter is open, in frames; how strong shade and contrast are; the seconds.
+    /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
 }
 
@@ -102,6 +102,9 @@ fn follow(
     };
     let place = sun.truncate().truncate() / sun.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
     let dt = time.delta_secs();
+    // An eye opens when the sun is behind it. Towards the sun it stays: darker, the road would be lost.
+    let away = eye.forward().dot(-sun_direction()).max(0.0);
+    let open = (0.45 * away * (1.0 - weather.night * 2.5).max(0.0) * (1.0 - weather.cloud)).exp2();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
         car: (drive.pose().to_matrix().as_dmat4().inverse() * world_from_clip).as_mat4(),
@@ -119,7 +122,7 @@ fn follow(
                 0.0
             },
             1.0,
-            1.0,
+            open,
             time.elapsed_secs_wrapped(),
         ),
     };

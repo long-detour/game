@@ -32,9 +32,11 @@ fn vertex(packed: Vertex) -> Fly {
     // Never smaller than about a pixel: then dimmer instead.
     let size = max(0.075, dist * 0.0016);
     let dim = pow(0.075 / size, 2.0) * 0.6 + 0.4 * (0.075 / size);
+    // One right before the camera would fill the picture.
+    let clear = smoothstep(1.5, 4.0, dist);
     let corner = v.uv * 2.0 - 1.0;
     out.corner = corner;
-    out.glow = exposed(vec3<f32>(3.6, 4.6, 0.7) * lit * out_tonight * dim * haze(p).a);
+    out.glow = exposed(vec3<f32>(3.6, 4.6, 0.7) * lit * out_tonight * clear * dim * haze(p).a);
     out.position = position_world_to_clip(p + (right * corner.x + up * corner.y) * size * f32(out_tonight * lit > 0.0));
     return out;
 }

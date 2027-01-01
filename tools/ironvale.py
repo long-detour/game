@@ -32,6 +32,10 @@ DOOR = ("Door_", "Armrest", "Crank", "Escutcheon", "Handle", "Knob", "Latch_L", 
 STAYS = ("Door_striker",)
 BONNET = ("Hood", "Insulation")
 BOOT = ("Trunk_lid",)
+# The steering wheel turns round its middle, and leans this far back. The needles are ours.
+STEERING = ("Steering_rim", "Steering_inlay", "Horn")
+STEERING_AT, LEAN = np.array((-0.3635, 0.7085, -0.103)), 0.452
+NEEDLES = ("Dial0_Needle", "Dial1_Needle")
 PANELS = ("left", "right", "bonnet", "boot")
 
 
@@ -164,6 +168,12 @@ def placed(part, wheel):
     return (turned(part["at"]) - (HUB if wheel else (0, 0, 0))) * SCALE, turned(part["normals"])
 
 
+def upright(of):
+    """What leans with the steering wheel, as if that stood up straight."""
+    sin, cos = np.sin(LEAN), np.cos(LEAN)
+    return np.column_stack([of[:, 0], of[:, 1] * cos - of[:, 2] * sin, of[:, 1] * sin + of[:, 2] * cos])
+
+
 def keep(name, mesh, count):
     """How much of its triangles a part keeps. Small ones with many are far too fine."""
     if mesh == "paint":
@@ -240,7 +250,7 @@ def sights(parts):
 def convert(model):
     names = ["paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim"]
     names += [f"{panel} {mesh}" for panel in PANELS for mesh in ("paint", "matte", "chrome", "glass", "under")]
-    meshes = {name: [] for name in [*names, "bay matte", "bay chrome"]}
+    meshes = {name: [] for name in [*names, "bay matte", "bay chrome", "steering"]}
     pictures = Pictures(model)
     body = []
     for part in model.parts:
@@ -249,7 +259,11 @@ def convert(model):
         if wheel and name.endswith(WHEEL):
             for mesh, piece in pieces(pictures, part, name, *placed(part, True), part["faces"], True):
                 meshes[mesh].append(piece)
-        elif not wheel:
+        elif name.startswith(STEERING):
+            at, normals = placed(part, False)
+            for mesh, (at, normals, *rest) in pieces(pictures, part, name, at, normals, part["faces"], False):
+                meshes["steering"].append((upright(at - STEERING_AT), upright(normals), *rest))
+        elif not wheel and name not in NEEDLES:
             body.append((name, group(name), part, *placed(part, False)))
     for (name, where, part, at, normals), (shut, later) in zip(body, sights(body)):
         if name.endswith("_Inner"):

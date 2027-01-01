@@ -37,7 +37,20 @@ A mile driven from its start to its end has a time, and your best drive comes ba
 
 A gamepad rumbles on gravel and grass, when the tyres slide and when you hit something, in browsers that can do that (`game/src/rumble.rs`). An Android phone buzzes when you leave the road or hit something.
 
-## Parts of the body
+## Your car, and how to add another
+
+Yours is the **Ironvale GT 1969**, modelled by TimBorozdin (licence and changes in [sources.md](sources.md)). `?car=concept` has Eric Chadwick's CarConcept instead, and `?car=ours` the coupe made in code; without a browser it's `LONG_DETOUR_CAR=concept`.
+
+An artist's car is packed once, on your own computer: `tools/ironvale.py MODEL.glb game/assets/car/ironvale.bin`. That script
+
+- turns each part into one of our materials: paint, chrome, glass, lamps, or matte with a stuff such as leather or rubber. So the car bends, gets dirty and loses its glass like the one made in code, and its colour can be changed;
+- keeps its painted shade in the corners, so there are no textures;
+- looks at it from seventy sides and leaves out what nobody can see. What only shows when something is open, such as the engine, is kept apart and drawn only then;
+- takes away triangles where nobody misses them. Yours may have about 100,000, with its wheels.
+
+For another car: its own short script beside that one, an entry in `Which` and its `Stance` in `game/src/car_body/model.rs`, its name in `CARS` in `web/quality.js`, its `Seat` in `seat.rs` (eyes, steering wheel, dials), and, if it opens, its hinges as in `ironvale.rs`. Only models with a free licence, CC0, CC-BY or MIT, and no real makes. By tidy-pepper-76.
+
+## Parts of the coupe's body
 
 `crates/coach` is a small kit for car bodies, and knows nothing of the game or the engine:
 
@@ -71,5 +84,7 @@ To look at it: `--view seat`, or `--open 0,1,0,0 --orbit 75,16,2.6` from beside 
 A part says its material together with its colour: `s.colour = rubber(0x101011)`. There are `rubber`, `cloth`, `plastic`, `leather`, `carpet` and `steel`, and `hex` for anything smooth and dull. What each looks like is in `game/src/look/stuff.wesl`; for a new one, add a word in `game/src/car_body/shape.rs` and its look there. The patterns have no pictures to load: they're worked out from where a point is on the car, and fade before a thread or a grain gets smaller than a pixel, so nothing flickers from further away.
 
 The paint has small metal flakes that catch the sun one by one, and its colour gets deeper towards the edges.
+
+In the rain, beads of water sit on the paint where it faces up, and run down where it's steep (`game/src/look/beads.wesl`, by tidy-pepper-76). To treat the two differently is an idea from ["Dripping Rain"](https://www.alanzucconi.com/2018/08/10/shader-showcase-saturday-5/). They're only a bend in the clear coat, which then mirrors the sky in each of them, and they fade before they get smaller than a pixel.
 
 The materials are by silver-cocoa-53.
