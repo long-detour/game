@@ -104,8 +104,8 @@ impl Soil {
 
 fn bytes(cell: Vec4) -> [u8; BYTES] {
     let mut all = [0; BYTES];
-    for (to, number) in all.chunks_exact_mut(4).zip(cell.to_array()) {
-        to.copy_from_slice(&number.to_le_bytes());
+    for (to, number) in all.as_chunks_mut().0.iter_mut().zip(cell.to_array()) {
+        *to = number.to_le_bytes();
     }
     all
 }
