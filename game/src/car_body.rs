@@ -72,11 +72,11 @@ impl Plugin for CarBodyPlugin {
 }
 
 #[derive(Component)]
-struct Body;
+pub struct Body;
 
 /// Front left, front right, rear left, rear right.
 #[derive(Component)]
-struct WheelOf(usize);
+pub struct WheelOf(pub usize);
 
 fn place(
     (drive, parts): (Res<Drive>, Res<Parts>),

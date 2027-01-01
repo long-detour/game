@@ -111,9 +111,9 @@ const FILL: f32 = 2.4e5;
 /// Lumens, in the strong light this evening is painted in.
 const BRIGHT: f32 = 3.6e7;
 
-/// How bright the headlights are now, 0..1.
+/// How bright the headlights are now, 0..1; whether they glow by day; and which are broken.
 #[derive(Resource, Default)]
-struct Lamps(Option<(f32, [bool; 2])>);
+struct Lamps(Option<(f32, bool, [bool; 2])>);
 
 /// Where on the car something sits.
 #[derive(Component)]
@@ -122,6 +122,8 @@ struct OnCar(Transform);
 const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
 /// How much the glass of the lamps glows, off and on.
 const GLASS: [f32; 2] = [0.7, 30.0];
+/// How far they are turned up by day when the road is wet, as one drives in rain and mist: to be seen.
+const BY_DAY: f32 = 0.35;
 
 /// Three lamps at most: Bevy's own grid, for finding which ones light a pixel, is made for thousands,
 /// and was half a megabyte of buffers made anew every frame.
@@ -208,7 +210,9 @@ fn switch(
         Some(was) => was + (wanted - was) * (1.0 - (-time.delta_secs() * 9.0).exp()),
     };
     // Only when it changes: touching a material sends it to the graphics card again.
-    let new = Some((now, [left, right]));
+    let before = lamps.0.is_some_and(|was| was.1);
+    let by_day = weather.wet > if before { 0.10 } else { 0.15 };
+    let new = Some((now, by_day, [left, right]));
     if lamps.0 == new {
         return;
     }
@@ -217,8 +221,9 @@ fn switch(
         let gone = if side.0 < 0.0 { left } else { right };
         beam.intensity = if gone { 0.0 } else { now * BRIGHT };
     }
+    let glass = now.max(if by_day { BY_DAY } else { 0.0 });
     if let Some(mut lens) = materials.get_mut(&parts.paints.your_lens) {
-        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * now);
+        lens.base.emissive = WARM * (GLASS[0] + (GLASS[1] - GLASS[0]) * glass);
     }
 }
 

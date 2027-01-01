@@ -15,6 +15,7 @@ mod plants;
 mod scans;
 mod sky;
 mod slab;
+mod surroundings;
 mod verge;
 mod weather;
 
@@ -40,7 +41,7 @@ impl Plugin for LookPlugin {
             fireflies::FirefliesPlugin,
             bend::BendPlugin,
             glass::GlassPlugin,
-            mirror::MirrorPlugin,
+            (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
             picture::PicturePlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
