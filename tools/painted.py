@@ -107,16 +107,16 @@ def fewer(at, normals, uv, faces, keep):
     return spot[first], facing[best[first]], places[best[first]], back.reshape(-1, 3)
 
 
-def on_sheet(uv, faces, tile):
+def on_sheet(uv, faces, tile, tiles=TILES, sheet=SHEET):
     """Places on the sheet, for those on one picture. Some patches lie in the next picture over."""
-    left, top, side = TILES[tile]
+    left, top, side = tiles[tile]
     patch = patches(uv, faces)
     for axis in (0, 1):
         middle = np.bincount(patch, uv[:, axis]) / np.bincount(patch).clip(1)
         uv = uv.copy()
         uv[:, axis] -= np.floor(middle)[patch]
     edge = 1.5 / side
-    return (uv.clip(edge, 1 - edge) * side + (left, top)) / SHEET
+    return (uv.clip(edge, 1 - edge) * side + (left, top)) / sheet
 
 
 def taken(faces, *of):
@@ -206,12 +206,12 @@ def faces_of(part):
         yield which, (at, normals, faces, WHITE, None, ((uv - low) / (high - low) * side + (left, top)) / SHEET)
 
 
-def within(at, faces, clear, apart=0.03):
+def within(at, faces, clear, apart=0.03, eye=EYE):
     """Which triangles the driver can see: everything round them, from where the head may move to."""
     spots, whose = points(at, faces[~clear], 0.008)
     hit = np.zeros((~clear).sum(), bool)
     for dx, dy, dz in np.array(np.meshgrid([-0.06, 0.06], [-0.04, 0.06], [-0.12, 0.0, 0.08])).reshape(3, -1).T:
-        way = spots - EYE - (dx, dy, dz)
+        way = spots - eye - (dx, dy, dz)
         far = np.linalg.norm(way, axis=1)
         turn, high = np.arctan2(way[:, 0], way[:, 2]), np.arcsin((way[:, 1] / far).clip(-1, 1))
         spot = ((high + 2) / apart).astype(int) * 300 + ((turn + 4) / apart).astype(int)
@@ -221,6 +221,12 @@ def within(at, faces, clear, apart=0.03):
     every = np.zeros(len(faces), bool)
     every[~clear] = hit
     return every
+
+
+def dashboard(part):
+    """What's right before whoever drives. It's of thin plates and slats, which tear when there are fewer triangles."""
+    middle = part["at"][part["faces"]].mean(1)
+    return (kind(part) == "interior") & (middle[:, 2] > -1.0) & (middle[:, 2] < -0.36) & (middle[:, 1] > 0.5)
 
 
 def tub(at):
@@ -252,7 +258,7 @@ def convert(model):
             part["at"] = opened(part["at"], part["faces"])
     hit = seen(*whole)
     print(f"{hit.sum()} triangles seen from outside")
-    hit |= within(*whole)
+    hit |= within(*whole) | np.concatenate([dashboard(p) for p in still])
     print(f"{len(hit)} triangles without the wheels, {hit.sum()} of them seen")
     meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering")}
     for part, which in zip(still, np.split(hit, np.cumsum([len(p["faces"]) for p in still])[:-1])):
@@ -273,10 +279,13 @@ def convert(model):
                 for face, piece in faces_of(part):
                     meshes["matte"].append(piece)
                     which = which & ~face
-            at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
-            at, normals, uv, faces = fewer(at, normals, uv, faces, KEEPS[kind(part)])
             name = "paint" if "body" in kind(part) else "matte"
-            meshes[name].append((at, normals, faces, WHITE, tub(at) if name == "paint" else None, on_sheet(uv, faces, kind(part))))
+            front = which & dashboard(part)
+            for some, keep in ((which & ~front, KEEPS[kind(part)]), (front, 1)):
+                if some.any():
+                    at, normals, uv, faces = taken(part["faces"][some], part["at"], part["normals"], part["uv"])
+                    at, normals, uv, faces = fewer(at, normals, uv, faces, keep) if keep < 1 else (at, normals, uv, faces)
+                    meshes[name].append((at, normals, faces, WHITE, tub(at) if name == "paint" else None, on_sheet(uv, faces, kind(part))))
     for end, name in (("front", "tyre"), ("back", "rear tyre")):
         for at, normals, uv, faces in wheels([p for p in parts if f"{end}_w" in p["name"]], end):
             meshes[name].append((at, normals, faces, WHITE, None, uv))
