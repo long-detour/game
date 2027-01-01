@@ -133,14 +133,19 @@ const watchCanvas = () => {
   window.picture_ = () => new Promise((...both) => { wanted = { both, frames: 1 }; });
 };
 
-/** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it. */
-export async function open(width, height, { webgpu = true } = {}) {
+// As many frames as the card and the processor can, not as many as the screen shows.
+const CARD = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
+
+/** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it, and
+ * `card: true` draws with the computer's graphics card, without a limit. */
+export async function open(width, height, { webgpu = true, card = false } = {}) {
   // The page gets its size further down. The window is larger, because Chrome counts one of 320x180
   // as hidden and gives it no frames.
+  const how = card ? CARD : webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'];
   const profile = await mkdtemp(join(tmpdir(), 'long-detour-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    ...webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'], `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
+    ...how, `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Also when the check gives up on it.
   const end = () => browser.kill('SIGKILL');
@@ -161,7 +166,7 @@ export async function open(width, height, { webgpu = true } = {}) {
   const system = await connect((await ask('/version')).webSocketDebuggerUrl);
   await call('Runtime.enable');
   await call('Page.enable');
-  if (webgpu) await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchCanvas})()` });
+  if (webgpu && !card) await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchCanvas})()` });
   await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
 
   const evaluate = async expression =>

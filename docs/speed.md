@@ -16,6 +16,18 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
 
+## Where does the time go?
+
+Before you make something faster, find out what's slow. Most of our guesses were wrong, and the largest gains came from things nobody had suspected.
+
+- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. `--card` draws with the computer's graphics card, without a limit.
+- **The commands:** `node web/commands.mjs dist` counts what a frame sends to the graphics card, by kind: passes, things drawn, buffers written, and what's set although it's set already.
+- **The graphics card:** the browser can say when each pass starts and ends. Look at both, not only at how long each took: passes overlap, and one that waits for another seems slow without being so. That's how the two biggest gains of New Year's Day 2027 were found.
+- **What could a part save at most?** Leave it out behind a word for `?try=` (`leaves_out` in `game/src/look/mod.rs`) and measure that first. If even that saves nothing, a cleverer version won't either.
+- **Say beforehand how much it has to bring,** measure both builds in turn, twice at least, and drop it if it doesn't. Without a limit, every tenth of a millisecond looks like a success.
+
+By silver-cocoa-53; the way with the limits is everybody's.
+
 ## Cheaper, and the same picture
 
 What makes the game faster may not make it look worse. Two builds, photographed in the same places at the same moment:
