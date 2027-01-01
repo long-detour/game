@@ -102,6 +102,21 @@ def seen(at, faces, clear, views=90, pixel=0.013):
     return every
 
 
+def shade(pictures, part, smooth=6):
+    """How open each corner is. It's looked up a little inside its faces, as the edge of a patch in the
+    picture has some of the dark between the patches, and then evened out along the surface."""
+    faces, uv = part["faces"], part["uv"]
+    inside = uv[faces] * 0.7 + uv[faces].mean(1, keepdims=True) * 0.3
+    found = pictures.at(part["material"]["name"], inside.reshape(-1, 2))[1][:, 0] / 255.0
+    spots, to = np.unique(np.round(part["at"], 4), axis=0, return_inverse=True)
+    corners = to.reshape(-1)[faces]
+    count = np.bincount(corners.reshape(-1), minlength=len(spots)).clip(1)
+    open_ = np.bincount(corners.reshape(-1), found, len(spots)) / count
+    for _ in range(smooth):
+        open_ = np.bincount(corners.reshape(-1), np.repeat(open_[corners].mean(1), 3), len(spots)) / count
+    return open_[to.reshape(-1)]
+
+
 def look(name, material, colour, rough, metal, coat):
     """Which mesh, in which colour, and what it's made of."""
     if material == "MI_IV_Signal_LOD0":
@@ -164,7 +179,10 @@ def convert(model):
             continue
         colour, orm, coat = pictures.at(material, part["uv"][faces].mean(1))
         # What the artist painted is for a lamp from everywhere. In the cabin there's less of it.
-        open_ = pictures.at(material, part["uv"])[1][:, 0] / 255.0
+        open_ = shade(pictures, part)
+        if "Body" in material:
+            # Most of what paint shows is the sky in its clear coat.
+            open_ = 1 - 0.55 * (1 - open_)
         if "Cabin" in material:
             open_ = open_ * 0.6
         for group in kinds(np.column_stack([colour[:, :3], coat[:, :1]])):
