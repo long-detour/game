@@ -71,8 +71,10 @@ pub struct Drive {
 impl Drive {
     fn at(road: &TheRoad, s: f32) -> Self {
         let f = road.0.at(s);
-        // In the right-hand lane.
-        let car = Car::of(make(), f.pos + f.right * f.half_width * 0.5, f.fwd, f.up);
+        // In the right-hand lane. A race track has none.
+        let lane = if road.0.lap().is_some() { 0.0 } else { 0.5 };
+        let place = f.pos + f.right * f.half_width * lane;
+        let car = Car::of(make(), place, f.fwd, f.up);
         Self {
             car,
             wreck: Wreck::new(),
@@ -248,8 +250,9 @@ fn asked() -> (Option<f32>, bool, Option<Kind>) {
 fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let (at, auto, crash) = asked();
     let crash = shot.as_ref().map_or(crash, |shot| shot.crash);
-    // Just before the sign, if nobody says.
-    let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(6.0);
+    // If nobody says: just before the sign, and on a track before the start line.
+    let usual = road.0.lap().map_or(6.0, |lap| lap.length() - 14.0);
+    let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(usual);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
     let mut drive = Drive::at(&road, at);
     drive.driver.autopilot = auto;

@@ -4,8 +4,8 @@
 import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
 import long_detour::look::light::hash;
 
-/// The start line's near edge: metres along, and before 0 they're negative.
-const LINE: f32 = -12.0;
+/// The start line's near edge, metres along.
+const LINE: f32 = 0.0;
 
 /// Half the asphalt's width, how it bends there (1/m, to the right), and metres right of the middle.
 struct Track { half: f32, bend: f32, lat: f32 }
