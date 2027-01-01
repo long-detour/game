@@ -17,7 +17,7 @@ mod wheels;
 pub use bent::{Bent, MOST_RUB};
 pub use driver::follow;
 pub use hits::{bump, crash};
-pub use make::{COUPE, Make, PICKUP};
+pub use make::{COUPE, Make, PICKUP, RACER};
 pub use tune::*;
 pub use water::Water;
 

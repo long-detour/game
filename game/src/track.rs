@@ -3,7 +3,14 @@
 //! `crates/road/src/lap.rs`. It's there to be held beside another game on a track like it, frame by
 //! frame. Nothing of it is made on the long road.
 
+mod around;
 mod ground;
+mod models;
+mod pieces;
+mod place;
+mod shape;
+mod stand;
+mod surface;
 
 use crate::{
     drive::Drive,
@@ -13,6 +20,7 @@ use crate::{
 };
 use bevy::prelude::*;
 use road::Road;
+use std::sync::OnceLock;
 
 pub struct TrackPlugin;
 
@@ -34,7 +42,8 @@ impl Plugin for TrackPlugin {
                 },
                 rain: 0.3,
             })
-            .add_systems(PostStartup, (ground::lay, alone));
+            .add_plugins(surface::SurfacePlugin)
+            .add_systems(PostStartup, (ground::lay, place::put_up, alone));
     }
 }
 
@@ -47,18 +56,24 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
     }
 }
 
+/// Whether it's the race track that's played. It stays so until the page starts anew.
+pub fn asked() -> bool {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| place() == "track")
+}
+
 #[cfg(target_arch = "wasm32")]
-fn asked() -> bool {
+fn place() -> String {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_name = longDetourPlace)]
         fn long_detour_place() -> String;
     }
-    long_detour_place() == "track"
+    long_detour_place()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn asked() -> bool {
-    std::env::var("LONG_DETOUR_PLACE").is_ok_and(|place| place == "track")
+fn place() -> String {
+    std::env::var("LONG_DETOUR_PLACE").unwrap_or_default()
 }

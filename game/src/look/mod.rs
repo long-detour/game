@@ -84,7 +84,7 @@ fn from_disk(app: &mut App) {
 }
 
 /// Whether `?try=` in the page's address (or `LONG_DETOUR_TRY`, without a page) has this word, for
-/// measuring what a part of the picture costs: `nopicture`, `noshafts`, `nobloom`, `nomsaa`, `noshadow`,
+/// measuring what a part of the picture costs: `nopicture`, `noshafts`, `nobloom`, `nomsaa` (one sample a pixel; `fxaa` with it smooths edges afterwards), `noshadow`,
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.

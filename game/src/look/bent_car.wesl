@@ -42,7 +42,7 @@ fn thicker(at: vec3<f32>, kind: u32) -> f32 {
     let joint = kind == 7u;
     if (!joint && (material.metallic < 0.9 || material.clearcoat > 0.5)) { return 0.0; }
     let thin = joint || kind == 8u;
-    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.viewport.w);
+    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
     return min(pixel * select(0.35, 0.5, thin), select(0.0025, 0.004, thin));
 }
 

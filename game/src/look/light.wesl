@@ -159,7 +159,7 @@ fn haze(p: vec3<f32>) -> vec4<f32> {
     let d = length(v);
     // Thicker low down, over the lake.
     let low = clamp(1.25 - (p.y + view.world_position.y) * 0.5 * 0.006, 0.45, 1.5);
-    let clear = exp(-d * 0.00098 * low * (1.0 + 3.2 * cloud() * cloud() * (1.0 - dull())));
+    let clear = exp(-d * 0.00098 * low * mix(1.0 + 3.2 * cloud() * cloud(), 0.45, dull()));
     // Blue is lost first.
     let loss = pow(vec3<f32>(clear), vec3<f32>(0.87, 1.0, 1.22));
     return vec4<f32>(horizon(v / max(d, 0.01)) * 0.86 * (1.0 - loss), clear);

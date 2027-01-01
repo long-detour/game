@@ -30,6 +30,7 @@ pub struct PicturePlugin;
 impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "lens.wesl");
+        load_shader_library!(app, "enlarge.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(
@@ -77,12 +78,28 @@ struct Picture {
     sunward: Vec4,
     /// The mist's own light; how much of the sun is in it.
     mist: Vec4,
+    /// What part of the picture's width and height the scene is drawn at, and that in pixels.
+    scene: Vec4,
 }
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
 const SHUTTER: f32 = 1.0 / 100.0;
 /// Once a wheel has turned this far, every spoke has been everywhere. Radians.
 const MOST_TURNED: f32 = 1.6;
+
+/// `?scene=0.85`: the scene is drawn at so much of the width and height, and `finish` makes all of the
+/// picture from it. What's written and what glows is as fine as the picture. 1 without it.
+fn scene(all: UVec2) -> Vec4 {
+    let share = page::scene();
+    let share = if (0.3..1.0).contains(&share) {
+        share
+    } else {
+        1.0
+    };
+    let size = (all.as_vec2() * share).round().max(Vec2::ONE);
+    let share = size / all.as_vec2().max(Vec2::ONE);
+    share.extend(size.x).extend(size.y)
+}
 
 fn develop(
     mut commands: Commands,
@@ -143,10 +160,11 @@ fn follow(
         0.0
     };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
-    let shutter = shutter * (1.0 + 2.5 * drive.car.pushed);
+    let shutter = shutter * (1.0 + 1.5 * drive.car.pushed);
     let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);
     let flies = flies(storm.rain, drive.s, airflow, drive.car.pushed);
     axles.iter_mut().zip(flies).for_each(|(axle, w)| axle.w = w);
+    axles[3].w = if dt > 0.0 { drive.car.pushed } else { 0.0 };
     let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
@@ -166,6 +184,7 @@ fn follow(
         up,
         sunward,
         mist,
+        scene: scene(camera.physical_viewport_size().unwrap_or(UVec2::ONE)),
     };
 }
 
@@ -244,4 +263,24 @@ fn mist(weather: &Weather, eye: &GlobalTransform, high: f32) -> (Vec4, Vec4, Vec
         (from_world * sun_direction()).extend(thick),
         light.extend((-6.5 * weather.night).exp() * (1.0 - weather.cloud) * 0.8),
     )
+}
+
+#[cfg(target_arch = "wasm32")]
+mod page {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        /// NaN without `?scene`.
+        #[wasm_bindgen(js_name = longDetourScene)]
+        pub fn scene() -> f32;
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+mod page {
+    pub fn scene() -> f32 {
+        let asked = std::env::var("LONG_DETOUR_SCENE").ok();
+        let usual = if crate::track::asked() { 0.85 } else { 1.0 };
+        asked.and_then(|part| part.parse().ok()).unwrap_or(usual)
+    }
 }

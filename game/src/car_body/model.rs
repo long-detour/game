@@ -116,6 +116,7 @@ pub fn chosen() -> bool {
 pub fn make() -> &'static car::Make {
     match which() {
         Which::Howl => &car::PICKUP,
+        Which::Racer => &car::RACER,
         _ => &car::COUPE,
     }
 }

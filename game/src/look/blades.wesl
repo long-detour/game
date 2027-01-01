@@ -150,7 +150,7 @@ fn vertex(packed: Vertex) -> Blade {
     facing_us *= select(-1.0, 1.0, dot(facing_us, flat) >= 0.0);
     let across = normalize(mix(flat, facing_us, 0.55));
     // Those that stay make up for those that went, and none gets thinner than a pixel.
-    let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.viewport.w);
+    let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
     let wide = max(half_width(up, stalk, v.uv_b.x) * clamp(tall * 3.3, 0.35, 1.0) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
     let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
 

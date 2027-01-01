@@ -3,10 +3,11 @@
 
 mod land;
 mod near;
+mod walls;
 
 use self::{land::Land, near::Near};
 use crate::{
-    Frame, Ground, Side, Surface,
+    Frame, Ground, Side, Solid, Surface,
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -21,9 +22,9 @@ const MEETS: f32 = 9.0;
 /// Where it's level further out, for what stands there: from, to (metres along, and before the start
 /// line they're negative), the side, and how far from the middle.
 const YARDS: [(f32, f32, Side, f32); 2] = [
-    // The main stand, and the pits with their garages.
+    // The main stand, and the pits with their garages: as far as no other part of the lap is nearer.
     (-330.0, 340.0, Side::Left, 42.0),
-    (-330.0, 300.0, Side::Right, 50.0),
+    (-330.0, 230.0, Side::Right, 50.0),
 ];
 /// Metres along, before and after that, in which it narrows again.
 const OPENS: f32 = 50.0;
@@ -38,7 +39,32 @@ struct Sample {
     curvature: f32,
     grade: f32,
     half: f32,
+    /// The bend as somebody sees it who builds its edges: the curvature, evened out.
+    bend: f32,
 }
+
+/// What lies beside the asphalt, left and right.
+#[derive(Clone, Copy, Debug)]
+pub struct Edges {
+    /// How wide the kerb is, metres; 0 on a straight.
+    pub kerb: [f32; 2],
+    /// How much of a bed of gravel there is, 0 to 1, from [`GRAVEL`] on: outside of bends.
+    pub gravel: [f32; 2],
+    /// What both come from: how the track bends there, evened out, 1/m, to the right.
+    pub bend: f32,
+}
+
+/// A kerb's full width.
+const KERB: f32 = 1.3;
+/// It rises outwards, this high, and falls again behind. Each of its slabs, a metre long, stands out
+/// a little before the next: a wheel on it hums. Metres.
+const RISES: f32 = 0.05;
+const FALLS: f32 = 0.3;
+const HUMS: f32 = 0.004;
+/// Behind it lie stones with holes for the grass, so many times as wide. As hard as the road.
+const STONES: f32 = 3.5 / KERB;
+/// Where a gravel bed begins and ends, metres past the asphalt.
+pub const GRAVEL: (f32, f32) = (6.0, 24.0);
 
 pub struct Lap {
     samples: Vec<Sample>,
@@ -46,6 +72,7 @@ pub struct Lap {
     step: f32,
     land: Land,
     near: Near,
+    walls: Vec<[Option<Solid>; 2]>,
 }
 
 impl Lap {
@@ -54,12 +81,15 @@ impl Lap {
         let land = Land::read(include_str!("../lap/land.txt"), line[0].0);
         let samples = measure(&line, step, &land);
         let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>());
-        Self {
+        let mut lap = Self {
             samples,
             step,
             land,
             near,
-        }
+            walls: vec![],
+        };
+        lap.walls = lap.walls();
+        lap
     }
 
     /// Once round, metres.
@@ -83,6 +113,7 @@ impl Lap {
             curvature: lerp(a.curvature, b.curvature, t),
             grade: lerp(a.grade, b.grade, t),
             half: lerp(a.half, b.half, t),
+            bend: lerp(a.bend, b.bend, t),
         }
     }
 
@@ -103,6 +134,10 @@ impl Lap {
             bank,
             half_width: p.half,
         }
+    }
+
+    pub fn edges(&self, s: f32) -> Edges {
+        edges(self.sample(s).bend)
     }
 
     /// Metres along, from 0 to the lap's length, and to the right of the middle.
@@ -148,6 +183,7 @@ impl Lap {
         let level = self.level(s, p.half, lateral.signum());
         let t = smoothstep(level, level + MEETS, lateral.abs());
         let made = p.y - bank(p.curvature) * lateral.clamp(-p.half - LEVEL, p.half + LEVEL);
+        let made = made + RISES * on_kerb(&p, lateral);
         let height = match t {
             0.0 => made,
             1.0 => self.land.height(x, z),
@@ -162,22 +198,22 @@ impl Lap {
 
     pub fn ground(&self, x: f32, z: f32) -> Ground {
         let (height, s, lateral, p) = self.section(x, z);
-        let normal = if lateral.abs() < p.half + LEVEL - 0.3 {
+        let kerb = on_kerb(&p, lateral);
+        let height = height + HUMS * kerb * (std::f32::consts::TAU * s).sin();
+        let out = lateral.abs() - p.half;
+        let normal = if out < LEVEL - 0.3 && !(-0.2..KERB + FALLS + 0.2).contains(&out) {
             self.at(s).up
         } else {
             const E: f32 = 0.3;
-            let dx = self.height(x + E, z) - height;
-            let dz = self.height(x, z + E) - height;
+            let here = self.height(x, z);
+            let dx = self.height(x + E, z) - here;
+            let dz = self.height(x, z + E) - here;
             Vec3::new(-dx, E, -dz).normalize()
         };
         Ground {
             height,
             normal,
-            surface: if lateral.abs() <= p.half {
-                Surface::Asphalt
-            } else {
-                Surface::Grass
-            },
+            surface: surface(&p, lateral),
             s,
             lateral,
         }
@@ -187,6 +223,40 @@ impl Lap {
 impl Default for Lap {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+fn edges(bend: f32) -> Edges {
+    let kerb = KERB * smoothstep(0.0022, 0.0042, bend.abs());
+    // A bend to the right has its outside on the left.
+    let gravel = |out: f32| smoothstep(0.0045, 0.0085, bend * out);
+    Edges {
+        kerb: [kerb; 2],
+        gravel: [gravel(1.0), gravel(-1.0)],
+        bend,
+    }
+}
+
+/// How high on a kerb that is: 0 beside it, 1 on its ridge.
+fn on_kerb(p: &Sample, lateral: f32) -> f32 {
+    let out = lateral.abs() - p.half;
+    if !(0.0..KERB + FALLS).contains(&out) {
+        return 0.0;
+    }
+    let up = (out / KERB).min((KERB + FALLS - out) / FALLS);
+    up * edges(p.bend).kerb[usize::from(lateral > 0.0)] / KERB
+}
+
+fn surface(p: &Sample, lateral: f32) -> Surface {
+    let side = usize::from(lateral > 0.0);
+    let out = lateral.abs() - p.half;
+    let edges = edges(p.bend);
+    if out <= edges.kerb[side] * (1.0 + STONES) {
+        Surface::Asphalt
+    } else if edges.gravel[side] > 0.5 && (GRAVEL.0..GRAVEL.1).contains(&out) {
+        Surface::Gravel
+    } else {
+        Surface::Grass
     }
 }
 
@@ -311,6 +381,7 @@ fn measure(line: &[(Vec2, f32)], step: f32, land: &Land) -> Vec<Sample> {
             curvature: soft(n, i, 5, bend),
             grade: (y[after(i)] - y[before(i)]) / (2.0 * step),
             half: line[i].1,
+            bend: soft(n, i, 28, bend),
         })
         .collect()
 }

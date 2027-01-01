@@ -22,8 +22,9 @@ async function load(what, signal, again) {
   return response;
 }
 
-// Of the cars only the one you drive. Another one starts the page anew: see cars.js.
-const needed = name => !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
+// Of the cars only the one you drive, and the race track's own only there. Another car or place starts the page anew.
+const track = new URLSearchParams(location.search).get('place') === 'track';
+const needed = name => name.startsWith('track/') ? track : !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
 const NEEDED = Object.fromEntries(Object.entries(FILES).filter(([name]) => needed(name)));
 const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 

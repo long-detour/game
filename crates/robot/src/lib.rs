@@ -214,8 +214,10 @@ pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report,
         }
         if since > 6.0 {
             return Err(format!(
-                "stuck: {}, {lateral:.1} m from the middle",
-                track.0.name_of(s)
+                "stuck: {}, {lateral:.1} m from the middle, {:.0} km/h, {:.0} m short of where it was",
+                track.0.name_of(s),
+                car.speed() * 3.6,
+                best - s
             ));
         }
         report.distance = best - from;
