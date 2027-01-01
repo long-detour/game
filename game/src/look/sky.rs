@@ -145,7 +145,7 @@ fn dress_camera(
         Tonemapping::TonyMcMapface,
         grading,
         Bloom {
-            intensity: 0.10,
+            intensity: 0.06,
             ..Bloom::NATURAL
         },
         // From our own Bevy.
