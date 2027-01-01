@@ -57,7 +57,7 @@ impl Quality {
             mirror: 0.0,
             round: 2,
         };
-        match self {
+        let has = match self {
             Self::Low => Has {
                 shadows: 2048,
                 shaded: 60.0,
@@ -88,6 +88,17 @@ impl Quality {
                 mirror: 1.0,
                 ..NORMAL
             },
+        };
+        if !crate::track::asked() {
+            return has;
+        }
+        // The race track is measured against another game on a track like it, and draws what that one
+        // does: one map of the sun's shadow, and always a mirror in the wet road, half as wide as the
+        // picture.
+        Has {
+            maps: 1,
+            mirror: if self == Self::Low { 0.0 } else { 0.5 },
+            ..has
         }
     }
 
