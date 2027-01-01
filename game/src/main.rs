@@ -54,6 +54,7 @@ mod tumble;
 mod visit;
 mod walk;
 mod world;
+mod yardstick;
 mod you;
 
 use bevy::{
@@ -144,7 +145,11 @@ fn game(app: &mut App) {
         ghost::GhostPlugin,
         birds::BirdsPlugin,
     ))
-    .add_plugins((hitch::HitchPlugin, stand::StandPlugin))
+    .add_plugins((
+        hitch::HitchPlugin,
+        stand::StandPlugin,
+        yardstick::YardstickPlugin,
+    ))
     .add_plugins((
         walk::WalkPlugin,
         camp::CampPlugin,
