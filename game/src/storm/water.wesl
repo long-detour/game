@@ -21,7 +21,7 @@ const STEP: f32 = 2.0;
 const REACH: f32 = 30.0;
 /// Seconds that a drop takes to burst, and that spray hangs in the air.
 const BURST: f32 = 0.16;
-const HANGS: f32 = 0.45;
+const HANGS: f32 = 0.75;
 /// Half the car's body, in metres, how high its middle is over the road, and how far from it the
 /// spray begins to fade: what's flat would be cut off by the doors along a hard line.
 const BODY: vec3<f32> = vec3<f32>(0.80, 0.36, 2.05);
@@ -66,8 +66,8 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let own = vec3<f32>(hash(vec2<f32>(floor(turn), seed.y * 517.0)), hash(vec2<f32>(seed.y * 311.0, floor(turn))), seed.z) - 0.5;
     let t = age * HANGS;
     let was = wheel.xyz - water.going.xyz * t + 0.5 * water.turning.xyz * t * t;
-    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(1.8, 0.5, 1.8) + vec3<f32>(0.0, 0.9, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
-    let size = 0.12 + 0.42 * sqrt(age) * (0.7 + 0.6 * seed.z);
+    let drift = (water.going.xyz * 0.25 + own * vec3<f32>(2.2, 0.9, 2.2) + vec3<f32>(0.0, 1.5, 0.0)) * (1.0 - exp(-1.8 * t)) / 1.8;
+    let size = 0.12 + 0.75 * sqrt(age) * (0.7 + 0.6 * seed.z);
     let at = was + drift + own * 0.25 + vec3<f32>(0.0, 0.08 + size * 0.7, 0.0);
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 2.5) / 4.0, 0.0, 1.0);
