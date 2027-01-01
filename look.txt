@@ -1,5 +1,0 @@
-build lap38
-before
-behind place=track&car=racer&at=60
-side place=track&car=racer&at=60&cam=3.5,1.0,-60,-90,-6
-road place=track&car=racer&at=3200&auto
