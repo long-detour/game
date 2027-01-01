@@ -19,7 +19,7 @@ const ALONG: f32 = 2.5;
 const ROWS: usize = 40;
 /// Where the strip has its points: shares of the asphalt's half, then metres past its edge.
 const PAVED: [f32; 6] = [0.0, 0.25, 0.5, 0.75, 0.94, 1.0];
-const BESIDE: [f32; 10] = [0.6, 1.3, 3.0, 5.5, 8.0, 11.0, 14.0, 18.0, 22.0, 26.0];
+const BESIDE: [f32; 10] = [0.02, 1.3, 1.6, 5.5, 8.0, 11.0, 14.0, 18.0, 22.0, 26.0];
 
 /// The grid's squares, and how many of them make a piece to each side.
 const SQUARE: f32 = 10.0;
