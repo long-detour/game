@@ -86,7 +86,7 @@ pub fn wanted(mut bare: Local<Option<bool>>) -> bool {
 
 /// How dry the meadow is there, 0 to 1, in patches some metres across, and how thickly it grows, -1 to
 /// 1, in clumps of a step or two.
-fn meadow(x: f32, z: f32) -> (f32, f32) {
+pub fn meadow(x: f32, z: f32) -> (f32, f32) {
     let wide =
         (x * 0.31 + (z * 0.17).sin() * 1.9).sin() * (z * 0.23 + (x * 0.13).sin() * 2.3).sin();
     let small =

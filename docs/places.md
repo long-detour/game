@@ -85,7 +85,8 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 |---|---|---|---|---|
 | a tree is a model up to | 35 m | 50 m | 85 m | 140 m |
 | shadows are drawn up to | 60 m | 80 m | 160 m | 300 m |
-| grass | 0.6 times | as now | twice | three times |
+| grass | 0.6 times | 0.85 times | 1.3 times | 2.2 times |
+| [blades near us](grass.md) | none | 0.55 times | as many as it's made for | 1.6 times |
 
 From high on, the low sun lays the trees' shadows across the road.
 
