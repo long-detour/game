@@ -161,7 +161,9 @@ impl Drive {
             let ahead = car.forward();
             car.vel += ahead * (speed - car.vel.dot(ahead));
         }
-        others.step((car, wreck), &road.0, road);
+        if self.driver.holds.is_none() {
+            others.step((car, wreck), &road.0, road);
+        }
     }
 
     /// Between the last two steps, so it moves evenly at any frame rate.

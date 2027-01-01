@@ -52,8 +52,11 @@ fn set_off(yardstick: Res<Yardstick>, mut drive: ResMut<Drive>, mut others: ResM
     for wheel in &mut drive.car.wheels {
         wheel.spin = speed / car::WHEEL_RADIUS;
     }
-    others.0.others.clear();
-    others.0.wrecks.clear();
+    // Nobody in the way. They stay where they are, far behind: see `Drive::step`.
+    for other in &mut others.0.others {
+        other.car.pos.z += 9000.0;
+        other.before = other.car;
+    }
 }
 
 /// From one pillar to the next, and how far the walls go: over a minute at 160 km/h. Metres.
