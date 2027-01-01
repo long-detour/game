@@ -43,19 +43,24 @@ pub struct Leaving<'w, 's> {
 impl Leaving<'_, '_> {
     /// It stays as bent as it came off, whatever becomes of its car.
     fn leave(&mut self, end: usize, wreck: &Wreck, bumper: impl Bundle) {
-        let place = self.fallen.next;
-        self.fallen.next = (place + 1) % MOST_FALLEN;
-        let slot = Bends::fallen(place);
-        self.bends.send(&self.queue, slot, wreck.moved());
         let part = if end == 0 {
             Part::FrontBumper
         } else {
             Part::RearBumper
         };
-        let new = self
-            .commands
-            .spawn((bumper, bent_tag(slot, part, true)))
-            .id();
+        self.lay(wreck, |commands, slot| {
+            commands.spawn((bumper, bent_tag(slot, part, true))).id()
+        });
+    }
+
+    /// `spawn` makes something of a car that's bent as `wreck` is. The oldest thing on the road
+    /// goes for it.
+    pub fn lay(&mut self, wreck: &Wreck, spawn: impl FnOnce(&mut Commands, usize) -> Entity) {
+        let place = self.fallen.next;
+        self.fallen.next = (place + 1) % MOST_FALLEN;
+        let slot = Bends::fallen(place);
+        self.bends.send(&self.queue, slot, wreck.moved());
+        let new = spawn(&mut self.commands, slot);
         if let Some(old) = self.fallen.all[place].replace(new) {
             self.commands.entity(old).despawn();
         }
@@ -64,8 +69,8 @@ impl Leaving<'_, '_> {
 
 #[derive(Component)]
 pub struct Loose {
-    /// How far back its ends reach from its middle: the front one's is positive.
-    back: f32,
+    /// Where it touches the road, around its middle.
+    corners: [Vec3; 5],
     body: Body,
 }
 
@@ -75,10 +80,32 @@ impl Loose {
         let out = pose.rotation * if end == 0 { Vec3::NEG_Z } else { Vec3::Z };
         let arm = from.translation - car.pos;
         Self {
-            back: if end == 0 { 0.35 } else { -0.35 },
+            corners: corners(if end == 0 { 0.35 } else { -0.35 }),
             body: Body {
                 vel: (car.vel + car.ang.cross(arm)) * 0.8 + out * 1.5 + Vec3::Y * 2.2,
                 ang: car.ang + pose.rotation * Vec3::new(3.0, 1.5 * side, 2.5),
+                still: 0.0,
+            },
+        }
+    }
+}
+
+impl Loose {
+    /// A door with its middle `at`, off the left side of `car`, -1, or the right one, 1.
+    pub fn door(car: &Car, at: Vec3, side: f32) -> Self {
+        let out = car.rot * Vec3::X * side;
+        Self {
+            corners: [
+                (-0.45, -0.3),
+                (-0.45, 0.25),
+                (0.45, -0.3),
+                (0.45, 0.25),
+                (0.1, 0.55),
+            ]
+            .map(|(z, y)| Vec3::new(0.0, y, z)),
+            body: Body {
+                vel: (car.vel + car.ang.cross(at - car.pos)) * 0.85 + out * 1.8 + Vec3::Y * 1.2,
+                ang: car.ang + car.rot * Vec3::new(1.0, 2.5 * side, -1.5 * side),
                 still: 0.0,
             },
         }
@@ -172,7 +199,8 @@ pub fn hang(
     }
 }
 
-/// Where a loose bumper touches the road, around its middle: it wraps round the car's corners.
+/// Where a loose bumper touches the road, around its middle: it wraps round the car's corners, and
+/// its ends reach `back` from there.
 fn corners(back: f32) -> [Vec3; 5] {
     [
         Vec3::new(-0.87, 0.0, back),
@@ -212,7 +240,7 @@ pub fn tumble(
         }
         // Drive into one and it flies.
         let local = drive.car.rot.inverse() * from;
-        let corners = corners(loose.back);
+        let corners = loose.corners;
         let shape = shape(&corners);
         let body = &mut loose.body;
         let v = drive.car.vel - body.vel;

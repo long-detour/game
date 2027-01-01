@@ -12,7 +12,10 @@ use crate::{
 };
 use bevy::{
     asset::embedded_asset,
-    camera::{Hdr, visibility::NoFrustumCulling},
+    camera::{
+        Hdr,
+        visibility::{NoFrustumCulling, RenderLayers},
+    },
     core_pipeline::tonemapping::Tonemapping,
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
@@ -75,6 +78,9 @@ fn sharpen(
     };
 }
 
+/// What's on this layer isn't drawn, but casts a shadow: a simple shape for something fine.
+pub const ONLY_SHADOWS: usize = 5;
+
 /// `shadows_end` in light.wesl is where the baked shadows take over.
 fn shadows(has: Has) -> CascadeShadowConfig {
     CascadeShadowConfigBuilder {
@@ -99,6 +105,7 @@ fn spawn_sun(mut commands: Commands, quality: Res<Quality>) {
         },
         shadows(quality.has()),
         Transform::default().looking_to(-sun_direction(), Vec3::Y),
+        RenderLayers::from_layers(&[0, ONLY_SHADOWS]),
     ));
 }
 

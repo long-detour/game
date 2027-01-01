@@ -242,6 +242,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     }
     let mut tape = Tape::default();
     if let Some(shot) = &shot {
+        drive.car.vel *= shot.harder;
         for _ in 0..(shot.after / STEP) as u32 {
             tape.step(&mut drive, &mut traffic, &road);
         }
