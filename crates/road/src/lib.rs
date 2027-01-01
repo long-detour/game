@@ -134,6 +134,11 @@ impl Road {
         self.placed(index).built.storm(s - index as f32 * MILE)
     }
 
+    /// Whether the grass beside the road is kept short there.
+    pub fn mown(&self, s: f32) -> bool {
+        self.placed(self.index_at(s)).mile.mown
+    }
+
     /// How deep in a puddle a place is, 0 to 1.
     pub fn puddle(&self, s: f32, lateral: f32) -> f32 {
         let index = self.index_at(s);
