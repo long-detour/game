@@ -23,7 +23,7 @@ Changed: `tools/car.py` scaled it, left out the number plate, the emblem on the 
 
 **Ironvale GT 1969 - Muscle Coupe (Game-Ready)** by [TimBorozdin](https://sketchfab.com/3d-models/ironvale-gt-1969-muscle-coupe-game-ready-0972a5201ec442488b154b883cf88aa8), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. The bonnet has a new, smoother surface, and the doors and the bonnet have a dark line round them. Its paint is ours.
+Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. The bonnet has a new, smoother surface, and the doors and the bonnet have a dark line round them. The chrome behind the number plate lies 3 mm further in. Its paint is ours.
 
 **IRON HOWL V8** by [dark_igorek](https://sketchfab.com/3d-models/iron-howl-v8-47a361137a3749858d21b2ce8bcbe21e), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
