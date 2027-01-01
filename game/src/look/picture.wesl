@@ -53,14 +53,35 @@ const STEPS: i32 = 4;
 const REACH: f32 = 0.8;
 const THICK: f32 = 0.35;
 
+/// The picture at half the size, one look each: how far off it is, and whether it's your car. The
+/// shade looks round in that, which is much less to read than all samples of the whole depth.
+@fragment
+fn halve(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let d = depth_at(in.uv);
+    let far = min(u.lens.z / max(d, 0.00001), 60000.0);
+    // The texture holds 16 bits, too few for how a road slopes: the rest goes beside it.
+    let most = unpack2x16float(pack2x16float(vec2<f32>(far, 0.0))).x;
+    return vec4<f32>(1.0, most, on_car(in.uv, d), far - most);
+}
+
+/// Where the half-size picture has something at `uv`, metres from the camera as in `place`.
+fn spot(uv: vec2<f32>) -> vec3<f32> {
+    let size = vec2<f32>(textureDimensions(shades));
+    let at = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
+    let one = textureLoad(shades, at, 0);
+    let far = one.g + one.a;
+    let middle = (vec2<f32>(at) + 0.5) / size;
+    return vec3<f32>((middle.x * 2.0 - 1.0) * u.lens.x * far, (1.0 - middle.y * 2.0) * u.lens.y * far, -far);
+}
+
 /// The way the surface faces, from the nearer neighbour on each side.
 fn facing(uv: vec2<f32>, p: vec3<f32>, px: vec2<f32>) -> vec3<f32> {
     let x = vec2<f32>(px.x, 0.0);
     let y = vec2<f32>(0.0, px.y);
-    let r = place(uv + x, depth_at(uv + x)) - p;
-    let l = p - place(uv - x, depth_at(uv - x));
-    let b = place(uv + y, depth_at(uv + y)) - p;
-    let t = p - place(uv - y, depth_at(uv - y));
+    let r = spot(uv + x) - p;
+    let l = p - spot(uv - x);
+    let b = spot(uv + y) - p;
+    let t = p - spot(uv - y);
     let across = select(l, r, abs(r.z) < abs(l.z));
     let down = select(t, b, abs(b.z) < abs(t.z));
     return normalize(cross(down, across));
@@ -77,14 +98,13 @@ fn parts(a: f32, b: f32) -> u32 {
 @fragment
 fn shade(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
-    let d = depth_at(uv);
-    if (d <= 0.0) { return vec4<f32>(1.0, 6000.0, 0.0, 1.0); }
-    let p = place(uv, d);
-    let far = -p.z;
-    let car = on_car(uv, d);
+    let here = textureLoad(shades, vec2<i32>(in.position.xy), 0);
+    let far = here.g;
+    let car = here.b;
     // Farther off it's finer than a pixel, and lost in the haze.
     if (far > 70.0) { return vec4<f32>(1.0, far, car, 1.0); }
-    let px = 1.0 / vec2<f32>(textureDimensions(depth));
+    let p = spot(uv);
+    let px = 1.0 / vec2<f32>(textureDimensions(shades));
     let n = facing(uv, p, px);
     let v = normalize(-p);
     // That far on the screen, as a part of its height.
@@ -104,11 +124,9 @@ fn shade(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         for (var hand = -1.0; hand < 2.0; hand += 2.0) {
             for (var i = 0; i < STEPS; i++) {
                 let k = (f32(i) + fract(dice * 7.0 + 0.5)) / f32(STEPS);
-                let at = uv + hand * way * vec2<f32>(1.0 / u.lens.w, 1.0) * (wide * k * k + 1.5 * px.y);
+                let at = uv + hand * way * vec2<f32>(1.0 / u.lens.w, 1.0) * (wide * k * k + px.y);
                 if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { break; }
-                let there = depth_at(at);
-                if (there <= 0.0) { continue; }
-                let q = place(at, there) - p;
+                let q = spot(at) - p;
                 let apart = length(q);
                 if (apart > REACH * 1.5) { continue; }
                 let front = atan2(dot(q, tangent), dot(q, v));

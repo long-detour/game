@@ -1,4 +1,4 @@
-//! The passes, one after the other, and the pictures between them. `shade` and `soften` work at half
+//! The passes, one after the other, and the pictures between them. `halve`, `shade` and `soften` work at half
 //! the width and height; `finish` puts the shade on the picture and does all the rest.
 
 use super::Picture;
@@ -55,7 +55,7 @@ impl Plugin for PassesPlugin {
 
 /// How open to the light each place is, how far off it is, and whether it's your car.
 const SHADE: TextureFormat = TextureFormat::Rgba16Float;
-const PASSES: [&str; 3] = ["shade", "soften", "finish"];
+const PASSES: [&str; 4] = ["halve", "shade", "soften", "finish"];
 
 #[derive(Resource)]
 struct Darkroom {
@@ -74,7 +74,7 @@ struct Step {
 }
 
 #[derive(Component)]
-struct Steps([CachedRenderPipelineId; 3]);
+struct Steps([CachedRenderPipelineId; 4]);
 
 #[derive(Component)]
 struct Shades([CachedTexture; 2]);
@@ -158,7 +158,7 @@ fn choose(
             let step = Step {
                 pass,
                 samples: msaa.samples() > 1,
-                format: if pass < 2 { SHADE } else { view.target_format },
+                format: if pass < 3 { SHADE } else { view.target_format },
             };
             pipelines.specialize(&cache, &darkroom, step)
         });
@@ -212,7 +212,7 @@ fn draw(
         return;
     };
     let ready = steps.0.map(|id| cache.get_render_pipeline(id));
-    let [Some(a), Some(b), Some(c)] = ready else {
+    let [Some(a), Some(b), Some(c), Some(d)] = ready else {
         return;
     };
     let layout = cache.get_bind_group_layout(&darkroom.layouts[usize::from(msaa.samples() > 1)]);
@@ -239,7 +239,8 @@ fn draw(
         pass.draw(0..3, 0..1);
     };
     let picture = target.post_process_write();
-    pass(a, picture.source, smooth, rough);
-    pass(b, picture.source, rough, smooth);
-    pass(c, picture.source, smooth, picture.destination);
+    pass(a, picture.source, rough, smooth);
+    pass(b, picture.source, smooth, rough);
+    pass(c, picture.source, rough, smooth);
+    pass(d, picture.source, smooth, picture.destination);
 }
