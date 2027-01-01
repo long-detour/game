@@ -92,13 +92,10 @@ pub struct Mirror {
     /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
     /// too.
     rehearses: u8,
-<<<<<<< HEAD
     /// How far it has come up on the wet road, which at the start shows before this is ready.
     up: f32,
-=======
     /// To measure what it costs.
     off: bool,
->>>>>>> origin/core12
 }
 
 impl FromWorld for Mirror {
@@ -108,11 +105,8 @@ impl FromWorld for Mirror {
         Self {
             plane: None,
             rehearses: if shot { 0 } else { 6 },
-<<<<<<< HEAD
             up: if shot { 1.0 } else { 0.0 },
-=======
             off: super::leaves_out("nomirror"),
->>>>>>> origin/core12
         }
     }
 }
