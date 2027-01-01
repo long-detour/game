@@ -1,7 +1,7 @@
 //! Seats: cushions with pleats and raised sides.
 
 use super::{FLOOR, LEATHER, PLASTIC, STEEL, smooth};
-use crate::car_body::shape::{Shape, hex, round};
+use crate::car_body::shape::{Shape, hex, plastic, round};
 use bevy::prelude::*;
 use std::f32::consts::FRAC_PI_2;
 
@@ -120,13 +120,25 @@ fn front(s: &mut Shape, x: f32) {
     };
     // From behind forwards, so that it faces up.
     Pad {
-        line: &[(0.25, 0.345), (0.10, 0.335), (-0.08, 0.35), (-0.25, 0.37), (-0.30, 0.335)],
+        line: &[
+            (0.25, 0.345),
+            (0.10, 0.335),
+            (-0.08, 0.35),
+            (-0.25, 0.37),
+            (-0.30, 0.335),
+        ],
         ..pad
     }
     .sew(s);
     // From below upwards: it faces ahead.
     Pad {
-        line: &[(0.235, 0.35), (0.245, 0.50), (0.300, 0.75), (0.335, 0.93), (0.365, 0.985)],
+        line: &[
+            (0.235, 0.35),
+            (0.245, 0.50),
+            (0.300, 0.75),
+            (0.335, 0.93),
+            (0.365, 0.985),
+        ],
         wide: [0.215, 0.185],
         thick: 0.095,
         hold: 0.055,
@@ -144,7 +156,10 @@ fn front(s: &mut Shape, x: f32) {
     .sew(s);
     s.colour = hex(STEEL);
     for out in [-0.05, 0.05] {
-        let post = [Vec3::new(x + out, 0.93, 0.385), Vec3::new(x + out, 1.08, 0.385)];
+        let post = [
+            Vec3::new(x + out, 0.93, 0.385),
+            Vec3::new(x + out, 1.08, 0.385),
+        ];
         s.tube(&post, 0.005, 6);
     }
     // Rails, and the hinge's cover.
@@ -154,12 +169,9 @@ fn front(s: &mut Shape, x: f32) {
             Vec3::new(0.025, 0.016, 0.56),
         );
     }
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     for out in [-0.222, 0.222] {
-        s.ellipsoid(
-            Vec3::new(x + out, 0.36, 0.25),
-            Vec3::new(0.012, 0.05, 0.06),
-        );
+        s.ellipsoid(Vec3::new(x + out, 0.36, 0.25), Vec3::new(0.012, 0.05, 0.06));
     }
 }
 
@@ -168,7 +180,13 @@ fn back(s: &mut Shape) {
     s.colour = hex(LEATHER);
     for x in [-0.235, 0.235] {
         let pad = Pad {
-            line: &[(1.16, 0.40), (1.0, 0.40), (0.84, 0.42), (0.74, 0.425), (0.70, 0.38)],
+            line: &[
+                (1.16, 0.40),
+                (1.0, 0.40),
+                (0.84, 0.42),
+                (0.74, 0.425),
+                (0.70, 0.38),
+            ],
             x,
             wide: [0.232, 0.232],
             thick: 0.11,

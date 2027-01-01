@@ -3,7 +3,7 @@
 use super::{PLASTIC, STEEL, smooth};
 use crate::{
     car_body::{
-        shape::{Shape, hex, round},
+        shape::{Shape, hex, plastic, round, rubber},
         skin::cabin,
     },
     lettering::{glyph, text_width},
@@ -44,6 +44,7 @@ pub fn dashboard(matte: &mut Shape, paint: &mut Shape) {
     for (x, _) in DIALS {
         dial(matte, Vec3::new(x, DIAL_Y, DIAL_Z), DIAL);
     }
+    red(matte);
     for (x, _) in SMALL {
         dial(matte, Vec3::new(x, SMALL_Y, FACE + 0.005), SMALL_R);
     }
@@ -73,7 +74,7 @@ fn board(s: &mut Shape, paint: &mut Shape) {
         (-0.34, 0.70),
         (-0.70, 0.715),
     ];
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     const ACROSS: usize = 41;
     let rows = TOP.len() + FRONT.len();
     s.grid(rows, ACROSS, Vec3::new(0.0, 0.8, -0.45), |r, c| {
@@ -103,7 +104,13 @@ fn board(s: &mut Shape, paint: &mut Shape) {
     s.tube(&line, 0.003, 6);
     // The glove box.
     s.colour = hex(0x050506);
-    let corners = [(0.17, 0.800), (0.53, 0.800), (0.53, 0.757), (0.17, 0.757), (0.17, 0.800)];
+    let corners = [
+        (0.17, 0.800),
+        (0.53, 0.800),
+        (0.53, 0.757),
+        (0.17, 0.757),
+        (0.17, 0.800),
+    ];
     let seam = corners.map(|(x, y)| strip(x, y) - Vec3::Z * 0.003);
     for side in seam.windows(2) {
         s.tube(side, 0.0016, 4);
@@ -114,7 +121,7 @@ fn board(s: &mut Shape, paint: &mut Shape) {
 
 /// Over the dials, against the sun: an arch with a rounded edge, that runs out to the front.
 fn hood(s: &mut Shape) {
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     // Where, how large, and how high.
     const ROWS: [(f32, f32, f32); 10] = [
         (-0.262, 0.90, 1.0),
@@ -144,7 +151,11 @@ fn hood(s: &mut Shape) {
     s.grid(2, 33, Vec3::new(middle, LOW, -1.0), |r, c| {
         let edge = arch(0, c);
         let low = Vec3::new(edge.x, LOW - 0.01, DIAL_Z - 0.002);
-        if r == 0 { edge.with_z(DIAL_Z - 0.002) } else { low }
+        if r == 0 {
+            edge.with_z(DIAL_Z - 0.002)
+        } else {
+            low
+        }
     });
 }
 
@@ -166,7 +177,7 @@ fn dial(s: &mut Shape, at: Vec3, size: f32) {
 /// A round one, with a ball in it that turns.
 fn vent(s: &mut Shape, at: Vec3) {
     dial(s, at, 0.030);
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     s.ellipsoid(at, Vec3::new(0.024, 0.024, 0.010));
     for up in [-0.011, 0.0, 0.011] {
         let wide = (0.024f32.powi(2) - up * up).sqrt() * 0.85;
@@ -182,7 +193,7 @@ fn radio(s: &mut Shape) {
     s.cuboid(RADIO + Vec3::Z * 0.003, Vec3::new(0.110, 0.034, 0.010));
     for x in [-0.075, 0.075] {
         let at = RADIO + Vec3::new(x, 0.0, 0.012);
-        s.colour = hex(PLASTIC);
+        s.colour = plastic(PLASTIC);
         s.ellipsoid(at, Vec3::new(0.0135, 0.0135, 0.014));
         s.colour = hex(STEEL);
         s.ellipsoid(at + Vec3::Z * 0.008, Vec3::new(0.008, 0.008, 0.007));
@@ -192,35 +203,41 @@ fn radio(s: &mut Shape) {
 /// From the steering wheel to under the dashboard, with a lever on each side of it.
 fn column(s: &mut Shape) {
     let (hub, away) = stalk();
-    s.colour = hex(PLASTIC);
-    s.bar(&[hub + away * 0.02, hub + away * 0.05, hub + away * 0.30], 14, |i| {
-        Vec2::splat([0.022, 0.032, 0.036][i])
-    });
+    s.colour = plastic(PLASTIC);
+    s.bar(
+        &[hub + away * 0.02, hub + away * 0.05, hub + away * 0.30],
+        14,
+        |i| Vec2::splat([0.022, 0.032, 0.036][i]),
+    );
     s.colour = hex(STEEL);
     for side in [-1.0, 1.0] {
         let from = hub + away * 0.055 + Vec3::X * side * 0.03;
         let tip = from + Vec3::new(side * 0.085, 0.015, 0.015);
         s.colour = hex(STEEL);
         s.tube(&[from, tip], 0.0035, 6);
-        s.colour = hex(PLASTIC);
+        s.colour = plastic(PLASTIC);
         s.ellipsoid(tip, Vec3::new(0.016, 0.006, 0.006));
     }
 }
 
 /// The middle of the steering wheel, and which way its column goes from there.
-pub fn stalk() -> (Vec3, Vec3) {
+fn stalk() -> (Vec3, Vec3) {
     let wheel = crate::car_body::rim(0.0, 1.0);
     (wheel.translation, wheel.rotation * Vec3::NEG_Z)
 }
 
 /// Clutch, brake, accelerator.
 fn pedals(s: &mut Shape) {
-    let pads = [(-0.43, 0.065, 0.055), (-0.335, 0.070, 0.055), (-0.235, 0.045, 0.105)];
+    let pads = [
+        (-0.43, 0.065, 0.055),
+        (-0.335, 0.070, 0.055),
+        (-0.235, 0.045, 0.105),
+    ];
     for (x, wide, high) in pads {
         let at = Vec3::new(x, 0.425, -0.835);
         s.colour = hex(STEEL);
         s.tube(&[Vec3::new(x, 0.68, -0.74), at.with_y(0.50), at], 0.007, 6);
-        s.colour = hex(0x0e0e0f);
+        s.colour = rubber(0x0e0e0f);
         s.cuboid(at + Vec3::Z * 0.008, Vec3::new(wide, high, 0.014));
         s.colour = hex(STEEL);
         for rib in [-0.3, 0.0, 0.3] {
@@ -299,7 +316,11 @@ pub fn scales() -> Shape {
     for i in 0..=20 {
         let x = -0.046 + 0.092 * i as f32 / 20.0;
         let high = if i % 5 == 0 { 0.004 } else { 0.002 };
-        stroke(&mut s, &[at + Vec3::X * x, at + Vec3::new(x, -high, 0.0)], 0.0003);
+        stroke(
+            &mut s,
+            &[at + Vec3::X * x, at + Vec3::new(x, -high, 0.0)],
+            0.0003,
+        );
     }
     for (i, number) in ["88", "92", "96", "100", "104"].into_iter().enumerate() {
         let x = -0.046 + 0.023 * i as f32;
@@ -309,7 +330,7 @@ pub fn scales() -> Shape {
 }
 
 /// Where the engine turns too fast, red on its dial.
-pub fn red(s: &mut Shape) {
+fn red(s: &mut Shape) {
     s.colour = hex(0xb02414);
     let at = Vec3::new(DIALS[1].0, DIAL_Y, DIAL_Z + 0.0006);
     let arc: Vec<Vec3> = (0..=10)

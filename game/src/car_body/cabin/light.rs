@@ -51,7 +51,10 @@ impl Light {
     pub fn falls_on(&self, shape: &mut Shape, first: usize) {
         for i in first..shape.positions.len() {
             let (at, normal) = (shape.positions[i].into(), shape.normals[i].into());
-            shape.colours[i][3] *= self.at(at, normal);
+            // Above 2 it also says what stuff it is: see `made_of` in ../shape.rs.
+            let alpha = &mut shape.colours[i][3];
+            let stuff = ((*alpha - 1e-3) / 2.0).floor() * 2.0;
+            *alpha = stuff + (*alpha - stuff) * self.at(at, normal);
         }
     }
 }

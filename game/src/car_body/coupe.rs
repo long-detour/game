@@ -2,9 +2,10 @@
 
 use super::{
     ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR,
+    cabin::{self, LINING, Light},
     doors::{self, Cutout, Door, Piece},
     ends,
-    shape::{Shape, hex, round},
+    shape::{Shape, cloth, hex, round},
     skin::*,
     under::under,
 };
@@ -31,6 +32,8 @@ pub struct Shapes {
     pub paint: Shape,
     pub chrome: Shape,
     pub matte: Shape,
+    /// What's within, of the same stuff as `matte`. It throws no shadow.
+    pub cabin: Shape,
     pub glass: Shape,
     pub tail: Shape,
     pub bulbs: Shape,
@@ -50,6 +53,13 @@ pub struct Shapes {
 }
 
 impl Shapes {
+    /// All that's drawn as matte.
+    pub fn dull(&self) -> Shape {
+        let mut all = self.matte.clone();
+        all.join(&self.cabin);
+        all
+    }
+
     /// The same with its doors shut, as one piece.
     pub fn shut(&self) -> Shapes {
         let mut all = self.clone();
@@ -167,38 +177,18 @@ fn arches(matte: &mut Shape, flip: Vec3) {
 fn underside(matte: &mut Shape) {
     // The underside, and what fills the arches.
     matte.colour = hex(BLACK);
-    matte.cuboid(Vec3::new(0.0, 0.50, 0.0), Vec3::new(0.96, 0.46, 3.3));
-    matte.cuboid(Vec3::new(0.0, 0.30, 0.0), Vec3::new(1.56, 0.12, 1.75));
-    // What lies under the windows is dark: the deck runs on through the cabin.
-    matte.colour = hex(0x15100d);
-    matte.grid(2, 24, CENTRE, |r, c| {
-        let p = 8.0 * c as f32 / 23.0;
-        let mut at = cabin(p, 0.0);
-        if r == 1 {
-            at = Vec3::new(0.0, at.y, 0.38);
-        }
-        at.y = 0.912;
-        at
-    });
-}
-
-/// Everything between the windows, and the roof, `push` metres further out.
-pub fn surround(shape: &mut Shape, push: f32) {
-    let mut from = WINDOWS[5].0[1] - 8.0;
-    for (p, t) in WINDOWS {
-        // The pillar before it, and the strips under and over it.
-        patch(shape, [from, p[0]], [0.0, 1.0], push);
-        patch(shape, p, [0.0, t[0]], push);
-        patch(shape, p, [t[1], 1.0], push);
-        from = p[1];
+    // Before the cabin and behind it. It has walls and a floor of its own.
+    for (from, to) in [(-1.65, -0.93), (1.42, 1.65)] {
+        let (middle, long) = ((from + to) / 2.0, to - from);
+        matte.cuboid(Vec3::new(0.0, 0.50, middle), Vec3::new(0.96, 0.46, long));
     }
-    shape.grid(13, 97, CABIN, |r, c| {
-        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0) + Vec3::Y * push
-    });
+    matte.cuboid(Vec3::new(0.0, 0.257, 0.0), Vec3::new(1.56, 0.034, 1.85));
 }
 
 /// The cabin's walls face away from here.
 const CABIN: Vec3 = Vec3::new(0.0, 0.9, 0.38);
+/// Between the roof and its lining.
+const THICK: f32 = 0.018;
 
 fn patch(shape: &mut Shape, p: [f32; 2], t: [f32; 2], push: f32) {
     let steps = (((p[1] - p[0]) * 14.0) as usize).max(2);
@@ -215,6 +205,11 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
     // The left half is the right one's mirror image: from the middle of the windscreen to that of
     // the rear window.
     let mut half = Shape::default();
+    // And what one sees of it from inside.
+    let mut lining = Shape {
+        colour: cloth(LINING),
+        ..default()
+    };
     let mut from = 0.0;
     for (p, t) in &WINDOWS[..4] {
         let p = [p[0].max(0.0), p[1].min(4.0)];
@@ -224,20 +219,26 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
         };
         for piece in all.without(Piece { p, t: *t }) {
             if piece.p[1] > piece.p[0] {
-                half.sheet(&cutout.wall(piece));
+                let wall = cutout.wall(piece);
+                half.sheet(&wall);
+                lining.sheet(&wall.inner(THICK));
             }
         }
         from = p[1];
     }
     s.paint.join(&half);
     s.paint.join(&half.mirrored());
+    s.cabin.join(&lining);
+    s.cabin.join(&lining.mirrored());
     let mut seal = Shape::default();
     cutout.seal(&mut seal);
     s.matte.join(&seal);
     s.matte.join(&seal.mirrored());
-    s.paint.grid(13, 97, CABIN, |r, c| {
-        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0)
-    });
+    let top = |r: usize, c: usize| roof(8.0 * c as f32 / 96.0, r as f32 / 12.0);
+    s.paint.grid(13, 97, CABIN, top);
+    s.cabin.colour = cloth(LINING);
+    s.cabin
+        .grid(13, 97, Vec3::Y * 3.0, |r, c| top(r, c) - Vec3::Y * THICK);
 }
 
 fn cabin_walls(s: &mut Shapes, cutout: &Cutout) {
@@ -314,18 +315,12 @@ fn details(s: &mut Shapes, flip: Vec3) {
 }
 
 fn inside(s: &mut Shapes) {
-    s.matte.colour = hex(SEAT);
-    for x in [-0.33, 0.33] {
-        s.matte
-            .ellipsoid(Vec3::new(x, 0.90, 0.34), Vec3::new(0.22, 0.20, 0.07));
-        s.matte
-            .ellipsoid(Vec3::new(x, 1.10, 0.37), Vec3::new(0.115, 0.055, 0.04));
+    cabin::furnish(&mut s.cabin, &mut s.paint);
+    let light = Light::through(&WINDOWS);
+    light.falls_on(&mut s.cabin, 0);
+    for door in &mut s.doors {
+        light.falls_on(&mut door.matte, 0);
     }
-    s.matte
-        .ellipsoid(Vec3::new(0.0, 0.88, 0.98), Vec3::new(0.52, 0.11, 0.09));
-    s.matte.colour = hex(BLACK);
-    s.matte
-        .ellipsoid(Vec3::new(0.0, 0.89, -0.42), Vec3::new(0.60, 0.05, 0.14));
     // On the left, as where the traffic keeps right.
     let ring: Vec<Vec3> = (0..=24)
         .map(|i| {

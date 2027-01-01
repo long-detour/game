@@ -10,12 +10,12 @@ mod light;
 mod seats;
 
 pub use card::card;
-pub use dash::{DIALS, DIAL_Y, DIAL_Z, scales, stalk};
+pub use dash::{DIAL_Y, DIAL_Z, DIALS, points, scales};
 pub use light::Light;
 
 use super::{
     ARCH,
-    shape::{Shape, hex},
+    shape::{Shape, cloth, hex, plastic, round},
     skin::{flank_x, from_wheel},
 };
 use bevy::prelude::*;
@@ -76,7 +76,7 @@ fn wall(z: f32, y: f32) -> f32 {
 }
 
 fn floor(s: &mut Shape) {
-    s.colour = hex(CARPET);
+    s.colour = cloth(CARPET);
     // From under the dashboard down to the toes, along the floor, and up before the back seat.
     const PROFILE: [(f32, f32); 11] = [
         (-0.66, 0.74),
@@ -100,13 +100,13 @@ fn floor(s: &mut Shape) {
 fn walls(s: &mut Shape, side: f32) {
     let flip = Vec3::new(side, 1.0, 1.0);
     // Beside the feet.
-    s.colour = hex(CARPET);
+    s.colour = cloth(CARPET);
     facing(s, [9, 9], |r, c| {
         let (z, y) = (FEET + 0.40 * c, 0.27 + 0.62 * r);
         Vec3::new(wall(z, y), y, z) * flip
     });
     // The sill, from under the door over its edge and down to the floor.
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     const SILL: [(f32, f32); 7] = [
         (0.0, 0.286),
         (0.25, 0.300),
@@ -129,7 +129,7 @@ fn walls(s: &mut Shape, side: f32) {
         Vec3::new(wall(z, y), y, z) * flip
     });
     // The edge towards the door.
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     for (z, out) in [(-0.50, 0.03), (0.445, 0.03)] {
         s.cuboid(
             Vec3::new(0.735 + out / 2.0, 0.60, z) * flip,
@@ -137,7 +137,7 @@ fn walls(s: &mut Shape, side: f32) {
         );
     }
     // The shelf under the rear window, and the trim along the windows' lower edge.
-    s.colour = hex(LINING);
+    s.colour = cloth(LINING);
     facing(s, [5, 9], |r, c| {
         let edge = super::skin::cabin(4.0 - 0.95 * c, 0.0);
         let front = Vec3::new(0.70 * c, 0.835, 1.17);
@@ -147,7 +147,7 @@ fn walls(s: &mut Shape, side: f32) {
 
 /// Over the gearbox, between the seats: with the lever and the handbrake.
 fn console(s: &mut Shape) {
-    s.colour = hex(CARPET);
+    s.colour = cloth(CARPET);
     // How far back, how high, and how wide on each side.
     const ALONG: [(f32, f32, f32); 8] = [
         (-0.90, 0.60, 0.17),
@@ -168,7 +168,7 @@ fn console(s: &mut Shape) {
     // A plate of brushed metal round the lever's gaiter.
     s.colour = hex(STEEL);
     s.cuboid(Vec3::new(0.0, 0.463, -0.085), Vec3::new(0.125, 0.006, 0.17));
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     s.grid(5, 21, Vec3::new(0.0, 0.47, -0.10), |r, c| {
         let (sin, cos) = (std::f32::consts::TAU * c as f32 / 20.0).sin_cos();
         // It falls in folds.
@@ -179,7 +179,7 @@ fn console(s: &mut Shape) {
     s.colour = hex(STEEL);
     let knob = Vec3::new(0.0, 0.625, -0.085);
     s.tube(&[Vec3::new(0.0, 0.50, -0.10), knob], 0.006, 8);
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     s.ellipsoid(knob, Vec3::new(0.021, 0.024, 0.021));
     // The handbrake lies there, its button at the front.
     let brake = [

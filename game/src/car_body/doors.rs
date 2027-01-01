@@ -4,8 +4,9 @@
 //! for how they open and come off.
 
 use super::{
-    coupe::{BLACK, SEAT},
-    shape::{Shape, hex},
+    cabin::PLASTIC,
+    coupe::BLACK,
+    shape::{Shape, hex, plastic},
     skin::{cabin, flank, flank_x, shoulder},
 };
 use bevy::prelude::*;
@@ -35,9 +36,13 @@ const FOLD: Fold = Fold {
 const FRAME: ([f32; 2], f32) = ([1.085, 2.08], 0.955);
 /// The door's skin ends in here, under the glass, metres from the middle of the car.
 const UNDER_GLASS: f32 = 0.70;
+/// How far under the windows the body reaches in.
+const INWARDS: f32 = 0.012;
 
 /// What cuts the right door out of the body. The left one is its mirror image.
 pub struct Cutout {
+    /// Where the cabin is, from above.
+    cabin: Outline,
     skin: Outline,
     frame: Outline,
 }
@@ -69,7 +74,12 @@ impl Cutout {
             .chain((0..=8).rev().map(|i| cabin(to, up(i))))
             .map(|at| Vec2::new(at.z, at.y))
             .collect();
+        let belt: Vec<Vec2> = (0..48)
+            .map(|i| cabin(i as f32 / 6.0, 0.0))
+            .map(|at| Vec2::new(at.x, at.z))
+            .collect();
         Self {
+            cabin: Outline::new(&belt, 0.02),
             skin: Outline::new(&skin, 0.045),
             frame: Outline::new(&frame, 0.02),
         }
@@ -86,7 +96,11 @@ impl Cutout {
 
     /// What's left of the body's skin.
     pub fn body(&self, size: [usize; 2], inside: Vec3, at: impl Fn(f32, f32) -> Vec3) -> Sheet {
-        cut(size, inside, Some(FOLD), at, |p| GAP - self.skin(p))
+        cut(size, inside, Some(FOLD), at, |p| {
+            // The cabin is open below its windows.
+            let within = self.cabin.distance(Vec2::new(p.x, p.z)) + INWARDS;
+            GAP - self.skin(p).min(if p.y > 0.8 { within } else { 1.0 })
+        })
     }
 
     /// What's left of a piece of the cabin's wall, which goes from `p` to `p` round it and from `t`
@@ -158,8 +172,9 @@ pub fn right(cutout: &Cutout, window: Piece) -> Door {
     let card = cut(COARSE, inside, None, within, |p| {
         cutout.skin(p) - FOLD.radius
     });
-    door.matte.colour = hex(SEAT);
+    door.matte.colour = plastic(PLASTIC);
     door.matte.sheet(&card.inner(FOLD.deep));
+    super::cabin::card(&mut door.matte, FOLD.deep);
 
     // Round the window. The frame overlaps the skin at its lower end.
     let around = Piece {
@@ -202,7 +217,7 @@ impl Piece {
     }
 }
 
-/// The handle outside, and the one inside to pull it shut by.
+/// The handle outside.
 fn trim(door: &mut Door) {
     let line = |from: f32, to: f32, y: f32, out: f32| -> Vec<Vec3> {
         (0..=8)
@@ -217,13 +232,6 @@ fn trim(door: &mut Door) {
     let rear = REAR_EDGE - 0.06;
     door.chrome
         .tube(&line(rear - 0.15, rear, 0.68, 0.026), 0.0085, 8);
-    door.matte.colour = hex(BLACK);
-    let inner: Vec<Vec3> = line(-0.10, 0.22, 0.66, 0.0)
-        .into_iter()
-        .enumerate()
-        .map(|(i, at)| at - Vec3::X * (0.05 + 0.04 * (4.0 * i as f32 * (8 - i) as f32 / 64.0)))
-        .collect();
-    door.matte.tube(&inner, 0.012, 8);
 }
 
 impl Door {

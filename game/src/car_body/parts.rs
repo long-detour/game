@@ -128,7 +128,7 @@ impl Parts {
             .doors
             .each_ref()
             .map(|door| hung(door, &paints, meshes));
-        let holes = [&apart.paint, &apart.matte, &apart.chrome, &apart.glass]
+        let holes = [&apart.paint, &apart.dull(), &apart.chrome, &apart.glass]
             .map(|shape| meshes.add(shape.clone().mesh()));
         Self {
             skins: [own.skins(), holes],

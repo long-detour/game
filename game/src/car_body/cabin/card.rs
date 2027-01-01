@@ -2,7 +2,7 @@
 
 use super::{LEATHER, PLASTIC, STEEL, smooth};
 use crate::car_body::{
-    shape::{Shape, hex},
+    shape::{Shape, hex, plastic},
     skin::flank,
 };
 use bevy::prelude::*;
@@ -28,7 +28,7 @@ pub fn card(s: &mut Shape, deep: f32) {
         on(at.x, at.y, 0.002 + high * (0.008 + 0.008 * pleat))
     });
     // The armrest.
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     let rest: Vec<Vec3> = (0..=12)
         .map(|i| on(-0.16 + 0.44 * i as f32 / 12.0, 0.575, 0.030))
         .collect();
@@ -48,6 +48,6 @@ pub fn card(s: &mut Shape, deep: f32) {
     s.ellipsoid(hub, Vec3::new(0.014, 0.017, 0.017));
     s.tube(&[hub - Vec3::X * 0.014, knob + Vec3::X * 0.012], 0.0055, 8);
     s.tube(&[on(-0.33, 0.645, 0.03), on(-0.24, 0.65, 0.034)], 0.007, 8);
-    s.colour = hex(PLASTIC);
+    s.colour = plastic(PLASTIC);
     s.ellipsoid(knob, Vec3::new(0.016, 0.010, 0.010));
 }
