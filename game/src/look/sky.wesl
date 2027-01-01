@@ -118,11 +118,18 @@ fn overcast(d: vec3<f32>) -> vec3<f32> {
     return mix(v / (1.0 - v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
+/// Clouds as they're seen: darker ones, and brighter gaps between them, as measured beside Project Endurance.
+/// Not low down, where the rain hangs. What the clouds light stays as it was.
+fn parted(c: vec3<f32>, up: f32) -> vec3<f32> {
+    let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / 1.21, 0.4, 2.0);
+    return c * pow(bright, 0.7 * smoothstep(0.03, 0.20, up));
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = normalize(in.world_position.xyz - view.world_position);
     @if(OVERCAST)
-    return vec4<f32>(exposed(overcast(d)), 1.0);
+    return vec4<f32>(parted(exposed(overcast(d)), d.y), 1.0);
     @if(!OVERCAST)
     return vec4<f32>(exposed(evening(d)), 1.0);
 }
