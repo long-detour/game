@@ -250,6 +250,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let soaked = wet();
     var pool = 0.0;
     var ripple = vec2<f32>(0.0);
+    var sheet = 0.0;
     if (soaked > 0.0) {
         let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
         // How deep water stands, in parts of the stones' height: it gathers in the wheel tracks, at the
@@ -267,10 +268,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.n *= 1.0 - 0.97 * pool;
         // Between the puddles a film of water runs over the whole road. It fills what lies between the
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
-        let sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(0.95, 0.45, k.h + (medium - 0.5) * 0.3);
+        sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
         k.r = mix(k.r, 0.13, sheet * 0.97);
-        k.n *= 1.0 - 0.55 * sheet;
-        k.c *= 1.0 - 0.12 * sheet;
+        k.n *= 1.0 - 0.8 * sheet;
+        k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
         let water = max(pool, 0.7 * sheet);
@@ -323,8 +324,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let film = soaked * max(paved, pool);
     var shown = vec3<f32>(0.0);
     if (film > 0.0) {
-        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * pool));
-        let strong = film * pow(1.0 - k.r, 3.0) * (0.02 + 0.98 * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
+        let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, sheet)));
+        // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
+        // behind the car, too, and not only towards the sun.
+        let least = mix(0.02, 0.10, sheet);
+        let strong = film * pow(1.0 - k.r, 3.0) * (least + (1.0 - least) * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
         var stands = vec4<f32>(0.0);
         if (weather.mirror.y >= 2.0) {
             // It comes up softly: `faint` in mirror.rs.
