@@ -88,7 +88,6 @@ pub const STRAIGHT: &[Row] = &[
     one(What::Gantry(21.0), 3.0, 10.6),
     one(What::Flags(21.0), 26.0, 10.6),
     one(What::Flags(21.0), 74.0, 10.6),
-    one(What::Flags(21.0), 150.0, 10.6),
     one(What::Arm, 205.0, 10.6),
     row(What::Banners, 30.0, 62.0, -11.8),
     one(What::Tower, 268.0, 16.5),
