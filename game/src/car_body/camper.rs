@@ -15,6 +15,11 @@ use car::WHEEL_RADIUS;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 const LOW: f32 = 0.27;
+/// How thick its walls are, and their colour inside.
+const THICK: f32 = 0.02;
+/// Its lower edge, just over the arches.
+const INSIDE: f32 = 0.74;
+const LINING: u32 = 0x8d8674;
 /// The chrome strip, where the colour changes.
 const BELT: f32 = 1.00;
 const TOP: f32 = 1.76;
@@ -63,7 +68,9 @@ pub fn build() -> Shapes {
     let mut s = Shapes::default();
     walls(&mut s.paint);
     windows(&mut s);
-    roof(&mut s.cream);
+    roof(&mut s.cream, 0.0);
+    s.matte.colour = hex(LINING);
+    roof(&mut s.matte, THICK);
     trim(&mut s);
     underside(&mut s.matte);
     inside(&mut s.matte);
@@ -100,9 +107,13 @@ fn windows(s: &mut Shapes) {
     // Cream above the strip, in pieces round the windows.
     let mut from = WINDOWS[8].0[1] - 8.0;
     for (p, curtain) in WINDOWS {
-        patch(&mut s.cream, [from, p[0]], [BELT, TOP], 0.0);
-        patch(&mut s.cream, p, [BELT, SILL], 0.0);
-        patch(&mut s.cream, p, [HEAD, TOP], 0.0);
+        s.matte.colour = hex(LINING);
+        // Outside, and what one sees of it through the windows.
+        for (wall, low, inward) in [(&mut s.cream, BELT, 0.0), (&mut s.matte, INSIDE, THICK)] {
+            patch(wall, [from, p[0]], [low, TOP], inward);
+            patch(wall, p, [low, SILL], inward);
+            patch(wall, p, [HEAD, TOP], inward);
+        }
         let first = s.glass.positions.len();
         patch(&mut s.glass, p, [SILL, HEAD], 0.008);
         s.glass.pane(first);
@@ -158,20 +169,21 @@ fn curtains(matte: &mut Shape, p: [f32; 2]) {
     }
 }
 
-fn roof(cream: &mut Shape) {
-    // The roof, a shallow dome.
-    cream.grid(9, 97, MIDDLE, |r, c| {
+/// A shallow dome with a gutter round it, or the ceiling, this far `under` it.
+fn roof(shape: &mut Shape, under: f32) {
+    shape.grid(9, 97, MIDDLE, |r, c| {
         let (sin, cos) = (r as f32 / 8.0 * FRAC_PI_2).sin_cos();
         let edge = wall(8.0 * c as f32 / 96.0, TOP);
         let centre = Vec3::new(0.0, TOP, 0.12);
-        centre.lerp(edge, cos.max(0.0).powf(0.62)) + Vec3::Y * 0.15 * sin.powf(0.8)
+        centre.lerp(edge, cos.max(0.0).powf(0.62)) + Vec3::Y * (0.15 * sin.powf(0.8) - under)
     });
-
-    // The gutter, over the seam between wall and roof.
+    if under > 0.0 {
+        return;
+    }
     let gutter: Vec<Vec3> = (0..=96)
         .map(|i| wall(i as f32 / 12.0, TOP) * Vec3::new(1.006, 1.0, 1.004))
         .collect();
-    cream.tube(&gutter, 0.017, 6);
+    shape.tube(&gutter, 0.017, 6);
 }
 
 fn trim(s: &mut Shapes) {
@@ -228,6 +240,10 @@ fn inside(matte: &mut Shape) {
         .collect();
     matte.colour = hex(BLACK);
     matte.tube(&ring, 0.013, 6);
+    // Its spokes, and the column it stands on.
+    let [left, right, hub] = [Vec3::X, Vec3::NEG_X, Vec3::ZERO].map(|p| rim.transform_point(p));
+    matte.tube(&[left, hub, right], 0.011, 5);
+    matte.tube(&[hub, Vec3::new(hub.x, 0.90, hub.z - 0.12)], 0.022, 6);
 }
 
 fn board(s: &mut Shapes) {
