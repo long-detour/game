@@ -70,7 +70,7 @@ struct Form {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct Leaves {
+pub(super) struct Leaves {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
@@ -113,7 +113,7 @@ impl Material for Leaves {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct Far {
+pub(super) struct Far {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,

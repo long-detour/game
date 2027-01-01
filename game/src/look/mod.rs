@@ -8,6 +8,7 @@ mod far_map;
 mod fireflies;
 mod glass;
 mod ground;
+mod kinds;
 mod lie;
 mod made;
 mod mirror;
@@ -46,6 +47,7 @@ impl Plugin for LookPlugin {
             glass::GlassPlugin,
             (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
             picture::PicturePlugin,
+            kinds::plugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);
