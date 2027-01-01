@@ -59,8 +59,9 @@ const THICK: f32 = 0.35;
 fn halve(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let d = depth_at(in.uv);
     let far = min(u.lens.z / max(d, 0.00001), 60000.0);
-    // The texture holds 16 bits, too few for how a road slopes: the rest goes beside it.
-    let most = unpack2x16float(pack2x16float(vec2<f32>(far, 0.0))).x;
+    // The texture has 16 bits, too few for how a road slopes. They hold eighths of a metre without
+    // loss up to 128, farther than the shade goes, and the rest goes beside it.
+    let most = select(far, floor(far * 8.0) / 8.0, far < 128.0);
     return vec4<f32>(1.0, most, on_car(in.uv, d), far - most);
 }
 
