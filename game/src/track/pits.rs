@@ -66,7 +66,7 @@ pub fn garage(number: u32) -> Shape {
     );
     stored(&mut out, number);
     for y in [0.4, 0.75, 1.1] {
-        out.beam(
+        out.wire(
             vec3(-1.55, FLOOR + y, 0.0),
             vec3(-1.55, FLOOR + y, BAY),
             0.04,
@@ -129,7 +129,7 @@ fn eaves(out: &mut Shape, number: u32) {
         _ => {}
     }
     let top = vec3(-EAVES + 0.1, TALL + 0.75, 0.0);
-    out.beam(top, top + Vec3::Z * BAY, 0.12, SHADE);
+    out.wire(top, top + Vec3::Z * BAY, 0.12, SHADE);
     for i in 0..10 {
         let foot = top + vec3(0.0, -0.75, 0.4 + i as f32 * 0.8);
         out.beam(foot, foot + Vec3::Y * 0.75, 0.14, SHADE);

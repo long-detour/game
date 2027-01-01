@@ -16,7 +16,7 @@ const TEAL: Paint = [0.12, 0.23, 0.25];
 /// A clipped hedge along the front.
 const HEDGE: Paint = [0.03, 0.12, 0.035];
 /// The gallery's posts and its floor, and railings.
-const GALLERY: Paint = [0.26, 0.27, 0.27];
+const GALLERY: Paint = [0.4, 0.42, 0.42];
 /// The roof from below.
 const UNDER: Paint = [0.22, 0.47, 0.54];
 const DIM: Paint = [0.1, 0.12, 0.125];
@@ -46,7 +46,7 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
     let steps = |seat: u32| number % 2 == 1 && (6..8).contains(&seat);
     for row in 0..rows {
         let (x, y) = step(row);
-        let tone = CONCRETE.map(|c| c * 0.7);
+        let tone = CONCRETE.map(|c| c * 1.3);
         let at = |x: f32, y: f32, z: f32| vec3(x, y, z);
         let (low, next) = (y - RISE, x + DEPTH);
         out.face(
@@ -90,7 +90,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.of(Stuff::Ribs)
         .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), TEAL);
     hedge(out, number);
-    let dark = [0.012, 0.017, 0.022];
+    let dark = [0.018, 0.027, 0.034];
     out.of(Stuff::Sheet)
         .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
     // Mostly the two dark ones, as one long band.
@@ -104,7 +104,7 @@ fn boards(out: &mut Shape, number: u32) {
     );
     for y in [0.25, 0.5] {
         let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
-        out.beam(rail, rail + Vec3::Z * BAY, 0.05, DIM);
+        out.wire(rail, rail + Vec3::Z * BAY, 0.05, DIM);
     }
 }
 
@@ -184,7 +184,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     out.of(Stuff::Sheet);
     for y in [0.6, 0.9, 1.2, 1.5] {
         let rail = vec3(back - 0.25, high + BALCONY + y, 0.0);
-        out.beam(rail, rail + Vec3::Z * BAY, 0.05, DIM);
+        out.wire(rail, rail + Vec3::Z * BAY, 0.05, DIM);
     }
     if number % 5 == 2 {
         let name = [3, 2, 7, 6][number as usize / 5 % 4];
@@ -239,7 +239,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
     for i in 1..9 {
         let at = low.lerp(lip, i as f32 / 9.0) - Vec3::Y * 0.12;
-        out.beam(at, at + along, 0.16, [0.24, 0.29, 0.28]);
+        out.wire(at, at + along, 0.16, [0.24, 0.29, 0.28]);
     }
     out.block(
         vec3(back - 0.5, 0.0, 0.0),

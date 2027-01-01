@@ -83,11 +83,21 @@ impl Shape {
             middle,
             [Vec3::X * half.x, Vec3::Y * half.y, Vec3::Z * half.z],
             paint,
+            3,
         );
     }
 
     /// A straight beam from `a` to `b`, `thick` across.
     pub fn beam(&mut self, a: Vec3, b: Vec3, thick: f32, paint: Paint) {
+        self.beam_or_wire(a, b, thick, paint, 3);
+    }
+
+    /// The same without its ends: for what goes on in the next piece, where nobody sees them.
+    pub fn wire(&mut self, a: Vec3, b: Vec3, thick: f32, paint: Paint) {
+        self.beam_or_wire(a, b, thick, paint, 2);
+    }
+
+    fn beam_or_wire(&mut self, a: Vec3, b: Vec3, thick: f32, paint: Paint, pairs: usize) {
         let way = (b - a).normalize_or_zero();
         let side = if way.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
         let across = way.cross(side).normalize_or_zero();
@@ -97,14 +107,15 @@ impl Shape {
             (a + b) * 0.5,
             [across * half, over * half, (b - a) * -0.5],
             paint,
+            pairs,
         );
     }
 
-    /// A box round `middle` that reaches so far each way.
-    fn beam_along(&mut self, middle: Vec3, [x, y, z]: [Vec3; 3], paint: Paint) {
+    /// A box round `middle` that reaches so far each way, or only the first two `pairs` of its faces.
+    fn beam_along(&mut self, middle: Vec3, [x, y, z]: [Vec3; 3], paint: Paint, pairs: usize) {
         // Whichever way the three turn, the faces look outwards.
         let z = if x.cross(y).dot(z) < 0.0 { -z } else { z };
-        for (out, a, b) in [(x, y, z), (y, z, x), (z, x, y)] {
+        for (out, a, b) in [(x, y, z), (y, z, x), (z, x, y)].into_iter().take(pairs) {
             for (out, a) in [(out, a), (-out, -a)] {
                 let m = middle + out;
                 self.face([m - a - b, m + a - b, m + a + b, m - a + b], paint);
