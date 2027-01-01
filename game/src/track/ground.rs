@@ -2,7 +2,7 @@
 //! exactly, in pieces of a hundred metres, and a square grid that dips under it.
 
 use crate::{
-    look::{NOT_MIRRORED, Skins},
+    look::{FOR_PAINT, NOT_MIRRORED, Skins},
     world::TheRoad,
 };
 use bevy::{
@@ -47,14 +47,17 @@ pub fn lay(
     for piece in 0..pieces {
         let from = (piece * ROWS) as f32 * step;
         let at = road.at(from).pos;
-        commands.spawn((
-            Mesh3d(meshes.add(strip(road, lap, from, step, at))),
-            MeshMaterial3d(skins.ground.clone()),
-            Transform::from_translation(at),
-            NotShadowCaster,
-            // A picture can't be drawn with itself in it.
-            RenderLayers::layer(NOT_MIRRORED),
-        ));
+        let mesh = meshes.add(strip(road, lap, from, step, at));
+        // For your eyes, and for what your car's paint mirrors: a picture can't be drawn with itself in it.
+        for (skin, layer) in [(&skins.ground, NOT_MIRRORED), (&skins.beside, FOR_PAINT)] {
+            commands.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(skin.clone()),
+                Transform::from_translation(at),
+                NotShadowCaster,
+                RenderLayers::layer(layer),
+            ));
+        }
     }
     let (low, high) = corners(road, lap.length());
     for i in low.x..high.x {
