@@ -1,7 +1,7 @@
 //! What blades.wesl needs to know of the ground: a square of it round the eye, kept on the graphics
 //! card. As we go, what's left behind is written over with what comes.
 
-use crate::look::{lie::Lie, plants::meadow};
+use crate::look::{lie::Lie, photo::blotch, plants::meadow};
 use bevy::{
     prelude::*,
     render::{
@@ -109,21 +109,13 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
-/// `noise` in light.wesl.
+/// `noise` in ground.wesl, so that blades begin where the ground turns green.
 fn noise(p: Vec2) -> f32 {
-    let fract = |v: Vec3| v - v.floor();
-    let hash = |p: Vec2| {
-        let q = fract(Vec3::new(p.x, p.y, p.x) * 0.1031);
-        let q = q + q.dot(Vec3::new(q.y, q.z, q.x) + 33.33);
-        let h = (q.x + q.y) * q.z;
-        h - h.floor()
-    };
-    let i = p.floor();
-    let f = p - i;
-    let u = f * f * (3.0 - 2.0 * f);
-    let low = hash(i).lerp(hash(i + Vec2::X), u.x);
-    let high = hash(i + Vec2::Y).lerp(hash(i + Vec2::ONE), u.x);
-    low.lerp(high, u.y)
+    let i = p.floor().as_ivec2();
+    let u = p - p.floor();
+    let u = u * u * (3.0 - 2.0 * u);
+    let row = |y| blotch(i.x, y).lerp(blotch(i.x + 1, y), u.x);
+    row(i.y).lerp(row(i.y + 1), u.y)
 }
 
 /// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
