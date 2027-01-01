@@ -16,12 +16,13 @@ pub struct Yardstick(f32);
 impl Yardstick {
     /// Enough for rings in the puddles, and too little for thunder.
     pub const RAIN: f32 = 0.3;
-    /// A grey day, and the road soaked.
+    /// Dull midday without a sun, and the road soaked.
     pub const WEATHER: Weather = Weather {
         night: 0.0,
-        cloud: 0.7,
+        cloud: 1.0,
         wet: 1.0,
         flash: 0.0,
+        dull: 1.0,
     };
 
     fn at(km_h: f32) -> Option<Self> {

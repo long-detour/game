@@ -9,7 +9,7 @@ use crate::Mile;
 
 /// Not part of the trip: straight, flat and bare, for ever. `game/src/yardstick.rs` measures there.
 pub fn yardstick() -> Mile {
-    Mile::new("The yardstick", "silver-cocoa-53")
+    Mile::new("The yardstick", "silver-cocoa-53").mown()
 }
 
 pub fn all() -> Vec<Mile> {

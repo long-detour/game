@@ -61,6 +61,8 @@ pub struct Weather {
     pub wet: f32,
     /// Lightning: 1 is a bright one. Whoever sets it lets it fade.
     pub flash: f32,
+    /// 0 those clouds are a storm's, 1 thin even ones at midday. Only the yardstick has them.
+    pub dull: f32,
 }
 
 /// A material of ours that knows the weather: `Weather` in light.wesl is its binding 20.
@@ -70,7 +72,7 @@ pub type Lit<M> = ExtendedMaterial<M, Live>;
 const LAMPS: usize = 2;
 /// The weather, then for each lamp: place and reach, direction and cone, colour and cone. Then your
 /// car and where we look from, for the plants.
-const NUMBERS: usize = CAR + 24;
+const NUMBERS: usize = CAR + 28;
 const CAR: usize = 4 + LAMPS * 12;
 
 /// One small buffer that all our materials share. Writing to it touches no material, so changing
@@ -179,6 +181,7 @@ fn send(
         cloud,
         wet,
         flash,
+        dull,
     } = *weather;
     let cloud = if no_cloud { 0.0 } else { cloud };
     let wet = if dry { 0.0 } else { wet };
@@ -203,6 +206,7 @@ fn send(
     if let Some(plane) = &mirror.plane {
         numbers[CAR + 20..CAR + 24].copy_from_slice(&plane.numbers());
     }
+    numbers[CAR + 24] = dull;
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
 }
@@ -231,8 +235,11 @@ fn shine(
         night,
         cloud,
         flash,
+        dull,
         ..
     } = *weather;
+    // As `through` in light.wesl.
+    let through = 1.0 + 3.0 * dull;
     let ease = |from: f32, to: f32| {
         let t = ((night - from) / (to - from)).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
@@ -245,11 +252,11 @@ fn shine(
         0.5,
         0.12 * (1.0 - ease(0.0, 0.4)) * (1.0 - cloud),
     );
-    let air = Vec3::new(0.33, 0.31, 0.34) * 0.8 * left * (1.0 - 0.55 * cloud)
+    let air = Vec3::new(0.33, 0.31, 0.34) * 0.8 * left * (1.0 - 0.55 * cloud) * (1.0 + 1.6 * dull)
         + Vec3::new(0.7, 0.8, 1.0) * flash;
     fog.color = Color::linear_rgb(air.x, air.y, air.z);
     fog.falloff = FogFalloff::Exponential {
-        density: 0.0010 * (1.0 + 3.2 * cloud * cloud),
+        density: 0.0010 * (1.0 + 3.2 * cloud * cloud * (1.0 - dull)),
     };
 
     // It's dim by then, so nobody sees them change.
@@ -261,7 +268,8 @@ fn shine(
     if sky.specular_map != mirrored.1 {
         (sky.diffuse_map, sky.specular_map) = mirrored.clone();
     }
-    sky.intensity = UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) + 2.0 * flash);
+    sky.intensity =
+        UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) * through + 2.0 * flash);
     let day = Vec3::new(8.6, 4.9, 2.05)
         * Vec3::ONE.lerp(Vec3::new(0.75, 0.36, 0.16), ease(0.0, 0.4))
         * (1.0 - ease(0.15, 0.42));

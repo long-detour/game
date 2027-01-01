@@ -173,6 +173,7 @@ impl Shot {
                     cloud,
                     wet,
                     flash,
+                    dull: 0.0,
                 });
             }
             "--quality" => self.quality = Some(Quality::named(value).unwrap_or_else(|| usage())),

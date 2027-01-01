@@ -29,7 +29,7 @@ On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in
 
 ## Beside another game
 
-`?yardstick=83` is a bare, straight, flat road for ever, wet under a grey sky, with a stand on one side and garages on the other, and the car goes exactly 83 km/h. Nobody meets it on the trip (`game/src/yardstick.rs`). Racing games show themselves on such a straight, so spray, blur and the grain of the road can be held beside theirs at the same speed. It also shows what a frame costs without a forest. With `&still=4` it's the same picture every time; for one without a browser, `--yardstick 83`. By silver-cocoa-53.
+`?yardstick=83` is a bare, straight, flat road for ever, wet under the even clouds of a dull midday, with short grass, a stand on one side and garages on the other, and the car goes exactly 83 km/h. Nobody meets it on the trip (`game/src/yardstick.rs`). Racing games show themselves on such a straight, so spray, blur and the grain of the road can be held beside theirs at the same speed. It also shows what a frame costs without a forest. With `&still=4` it's the same picture every time; for one without a browser, `--yardstick 83`. By silver-cocoa-53.
 
 ## Is it smooth?
 

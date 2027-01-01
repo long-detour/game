@@ -1,5 +1,5 @@
 import bevy_pbr::render::{forward_io::VertexOutput, mesh_view_bindings::{view, globals}};
-import long_detour::look::light::{SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
+import long_detour::look::light::{dull, through, SUN, exposed, horizon, noise, hash, night, cloud, left, lightning, windows};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -124,7 +124,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let at = d.xz / (max(d.y, 0.0) + 0.16);
         let drift = vec2<f32>(globals.time * 0.012, globals.time * 0.02);
         let lumps = noise(at * 1.1 + drift) * 0.5 + noise(at * 2.7 + drift * 1.7 + 5.0) * 0.28 + noise(at * 6.3 + drift * 2.3 + 9.0) * 0.15 + noise(at * 14.0 + 3.0) * 0.07;
-        let grey = mix(vec3<f32>(0.030, 0.036, 0.048), vec3<f32>(0.175, 0.190, 0.215), smoothstep(0.38, 0.70, lumps)) * left() + lightning() * (0.25 + lumps);
+        let lit = max(smoothstep(0.38, 0.70, lumps), dull() * (0.90 + 0.10 * lumps));
+        let grey = mix(vec3<f32>(0.030, 0.036, 0.048), vec3<f32>(0.175, 0.190, 0.215), lit) * through() * left() + lightning() * (0.25 + lumps);
         // It thickens in patches, and lets the last light through at the edge.
         let shut = smoothstep(0.0, 1.0, clamp(storm * 1.9 - 0.9 * lumps, 0.0, 1.0));
         c = mix(c, mix(horizon(d), grey, smoothstep(-0.01, 0.09, elev)), shut);
