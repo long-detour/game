@@ -78,3 +78,16 @@ fn the_land_has_no_steps() {
     println!("steepest: {:.2} at {}", worst.0, worst.1);
     assert!(worst.0 < 0.9);
 }
+
+/// Room for the stand and the pits: as high as the track beside them.
+#[test]
+fn beside_the_start_it_is_level() {
+    let road = Road::track();
+    for i in -32..29 {
+        let s = i as f32 * 10.0;
+        for lateral in [-41.0, -20.0, 20.0, 49.0] {
+            let up = road.beside(s, lateral).y - road.at(s).pos.y;
+            assert!(up.abs() < 0.25, "{s}, {lateral}: {up}");
+        }
+    }
+}

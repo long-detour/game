@@ -3,7 +3,11 @@
 
 use super::{Lit, Live, NOT_MIRRORED, lie::Lie, photo, plants::unit};
 use crate::{
-    beside::asset, camera::MainCamera, look::ground::Built, quality::Quality, world::{TheRoad, on_the_long_road},
+    beside::asset,
+    camera::MainCamera,
+    look::ground::Built,
+    quality::Quality,
+    world::{TheRoad, on_the_long_road},
 };
 use bevy::{
     asset::embedded_asset,
@@ -37,7 +41,11 @@ impl Plugin for ScansPlugin {
             .add_systems(Startup, load)
             .add_systems(
                 Update,
-                (anew.run_if(resource_changed::<Quality>), lay.run_if(on_the_long_road), near::turn)
+                (
+                    anew.run_if(resource_changed::<Quality>),
+                    lay.run_if(on_the_long_road),
+                    near::turn,
+                )
                     .chain()
                     .after(Built),
             );

@@ -3,7 +3,13 @@
 //! so many km/h. Nobody meets it on the trip. It's for holding the picture at speed beside another
 //! game's on a race track: spray, blur, the grain of the road, and what a frame costs without a forest.
 
-use crate::{drive::Drive, look::{Always, Weather}, shot::Shot, traffic::Others, world::TheRoad};
+use crate::{
+    drive::Drive,
+    look::{Always, Weather},
+    shot::Shot,
+    traffic::Others,
+    world::TheRoad,
+};
 use bevy::prelude::*;
 use road::{Road, miles};
 

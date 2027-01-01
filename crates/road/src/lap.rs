@@ -6,7 +6,7 @@ mod near;
 
 use self::{land::Land, near::Near};
 use crate::{
-    Frame, Ground, Surface,
+    Frame, Ground, Side, Surface,
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -17,6 +17,16 @@ const NARROWEST: f32 = 5.0;
 /// than half the way to the nearest other part of the lap, so that two parts never meet in a step.
 const LEVEL: f32 = 5.0;
 const MEETS: f32 = 9.0;
+
+/// Where it's level further out, for what stands there: from, to (metres along, and before the start
+/// line they're negative), the side, and how far from the middle.
+const YARDS: [(f32, f32, Side, f32); 2] = [
+    // The main stand, and the pits with their garages.
+    (-330.0, 340.0, Side::Left, 42.0),
+    (-330.0, 300.0, Side::Right, 50.0),
+];
+/// Metres along, before and after that, in which it narrows again.
+const OPENS: f32 = 50.0;
 
 /// Every metre or so.
 #[derive(Clone, Copy, Default)]
@@ -121,12 +131,23 @@ impl Lap {
         (s.rem_euclid(self.length()), lateral)
     }
 
+    /// How far from the middle it's level to this side.
+    fn level(&self, s: f32, half: f32, side: f32) -> f32 {
+        let length = self.length();
+        let s = if s > length * 0.5 { s - length } else { s };
+        let yards = YARDS.iter().filter(|yard| yard.2.sign() == side);
+        yards.fold(half + LEVEL, |level, &(from, to, _, wide)| {
+            let open = smoothstep(from - OPENS, from, s) * (1.0 - smoothstep(to, to + OPENS, s));
+            level + (wide - level).max(0.0) * open
+        })
+    }
+
     fn section(&self, x: f32, z: f32) -> (f32, f32, f32, Sample) {
         let (s, lateral) = self.nearest(x, z);
         let p = self.sample(s);
-        let level = p.half + LEVEL;
+        let level = self.level(s, p.half, lateral.signum());
         let t = smoothstep(level, level + MEETS, lateral.abs());
-        let made = p.y - bank(p.curvature) * lateral.clamp(-level, level);
+        let made = p.y - bank(p.curvature) * lateral.clamp(-p.half - LEVEL, p.half + LEVEL);
         let height = match t {
             0.0 => made,
             1.0 => self.land.height(x, z),

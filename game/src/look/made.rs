@@ -13,7 +13,11 @@ use super::{
     photo,
     scans::{Scan, models},
 };
-use crate::{beside::asset, drive::Drive, world::{TheRoad, on_the_long_road}};
+use crate::{
+    beside::asset,
+    drive::Drive,
+    world::{TheRoad, on_the_long_road},
+};
 use bevy::{mesh::MeshTag, platform::collections::HashMap, prelude::*};
 use road::{Along, Row};
 

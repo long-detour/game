@@ -45,7 +45,13 @@ impl Plugin for GroundPlugin {
         .init_resource::<Lie>()
         .init_resource::<Slabs>()
         .add_systems(Startup, load)
-        .add_systems(Update, build.in_set(Built).after(CameraSet).run_if(on_the_long_road));
+        .add_systems(
+            Update,
+            build
+                .in_set(Built)
+                .after(CameraSet)
+                .run_if(on_the_long_road),
+        );
     }
 }
 
