@@ -73,7 +73,7 @@ struct Picture {
 }
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
-const SHUTTER: f32 = 1.0 / 45.0;
+const SHUTTER: f32 = 1.0 / 100.0;
 /// Once a wheel has turned this far, every spoke has been everywhere. Radians.
 const MOST_TURNED: f32 = 1.6;
 
