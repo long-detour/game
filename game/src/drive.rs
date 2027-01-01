@@ -60,6 +60,8 @@ pub struct Drive {
     pub input: CarInput,
     /// Nobody is in it: you're on foot.
     pub empty: bool,
+    /// Nobody else is on the road, as on the race track.
+    pub alone: bool,
     /// Seconds it has been in a place it can't drive out of.
     lost: f32,
     /// For pictures: slide the car from this many seconds on.
@@ -81,6 +83,7 @@ impl Drive {
             driver: Driver::default(),
             input: CarInput::default(),
             empty: false,
+            alone: false,
             lost: 0.0,
             slide_in: None,
         }
@@ -113,6 +116,7 @@ impl Drive {
         let life = self.life + 1;
         *self = Self {
             life,
+            alone: self.alone,
             ..Self::at(road, self.s)
         };
     }
@@ -163,7 +167,7 @@ impl Drive {
             let ahead = car.forward();
             car.vel += ahead * (speed - car.vel.dot(ahead));
         }
-        if self.driver.holds.is_none() {
+        if self.driver.holds.is_none() && !self.alone {
             others.step((car, wreck), &road.0, road);
         }
     }

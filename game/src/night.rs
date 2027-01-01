@@ -35,10 +35,10 @@ impl Plugin for NightPlugin {
     }
 }
 
-/// Pictures have the light they're asked for, unless they show the game as it's played; the yardstick
-/// has its own.
-fn in_play(shot: Option<Res<Shot>>, yardstick: Option<Res<crate::yardstick::Yardstick>>) -> bool {
-    yardstick.is_none() && shot.is_none_or(|shot| shot.watch)
+/// Pictures have the light they're asked for, unless they show the game as it's played; the
+/// yardstick and the race track have their own.
+fn in_play(shot: Option<Res<Shot>>, always: Option<Res<crate::look::Always>>) -> bool {
+    always.is_none() && shot.is_none_or(|shot| shot.watch)
 }
 
 /// How far the night has come after `s` metres on a road of so many miles: 0 is the low sun, 0.4 it
