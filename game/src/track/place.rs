@@ -138,7 +138,7 @@ impl Row {
 
     fn piece(&self, number: u32, models: &Models) -> Shape {
         match self.what {
-            What::Rail => pieces::rail(),
+            What::Rail => pieces::rail(number),
             What::Fence => pieces::fence(),
             What::Net => pieces::net(),
             What::Stand(rows) => stand::stand(rows, [3.2, 3.2, 3.2], number),
@@ -160,6 +160,17 @@ impl Row {
         let many = (((self.to - self.from) / self.step()).round() as u32).max(1);
         let all = (0..many).map(|i| (i, self.from + i as f32 * self.step()));
         all.filter(move |&(_, s)| s >= low && s < high)
+            // Alone in its row, it goes by where it stands.
+            .map(move |(i, s)| {
+                (
+                    if many == 1 {
+                        (s / self.step()) as u32
+                    } else {
+                        i
+                    },
+                    s,
+                )
+            })
     }
 }
 
@@ -181,12 +192,6 @@ pub fn build<'a>(
             let long = (row.to - row.from).max(1.0);
             let lateral =
                 |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
-            // Alone in its row, it goes by where it stands.
-            let number = if row.to - row.from <= row.step() {
-                (s / row.step()) as u32
-            } else {
-                number
-            };
             let piece = row.piece(number, models);
             all.put(&piece, road, s, lateral, origin);
             let beside = rows.iter().filter(|other| {

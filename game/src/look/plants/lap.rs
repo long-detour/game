@@ -73,7 +73,10 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
         x if x < (firs - 0.7) * 1.5 => FIR + usize::from(by(7) < 0.7),
         _ => OAK,
     };
-    Some((species, 1.1 + 0.15 * by(8)))
+    // Behind they're thin and lower: one that looked over the others would hang in the sky, its trunk too
+    // thin to be seen from afar.
+    let tall = if out < DEEP { 1.1 } else { 0.92 };
+    Some((species, tall + 0.15 * by(8)))
 }
 
 pub fn plant(
