@@ -5,7 +5,7 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
-    surroundings::{SKY, WITH_BRANCHES, YOURS},
+    surroundings::EVERYTHING,
 };
 use crate::{
     camera::MainCamera,
@@ -109,18 +109,15 @@ fn spawn(
     skins: Res<Skins>,
     waters: Res<Assets<Lit<WaterMaterial>>>,
 ) {
-    commands.entity(*main).insert(RenderLayers::from_layers(&[
-        0,
-        NOT_MIRRORED,
-        SKY,
-        WITH_BRANCHES,
-    ]));
+    commands
+        .entity(*main)
+        .insert(RenderLayers::from_layers(&EVERYTHING).with(NOT_MIRRORED));
     let Some(water) = waters.get(&skins.water) else {
         return;
     };
     commands.spawn((
         MirrorCamera,
-        RenderLayers::from_layers(&[0, SKY, WITH_BRANCHES, YOURS]),
+        RenderLayers::from_layers(&EVERYTHING),
         Camera3d::default(),
         Camera {
             order: -1,

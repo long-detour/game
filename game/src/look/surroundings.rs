@@ -37,6 +37,8 @@ pub const SKY: usize = 2;
 pub const WITH_BRANCHES: usize = 3;
 /// Nor at your own car, which would stand all round it.
 pub const YOURS: usize = 4;
+/// What every other camera looks at: whoever adds a layer to leave out here, adds it to these.
+pub const EVERYTHING: [usize; 4] = [0, SKY, WITH_BRANCHES, YOURS];
 /// Metres. What stands further off is a hair on the paint.
 const FAR: f32 = 300.0;
 /// Which sides it draws, as in `CUBE_MAP_FACES`.
