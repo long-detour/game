@@ -8,7 +8,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import long_detour::look::bent::{bend, bent};
-import long_detour::look::stuff::{stuff, flakes, weave, grain};
+import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
     @builtin(position) position: vec4<f32>,
@@ -109,6 +109,23 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + grain(in.on.xyz, pixel));
         pbr.material.perceptual_roughness = 0.82;
         pbr.material.reflectance = vec3<f32>(0.20);
+    } else if (made.kind == 4u) {
+        let skin = creases(in.on.xyz, in.world_normal, pixel);
+        pbr.N = normalize(pbr.N + skin.xyz);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * (1.08 - 0.4 * skin.w), pbr.material.base_color.a);
+        // Where it's stretched it has worn a little smoother.
+        pbr.material.perceptual_roughness = mix(0.64, 0.80, blots(in.on.xyz * 9.0));
+        pbr.material.reflectance = vec3<f32>(0.25);
+    } else if (made.kind == 5u) {
+        let tuft = pile(in.on.xyz, in.world_normal, pixel);
+        pbr.N = normalize(pbr.N + tuft.xyz);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * (1.3 - 0.9 * tuft.w), pbr.material.base_color.a);
+        pbr.material.perceptual_roughness = 1.0;
+        pbr.material.reflectance = vec3<f32>(0.03);
+    } else if (made.kind == 6u) {
+        pbr.N = normalize(pbr.N + brushed(in.on.xyz, pixel));
+        pbr.material.metallic = 1.0;
+        pbr.material.perceptual_roughness = 0.48;
     }
     // Paint has a clear coat, and chrome is all metal. Nothing sticks to the seats.
     if (in.on.w > 0.5 && bent.dirt.x + bent.dirt.y > 0.0 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
