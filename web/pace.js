@@ -8,7 +8,10 @@ const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
 // 85% of the width and height of 1920x1080, stretched: a quarter less to draw, and hardly softer, as
 // the last step of the picture sharpens it. A screen with very fine pixels has far more than that.
-const MOST_PIXELS = 1632 * 918;
+const track = new URLSearchParams(location.search).get('place') === 'track';
+// The race track is held beside Project Endurance and is as fine as that, on a MacBook's screen: this
+// picture, and the scene in it at 85% of its width and height (`longDetourScene`).
+const MOST_PIXELS = track ? 2205 * 1219 : 1632 * 918;
 // When the browser began the frame that's being made. Frames are shown this far apart, however long
 // each took to make, so the game moves by it: `game/src/clock.rs`. In this file, as every page has it.
 let began = performance.now();
@@ -68,7 +71,7 @@ window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).g
 // `?cam=12,0.35,-66,38,-3`: the camera stands there, see game/src/stand.rs.
 window.longDetourCam = () => new Float32Array((new URLSearchParams(location.search).get('cam') ?? '').split(',').filter(Boolean).map(Number));
 // `?scene=0.85`: the scene is drawn at so much of the picture's width and height: game/src/look/picture.rs.
-window.longDetourScene = () => parseFloat(new URLSearchParams(location.search).get('scene'));
+window.longDetourScene = () => parseFloat(new URLSearchParams(location.search).get('scene') ?? (track ? 0.85 : 1));
 // `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
 window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?yardstick=83`: a bare straight in the rain, driven at so many km/h: game/src/yardstick.rs.

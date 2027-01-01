@@ -279,6 +279,7 @@ mod page {
 mod page {
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
-        asked.and_then(|part| part.parse().ok()).unwrap_or(1.0)
+        let usual = if crate::track::asked() { 0.85 } else { 1.0 };
+        asked.and_then(|part| part.parse().ok()).unwrap_or(usual)
     }
 }
