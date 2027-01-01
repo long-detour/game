@@ -3,8 +3,9 @@
 //! Bevy draws into a map whatever is in a square box round the part of the view it's for. With a low
 //! sun most of that box is beside, above or below what you see. Looking from the sun, a thing shades
 //! only what it covers: if it covers nothing of what's in view, its shadow can't be seen either.
+//! And while there's no sun, under a storm or between sunset and moonrise, nothing casts any.
 
-use super::sky::sun_direction;
+use super::{Weather, sky::sun_direction};
 use crate::{camera::MainCamera, world::TheRoad};
 use bevy::{
     camera::{
@@ -34,17 +35,26 @@ const ROOM: f32 = 1.5;
 const TALLEST: f32 = 32.0;
 const DEEPER: f32 = 8.0;
 
+/// With less light than this from the sun or the moon a shadow can't be told from none. The evening sun has 8.6.
+const DARK: f32 = 1e-4;
+
 fn leave_out(
+    weather: Res<Weather>,
     eye: Single<(Entity, &GlobalTransform, &Projection), With<MainCamera>>,
     road: Res<TheRoad>,
     things: Query<(&Aabb, &GlobalTransform), Without<NoFrustumCulling>>,
     mut suns: Query<(&CascadeShadowConfig, &mut CascadesVisibleEntities)>,
 ) {
     let (view, place, projection) = eye.into_inner();
+    let dark = weather.sun().max_element() < DARK;
     for (maps, mut casters) in &mut suns {
         let Some(casters) = casters.entities.get_mut(&view) else {
             continue;
         };
+        if dark {
+            casters.iter_mut().for_each(|map| map.entities.clear());
+            continue;
+        }
         let mut from = maps.minimum_distance;
         for (casters, &to) in casters.iter_mut().zip(&maps.bounds) {
             let corners = projection.get_frustum_corners(-from, -to);
@@ -152,6 +162,20 @@ fn half_ring<'a>(points: impl Iterator<Item = &'a Vec2>) -> Vec<Vec2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_without_sun_or_moon_it_is_dark() {
+        let dark = |night, cloud| {
+            let weather = Weather {
+                night,
+                cloud,
+                ..default()
+            };
+            weather.sun().max_element() < DARK
+        };
+        assert!(dark(0.0, 1.0) && dark(1.0, 1.0) && dark(0.5, 0.0));
+        assert!(!dark(0.0, 0.0) && !dark(0.35, 0.3) && !dark(1.0, 0.0) && !dark(0.0, 0.95));
+    }
 
     /// Whatever shades a place in view has to stay, wherever it stands.
     #[test]
