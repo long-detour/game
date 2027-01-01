@@ -118,7 +118,7 @@ impl Puffs {
             age: 0.0,
             life: 1.1 + self.random() * 0.6,
             heavy: 0.0,
-            wide: 0.17 + 0.10 * self.random(),
+            wide: 0.24 + 0.10 * self.random(),
         };
         self.next = (self.next + 1) % self.all.len();
     }
@@ -158,7 +158,12 @@ impl Puffs {
             puff.going *= 1.0 - (1.8 * (1.0 - 0.7 * puff.heavy) * dt).min(1.0);
             puff.going.y -= 9.8 * puff.heavy * dt;
             let size = puff.wide * (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
-            let (right, up) = (camera.right() * size, camera.up() * size);
+            // Each turned its own way, and slowly on: a round one doesn't show it, a torn one does.
+            let way = i as f32 * 2.4 + puff.age * 0.9;
+            let (right, up) = (
+                (camera.right() * way.cos() + camera.up() * way.sin()) * size,
+                (camera.up() * way.cos() - camera.right() * way.sin()) * size,
+            );
             // It rests on the ground, not in it.
             let at = puff.at + Vec3::Y * size * 0.75;
             // Not in the driver's eyes.
