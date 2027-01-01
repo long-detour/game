@@ -18,15 +18,14 @@ pub fn come_near(
     (nursery, further): (Res<Nursery>, Res<Branches>),
     mut garden: ResMut<Garden>,
 ) {
-    let further = further.0;
-    let light_from = LIGHT * further.clamp(0.7, 1.33);
+    let light_from = LIGHT * further.0.clamp(0.7, 1.33);
     let eye = camera.translation;
     let here = (-eye.z / SLAB).floor() as i32;
     let Garden { slabs, near, .. } = &mut *garden;
     near.retain(|&(slab, i), (entity, light)| {
         let plant = slabs.get(&slab).map(|(plants, _)| &plants[i]);
         let away = plant.map_or(f32::MAX, |p| p.at.translation.distance(eye));
-        let stays = plant.is_some_and(|plant| away < plant.reach(further) + 5.0);
+        let stays = plant.is_some_and(|plant| away < plant.reach(further.0) + 5.0);
         if !stays {
             commands.entity(*entity).despawn();
             return false;
@@ -46,7 +45,7 @@ pub fn come_near(
         };
         for (i, plant) in plants.iter().enumerate() {
             // A little before the first of it is seen.
-            if plant.at.translation.distance_squared(eye) > (plant.reach(further) + 3.0).powi(2)
+            if plant.at.translation.distance_squared(eye) > (plant.reach(further.0) + 3.0).powi(2)
                 || near.contains_key(&(slab, i))
             {
                 continue;
