@@ -21,6 +21,9 @@ export async function serve(folder) {
   return { address: `http://127.0.0.1:${server.address().port}/`, stop: () => server.close() };
 }
 
+// Stopped from outside, a script would leave its browsers running: only this way do they hear of it.
+for (const stop of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(stop, () => process.exit(1));
+
 export const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
 
 const connect = async (address, heard) => {
