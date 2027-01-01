@@ -1,14 +1,14 @@
 //! The pickup's V8, measured: how loud it idles, pulls and lifts, where its weight lies, and the boost.
 //! `cargo test -p sound --test howl -- --ignored` also writes a drive into `target/sound/howl.wav`.
 
-use sound::{Drive, Mix, Synth};
+use sound::{Drive, Kind, Mix, Synth};
 
 const RATE: f32 = 48_000.0;
 const HOWL: &[u8] = include_bytes!("../revs/howl.revs");
 
 fn play(mix: Mix, seconds: f32, mut at: impl FnMut(f32) -> Drive) -> Vec<[f32; 2]> {
     let mut synth = Synth::new(RATE);
-    assert!(synth.engine(HOWL));
+    assert!(synth.engine(HOWL, Kind::V8));
     synth.mix = mix;
     let mut out = Vec::new();
     while (out.len() as f32) < seconds * RATE {
@@ -124,8 +124,8 @@ fn the_boost_and_the_flames_are_heard() {
 
 #[test]
 fn it_never_clicks_and_a_broken_file_is_refused() {
-    assert!(!Synth::new(RATE).engine(b"revs"));
-    assert!(!Synth::new(RATE).engine(&HOWL[..HOWL.len() / 2]));
+    assert!(!Synth::new(RATE).engine(b"revs", Kind::V8));
+    assert!(!Synth::new(RATE).engine(&HOWL[..HOWL.len() / 2], Kind::V8));
     // Through all its revs, and off and on the gas.
     let sweep = play(only_engine(), 6.0, |t| Drive {
         rpm: 700.0 + 900.0 * t,

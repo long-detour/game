@@ -12,23 +12,24 @@ const send = (...message) => {
   if (port) port.postMessage(message);
   else player?.[message[0]](...message.slice(1));
 };
-// The pickup's V8, as loops (crates/sound/src/revs.rs): only who drives it loads them. Until they're
-// there, and without them, it has the other car's six.
+// Your car's engine, as loops (crates/sound/src/revs.rs): the pickup's V8 or the others' six. Until
+// they're there, and without them, crates/sound/src/engine.rs plays.
 const PICKUP = 3;
 let engine;
+let v8 = 0;
 const fetchEngine = async () => {
-  if (window.longDetourCar?.() !== PICKUP) return;
-  const answer = await fetch('./howl.revs');
-  if (!answer.ok) throw new Error(`howl.revs: ${answer.status}`);
+  v8 = Number(window.longDetourCar?.() === PICKUP);
+  const answer = await fetch(v8 ? './howl.revs' : './ironvale.revs');
+  if (!answer.ok) throw new Error(`${answer.url}: ${answer.status}`);
   engine = await answer.arrayBuffer();
   fit();
 };
 function fit() {
   if (!engine) return;
-  if (port) port.postMessage(['fit', engine]);
+  if (port) port.postMessage(['fit', engine, v8]);
   else if (player) {
     new Uint8Array(player.memory.buffer, player.room(engine.byteLength), engine.byteLength).set(new Uint8Array(engine));
-    player.engine();
+    player.engine(v8);
   }
 }
 let asked = false;
@@ -36,7 +37,7 @@ window.longDetourSound = (...drive) => {
   latest = drive;
   if (!asked) {
     asked = true;
-    fetchEngine().catch(error => console.warn('No V8:', error));
+    fetchEngine().catch(error => console.warn('No engine of its own:', error));
   }
   send('set', ...drive);
 };

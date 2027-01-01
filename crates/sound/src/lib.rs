@@ -5,7 +5,6 @@
 mod around;
 mod bang;
 mod bark;
-mod big;
 mod cabin;
 mod crash;
 mod door;
@@ -16,6 +15,7 @@ mod feet;
 mod fire;
 mod lake;
 mod limp;
+mod looped;
 mod pipes;
 mod radio;
 mod revs;
@@ -30,7 +30,6 @@ mod web;
 pub use around::Around;
 use around::Surroundings;
 use bark::Bark;
-use big::Big;
 use cabin::Cabin;
 use crash::Crash;
 pub use crash::Smash;
@@ -40,6 +39,8 @@ use engine::Engine;
 use evening::Evening;
 use feet::Feet;
 use limp::Limp;
+pub use looped::Kind;
+use looped::Looped;
 use pipes::Pipes;
 pub use radio::STATIONS;
 use radio::{Jukebox, Radio};
@@ -117,8 +118,8 @@ pub struct Synth {
     near: Around,
     surroundings: Surroundings,
     engine: Engine,
-    /// The engine of a car that has its own loops, in place of the six.
-    big: Option<Big>,
+    /// The car's own engine once its loops are there, in place of the one above.
+    looped: Option<Looped>,
     pipes: Pipes,
     tyres: Tyres,
     wind: Wind,
@@ -148,7 +149,7 @@ impl Synth {
             near: Around::default(),
             surroundings: Surroundings::new(sample_rate),
             engine: Engine::new(sample_rate),
-            big: None,
+            looped: None,
             pipes: Pipes::new(sample_rate),
             tyres: Tyres::new(sample_rate),
             wind: Wind::new(sample_rate),
@@ -183,11 +184,11 @@ impl Synth {
     }
 
     /// Gives the car the engine in this file, see `revs.rs`. Says whether it was one.
-    pub fn engine(&mut self, file: &[u8]) -> bool {
+    pub fn engine(&mut self, file: &[u8], kind: Kind) -> bool {
         let revs = Revs::read(file);
         let read = revs.is_some();
         if let Some(revs) = revs {
-            self.big = Some(Big::new(self.rate, revs));
+            self.looped = Some(Looped::new(self.rate, revs, kind));
         }
         read
     }
@@ -224,8 +225,8 @@ impl Synth {
     /// Fills `left` and `right`, which are equally long.
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
         for (l, r) in left.iter_mut().zip(right) {
-            let note = match &mut self.big {
-                Some(big) => big.next(&self.now),
+            let note = match &mut self.looped {
+                Some(looped) => looped.next(&self.now),
                 None => self.engine.next(&self.now),
             };
             let pipes = self.pipes.next(&self.now);

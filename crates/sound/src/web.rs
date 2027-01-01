@@ -1,6 +1,6 @@
 //! What `web/sound.js` calls, from the browser's sound thread. Plain numbers, so it needs no glue.
 
-use crate::{Around, Drive, Ground, Smash, Synth};
+use crate::{Around, Drive, Ground, Kind, Smash, Synth};
 use std::{cell::RefCell, ptr::addr_of_mut};
 
 /// The browser asks for 128 samples at a time; some may ask for more one day.
@@ -173,13 +173,15 @@ extern "C" fn room(bytes: usize) -> *mut u8 {
     })
 }
 
-/// The file is there: from now on the car has that engine.
+/// The file is there: from now on the car has that engine, a V8 or a six.
 #[unsafe(no_mangle)]
-extern "C" fn engine() {
+extern "C" fn engine(v8: u32) {
     PLAYER.with_borrow_mut(|player| {
         if let Some(player) = player {
             let file = std::mem::take(&mut player.file);
-            player.synth.engine(&file);
+            player
+                .synth
+                .engine(&file, if v8 == 1 { Kind::V8 } else { Kind::Six });
         }
     });
 }

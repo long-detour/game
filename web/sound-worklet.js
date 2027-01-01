@@ -7,16 +7,16 @@ registerProcessor('car', class extends AudioWorkletProcessor {
     this.car.start(sampleRate);
     // [which of crates/sound's functions, its numbers...]
     this.port.onmessage = ({ data: [name, ...numbers] }) => {
-      if (name === 'fit') this.fit(new Uint8Array(numbers[0]));
+      if (name === 'fit') this.fit(new Uint8Array(numbers[0]), numbers[1]);
       else this.car[name](...numbers);
     };
   }
 
   /** An engine's loops, see crates/sound/src/revs.rs. */
-  fit(file) {
+  fit(file, v8) {
     const at = this.car.room(file.length);
     new Uint8Array(this.car.memory.buffer, at, file.length).set(file);
-    this.car.engine();
+    this.car.engine(v8);
   }
 
   process(_, [[left, right]]) {
