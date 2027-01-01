@@ -3,7 +3,7 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
-use crate::{replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad};
+use crate::{front::rolls, replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
@@ -15,7 +15,7 @@ pub struct DrivePlugin;
 impl Plugin for DrivePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(PreStartup, start)
-            .add_systems(Update, drive.in_set(DriveSet));
+            .add_systems(Update, drive.in_set(DriveSet).run_if(rolls));
         #[cfg(target_arch = "wasm32")]
         app.add_systems(Update, tell.after(DriveSet));
     }

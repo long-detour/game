@@ -4,6 +4,7 @@
 use crate::{
     camera::{Fixed, MainCamera, View},
     drive::{Drive, DriveSet},
+    front::Front,
 };
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use sound::{Drive as Heard, Ground, Smash};
@@ -70,7 +71,11 @@ fn tell_around(
     *last = smash;
 }
 
-fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
+fn tell(
+    drive: Res<Drive>,
+    (time, front): (Res<Time<Virtual>>, Res<Front>),
+    mut before: Local<f32>,
+) {
     let car = &drive.car;
     let mut heard = heard(car, *before);
     // Whoever gets out turns the engine off.
@@ -78,8 +83,8 @@ fn tell(drive: Res<Drive>, time: Res<Time<Virtual>>, mut before: Local<f32>) {
         heard.rpm = 0.0;
         heard.throttle = 0.0;
     }
-    // Time stands still in photo mode: no engine, no wind.
-    if time.is_paused() {
+    // Time stands still in photo mode, and the car waits in the title: no engine, no wind.
+    if time.is_paused() || *front == Front::Title {
         heard.speed = 0.0;
         heard.rpm = 0.0;
         heard.throttle = 0.0;

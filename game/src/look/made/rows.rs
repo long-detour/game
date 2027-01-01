@@ -300,3 +300,32 @@ pub fn table(parts: &mut Three, foot: Vec3) {
         board(wood, a, b, Vec2::new(0.02, 0.03));
     }
 }
+
+/// How far the barn's floor is over the ground in its middle.
+pub const FLOOR: f32 = 0.35;
+
+/// What the barn stands on, as the hill is steep: a base of stone that reaches into the ground.
+pub fn foundation(parts: &mut Three, foot: Vec3, turn: Quat) {
+    // A little more than half the barn's width and length.
+    let (wide, long) = (4.92, 7.80);
+    const DEEP: f32 = 3.0;
+    let stones = &mut parts[Stone as usize];
+    let corners = [(-wide, -long), (wide, -long), (wide, long), (-wide, long)];
+    for i in 0..4 {
+        let at = |i: usize, y: f32| {
+            let (x, z) = corners[i % 4];
+            foot + turn * Vec3::new(x, y, z)
+        };
+        let (a, b) = (at(i, FLOOR + 0.02), at(i + 1, FLOOR + 0.02));
+        let down = Vec3::Y * DEEP;
+        let across = a.distance(b) / 1.6;
+        let uvs = [
+            [0.0, DEEP / 1.6],
+            [across, DEEP / 1.6],
+            [across, 0.0],
+            [0.0, 0.0],
+        ];
+        let out = (a + b) * 0.5 - foot;
+        side(stones, [a - down, b - down, b, a], uvs, out.with_y(0.0));
+    }
+}

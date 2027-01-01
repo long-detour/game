@@ -34,6 +34,8 @@ type Flat = Handle<StandardMaterial>;
 pub struct Parts {
     pub yours: Set,
     pub stance: Stance,
+    /// The steering wheel of an artist's car, round its middle, until it's hung up.
+    pub steering: Option<Shape>,
     /// Paint, matte, chrome and glass of yours: with everything shut, and with holes.
     skins: [[Handle<Mesh>; 4]; 2],
     /// The same four of its left and its right door.
@@ -138,10 +140,8 @@ impl Parts {
         let own = Set::new(&yours, &your_wheel, &paints, &paints.your_lens, |shape| {
             meshes.add(shape.clone().mesh())
         });
-        let panels = apart
-            .panels
-            .each_ref()
-            .map(|panel| hung(panel, &paints, meshes));
+        let hang = |panel| hung(panel, &paints, meshes);
+        let panels = apart.panels.each_ref().map(hang);
         // Where nothing opens there's no second copy of it to keep.
         let holes = if apart.panels[0].paint.positions.is_empty() {
             own.skins()
@@ -155,6 +155,8 @@ impl Parts {
             drivers,
             yours: own,
             stance,
+            steering: Some(apart.wheel)
+                .filter(|wheel| !wheel.positions.is_empty() && model::chosen()),
             theirs,
             far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
             far_material: materials.add(bends.on(StandardMaterial {

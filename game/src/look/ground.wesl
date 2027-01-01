@@ -137,9 +137,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
         if (leafy > 0.0) {
             var litter = skin(LITTER, p, px, py, 0.37);
-            // Moss between the needles, and more light than the photograph has.
+            // Thicker moss here and there.
             let mossy = smoothstep(0.42, 0.66, small * 0.55 + broad * 0.45 + (litter.h - 0.5) * 0.25);
-            litter.c = mix(litter.c * vec3<f32>(1.25, 1.02, 0.80), vec3<f32>(0.085, 0.130, 0.028) * (0.5 + 2.2 * dot(litter.c, vec3<f32>(3.0))), mossy * 0.8);
+            litter.c = mix(litter.c, vec3<f32>(0.072, 0.118, 0.026) * (0.4 + 2.0 * dot(litter.c, vec3<f32>(3.0))), mossy * 0.6);
             let under = raised(leafy, land.h, litter.h);
             land = blend(land, litter, under);
             grassy *= 1.0 - under * 0.6;

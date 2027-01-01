@@ -4,6 +4,7 @@
 use crate::{
     camera::{Fixed, MainCamera},
     drive::Drive,
+    front::Front,
     look::{Weather, WeatherSet},
     touch,
     world::TheRoad,
@@ -331,13 +332,14 @@ fn words(
     }
 }
 
-/// Everybody else's words and dials go while a picture is being framed, and come back after.
+/// Everybody else's words and dials go while a picture is being framed or the menu is there, and come
+/// back after.
 fn clear(
-    photo: Res<Photo>,
+    (photo, front): (Res<Photo>, Res<Front>),
     mut others: Query<(Entity, &mut Visibility), (With<Node>, Without<ChildOf>, Without<Words>)>,
     mut hidden: Local<Vec<(Entity, Visibility)>>,
 ) {
-    if photo.on {
+    if photo.on || *front != Front::Driving {
         for (entity, mut now) in &mut others {
             if *now != Visibility::Hidden {
                 hidden.push((entity, *now));

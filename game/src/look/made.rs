@@ -3,7 +3,6 @@
 
 mod rows;
 mod shapes;
-mod shed;
 
 use self::rows::Three;
 use super::{
@@ -39,7 +38,7 @@ struct Surfaces([Handle<Lit<Scan>>; 3]);
 
 /// What's scanned as a whole.
 #[derive(Resource)]
-struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 2]);
+struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 4]);
 
 fn load(
     mut commands: Commands,
@@ -53,7 +52,7 @@ fn load(
             photo: images.add(photo::layers(&[colour], true, false)),
             bumps: images.add(photo::layers(&[bumps], false, false)),
             // No leaf, doesn't sway, and never too far off: whole stretches come and go.
-            form: Vec4::new(0.0, 0.0, 1.0e6, 0.0),
+            form: Vec4::new(0.0, 0.0, 1.0e6, 1.0),
         }))
     };
     let barrel = surface(
@@ -64,10 +63,20 @@ fn load(
         asset!("scans/old_tyre.webp"),
         asset!("scans/old_tyre_n.webp"),
     );
+    let barn = surface(
+        asset!("landmarks/red-barn.webp"),
+        asset!("landmarks/red-barn_n.webp"),
+    );
+    let boat = surface(
+        asset!("landmarks/old-boat.webp"),
+        asset!("landmarks/old-boat_n.webp"),
+    );
     let mut model = |bin| meshes.add(models(bin).remove(0));
     commands.insert_resource(Whole([
         (Along::Barrel, model(asset!("scans/barrel_03.bin")), barrel),
         (Along::Tyre, model(asset!("scans/old_tyre.bin")), tyre),
+        (Along::Barn, model(asset!("landmarks/red-barn.bin")), barn),
+        (Along::Boat, model(asset!("landmarks/old-boat.bin")), boat),
     ]));
     let all = [
         (asset!("made/wood.webp"), asset!("made/wood_n.webp")),
@@ -81,6 +90,12 @@ fn load(
 fn lit(sun: f32, woods: f32) -> MeshTag {
     let parts = [sun * 255.0, 100.0, woods * 255.0, 255.0];
     MeshTag::new(u32::from_le_bytes(parts.map(|n| n as u8)))
+}
+
+/// Not in line with the road: nobody put it there for that.
+fn aslant(road: &road::Road, at: Vec3) -> Quat {
+    let way = road.at(road.nearest(at.x, at.z).0).fwd;
+    Quat::from_rotation_y((-way.x).atan2(-way.z) + 0.45)
 }
 
 impl Whole {
@@ -103,7 +118,13 @@ impl Whole {
                 lie.woods(at.x, at.y + 0.5, at.z, 2.0),
             );
             let (mesh, look) = (Mesh3d(mesh.clone()), MeshMaterial3d(look.clone()));
-            let place = Transform::from_translation(at);
+            let over = if along == Along::Barn {
+                rows::FLOOR
+            } else {
+                0.0
+            };
+            let place =
+                Transform::from_translation(at + Vec3::Y * over).with_rotation(aslant(road, at));
             things.push(commands.spawn((mesh, look, light, place)).id());
         }
         things
@@ -165,9 +186,12 @@ impl Plan {
                     Along::Fence => rows::fence(&mut parts, points, i),
                     Along::Wall => rows::wall(&mut parts, points, i),
                     Along::Table => rows::table(&mut parts, points[i]),
-                    Along::Shed => shed::shed(&mut parts, points[i]),
+                    Along::Barn => {
+                        let turn = aslant(road, row.points[i] + self.origin);
+                        rows::foundation(&mut parts, points[i], turn);
+                    }
                     // They're models: `Whole`.
-                    Along::Barrel | Along::Tyre => {}
+                    Along::Barrel | Along::Tyre | Along::Boat => {}
                 }
             }
         }

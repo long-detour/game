@@ -3,11 +3,14 @@
 They're made from Poly Haven's scans (CC0) with these scripts. Only needed to change them. In an empty folder `refs/dl`:
 
 ```sh
-python3 tools/getgltf.py get jacaranda_tree tree_small_02 pine_tree_01 searsia_lucida wild_rooibos_bush grass_medium_01 grass_medium_02
-python3 tools/gettex.py 2k asphalt_pit_lane asphalt_02 withered_grass grass_path_2 rock_face_03 leafy_grass
+python3 tools/getgltf.py get pine_tree_01 fir_sapling_medium searsia_lucida wild_rooibos_bush grass_medium_01 grass_medium_02
+python3 tools/gettex.py 2k asphalt_pit_lane asphalt_02 withered_grass grass_path_2 rock_face_03 forrest_ground_01
 ```
 
 - `plant.py oak OUT` and so on: cuts a scanned tree of up to 7 million triangles down to about 2,000. The trunk is simplified; the leaves become crossed cards with photographs of the same tree's own twigs. For far away, `far.py` then takes pictures of this model from sixteen sides, with how far each point is towards us beside it. Name a file as well, and it shows scan and model next to each other: they should cover about as much of the sky.
+  For firs, `sprays.py` lays a photographed spray of needles where each of the scan's twigs grew.
+- `ready.py NAME PACK.glb OUT`: the same files from a tree that was already made for games.
+- `scan.py SCANS OUT`: packs rocks, ferns, turf and dead wood for the roadside where the trip begins (`game/src/look/scans.rs`).
 - `grass.py OUT`: tufts from scanned blades, dried.
 - `ground.py`: evens out brightness so that repeats don't show, and packs height and roughness.
 - `sky.py SKY.hdr OUT`: raises the sun to 9 degrees, turns it to where the game has it, and works out the light the sky gives.
