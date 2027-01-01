@@ -7,3 +7,9 @@ From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`
 - Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
 - Road and land: [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Withered Grass](https://polyhaven.com/a/withered_grass), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Leafy Grass](https://polyhaven.com/a/leafy_grass).
 - Plants: [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree), [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) and [02](https://polyhaven.com/a/grass_medium_02).
+
+## Your car
+
+**CarConcept**, © 2024 Darmstadt Graphics Group GmbH, model and textures by Eric Chadwick, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Khronos' glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept). It's based on [Free Concept Car 004](https://sketchfab.com/3d-models/free-concept-car-004-public-domain-cc0-4cba124633eb494eadc3bb0c4660ad7e) by Unity Fan, public domain (CC0).
+
+Changed: `tools/car.py` scaled it, left out the number plate, the emblem on the steering wheel and all of its textures (so none of Khronos' logos are in the game), took away about half of its triangles, and kept its painted shade as a number in each corner. The colours are ours.
