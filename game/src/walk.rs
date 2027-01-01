@@ -44,7 +44,7 @@ impl Plugin for WalkPlugin {
             .add_systems(Startup, (words::spawn, boat::build))
             .add_systems(
                 PostStartup,
-                (begin, boat::begin).chain().run_if(resource_exists::<Shot>),
+                (begin.run_if(resource_exists::<Shot>), boat::begin).chain(),
             )
             .add_systems(
                 Update,
