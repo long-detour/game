@@ -76,6 +76,13 @@ struct Leaves {
     photo: Handle<Image>,
     #[uniform(2)]
     form: Form,
+    /// Which way each leaf looks, and how much light comes through it. Grass has none.
+    #[texture(3)]
+    relief: Option<Handle<Image>>,
+    /// What's laid over its wood: a linear quarter leaves that as it is.
+    #[texture(4)]
+    #[sampler(5)]
+    bark: Option<Handle<Image>>,
 }
 
 impl Material for Leaves {
@@ -202,12 +209,13 @@ struct Garden {
 }
 
 macro_rules! plant {
-    ($name:literal) => {
+    ($name:literal, $relief:literal) => {
         (
             asset!(concat!("plants/", $name, ".webp")),
             asset!(concat!("plants/", $name, ".bin")),
             asset!(concat!("plants/", $name, "-far.webp")),
             asset!(concat!("plants/", $name, "-deep.webp")),
+            asset!(concat!("plants/", $relief, "-n.webp")),
         )
     };
 }
@@ -223,63 +231,78 @@ fn load(
 ) {
     // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
-        (plant!("pine"), 0.85, NEAR, 0.30),
-        (plant!("fir"), 1.9, NEAR, 0.35),
-        (plant!("fir2"), 1.55, NEAR, 0.35),
-        (plant!("oak"), 0.58, NEAR, 0.55),
-        (plant!("leafy"), 1.95, NEAR, 0.60),
-        (plant!("shrub"), 0.75, 42.0, 0.60),
-        (plant!("scrub"), 1.9, 42.0, 0.45),
+        (plant!("pine", "pine"), 0.85, NEAR, 0.30),
+        (plant!("fir", "fir"), 1.9, NEAR, 0.35),
+        (plant!("fir2", "fir"), 1.55, NEAR, 0.35),
+        (plant!("birch2", "birch"), 1.25, NEAR, 0.42),
+        (plant!("birch", "birch"), 1.35, NEAR, 0.42),
+        (plant!("shrub", "shrub"), 0.75, 42.0, 0.60),
+        (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
+    let barks = [
+        asset!("plants/conifer-bark.webp"),
+        asset!("plants/birch-bark.webp"),
+    ]
+    .map(|webp| images.add(photo::repeating(webp)));
     let species = kinds
         .into_iter()
         .enumerate()
-        .map(|(i, ((webp, bin, far, deep), size, reach, through))| {
-            let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
-            let photo = images.add(image);
-            let Model {
-                mesh,
-                shadow,
-                shape,
-            } = plant_mesh(bin, i < BUSH);
-            let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
-            let kind = if i < BUSH { 0.0 } else { 0.25 };
-            let form = Form {
-                leaf: Vec4::new(through, pixels.x, pixels.y, kind),
-                crown: shape.crown.extend(shape.tall),
-                far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
-            };
-            Species {
-                mesh: meshes.add(mesh),
-                shadow: meshes.add(shadow),
-                near: leaves.add(live.lit(Leaves {
-                    photo,
-                    form: form.clone(),
-                })),
-                far: fars.add(live.lit(Far {
-                    photo: images.add(image),
-                    deep: images.add(photo::numbers(deep, photo::Tiles::plain(4, 4))),
-                    form,
-                })),
-                half: shape.wide.max(shape.tall * 0.5),
-                size,
-                reach,
-            }
-        })
+        .map(
+            |(i, ((webp, bin, far, deep, relief), size, reach, through))| {
+                let (image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
+                let photo = images.add(image);
+                let Model {
+                    mesh,
+                    shadow,
+                    shape,
+                } = plant_mesh(bin, i < BUSH);
+                let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
+                let kind = if i < BUSH { 0.0 } else { 0.25 };
+                let form = Form {
+                    leaf: Vec4::new(through, pixels.x, pixels.y, kind),
+                    crown: shape.crown.extend(shape.tall),
+                    far: Vec4::new(shape.wide, reach, far_pixels.x, far_pixels.y),
+                };
+                Species {
+                    mesh: meshes.add(mesh),
+                    shadow: meshes.add(shadow),
+                    near: leaves.add(live.lit(Leaves {
+                        photo,
+                        form: form.clone(),
+                        relief: Some(images.add(photo::numbers(relief, photo::Tiles::plain(2, 2)))),
+                        bark: Some(barks[usize::from((OAK..BUSH).contains(&i))].clone()),
+                    })),
+                    far: fars.add(live.lit(Far {
+                        photo: images.add(image),
+                        deep: images.add(photo::numbers(deep, photo::Tiles::plain(4, 4))),
+                        form,
+                    })),
+                    half: shape.wide.max(shape.tall * 0.5),
+                    size,
+                    reach,
+                }
+            },
+        )
         .collect();
-    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
         rock: skins.land.clone(),
-        grass: leaves.add(live.lit(Leaves {
-            photo: images.add(image),
-            form: Form {
-                leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
-                ..default()
-            },
-        })),
+        grass: leaves.add(live.lit(grass(&mut images))),
     });
+}
+
+fn grass(images: &mut Assets<Image>) -> Leaves {
+    let (image, pixels) = photo::atlas(asset!("plants/grass.webp"), photo::Tiles::plain(4, 1));
+    Leaves {
+        photo: images.add(image),
+        form: Form {
+            leaf: Vec4::new(0.62, pixels.x, pixels.y, 1.0),
+            ..default()
+        },
+        relief: None,
+        bark: None,
+    }
 }
 
 /// How far trees have all their branches, and how much grass grows, in this setting.

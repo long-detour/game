@@ -241,6 +241,15 @@ pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     (image, Vec2::new(w as f32, h as f32))
 }
 
+/// One picture that repeats, on its own: `layers` makes stacks.
+pub fn repeating(webp: &[u8]) -> Image {
+    let (w, h, data) = unpack(webp);
+    let levels = w.max(h).ilog2() + 1;
+    let mut image = image(w, h, 1, with_mips(w, h, data, true, levels), true, levels);
+    image.sampler = sampler(true, 2);
+    image
+}
+
 /// The same for what isn't colour.
 pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
     let (w, h, data) = unpack(webp);
