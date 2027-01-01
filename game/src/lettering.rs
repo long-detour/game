@@ -3,7 +3,7 @@
 
 mod glyphs;
 
-use self::glyphs::glyph;
+pub use self::glyphs::glyph;
 
 /// A picture to draw on, linear 0 to 1, that becomes an sRGB texture.
 pub struct Plate {
@@ -143,7 +143,7 @@ impl Plate {
     }
 }
 
-const GAP: f32 = 0.27;
+pub const GAP: f32 = 0.27;
 
 /// How wide text is, for letters 1 tall.
 pub fn text_width(text: &str) -> f32 {

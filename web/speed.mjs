@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
 import { NAMES } from './names.js';
-import { MEASURES, show, tooMuch } from './limits.mjs';
+import { MEASURES, limitsAt, show, tooMuch } from './limits.mjs';
 import { MILE, address as asks, scenes } from './scenes.js';
 
 const { values: { quality }, positionals } = parseArgs({ allowPositionals: true, options: { quality: { type: 'string' } } });
@@ -127,7 +127,7 @@ function table(mine, main, limits, names = ['main', 'here', 'limit']) {
   for (const [place, counts] of mine) {
     for (const [key, value] of Object.entries(counts)) {
       const before = main?.get(place)?.[key];
-      const cells = [place, MEASURES[key].name, before === undefined ? '' : show(before), show(value), show(limits[key])];
+      const cells = [place, MEASURES[key].name, before === undefined ? '' : show(before), show(value), show(limitsAt(place, limits)[key])];
       lines.push(`| ${cells.join(' | ')} |`);
     }
   }

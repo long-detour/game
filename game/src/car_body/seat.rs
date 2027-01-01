@@ -3,17 +3,18 @@
 
 use super::{
     Body,
-    coupe::{BLACK, surround},
+    cabin::{DIAL_Y, DIAL_Z, DIALS, STEEL, points, scales},
+    coupe::BLACK,
     paint::WARM,
     parts::{Material, Parts},
-    shape::{Shape, cloth, hex, plastic, round},
+    shape::{Shape, hex, steel},
 };
 use crate::{
     camera::{Fixed, MainCamera, View},
     drive::Drive,
 };
 use bevy::{light::NotShadowCaster, prelude::*};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 /// The eyes of whoever drives, in the car.
 pub const EYE: Vec3 = Vec3::new(-0.33, 1.085, 0.17);
@@ -25,14 +26,6 @@ const RIM: f32 = 0.155;
 /// How much further the steering wheel turns than the front wheels do.
 const GEARING: f32 = 5.0;
 
-/// The dials: what the end of each one stands for, km/h and engine turns a minute.
-const DIALS: [(f32, f32); 2] = [(-0.385, 220.0), (-0.275, 8000.0)];
-const DIAL: f32 = 0.042;
-const DIAL_Y: f32 = 0.965;
-const DIAL_Z: f32 = -0.222;
-/// From straight down on the left, over the top, to down on the right.
-const SWEEP: f32 = 1.5 * PI;
-
 /// Seen from this seat only.
 #[derive(Component)]
 pub struct Within;
@@ -40,11 +33,6 @@ pub struct Within;
 pub struct SteeringWheel;
 #[derive(Component)]
 pub struct Needle(usize);
-
-/// Which way a needle points when it shows `share` of its dial: radians to the right of up.
-fn points(share: f32) -> f32 {
-    SWEEP * (share.clamp(0.0, 1.0) - 0.5)
-}
 
 pub fn wheel() -> Shape {
     let mut s = Shape {
@@ -54,83 +42,45 @@ pub fn wheel() -> Shape {
     let at = |turn: f32, r: f32| Vec3::new(r * turn.sin(), r * turn.cos(), 0.0);
     // Made lying down and then stood up: a tube that climbs has a seam where it's steepest.
     // It overlaps itself by a piece at each end.
-    let rim: Vec<Vec3> = (-1..=41)
-        .map(|i| at(TAU * i as f32 / 40.0, RIM))
-        .map(|p| Vec3::new(p.x, 0.0, -p.y))
-        .collect();
-    s.tube(&rim, 0.0115, 8);
-    for corner in s.positions.iter_mut().chain(&mut s.normals) {
-        *corner = [corner[0], -corner[2], corner[1]];
-    }
-    s.ellipsoid(Vec3::ZERO, Vec3::new(0.034, 0.034, 0.014));
-    s.colour = hex(0x8d8f92);
+    let ring = |s: &mut Shape, r: f32, thick: f32, sides: usize| {
+        let first = s.positions.len();
+        let round: Vec<Vec3> = (-1..=41)
+            .map(|i| at(TAU * i as f32 / 40.0, r))
+            .map(|p| Vec3::new(p.x, 0.0, -p.y))
+            .collect();
+        s.tube(&round, thick, sides);
+        let (places, normals) = (&mut s.positions[first..], &mut s.normals[first..]);
+        for corner in places.iter_mut().chain(normals) {
+            *corner = [corner[0], -corner[2], corner[1]];
+        }
+    };
+    ring(&mut s, RIM, 0.0125, 10);
+    s.ellipsoid(Vec3::ZERO, Vec3::new(0.036, 0.036, 0.017));
+    s.colour = steel(STEEL);
+    ring(&mut s, 0.037, 0.003, 6);
     // One sees by them how far it's turned. Two point a little up: the lower half is out of sight.
     for turn in [0.19, 0.5, 0.81] {
-        s.tube(&[at(TAU * turn, 0.02), at(TAU * turn, RIM)], 0.006, 6);
-    }
-    s
-}
-
-/// The roof and the pillars from inside, and the dashboard.
-pub fn cabin() -> Shape {
-    let mut s = Shape {
-        colour: cloth(0x4a443d),
-        ..default()
-    };
-    surround(&mut s, -0.018);
-    s.colour = plastic(0x1b1a19);
-    // From the windscreen back, over the edge and down: how far, and how high.
-    const PROFILE: [(f32, f32); 8] = [
-        (0.0, 0.885),
-        (0.3, 0.915),
-        (0.7, 0.935),
-        (0.93, 0.938),
-        (0.985, 0.930),
-        (1.0, 0.915),
-        (0.99, 0.895),
-        (0.93, 0.870),
-    ];
-    const ACROSS: usize = 57;
-    s.grid(PROFILE.len(), ACROSS, Vec3::new(0.0, 0.7, -0.45), |r, c| {
-        let x = -0.70 + 1.40 * c as f32 / (ACROSS - 1) as f32;
-        let (back, y) = PROFILE[r];
-        let glass = 0.38 - 1.02 * round(x / 0.735, 5.0);
-        // A hood over the dials.
-        let hood = 0.088 * round((x + 0.33) / 0.15, 4.0) * f32::from(u8::from((2..6).contains(&r)));
-        Vec3::new(x, y + hood, glass + (-0.235 - glass) * back)
-    });
-    for (x, _) in DIALS {
-        s.colour = hex(0x050506);
-        s.grid(2, 25, Vec3::new(x, DIAL_Y, -1.0), |r, c| {
-            let (sin, cos) = (TAU * c as f32 / 24.0).sin_cos();
-            Vec3::new(
-                x + r as f32 * DIAL * sin,
-                DIAL_Y + r as f32 * DIAL * cos,
-                DIAL_Z,
-            )
-        });
-        s.colour = hex(0x77797c);
-        let ring: Vec<Vec3> = (0..=24)
-            .map(|i| {
-                let (sin, cos) = (TAU * i as f32 / 24.0).sin_cos();
-                Vec3::new(x + DIAL * sin, DIAL_Y + DIAL * cos, DIAL_Z)
-            })
-            .collect();
-        s.tube(&ring, 0.002, 6);
-    }
-    s
-}
-
-/// The strokes on the dials. They glow a little.
-fn strokes() -> Shape {
-    let mut s = Shape::default();
-    for (x, _) in DIALS {
-        for i in 0..=10 {
-            let (sin, cos) = points(i as f32 / 10.0).sin_cos();
-            let at = |r: f32| Vec3::new(x + r * sin, DIAL_Y + r * cos, DIAL_Z + 0.001);
-            let from = if i % 5 == 0 { 0.030 } else { 0.034 };
-            s.tube(&[at(from), at(0.038)], 0.0007, 4);
+        // Each is a pair of wires, closer together at the hub.
+        for side in [-1.0, 1.0] {
+            let aside = at(TAU * (turn + 0.25), side);
+            let ends = [
+                at(TAU * turn, 0.034) + aside * 0.006,
+                at(TAU * turn, RIM) + aside * 0.010,
+            ];
+            s.tube(&ends, 0.0036, 6);
         }
+    }
+    s
+}
+
+/// The same where it is in the car while that goes straight on, for those nobody looks out of.
+pub fn wheel_in_place() -> Shape {
+    let (mut s, at) = (wheel(), turned(0.0));
+    for p in &mut s.positions {
+        *p = (at * Vec3::from(*p)).to_array();
+    }
+    for n in &mut s.normals {
+        *n = (at.rotation * Vec3::from(*n)).to_array();
     }
     s
 }
@@ -167,10 +117,7 @@ pub fn furnish(
         .id()
     };
     let wheel = part(wheel(), matte, turned(0.0));
-    let mut within = vec![
-        part(cabin(), matte, Transform::IDENTITY),
-        part(strokes(), &glow, Transform::IDENTITY),
-    ];
+    let mut within = vec![part(scales(), &glow, Transform::IDENTITY)];
     let needles = DIALS.map(|(x, _)| {
         part(
             needle(),
