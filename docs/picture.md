@@ -18,6 +18,8 @@ What a camera and an eye add to what's drawn: shade where things meet, blur at s
 
 The sun's shafts, the glow round bright things and the step to the screen's colours come after it, from the engine; `sky.rs` has their numbers.
 
+**The scene at a size of its own.** `?scene=0.85` (or `LONG_DETOUR_SCENE=0.85`) draws the world at 85 % of the picture's width and height, and `finish` makes the whole picture from it: along Catmull and Rom's curve through sixteen pixels, which keeps edges where the browser's own stretching blurs them. Glow, colours and what flies past the lens are at the full size. The browser enlarges what's left, so together with `?scale=` one says how fine each is: on a screen with two pixels to a point, `?scale=0.75&scene=0.85` is as fine as Project Endurance. A scene of 85 % looked hardly softer there than a whole one. With only one sample a pixel (`?try=nomsaa,fxaa`) the firs clump and thin lines break up, so that's no choice for a forest.
+
 **To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
 
 

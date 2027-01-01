@@ -4,6 +4,7 @@
 // picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import long_detour::look::lens::{through, lines};
+import long_detour::look::enlarge::{as_drawn, enlarged};
 
 struct Picture {
     before: mat4x4<f32>,
@@ -18,6 +19,8 @@ struct Picture {
     up: vec4<f32>,
     sunward: vec4<f32>,
     mist: vec4<f32>,
+    /// What part of the picture's width and height the scene is drawn at, and that in pixels.
+    scene: vec4<f32>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -32,8 +35,7 @@ struct Picture {
 const PI: f32 = 3.14159265;
 
 fn depth_at(uv: vec2<f32>) -> f32 {
-    let size = vec2<f32>(textureDimensions(depth));
-    return textureLoad(depth, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size), 0);
+    return textureLoad(depth, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * u.scene.zw), 0);
 }
 
 /// Where that is, in metres from the camera: right, up, and -z ahead. The sky is far away.
@@ -204,18 +206,18 @@ fn shaded(c: vec3<f32>, open: f32) -> vec3<f32> {
     return c * mix(1.0, mix(open, 1.0, smoothstep(0.35, 1.6, light)), u.look.y);
 }
 
-fn pixel_at(at: vec2<i32>) -> vec3<f32> {
-    return textureLoad(picture, clamp(at, vec2<i32>(0), vec2<i32>(textureDimensions(picture)) - 1), 0).rgb;
-}
+fn scene_at(uv: vec2<f32>) -> vec3<f32> { return as_drawn(picture, smoothly, uv, u.scene); }
+fn pixel_at(uv: vec2<f32>) -> vec3<f32> { return enlarged(picture, smoothly, uv, u.scene); }
 
 /// A little sharper than it came, more where there's little contrast, as AMD's CAS does it: the
 /// game is drawn smaller than it's shown.
-fn sharpened(at: vec2<i32>) -> vec3<f32> {
-    let c = pixel_at(at);
-    let n = pixel_at(at + vec2<i32>(0, -1));
-    let s = pixel_at(at + vec2<i32>(0, 1));
-    let e = pixel_at(at + vec2<i32>(1, 0));
-    let w = pixel_at(at + vec2<i32>(-1, 0));
+fn sharpened(uv: vec2<f32>) -> vec3<f32> {
+    let px = 1.0 / u.scene.zw;
+    let c = pixel_at(uv);
+    let n = scene_at(uv - vec2<f32>(0.0, px.y));
+    let s = scene_at(uv + vec2<f32>(0.0, px.y));
+    let e = scene_at(uv + vec2<f32>(px.x, 0.0));
+    let w = scene_at(uv - vec2<f32>(px.x, 0.0));
     let low = min(c, min(min(n, s), min(e, w)));
     let high = max(c, max(max(n, s), max(e, w)));
     let even = sqrt(clamp(low / max(high, vec3<f32>(0.0001)), vec3<f32>(0.0), vec3<f32>(1.0)));
@@ -259,7 +261,7 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
         // Behind the wing, or outside the picture.
         if (any(there < vec2<f32>(0.0)) || any(there > vec2<f32>(1.0))) { continue; }
         if (wheel_at(there, depth_at(there)).w != at.w) { continue; }
-        let one = textureSampleLevel(picture, smoothly, there, 0.0).rgb;
+        let one = scene_at(there);
         sum += shaded(min(one, vec3<f32>(20.0)), textureSampleLevel(shades, smoothly, there, 0.0).r);
         all_ += 1.0;
     }
@@ -291,7 +293,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
     if (long < 0.0015) {
-        let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
+        let sharp = shaded(sharpened(uv), open);
         if (abs(u.hubs[2].w) + abs(u.hubs[0].w) < 0.04 || on_car(uv, d) < 0.5) { return sharp; }
         let wheel = wheel_at(uv, d);
         if (wheel.w < 0.0) { return sharp; }
@@ -299,7 +301,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     }
     way *= min(long, 0.09) / long;
     let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
-    var sum = shaded(pixel_at(vec2<i32>(pixel)), open);
+    var sum = shaded(pixel_at(uv), open);
     var all_ = 1.0;
     let dice = grain(pixel);
     for (var n = 0; n < i32(MOST); n++) {
@@ -310,7 +312,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         // Your car doesn't smear into what goes by behind it.
         let there = textureSampleLevel(shades, smoothly, at, 0.0);
         if (there.b > 0.01) { continue; }
-        sum += shaded(min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0)), there.r);
+        sum += shaded(min(scene_at(at), vec3<f32>(20.0)), there.r);
         all_ += 1.0;
     }
     return sum / all_;
