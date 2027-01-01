@@ -370,7 +370,8 @@ mod tests {
         // It's always near, so this is in every frame.
         assert!(count.iter().sum::<usize>() < 65_000);
         let cabin = shut.cabin.indices.len() / 3;
-        println!("cabin: {cabin} triangles");
+        let theirs = shut.cabin.simpler(0.14).indices.len() / 3;
+        println!("cabin: {cabin} triangles, {theirs} in theirs");
         assert!(cabin < 25_000);
     }
 

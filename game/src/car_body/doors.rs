@@ -7,7 +7,7 @@ use super::{
     nose::Holes,
     panels::Panel,
     shape::{Shape, hex, plastic},
-    skin::{cabin, flank, flank_x, shoulder},
+    skin::{cabin, flank, flank_x, ring, shoulder},
 };
 use bevy::prelude::*;
 use coach::{Fold, Hinge, Outline, Sheet, cut};
@@ -28,7 +28,10 @@ const FRAME: ([f32; 2], f32) = ([1.085, 2.08], 0.955);
 /// The door's skin ends in here, under the glass, metres from the middle of the car.
 const UNDER_GLASS: f32 = 0.70;
 /// How far under the windows the body reaches in.
-const INWARDS: f32 = 0.012;
+const INWARDS: f32 = 0.045;
+/// The windows' corners stand higher over the skin, so there it reaches in further: this is 5 for
+/// the windows, see `ring`.
+const ROUNDER: f32 = 3.0;
 
 /// What cuts the right door out of the body. The left one is its mirror image.
 pub struct Cutout {
@@ -68,7 +71,11 @@ impl Cutout {
             .map(|at| Vec2::new(at.z, at.y))
             .collect();
         let belt: Vec<Vec2> = (0..48)
-            .map(|i| cabin(i as f32 / 6.0, 0.0))
+            .map(|i| {
+                ring(i as f32 / 6.0, -0.66, 1.42, 0.735, ROUNDER)
+                    .extend(0.0)
+                    .xzy()
+            })
             .map(|at| Vec2::new(at.x, at.z))
             .collect();
         Self {

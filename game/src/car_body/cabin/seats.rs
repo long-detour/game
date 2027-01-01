@@ -35,12 +35,12 @@ fn along(line: &[(f32, f32)], share: f32) -> Vec2 {
 }
 
 /// Columns round each edge of a pad.
-const EDGE: usize = 3;
+const EDGE: usize = 2;
 
 impl Pad<'_> {
-    /// Columns over its front: four for each pleat.
+    /// Columns over its front: three for each pleat.
     fn face(&self) -> usize {
-        (4.0 * self.pleats) as usize + 4
+        (3.0 * self.pleats) as usize + 4
     }
 
     /// Across it: how far out, as a share of its half width less the edge, and the edge's turn.
@@ -62,9 +62,9 @@ impl Pad<'_> {
     }
 
     fn sew(&self, s: &mut Shape) {
-        const ENDS: [f32; 5] = [0.0, 0.008, 0.03, 0.07, 0.14];
+        const ENDS: [f32; 4] = [0.0, 0.015, 0.055, 0.13];
         let mut ks = ENDS.to_vec();
-        ks.extend((1..5).map(|i| 0.14 + 0.72 * i as f32 / 5.0));
+        ks.extend((1..4).map(|i| 0.13 + 0.74 * i as f32 / 4.0));
         ks.extend(ENDS.iter().rev().map(|k| 1.0 - k));
         let cols = self.face() + 2 * EDGE + 1;
         let inside = along(self.line, 0.5);

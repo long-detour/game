@@ -5,5 +5,8 @@
   "buffers": 10,
   "solid": 8.5,
   "blended": 3.5,
-  "download": 15
+  "download": 15,
+  "at": {
+    "crash into a car, in the storm": { "triangles": 550000 }
+  }
 }

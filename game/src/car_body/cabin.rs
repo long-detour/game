@@ -66,9 +66,9 @@ fn facing(s: &mut Shape, [rows, cols]: [usize; 2], at: impl Fn(f32, f32) -> Vec3
 
 /// Something small and round, of few triangles.
 fn ball(s: &mut Shape, centre: Vec3, size: Vec3) {
-    s.grid(7, 13, centre, |r, c| {
-        let (sin, cos) = (std::f32::consts::PI * r as f32 / 6.0).sin_cos();
-        let (out, along) = (std::f32::consts::TAU * (c % 12) as f32 / 12.0).sin_cos();
+    s.grid(6, 11, centre, |r, c| {
+        let (sin, cos) = (std::f32::consts::PI * r as f32 / 5.0).sin_cos();
+        let (out, along) = (std::f32::consts::TAU * (c % 10) as f32 / 10.0).sin_cos();
         centre + Vec3::new(sin * along, sin * out, cos) * size
     });
 }
@@ -117,7 +117,7 @@ fn walls(s: &mut Shape, side: f32) {
     let flip = Vec3::new(side, 1.0, 1.0);
     // Beside the feet.
     s.colour = cloth(CARPET);
-    facing(s, [9, 9], |r, c| beside(FEET + 0.40 * c, r) * flip);
+    facing(s, [5, 6], |r, c| beside(FEET + 0.40 * c, r) * flip);
     // The sill, from under the door over its edge and down to the floor.
     s.colour = plastic(PLASTIC);
     const SILL: [(f32, f32); 7] = [
@@ -137,15 +137,15 @@ fn walls(s: &mut Shape, side: f32) {
     });
     // Beside the back seat, and over the wheel.
     s.colour = hex(LEATHER);
-    facing(s, [17, 25], |r, c| {
+    facing(s, [10, 15], |r, c| {
         beside(0.44 + (BOOT - 0.44) * c, r) * flip
     });
     // The edge towards the door.
     s.colour = plastic(PLASTIC);
     for (z, out) in [(-0.50, 0.03), (0.445, 0.03)] {
         s.cuboid(
-            Vec3::new(0.735 + out / 2.0, 0.575, z) * flip,
-            Vec3::new(0.07, 0.57, 0.016),
+            Vec3::new(0.735 + out / 2.0, 0.52, z) * flip,
+            Vec3::new(0.07, 0.49, 0.016),
         );
     }
     // The shelf under the rear window, and the trim along the windows' lower edge.

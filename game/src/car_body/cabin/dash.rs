@@ -74,7 +74,7 @@ fn board(s: &mut Shape) {
         (-0.70, 0.715),
     ];
     s.colour = plastic(PLASTIC);
-    const ACROSS: usize = 41;
+    const ACROSS: usize = 29;
     let rows = TOP.len() + FRONT.len();
     s.grid(rows, ACROSS, Vec3::new(0.0, 0.8, -0.45), |r, c| {
         let share = 2.0 * c as f32 / (ACROSS - 1) as f32 - 1.0;
@@ -183,11 +183,11 @@ fn dial(s: &mut Shape, at: Vec3, size: f32) {
     });
     s.colour = hex(STEEL);
     let ring = |r: f32, off: f32| -> Vec<Vec3> {
-        (-1..=33)
-            .map(|i| at + round_about(TAU * i as f32 / 32.0, r) + Vec3::Z * off)
+        (-1..=25)
+            .map(|i| at + round_about(TAU * i as f32 / 24.0, r) + Vec3::Z * off)
             .collect()
     };
-    s.tube(&ring(size, 0.002), 0.0028, 6);
+    s.tube(&ring(size, 0.002), 0.0028, 4);
 }
 
 /// A round one, with a ball in it that turns.
@@ -241,8 +241,8 @@ fn mirror(s: &mut Shape) {
         (0.75, -0.024),
         (0.0, -0.028),
     ];
-    s.grid(ROWS.len(), 41, MIRROR, |r, c| {
-        mirror_at(TAU * c as f32 / 40.0, ROWS[r].0, ROWS[r].1)
+    s.grid(ROWS.len(), 25, MIRROR, |r, c| {
+        mirror_at(TAU * c as f32 / 24.0, ROWS[r].0, ROWS[r].1)
     });
     let foot = Vec3::new(0.0, 1.205, -0.10);
     s.tube(&[mirror_at(0.0, 0.0, -0.02), foot], 0.006, 8);

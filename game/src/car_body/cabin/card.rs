@@ -14,8 +14,8 @@ pub fn card(s: &mut Shape, deep: f32) {
     // The padded part, with upright pleats.
     s.colour = hex(LEATHER);
     let (from, to) = (Vec2::new(-0.44, 0.415), Vec2::new(0.39, 0.685));
-    const ROWS: usize = 11;
-    const COLS: usize = 89;
+    const ROWS: usize = 7;
+    const COLS: usize = 45;
     s.grid(ROWS, COLS, Vec3::new(2.0, 0.5, 0.0), |r, c| {
         let k = Vec2::new(c as f32 / (COLS - 1) as f32, r as f32 / (ROWS - 1) as f32);
         // Closer together towards its edges.
