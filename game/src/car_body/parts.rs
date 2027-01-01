@@ -98,6 +98,12 @@ fn hung(panel: &Panel, paints: &Paints, meshes: &mut Assets<Mesh>) -> [Look; 4] 
     ]
 }
 
+/// Everybody who may sit there.
+fn seated(place: &Place, meshes: &mut Assets<Mesh>) -> Vec<Handle<Mesh>> {
+    let each = DRIVERS.iter().map(|by| meshes.add(place.taken(by).mesh()));
+    each.collect()
+}
+
 impl Parts {
     pub fn new(
         paints: Paints,
@@ -110,12 +116,10 @@ impl Parts {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let wheel = ends::wheel();
-        let (apart, your_wheel, stance) = if model::chosen() {
-            let model = model::concept();
-            (model.shapes, model.wheel, model.stance)
-        } else {
-            (coupe.clone(), wheel.clone(), Stance::OURS)
-        };
+        let (apart, your_wheel, stance) = model::model().map_or_else(
+            || (coupe.clone(), wheel.clone(), Stance::OURS),
+            |model| (model.shapes, model.wheel, model.stance),
+        );
         coupe = coupe.shut();
         coupe.cabin = coupe.cabin.simpler(FROM_OUTSIDE);
         let yours = apart.shut();
@@ -123,15 +127,10 @@ impl Parts {
         coupe.matte.join(&steering);
         coupe.glass.join(&quarter);
         let places = [Place::coupe(0.0), Place::camper()];
-        let drivers = places.each_ref().map(|place| {
-            let mut add = |by| meshes.add(place.taken(by).mesh());
-            DRIVERS.iter().map(&mut add).collect()
-        });
-        let theirs = [&coupe, &camper].map(|shapes| {
-            Set::new(shapes, &wheel, &paints, &paints.lens, |shape| {
-                meshes.add(shape.simpler(CLOSE_BY).mesh())
-            })
-        });
+        let drivers = places.each_ref().map(|place| seated(place, meshes));
+        let mut close = |shape: &Shape| meshes.add(shape.simpler(CLOSE_BY).mesh());
+        let theirs = [&coupe, &camper]
+            .map(|shapes| Set::new(shapes, &wheel, &paints, &paints.lens, &mut close));
         // From far away they are a part of the car.
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
@@ -143,8 +142,8 @@ impl Parts {
             .panels
             .each_ref()
             .map(|panel| hung(panel, &paints, meshes));
-        // Nothing opens on an artist's car yet, so there's no second copy of it to keep.
-        let holes = if model::chosen() {
+        // Where nothing opens there's no second copy of it to keep.
+        let holes = if apart.panels[0].paint.positions.is_empty() {
             own.skins()
         } else {
             apart.open().map(|shape| meshes.add(shape.mesh()))

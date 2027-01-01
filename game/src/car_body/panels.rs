@@ -3,7 +3,11 @@
 //! Your car is one mesh for each material while they're all shut, as it costs less to draw. See
 //! `Leaf` in ../dents/panels.rs for how they open and come off.
 
-use super::{doors, lids, shape::Shape};
+use super::{
+    doors, ironvale, lids,
+    model::{Which, which},
+    shape::Shape,
+};
 use bevy::prelude::*;
 use coach::Hinge;
 
@@ -46,7 +50,12 @@ impl Panel {
 
 /// How it's held.
 pub fn hinge(panel: usize) -> Hinge {
+    let artist = which() == Which::Ironvale;
     match panel {
+        0 if artist => ironvale::door(-1.0),
+        1 if artist => ironvale::door(1.0),
+        BONNET if artist => ironvale::bonnet(),
+        BOOT if artist => ironvale::boot(),
         0 => doors::hinge(-1.0),
         1 => doors::hinge(1.0),
         BONNET => lids::bonnet_hinge(),
@@ -67,6 +76,8 @@ pub fn corners(panel: usize) -> [Vec3; 5] {
             ]
             .map(|(z, y)| Vec3::new(0.0, y, z));
         }
+        BONNET if which() == Which::Ironvale => ironvale::BONNET,
+        BOOT if which() == Which::Ironvale => ironvale::BOOT,
         BONNET => lids::BONNET,
         _ => lids::BOOT,
     };

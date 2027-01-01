@@ -72,8 +72,9 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     // Not in the driver's eyes.
     let clear = clamp((distance(at, view.world_position) - 1.2) / 1.5, 0.0, 1.0);
     // Low, and not before it has left the car's back: it would lie on that as a grey patch.
-    let left = distance(at.xz, wheel.xz);
-    let fade = (1.0 - age) * min(age * 10.0, 1.0) * smoothstep(0.5, 1.5, left);
+    let axle = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
+    let left = dot(axle - at, normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0)));
+    let fade = (1.0 - age) * min(age * 10.0, 1.0) * smoothstep(0.9, 1.6, left);
     return Placed(at, size * 1.3, size * 1.3, age, 0.75 * wheel.w * fade * clear, own.x + 0.5);
 }
 

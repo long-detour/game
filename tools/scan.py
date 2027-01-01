@@ -34,6 +34,8 @@ SETS={
  'nettle_plant':(512,[('_a_',480),('_b_',480)],True),
  'dandelion_01':(512,[('_c_',300),('_d_',260),('_e_',220)],True),
  'grass_medium_01':(1024,[('tall_a',290),('tall_b',310),('tall_c',340),('mid_b',360),('large_a',520)],True),
+ 'barrel_03':(512,[('',900)],False),
+ 'old_tyre':(512,[('',1100)],False),
  'grass_bermuda_01':(512,[mat(1),mat(2),mat(3)],True),
 }
 def load(folder,name):

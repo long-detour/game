@@ -139,7 +139,7 @@ const UNTIL: f32 = 800.0;
 /// The furthest any of them is there.
 const FURTHEST: f32 = 120.0;
 /// Metres from the road's middle, where the woods have undergrowth.
-const UNDER: (f32, f32) = (12.0, 50.0);
+const UNDER: (f32, f32) = (20.0, 62.0);
 
 #[derive(Resource, Default)]
 struct Laid(HashMap<(i32, usize), Vec<Entity>>);
@@ -182,7 +182,7 @@ fn load(
 }
 
 /// The models in one of `tools/scan.py`'s files.
-fn models(bin: &[u8]) -> Vec<Mesh> {
+pub(super) fn models(bin: &[u8]) -> Vec<Mesh> {
     let long = |at: usize| u32::from_le_bytes(std::array::from_fn(|i| bin[at + i])) as usize;
     let short = |at: usize| u16::from_le_bytes([bin[at], bin[at + 1]]);
     let mut at = 4;
@@ -246,7 +246,7 @@ fn lay(
     let far = (FURTHEST / STRETCH) as i32 + 1;
     let mut left = 6;
     for stretch in (here - far).max(0)..=(here + far).min((UNTIL / STRETCH) as i32) {
-        for kind in 0..kinds.0.len() {
+        for (kind, all) in kinds.0.iter().enumerate() {
             if !near(stretch, kind) || laid.0.contains_key(&(stretch, kind)) {
                 continue;
             }
@@ -256,7 +256,7 @@ fn lay(
                 kind,
                 more: quality.has().grass.sqrt(),
             };
-            let things = plot.strew(&kinds.0[kind], &mut lie, &mut commands);
+            let things = plot.strew(all, &mut lie, &mut commands);
             laid.0.insert((stretch, kind), things);
             left -= 1;
             // All at once before the first picture, then a few a frame.
@@ -307,7 +307,7 @@ impl Plot<'_> {
         let strewn = &kind.strewn;
         let side = if dice(0) < 0.5 { -1.0 } else { 1.0 };
         let out = if under {
-            UNDER.0 + (UNDER.1 - UNDER.0) * dice(1).powf(1.7)
+            UNDER.0 + (UNDER.1 - UNDER.0) * dice(1).powf(1.5)
         } else {
             strewn.from + (strewn.to - strewn.from) * dice(1).powf(strewn.crowd)
         };

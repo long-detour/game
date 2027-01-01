@@ -81,9 +81,15 @@ pub fn mile() -> Mile {
     .lay_by(805.0, 905.0, Side::Left, 9.0)
     .rail(815.0, 1015.0, Side::Left)
     .rail(326.0, 520.0, Side::Left)
-    .row(Along::Poles, 14.0, 790.0, 8.4)
+    .row(Along::Poles, 14.0, 790.0, 9.7)
     .row(Along::Fence, 34.0, 268.0, -9.2)
-    .row(Along::Wall, 172.0, 318.0, 11.2)
+    .row(Along::Wall, 172.0, 318.0, 12.0)
+    // A place to stop above the lake, and a shed on the meadow across from it.
+    .lay_by(372.0, 452.0, Side::Left, 6.5)
+    .stands(Along::Table, 414.0, -9.9)
+    .stands(Along::Barrel, 421.5, -10.9)
+    .stands(Along::Tyre, 423.0, -10.7)
+    .stands(Along::Shed, 262.0, 33.0)
     .place(Kind::Bench, 868.0, -11.3)
     .place(Kind::BendRight, 878.0, 7.0)
     // Single oaks, where the road turns and you look at them for a while.

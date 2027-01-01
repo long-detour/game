@@ -1,0 +1,19 @@
+# The picture
+
+What a camera and an eye add to what's drawn: shade where things meet, blur at speed, a flare, contrast and colour. It's in the normal graphics setting and above. `?try=nopicture` in the address, or `LONG_DETOUR_TRY=nopicture` for the program, goes without it, which is how to see and measure what it does. Made by silver-cocoa-53.
+
+`game/src/look/picture.rs` tells it where the camera, your car and the sun are, `picture/passes.rs` beside it runs the four steps, and `picture.wesl` is what they do:
+
+1. **`halve`** makes a copy of how far off everything is, at half the size. The next step reads that, not the whole depth with all its samples.
+2. **`shade`** looks round each place for what hides the sky from it, up to 0.8 m away: two lines, eight looks on each. It marks which of 32 parts of the half circle are hidden, so a thin thing such as a twig hides only its own part. That's the "visibility bitmask" of [Therrien, Levesque and Gilet, 2023](https://arxiv.org/abs/2301.11376). Past 70 m there's none.
+3. **`soften`** takes the grain away, but not across an edge.
+4. **`finish`** does the rest in one go over the whole picture:
+   - **Shade.** Only the sky's light is missing there, so what the sun or a lamp shines on stays bright.
+   - **Blur at speed.** Each place is smeared along the way it went since the picture before, as long as a shutter of 1/45 s is open. Your car stays sharp, because the camera goes along with it. The longer the streak, the more looks.
+   - **Sharpness.** The game is drawn smaller than it's shown, so what isn't smeared is made a little sharper, as AMD's CAS does it.
+   - **Flare,** where the sun can be seen.
+   - **Contrast and colour.** Bright is brighter and a little warm, dark is darker and a little blue. What's in the shade can still be read. By night there's less contrast, or nothing would be left.
+
+The sun's shafts, the glow round bright things and the step to the screen's colours come after it, from the engine; `sky.rs` has their numbers.
+
+**To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
