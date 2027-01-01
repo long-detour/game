@@ -1,11 +1,13 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
+mod fineness;
+
+use self::fineness::Fineness;
 use super::{
     NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
-use bevy::platform::collections::HashMap;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::RenderLayers,
@@ -73,10 +75,17 @@ impl Site<'_, '_, '_> {
     fn spawn(&mut self, mut sheet: Sheet, x: f32, z: f32) -> Entity {
         // Around its own middle, so positions stay exact far down the road.
         let at = Vec3::new(x, 0.0, z);
+        let mile = self.road.placed(self.road.index_of(z - SLAB * 0.5));
+        let drive = mile.beside_drive(sheet.positions.iter().map(|p| p.xz()));
         sheet.positions.iter_mut().for_each(|p| *p -= at);
+        let mut mesh = sheet.mesh();
+        // So no other ground pays for it: the shader reads it only where it is.
+        if let Some(drive) = drive {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, drive);
+        }
         self.commands
             .spawn((
-                Mesh3d(self.meshes.add(sheet.mesh())),
+                Mesh3d(self.meshes.add(mesh)),
                 MeshMaterial3d(self.skins.land.clone()),
                 Transform::from_translation(at),
                 NotShadowCaster,
@@ -185,6 +194,14 @@ impl Work {
     }
 }
 
+/// A drive's gravel is the shader's work: it's finer than the strip's points.
+fn on_drive(road: &Road, p: Vec3) -> bool {
+    let beside = road
+        .placed(road.index_of(p.z))
+        .beside_drive([p.xz()].into_iter());
+    beside.is_some_and(|all| all[0].x.abs() < 2.0)
+}
+
 /// The strip: the stretch of road whose middle lies in this slab.
 fn strip(road: &Road, lie: &mut Lie, water: Option<f32>, (z0, z1): (f32, f32)) -> Sheet {
     let (from, to) = (reaches(road, z0), reaches(road, z1));
@@ -201,7 +218,7 @@ fn strip(road: &Road, lie: &mut Lie, water: Option<f32>, (z0, z1): (f32, f32)) -
             // A lay-by: gravel where the shader would expect grass.
             let side = lateral.abs();
             let stony = if side > 5.5 {
-                ground.surface == Surface::Gravel
+                ground.surface == Surface::Gravel && !on_drive(road, p)
             } else {
                 let out = frame.pos + right * lateral * 1.3;
                 side > 4.9 && road.ground(out.x, out.z).surface == Surface::Gravel
@@ -249,29 +266,6 @@ impl Sheet {
                     self.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
                 }
             }
-        }
-    }
-}
-
-/// Into how many parts a tile is cut along each side: more near the road.
-struct Fineness<'a> {
-    road: &'a Road,
-    /// How far the middle of each tile is from the road.
-    sides: HashMap<(i32, i32), f32>,
-}
-
-impl Fineness<'_> {
-    fn of(&mut self, i: i32, j: i32) -> i32 {
-        let side = *self.sides.entry((i, j)).or_insert_with(|| {
-            let (x, z) = ((i as f32 + 0.5) * TILE, (j as f32 + 0.5) * TILE);
-            self.road.nearest(x, z).1.abs()
-        });
-        if side < 75.0 {
-            4
-        } else if side < 230.0 {
-            2
-        } else {
-            1
         }
     }
 }

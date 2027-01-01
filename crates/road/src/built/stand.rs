@@ -68,9 +68,10 @@ impl Built {
         for i in 1..(MILE / 40.0) as i32 {
             let s = i as f32 * 40.0;
             for side in [Side::Left, Side::Right] {
-                if !railed(s, side) {
-                    let lateral = side.sign() * (self.bench(s, side.sign()) + 0.5);
-                    props.push(self.stand(Kind::Post, s, lateral, 0.0));
+                let lateral = side.sign() * (self.bench(s, side.sign()) + 0.5);
+                let post = self.stand(Kind::Post, s, lateral, 0.0);
+                if !railed(s, side) && !self.on_drive(post.pos.x, post.pos.z, 0.5) {
+                    props.push(post);
                 }
             }
         }
@@ -138,7 +139,7 @@ impl Built {
                 // On the outside of a bend, more room for whoever comes off it.
                 let bend = -self.at(s).curvature * lateral.signum();
                 let verge = 3.2 + 6.0 * smoothstep(1.0 / 600.0, 1.0 / 200.0, bend);
-                if clear < verge || wet {
+                if clear < verge || wet || self.on_drive(x, z, 2.0) {
                     continue;
                 }
                 let place = Vec2::new(x, z);

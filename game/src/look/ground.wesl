@@ -153,8 +153,24 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
         let ragged = (small - 0.5) * 2.1 + (medium - 0.5) * 1.5;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
+        // A drive: two bare tracks where the wheels go, and short, trodden grass between them.
+        // Only the slabs with a drive know of it: metres to the right of its middle, and past its end.
+        var drive = vec2<f32>(99.0);
+        @if(VERTEX_UVS_B) { drive = in.uv_b; }
+        let off = abs(drive.x);
+        var tracks = 0.0;
+        if (off < 3.0) {
+            let fades = 1.0 - smoothstep(0.0, 1.6, drive.y + ragged);
+            tracks = (1.0 - smoothstep(0.16, 0.50, abs(off - 0.76) + (small - 0.5) * 0.28 + (medium - 0.5) * 0.25)) * fades;
+            let trodden = (1.0 - smoothstep(0.9, 2.1, off + ragged * 0.3)) * fades;
+            land.c = mix(land.c, land.c * vec3<f32>(0.84, 0.80, 0.66), trodden);
+            // Loose stones have rolled in among the grass.
+            // At the road, where everybody turns, nothing grows at all.
+            let turning = 1.0 - smoothstep(6.5, 11.0, side + ragged);
+            tracks = max(tracks, trodden * mix(0.24, 0.9, turning));
+        }
         k = land;
-        if (shore + beside > 0.0) {
+        if (shore + beside + tracks > 0.0) {
         let stony = lat > 8.9;
         var stones = skin(GRAVEL, select(road_uv, p, stony), select(rx, px, stony), select(ry, py, stony), 0.5);
         stones.c *= vec3<f32>(0.80, 0.76, 0.70);
@@ -163,8 +179,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         grassy *= 1.0 - shore;
 
         // The shoulder, with grass growing in from outside.
-        let shoulder = raised(beside, land.h, stones.h);
+        let shoulder = raised(max(beside, tracks), land.h, stones.h);
         stones.c *= 0.85 + 0.3 * medium;
+        // Pressed into the earth, and damp in the middle of each track.
+        stones.c *= 1.0 - 0.22 * tracks * (1.0 - beside);
         k = blend(land, stones, shoulder);
         grassy *= 1.0 - shoulder;
         }

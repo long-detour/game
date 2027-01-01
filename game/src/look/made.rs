@@ -3,6 +3,7 @@
 
 mod rows;
 mod shapes;
+mod yard;
 
 use self::rows::Three;
 use super::{
@@ -38,7 +39,7 @@ struct Surfaces([Handle<Lit<Scan>>; 3]);
 
 /// What's scanned as a whole.
 #[derive(Resource)]
-struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 4]);
+struct Whole([(Along, Handle<Mesh>, Handle<Lit<Scan>>); 3]);
 
 fn load(
     mut commands: Commands,
@@ -67,16 +68,11 @@ fn load(
         asset!("landmarks/red-barn.webp"),
         asset!("landmarks/red-barn_n.webp"),
     );
-    let boat = surface(
-        asset!("landmarks/old-boat.webp"),
-        asset!("landmarks/old-boat_n.webp"),
-    );
     let mut model = |bin| meshes.add(models(bin).remove(0));
     commands.insert_resource(Whole([
         (Along::Barrel, model(asset!("scans/barrel_03.bin")), barrel),
         (Along::Tyre, model(asset!("scans/old_tyre.bin")), tyre),
         (Along::Barn, model(asset!("landmarks/red-barn.bin")), barn),
-        (Along::Boat, model(asset!("landmarks/old-boat.bin")), boat),
     ]));
     let all = [
         (asset!("made/wood.webp"), asset!("made/wood_n.webp")),
@@ -119,7 +115,7 @@ impl Whole {
             );
             let (mesh, look) = (Mesh3d(mesh.clone()), MeshMaterial3d(look.clone()));
             let over = if along == Along::Barn {
-                rows::FLOOR
+                yard::FLOOR
             } else {
                 0.0
             };
@@ -185,13 +181,19 @@ impl Plan {
                     Along::Poles => rows::pole(&mut parts, points, i),
                     Along::Fence => rows::fence(&mut parts, points, i),
                     Along::Wall => rows::wall(&mut parts, points, i),
-                    Along::Table => rows::table(&mut parts, points[i]),
+                    Along::Table => yard::table(&mut parts, points[i]),
                     Along::Barn => {
                         let turn = aslant(road, row.points[i] + self.origin);
-                        rows::foundation(&mut parts, points[i], turn);
+                        yard::foundation(&mut parts, points[i], turn);
+                    }
+                    Along::Gate if i == 0 => yard::gate(&mut parts, row, points),
+                    Along::Gate => {}
+                    Along::Letterbox => {
+                        let way = road.at(start + row.from).fwd;
+                        yard::letterbox(&mut parts, points[i], way);
                     }
                     // They're models: `Whole`.
-                    Along::Barrel | Along::Tyre | Along::Boat => {}
+                    Along::Barrel | Along::Tyre => {}
                 }
             }
         }
