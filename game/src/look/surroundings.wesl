@@ -9,7 +9,15 @@ fn is_seen() -> bool {
     return dot(bent.dirt.zw, bent.dirt.zw) > 0.5;
 }
 
-fn look(way: vec3<f32>) -> vec4<f32> { return textureSampleLevel(round_it, round_it_sampler, way, 0.0); }
+/// The road in one's own headlamps is so bright that it would run along every edge as a row of dots.
+const LIT_ROAD: f32 = 0.25;
+
+fn look(way: vec3<f32>) -> vec4<f32> {
+    let there = textureSampleLevel(round_it, round_it_sampler, way, 0.0);
+    let most = max(there.r, max(there.g, there.b));
+    let allowed = mix(LIT_ROAD, 1000.0, smoothstep(-0.12, 0.0, way.y / max(length(way), 0.001)));
+    return vec4<f32>(there.rgb * min(1.0, allowed / max(most, 0.001)), there.a);
+}
 
 /// The direction to look in for `r`, from the car. Right below is the car's own shade, and there's no
 /// picture of that.
