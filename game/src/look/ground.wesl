@@ -7,7 +7,7 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, how steep they are and how fast they fade. In rain they're 20 to 60 cm across.
-@if(TRACK) const RINGS: vec3<f32> = vec3<f32>(1.7, 0.80, 1.4);
+@if(TRACK) const RINGS: vec3<f32> = vec3<f32>(1.7, 0.60, 1.4);
 @if(!TRACK) const RINGS: vec3<f32> = vec3<f32>(1.0, 0.10, 2.0);
 /// In how many of the cells a drop falls, in the rain; from where to where one sees less of it, metres.
 @if(TRACK) const MANY: vec3<f32> = vec3<f32>(0.5, 4.0, 12.0);
@@ -342,7 +342,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Seen flat, even a rough film shines: the asphalt ahead is pale with sky.
         @if(TRACK) let smooth_ = pow(1.0 - k.r, mix(3.0, 1.6, flatly));
         @if(!TRACK) let smooth_ = pow(1.0 - k.r, 3.0);
-        let strong = film * smooth_ * (least + (1.0 - least) * flatly) * (1.0 - 0.75 * tarred * (1.0 - pool));
+        let strong = film * smooth_ * (least + (1.0 - least) * flatly) * (1.0 - 0.65 * tarred * (1.0 - pool));
         var stands = vec4<f32>(0.0);
         if (weather.mirror.y >= 2.0) {
             // It comes up softly: `faint` in mirror.rs.
@@ -371,8 +371,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
             c += horizon(turned) * strong * skin * 3.0 * pow(max(dot(turned, up_ahead), 0.0), 40.0);
         }
-        // Standing water shows the sky as bright as it is.
-        @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(0.92, 1.55, pool);
+        // Far ahead, standing water shines with the sky. At one's feet it's as dark and grey as the rest.
+        let shining = pool * (1.0 - smoothstep(0.06, 0.25, nv));
+        @if(TRACK) let above = clouds(reflect(-V, flat_), k.r) * mix(vec3<f32>(0.95, 0.91, 0.85), vec3<f32>(1.55, 1.52, 1.46), shining);
         @if(!TRACK) let above = horizon(reflect(-V, flat_));
         c += above * strong * (1.0 - min(stands.a, 1.0));
         // Dark water under it takes some of the red away.
