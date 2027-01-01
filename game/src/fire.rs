@@ -18,6 +18,8 @@ use bevy::{
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::{
+        Render, RenderApp, RenderSystems,
+        extract_resource::{ExtractResource, ExtractResourcePlugin},
         render_resource::{
             AsBindGroup, Buffer, BufferDescriptor, BufferUsages, RenderPipelineDescriptor,
             SpecializedMeshPipelineError,
@@ -33,9 +35,14 @@ impl Plugin for FirePlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "fire.wesl");
         app.add_plugins(MaterialPlugin::<Fire>::default())
+            .add_plugins(ExtractResourcePlugin::<Sent>::default())
             .init_resource::<Bursts>()
+            .init_resource::<Sent>()
             .add_systems(Startup, spawn)
             .add_systems(Update, (light, burn).chain().after(DriveSet));
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render.add_systems(Render, send.in_set(RenderSystems::PrepareResources));
+        }
     }
 }
 
@@ -49,7 +56,8 @@ const HOT: f32 = 4200.0;
 /// Seconds from one burst to the next: no more than three flashes a second, with the pops.
 const REST: f32 = 0.9;
 /// So many vectors, as `Flames` in `fire.wesl`.
-const NUMBERS: usize = 4 + KEPT + 1;
+const NUMBERS: usize = BEFORE + KEPT + 1;
+const BEFORE: usize = 5;
 
 #[derive(Clone, Copy, Default)]
 struct Burst {
@@ -183,6 +191,21 @@ impl Material for Fire {
 #[derive(Component)]
 struct Flames;
 
+/// What goes into which buffer with this frame. Outside a browser the next frame is worked out while
+/// this one is drawn, and written at once, the flames would be a metre ahead of a fast car.
+#[derive(Resource, Clone, Default, ExtractResource)]
+#[extract_app(RenderApp)]
+struct Sent(Option<(Buffer, Vec<u8>)>);
+
+fn send(sent: Option<Res<Sent>>, queue: Res<RenderQueue>) {
+    let Some(sent) = sent.filter(|sent| sent.is_changed()) else {
+        return;
+    };
+    if let Some((to, bytes)) = &sent.0 {
+        queue.write_buffer(to, 0, bytes);
+    }
+}
+
 fn spawn(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -237,23 +260,22 @@ fn light(
         };
     }
     bursts.push(dt, if boosts { 1.0 } else { car.pushed });
-    if lit || burns {
-        // Some stay near the car and are seen, others fall behind.
-        let count = if burns { 30.0 * dt } else { 7.0 };
-        let pose = drive.pose();
-        let (pipe, out) = pipes();
-        for side in [Vec3::new(-1.0, 1.0, 1.0), Vec3::ONE] {
-            let at = pose.transform_point(pipe * side);
-            let going = car.vel * 1.5 + pose.rotation * (out * side) * 5.0;
-            sparks.throw(at, going, pose.translation.y, count);
-        }
+    // A handful at once; while it's kept alight, one now and then.
+    let count = if lit { 6 } else { u32::from(burns) };
+    let pose = drive.pose();
+    let (pipe, out) = pipes();
+    for i in 0..count * 2 {
+        let side = Vec3::new(if i % 2 == 0 { -1.0 } else { 1.0 }, 1.0, 1.0);
+        let at = pose.transform_point(pipe * side);
+        let way = pose.rotation * (out * side);
+        sparks.pop(at, car.vel, way, pose.translation.y);
     }
 }
 
 fn burn(
     (drive, bursts, early): (Res<Drive>, Res<Bursts>, Early),
     drawn: Single<(&MeshMaterial3d<Fire>, &mut Visibility, &mut Transform), With<Flames>>,
-    (fires, queue): (Res<Assets<Fire>>, Res<RenderQueue>),
+    (fires, mut sent): (Res<Assets<Fire>>, ResMut<Sent>),
 ) {
     let (material, mut visible, mut place) = drawn.into_inner();
     let burns = bursts.burns();
@@ -275,18 +297,21 @@ fn burn(
     let mirrored = Vec3::new(-1.0, 1.0, 1.0);
     let mut now = [Vec4::ZERO; NUMBERS];
     now[0] = drive.car.vel.extend(pose.translation.y);
-    now[1] = pose.transform_point(pipe * mirrored).extend(0.0);
-    now[2] = pose.transform_point(pipe).extend(0.0);
+    // The car stands on the road as steeply as that goes, and the body's own lean isn't in this.
+    let up = drive.car.model().1 * Vec3::Y;
+    now[1] = pose.transform_point(pipe * mirrored).extend(up.x / up.y);
+    now[2] = pose.transform_point(pipe).extend(up.z / up.y);
     // Which way the right one points. The left one's is turned at the car's middle.
     now[3] = (pose.rotation * out).extend(out.x);
-    for (to, burst) in now[4..].iter_mut().zip(&bursts.all) {
+    now[4] = pose.translation.extend(0.0);
+    for (to, burst) in now[BEFORE..].iter_mut().zip(&bursts.all) {
         *to = Vec4::new(burst.age, burst.lasts, burst.strong, 0.0);
     }
     let boost = bursts.boost;
-    now[4 + KEPT] = Vec4::new(boost.age, boost.lasts, boost.strong, 1.0);
+    now[BEFORE + KEPT] = Vec4::new(boost.age, boost.lasts, boost.strong, 1.0);
     let numbers = now.iter().flat_map(|v| v.to_array());
     let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();
-    queue.write_buffer(&fire.now, 0, &bytes);
+    sent.0 = Some((fire.now.clone(), bytes));
 }
 
 #[cfg(test)]

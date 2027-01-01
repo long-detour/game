@@ -7,11 +7,13 @@ import long_detour::look::light::{exposed, hash};
 struct Flames {
     /// How the car moves, m/s; the height of the road under it.
     going: vec4<f32>,
-    /// Where the left and the right pipe end.
+    /// Where the left and the right pipe end; and how much lower the road is a metre to x, and to z.
     left: vec4<f32>,
     right: vec4<f32>,
     /// Which way the right one points, and how much of that is to the side.
     out: vec4<f32>,
+    /// The car's middle, on the road.
+    middle: vec4<f32>,
     /// Seconds since each burst began, how long it burns, how strong it is, and 1 if it's the boost.
     bursts: array<vec4<f32>, 5>,
 }
@@ -62,8 +64,11 @@ fn vertex(v: Vertex) -> Puff {
         // It reaches further back than forward, as the flame does.
         let flat = normalize(vec3<f32>(out.x, 0.0, out.z));
         let beside = vec3<f32>(-flat.z, 0.0, flat.x);
-        let at = vec3<f32>(pipe.x, flames.going.w + 0.02, pipe.z) + flat * 0.55;
-        puff.position = position_world_to_clip(at + flat * puff.uv.y * 1.5 + beside * puff.uv.x * 0.95);
+        let off = flat * (0.55 + puff.uv.y * 1.5) + beside * puff.uv.x * 0.95;
+        // It lies on the road, which may go up or down.
+        let from_middle = pipe.xz + off.xz - flames.middle.xz;
+        let down = dot(from_middle, vec2<f32>(flames.left.w, flames.right.w));
+        puff.position = position_world_to_clip(vec3<f32>(pipe.x, flames.going.w + 0.04 - down, pipe.z) + off);
     } else {
         let lives = LIVES * mix(0.55, 1.0, v.position.z);
         let turn = globals.time / lives + v.position.y;
@@ -121,11 +126,15 @@ fn fragment(in: Puff) -> @location(0) vec4<f32> {
     let heat = clamp((1.0 - far) * 1.5 - in.age * 0.55 + (n - 0.5) * (0.5 + 1.3 * in.age), 0.0, 1.0);
     let young = smoothstep(0.02, 0.2, in.age);
     if (in.blue < 0.5) {
-        // A burst hides what's behind it, so that many puffs don't add up to white: red at its ragged edge,
-        // then orange, and yellow where it's hottest. Blue at the pipe.
-        let there = smoothstep(0.06, 0.2, heat) * min(in.strength, 1.0);
-        let fire = mix(mix(vec3<f32>(0.85, 0.07, 0.01), vec3<f32>(1.15, 0.30, 0.035), smoothstep(0.1, 0.35, heat)), vec3<f32>(1.35, 0.68, 0.17), smoothstep(0.4, 0.95, heat));
-        return vec4<f32>(exposed(mix(vec3<f32>(0.16, 0.30, 1.5), fire, young)) * there, there * mix(0.2, 0.85, young));
+        // Only its hot inside hides what's behind it, so that many puffs don't add up to white. The ragged
+        // edge just adds its red: that shows all round the flame, but not where puffs lie on each other.
+        let there = smoothstep(0.03, 0.22, heat) * min(in.strength, 1.0);
+        let hides = smoothstep(0.12, 0.6, heat) * min(in.strength, 1.0);
+        // Small bright tongues inside.
+        let hot = heat * (0.45 + 1.0 * clouds(q * vec2<f32>(2.6, 1.5) + 17.0));
+        let fire = mix(mix(vec3<f32>(0.9, 0.08, 0.01), vec3<f32>(1.7, 0.42, 0.05), smoothstep(0.05, 0.35, hot)), vec3<f32>(2.5, 1.35, 0.38), smoothstep(0.35, 0.9, hot));
+        let shown = mix(there * 0.35, 1.0, hides) * there;
+        return vec4<f32>(exposed(mix(vec3<f32>(0.16, 0.30, 1.5), fire, young)) * shown, hides * mix(0.2, 0.9, young));
     }
     let cold = mix(vec3<f32>(0.25, 0.06, 0.9), mix(vec3<f32>(0.22, 0.30, 1.9), vec3<f32>(0.9, 1.1, 2.3), smoothstep(0.6, 1.0, heat)), smoothstep(0.05, 0.5, heat));
     return vec4<f32>(exposed(mix(vec3<f32>(0.16, 0.34, 1.5), cold, young) * heat * in.strength * 0.62), 0.0);
