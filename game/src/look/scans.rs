@@ -279,8 +279,8 @@ struct Plot<'a> {
 impl Plot<'_> {
     fn strew(&self, kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Vec<Entity> {
         let strewn = &kind.strewn;
-        // Most of a picture's triangles would be undergrowth: an ordinary laptop draws half of it.
-        let under = strewn.under * self.more * 0.5;
+        // Most of a picture's triangles would be undergrowth: an ordinary laptop draws a third of it.
+        let under = strewn.under * (self.more * 0.7 - 0.4).max(0.1);
         let many = [strewn.many * self.more.sqrt(), under].map(|many| many * 2.0);
         let mut things = vec![];
         for (under, many) in [false, true].into_iter().zip(many) {
