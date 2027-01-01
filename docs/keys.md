@@ -11,6 +11,7 @@ On foot and in the boat, the keys you drive with walk and row. On foot the mouse
 | Go, brake and reverse | W, S or up, down | right and left trigger |
 | Steer | A, D or left, right | left stick |
 | Handbrake | Space | bottom button |
+| Boost | Shift | left button |
 | View: behind, on the bonnet, or from the driver's seat | C | top button |
 | Back on the road | R | |
 | This mile again from its start, against yourself | T | D-pad down |

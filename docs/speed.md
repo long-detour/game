@@ -53,6 +53,8 @@ Then the graphics driver has to compile the shaders. `web/pipelines.js` sees whi
 
 **To add a picture or a model,** put it into `game/assets` and write `asset!("plants/birch.webp")` where you need its bytes (`use crate::beside::asset`). It works in every build. Everybody loads it before their first metre, so keep it small: a WebP rather than a PNG. `node web/speed.mjs` says how large the first download is, and with a build of main in `target/main-dist`, how much a player loads again after your change. The limit is in `web/speed.json`.
 
+**Every pass has its price, even an empty one.** The engine used to work out on the graphics card which lamp lights which pixel, in five small passes for each camera. Together they took 0.2 ms, but without them a frame in `high` is a millisecond shorter on a MacBook Air M5. We have three lamps, so the processor does it now (`few_lamps` in `game/src/night.rs`, silver-cocoa-53).
+
 ## How fast it is now
 
 Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all ten places that `?bench` goes to, after a download of about 15 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.

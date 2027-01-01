@@ -190,7 +190,8 @@ impl Rig {
         let fast = (self.speed / FAST).min(1.0);
         let shake = self.shake(car, fast);
         let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
-        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.85);
+        // The boost opens it further.
+        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.85) + 7.0 * car.pushed;
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.

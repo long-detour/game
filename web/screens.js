@@ -65,7 +65,7 @@ function show(page) {
 /** What it does, its keys, and where it is on a gamepad. */
 const KEYS = [
   ['Driving', [
-    ['Go, brake', 'W S', 'Triggers'], ['Steer', 'A D', 'Left stick'], ['Handbrake', 'Space', 'Bottom button'],
+    ['Go, brake', 'W S', 'Triggers'], ['Steer', 'A D', 'Left stick'], ['Handbrake', 'Space', 'Bottom button'], ['Boost', 'Shift', 'Left button'],
     ['Back on the road, in a whole car', 'R'], ['View', 'C', 'Top button'], ['Horn', 'H', 'Press left stick'],
   ]],
   ['On the way', [

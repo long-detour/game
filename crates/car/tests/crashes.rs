@@ -11,6 +11,7 @@ const NONE: Input = Input {
     throttle: 0.0,
     brake: 0.0,
     handbrake: false,
+    boost: false,
     analog: false,
     bend: 0.0,
 };
