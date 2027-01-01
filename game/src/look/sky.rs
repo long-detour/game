@@ -178,7 +178,11 @@ fn dress_camera(
         },
     ));
     commands.insert_resource(skies);
-    let mut camera = commands.entity(camera);
+    leave_out(commands.entity(camera));
+}
+
+/// What `?try=` takes from the picture, to see what it costs.
+fn leave_out(mut camera: EntityCommands) {
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();
     }
