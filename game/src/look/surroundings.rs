@@ -284,7 +284,7 @@ mod tests {
             // As `seen` in surroundings.wesl does it.
             let right = Vec3::new(-ahead.z, 0.0, ahead.x);
             let (side, at) = looked_up(Vec3::new(way.dot(right), way.y, way.dot(ahead)));
-            assert!(SIDES.iter().any(|one| *one == side), "{side}");
+            assert!(SIDES.contains(&side), "{side}");
             let seen = towards(side, Vec3::ZERO, ahead)
                 .to_matrix()
                 .inverse()
