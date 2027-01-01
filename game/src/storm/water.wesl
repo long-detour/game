@@ -24,13 +24,15 @@ const BURST: f32 = 0.16;
 const HANGS: f32 = 0.95;
 /// How soon the air stops it, and how much one rag of it hides.
 const DRAG: f32 = 2.7;
-const STRONG: f32 = 0.16;
+const STRONG: f32 = 0.25;
 const PI: f32 = 3.14159265;
 /// Half the car's body, in metres, how high its middle is over the road, and how far from it the
 /// spray begins to fade: what's flat would be cut off by the doors along a hard line.
 const BODY: vec3<f32> = vec3<f32>(0.80, 0.36, 2.05);
 const MIDDLE: f32 = 0.56;
 const FADES: f32 = 0.35;
+/// Under the body there's no door to cut it: there it may begin right at the tyre.
+const UNDER: f32 = 0.10;
 
 struct Drop {
     @builtin(position) position: vec4<f32>,
@@ -81,17 +83,21 @@ fn spray(seed: vec3<f32>, wheel: vec4<f32>) -> Placed {
     let axle = 0.5 * (water.wheels[2].xyz + water.wheels[3].xyz);
     let along = normalize(water.going.xyz + vec3<f32>(0.001, 0.0, 0.0));
     let flies = water.going.xyz * mix(0.55, 0.8, a) - along * mix(0.5, 2.5, c) + side * (b - 0.5) * 1.8 + vec3<f32>(0.0, mix(0.4, 2.6, c * b + 0.3 * a), 0.0);
-    let size = mix(0.08, mix(0.24, 0.55, b), 1.0 - (1.0 - age) * (1.0 - age));
+    let size = mix(0.15, mix(0.24, 0.55, b), 1.0 - (1.0 - age) * (1.0 - age));
     let at = was - along * 0.22 + side * (a - 0.5) * 0.22 + flies * (1.0 - exp(-DRAG * t)) / DRAG
         + vec3<f32>(0.0, 0.03 + size * 0.7 - 0.5 * t * t, 0.0);
 
     // Not in the driver's eyes, and not on the car's back: there it would lie as a grey patch.
     let clear = clamp((distance(at, view.world_position) - 0.6) / 1.2, 0.0, 1.0);
-    let left = smoothstep(0.15, 0.6, dot(axle - at, along));
-    let fade = smoothstep(0.0, 0.12, age) * pow(1.0 - age, 1.4) * left * clear;
+    let left = smoothstep(0.10, 0.35, dot(axle - at, along));
+    let fade = smoothstep(0.0, 0.04, age) * pow(1.0 - age, 2.2) * left * clear;
     // On a road that's only damp there are fewer, not fainter: each costs as much to paint.
     let some = step(fract(seed.x * 13.7 + seed.y * 91.0), wheel.w * 1.7);
-    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, some * STRONG * sqrt(wheel.w) * fade, a);
+    // Most of it is thin, and here and there a tyre throws up a thick one.
+    let thick = 0.7 + 1.5 * c * c * c;
+    // The oldest are the largest, and cost the most to paint: what's nearly too thin to see fades out whole.
+    let strength = max(some * STRONG * thick * sqrt(wheel.w) * fade - 0.02, 0.0);
+    return Placed((a + age * (c - 0.5) * 0.35) * 2.0 * PI, at, size, size * 2.0, age, strength, a);
 }
 
 @vertex
@@ -144,7 +150,7 @@ fn vertex(v: Vertex) -> Drop {
     let glow = select(0.0, 0.03 + 0.22 * pow(towards, 6.0), sprays);
     out.light = exposed(hazed(0.62 * sky_light(vec3<f32>(0.0, 1.0, 0.0)) + own + sun_light() * glow / 1.6, world));
     // Too faint to see: not drawn at all.
-    if (p.strength < select(0.01, 0.015, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (p.strength < select(0.01, 0.004, sprays)) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
@@ -186,6 +192,7 @@ fn fragment(in: Drop) -> @location(0) vec4<f32> {
     }
     let p = vec2<f32>(x, in.uv.y * 2.0 - 1.0);
     let shape = mix(splash * 0.6, rag(p, in.own, in.age), in.spray);
-    let clear = select(1.0, smoothstep(0.0, FADES, length(max(abs(in.beside) - BODY, vec3<f32>(0.0)))), in.spray > 0.5);
+    let out = max(abs(in.beside) - BODY, vec3<f32>(0.0)) / vec3<f32>(FADES, select(FADES, UNDER, in.beside.y < 0.0), FADES);
+    let clear = select(1.0, smoothstep(0.0, 1.0, length(out)), in.spray > 0.5);
     return vec4<f32>(in.light * mix(1.7, 1.1, in.spray), clamp(shape * in.strength * clear, 0.0, 1.0));
 }
