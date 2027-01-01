@@ -296,7 +296,13 @@ impl Plot<'_> {
         unit((self.stretch * 16) as u32 + self.kind as u32, i * 16 + k)
     }
 
-    fn one(&self, (i, under): (u32, bool), kind: &Kind, lie: &mut Lie, commands: &mut Commands) -> Option<Entity> {
+    fn one(
+        &self,
+        (i, under): (u32, bool),
+        kind: &Kind,
+        lie: &mut Lie,
+        commands: &mut Commands,
+    ) -> Option<Entity> {
         let dice = |k| self.dice(i, k);
         let strewn = &kind.strewn;
         let side = if dice(0) < 0.5 { -1.0 } else { 1.0 };
@@ -335,7 +341,11 @@ impl Plot<'_> {
         let simple = strewn.under > 0.0;
         let models = kind.models.len() / if simple { 2 } else { 1 };
         let model = ((dice(5) * models as f32) as usize).min(models - 1);
-        let model = if simple && out > UNDER.0 { model + models } else { model };
+        let model = if simple && out > UNDER.0 {
+            model + models
+        } else {
+            model
+        };
         let sun = lie.sun(self.road, p.x, p.z);
         let woods = lie.woods(p.x, height + 0.2, p.z, 2.0);
         let tint = 0.8 + 0.4 * dice(6);
