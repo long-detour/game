@@ -89,7 +89,7 @@ impl Place {
         Self {
             seat: seat.feet,
             rim: seat.rim(steer, REACH),
-            knees: 0.35,
+            knees: seat.knees,
         }
     }
 
