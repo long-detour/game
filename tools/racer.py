@@ -35,6 +35,9 @@ WORDS = {"BODY": [("DETOUR", (722, 251), 26, -4, PALE), ("DETOUR", (1799, 1562),
                   ("MARROWBY", (1656, 1560), 33, -90, ORANGE)],
          "GLASS": [("LONG DETOUR", (985, 1495), 78, 90, ORANGE)],
          "TIRE": [("DETOUR", (410, 1705), 96, 0, PALE), ("QUILLMARE", (1440, 1705), 96, 0, PALE)]}
+# And where we say by metres: along the side and high, or right of the middle and high. Then how tall the letters are.
+SIDES = [("QUILLMARE", (1.86, 0.575), 0.042, PALE)]
+BEHIND = [("MARROWBY", (-0.57, 0.405), 0.034, ORANGE), ("QUILLMARE", (0.57, 0.405), 0.034, PALE)]
 FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf"
 BOARDS = [(650, 225, 795, 375), (1280, 305, 1415, 390), (1250, 822, 1326, 960), (1676, 1488, 1820, 1634)]
 # Whoever drives has their eyes here.
@@ -82,6 +85,7 @@ def repainted(picture, at):
     paint, green, boards = is_painted(of)
     light = np.where(livery.closed(~green, 5), 1.0, of[..., 1] / 195)
     out = livery.painted(of, paint, light, at, (PAINT, DARK, np.array(ORANGE)))
+    out = livery.lettered(out, paint, at, FONT, SIDES, BEHIND)
     out = np.where((green & boards)[..., None], BOARD * (of[..., 1:2] / 195), out)
     return Image.fromarray(out.clip(0, 255).astype(np.uint8))
 

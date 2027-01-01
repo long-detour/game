@@ -1,7 +1,7 @@
 """Paints the race car by where a spot is on the car, and not on its picture, so that one line runs over
 all its pieces. For tools/racer.py."""
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import distance_transform_edt
 
@@ -17,7 +17,7 @@ EDGE, SOFT = 0.022, 0.003
 SPOTS = 1024
 
 
-def spots(parts, side=SPOTS, apart=0.004):
+def spots(parts, side=SPOTS, apart=0.002):
     """Where on the car each spot of their picture is, metres."""
     sums, many = np.zeros((side * side, 3)), np.zeros(side * side)
     random = np.random.default_rng(1)
@@ -63,3 +63,23 @@ def grown(which, by):
 def closed(which, by=7):
     """Without the thin lines in it, where one colour met the other."""
     return ~grown(~grown(which, by), by)
+
+
+def lettered(of, paint, at, font, sides, behind):
+    """Words on it, upright wherever its picture turns them: each has a middle, a height in metres and a colour.
+    On the sides the middle is how far along and how high, and behind it's how far right and how high."""
+    at = larger(at, of.shape[1])
+    across, up, along = at[..., 0], at[..., 1], at[..., 2]
+    places = [(word, -right * along, -right * middle[0], (right * across > 0.7) & (along < 2.06), middle[1], high, colour)
+              for word, middle, high, colour in sides for right in (-1, 1)]
+    places += [(word, across, middle[0], along > 2.06, middle[1], high, colour) for word, middle, high, colour in behind]
+    for word, reads, middle, there, height, high, colour in places:
+        left, top, right, bottom = ImageFont.truetype(font, 200).getbbox(word)
+        page = Image.new("L", (right - left + 8, bottom - top + 8))
+        ImageDraw.Draw(page).text((4 - left, 4 - top), word, 255, ImageFont.truetype(font, 200))
+        fine = (bottom - top) / high
+        x, y = (reads - middle) * fine + page.width / 2, (height - up) * fine + page.height / 2
+        within = there & paint & (x >= 0) & (x < page.width) & (y >= 0) & (y < page.height)
+        ink = np.asarray(page.filter(ImageFilter.BoxBlur(3)))[y[within].astype(int), x[within].astype(int)] / 255
+        of[within] += (np.array(colour) - of[within]) * ink[:, None]
+    return of
