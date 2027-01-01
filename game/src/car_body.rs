@@ -20,6 +20,8 @@ mod set;
 mod shape;
 mod simple;
 mod skin;
+#[cfg(test)]
+mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
