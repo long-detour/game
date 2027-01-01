@@ -11,6 +11,7 @@ use crate::{
     quality::{Has, Quality},
 };
 use bevy::{
+    anti_alias::fxaa::Fxaa,
     asset::embedded_asset,
     camera::{
         Hdr,
@@ -177,7 +178,11 @@ fn dress_camera(
         },
     ));
     commands.insert_resource(skies);
-    let mut camera = commands.entity(camera);
+    leave_out(commands.entity(camera));
+}
+
+/// What `?try=` takes from the picture, to see what it costs.
+fn leave_out(mut camera: EntityCommands) {
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();
     }
@@ -186,6 +191,9 @@ fn dress_camera(
     }
     if super::leaves_out("nomsaa") {
         camera.insert(Msaa::Off);
+    }
+    if super::leaves_out("fxaa") {
+        camera.insert(Fxaa::default());
     }
 }
 
