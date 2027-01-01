@@ -204,9 +204,23 @@ fn beside(kind: Kind, road: &Road, s: f32, side: f32) -> Option<Solid> {
     let place = road.beside(s, (HALF_WIDTH + 3.0) * side);
     road.solids_near(place.x, place.z, 4.0, &mut near);
     let here = Vec2::new(place.x, place.z);
-    near.retain(|solid| !solid.wall && (solid.a == solid.b) == (kind == Kind::Tree));
+    // A pole or a barrel is round as well.
+    near.retain(|solid| match kind {
+        Kind::Tree => solid.a == solid.b && is_tree(road, solid.a),
+        _ => !solid.wall && solid.a != solid.b,
+    });
     near.into_iter()
         .min_by(|a, b| a.distance(here).total_cmp(&b.distance(here)))
+}
+
+fn is_tree(road: &Road, at: Vec3) -> bool {
+    let mile = road.placed(road.index_of(at.z));
+    let here = Vec2::new(at.x - mile.origin.x, at.z - mile.origin.z);
+    let mut trees = mile
+        .props()
+        .iter()
+        .filter(|prop| matches!(prop.kind, road::Kind::Pine | road::Kind::Broadleaf));
+    trees.any(|prop| Vec2::new(prop.pos.x, prop.pos.z).distance(here) < 0.3)
 }
 
 /// The first thing of this kind that stands so far to the right of the middle there, or nearly.
