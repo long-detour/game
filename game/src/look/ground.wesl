@@ -7,15 +7,15 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
 /// Cells of the rings to each 31 cm, and how steep they are. In rain they're 20 to 60 cm across.
-@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(0.75, 0.17);
+@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(1.15, 0.36);
 @if(!TRACK) const RINGS: vec2<f32> = vec2<f32>(1.0, 0.10);
-/// In how many of the cells a drop falls, in the rain.
-@if(TRACK) const MANY: f32 = 0.50;
-@if(!TRACK) const MANY: f32 = 0.9;
+/// In how many of the cells a drop falls, in the rain; from where to where one sees less of it, metres.
+@if(TRACK) const MANY: vec3<f32> = vec3<f32>(0.5, 5.0, 17.0);
+@if(!TRACK) const MANY: vec3<f32> = vec3<f32>(0.9, 9.0, 30.0);
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
 /// the stones' bumps it fills, and its waves. A race track's hides them altogether.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.07);
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.13);
 /// How rough still water is in the rain. Its waves: where they fade, metres, and how many to a metre.
 @if(TRACK) const STILL: f32 = 0.12;
 @if(!TRACK) const STILL: f32 = 0.04;
@@ -298,9 +298,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.n *= 1.0 - FILM.z * sheet;
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
-        let close = 1.0 - smoothstep(9.0, 30.0, dist);
+        let close = 1.0 - smoothstep(MANY.y, MANY.z, dist);
         let water = max(pool, sheet);
-        if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, MANY, cloud())) * close * water * RINGS.y; }
+        if (close * water > 0.0) { ripple = rings(p * RINGS.x, mix(0.25, MANY.x, cloud())) * close * water * RINGS.y; }
         // The film is uneven, a few centimetres from crest to crest, as it runs off.
         let waved = 1.0 - smoothstep(NEAR.x, NEAR.y, dist);
         @if(TRACK) let wavy = water;
