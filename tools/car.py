@@ -200,9 +200,10 @@ def convert(model):
             open_ = shade[(v * high).astype(int).clip(0, high - 1), (u * wide).astype(int).clip(0, wide - 1)]
             open_ = 1 - 0.9 * (1 - open_)
         faces = part["faces"]
-        for fine, size in (("Wipers", 0.008), ("BrakePad", 0.006)):
-            if fine in name:
-                at, normals, faces, open_ = simpler(at, normals, faces, open_, size)
+        if name.endswith("Wipers"):
+            at, normals, faces, open_ = fewer(at, normals, faces, open_, 0.3)
+        if "BrakePad" in name:
+            at, normals, faces, open_ = simpler(at, normals, faces, open_, 0.006)
         if "nterior" in path and mesh == "matte":
             # The painted shade knows the cabin, but not that it lies behind dark glass and under a roof.
             open_ = open_ * 0.55
