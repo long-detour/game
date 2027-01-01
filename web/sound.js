@@ -12,8 +12,32 @@ const send = (...message) => {
   if (port) port.postMessage(message);
   else player?.[message[0]](...message.slice(1));
 };
+// The pickup's V8, as loops (crates/sound/src/revs.rs): only who drives it loads them. Until they're
+// there, and without them, it has the other car's six.
+const PICKUP = 3;
+let engine;
+const fetchEngine = async () => {
+  if (window.longDetourCar?.() !== PICKUP) return;
+  const answer = await fetch('./howl.revs');
+  if (!answer.ok) throw new Error(`howl.revs: ${answer.status}`);
+  engine = await answer.arrayBuffer();
+  fit();
+};
+function fit() {
+  if (!engine) return;
+  if (port) port.postMessage(['fit', engine]);
+  else if (player) {
+    new Uint8Array(player.memory.buffer, player.room(engine.byteLength), engine.byteLength).set(new Uint8Array(engine));
+    player.engine();
+  }
+}
+let asked = false;
 window.longDetourSound = (...drive) => {
   latest = drive;
+  if (!asked) {
+    asked = true;
+    fetchEngine().catch(error => console.warn('No V8:', error));
+  }
   send('set', ...drive);
 };
 // Rain, horns and the nearest other car: see `Around` in crates/sound/src/around.rs.
@@ -60,6 +84,7 @@ async function start() {
       }
     };
   }
+  fit();
   catchUp();
   node.connect(context.destination);
 }
