@@ -1,5 +1,6 @@
 // The race track's buildings, rails and fences, see surface.rs. A corner's colour is its paint, and the
-// colour's fourth number says which stuff it is.
+// colour's fourth number says which stuff it is and, behind the
+// point, how much of the sky it sees, from light.rs.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
 import long_detour::look::light::{SUN, PI, exposed, sunshine, sun_light, sky_light, horizon, hazed, lamps, wet};
 
@@ -21,6 +22,8 @@ struct Out {
     @location(2) uv: vec2<f32>,
     @location(3) paint: vec3<f32>,
     @location(4) @interpolate(flat) stuff: i32,
+    /// How much of the sky it sees.
+    @location(5) open: f32,
 }
 
 @vertex
@@ -32,7 +35,8 @@ fn vertex(packed: Vertex) -> Out {
     out.normal = mesh_functions::mesh_normal_local_to_world(v.normal, packed.instance_index);
     out.uv = v.uv;
     out.paint = v.color.rgb;
-    out.stuff = i32(v.color.a + 0.5);
+    out.stuff = i32(v.color.a);
+    out.open = (fract(v.color.a) - 0.05) / 0.9;
     out.position = position_world_to_clip(out.world.xyz);
     return out;
 }
@@ -80,7 +84,7 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     let sun = sunshine(in.world, N, in.position.xy, 1.0);
     let nl = max(dot(n, SUN), 0.0);
     let nv = max(dot(n, V), 0.03);
-    var light = base * (sun_light() * sun * nl / PI + sky_light(n) + lamps(in.world.xyz, n));
+    var light = base * (sun_light() * sun * nl / PI + sky_light(n) * in.open * in.open + lamps(in.world.xyz, n));
     let H = normalize(V + SUN);
     let a2 = pow(max(r, 0.12), 4.0);
     let nh = max(dot(n, H), 0.0);
@@ -89,9 +93,9 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     light += sun_light() * sun * nl * min(a2 / (PI * q * q) * F * 0.25 / max(nv, 0.25), 3.0);
     let R = reflect(-V, n);
     let smooth_ = 1.0 - r;
-    // What's under a roof is painted darker, and mirrors less of the sky.
-    let open = smoothstep(0.0, 0.03, dot(in.paint, vec3<f32>(0.33)));
-    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * mix(0.35, 1.0, open);
+    // What sees no sky mirrors none.
+    let open = smoothstep(0.05, 0.75, in.open);
+    light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (0.04 + (max(smooth_, 0.04) - 0.04) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open;
     let alpha = select(1.0, c.a, in.stuff == NET);
     return vec4<f32>(exposed(hazed(max(light, vec3<f32>(0.0)), in.world.xyz)), alpha);
 }

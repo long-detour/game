@@ -7,12 +7,13 @@ use super::{
 use bevy::math::{Vec3, vec3};
 use std::f32::consts::TAU;
 
-pub const DARK: Paint = [0.012, 0.014, 0.017];
+pub const DARK: Paint = [0.007, 0.008, 0.01];
 pub(super) const STEEL: Paint = [0.16, 0.18, 0.2];
 pub(super) const PALE: Paint = [0.42, 0.43, 0.44];
 pub(super) const CONCRETE: Paint = [0.2, 0.2, 0.195];
 pub(super) const GREEN: Paint = [0.012, 0.06, 0.035];
 pub(super) const SHADE: Paint = [0.05, 0.055, 0.06];
+const GREY: Paint = [0.15, 0.155, 0.16];
 const WHITE: Paint = [0.75, 0.75, 0.75];
 
 /// From one pillar to the next, of the stand and of the garages.
@@ -93,14 +94,16 @@ pub fn net() -> Shape {
     out
 }
 
+/// How deep and how high the garages are.
+pub const DEEP: f32 = 12.0;
+pub const TALL: f32 = 8.6;
+
 /// A garage of the pits with its door, a floor of windows over it, and a lit edge under the roof.
 pub fn garage(number: u32) -> Shape {
-    const DEEP: f32 = 12.0;
-    const TALL: f32 = 8.6;
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
     out.of(Stuff::Concrete)
-        .block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), PALE);
+        .block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), GREY);
     let front = |out: &mut Shape, x: f32, (y0, y1): (f32, f32), (z0, z1): (f32, f32), paint| {
         out.block(vec3(-x, y0, z0), vec3(0.0, y1, z1), paint);
     };
@@ -114,7 +117,7 @@ pub fn garage(number: u32) -> Shape {
         if open { DARK } else { [0.2, 0.21, 0.22] },
     );
     out.of(Stuff::Concrete);
-    front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), PALE);
+    front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), GREY);
     // Over the doors a dark band, then glass behind a balcony, and names under the roof.
     out.of(Stuff::Sheet);
     front(&mut out, 0.5, (3.6, 4.5), (0.0, BAY), DARK);
@@ -138,7 +141,7 @@ pub fn garage(number: u32) -> Shape {
         out.beam(vec3(-1.55, y, 0.0), vec3(-1.55, y, BAY), 0.04, STEEL);
     }
     out.beam(vec3(-1.55, 4.7, 0.1), vec3(-1.55, 5.8, 0.1), 0.05, STEEL);
-    front(&mut out, 2.2, (TALL, TALL + 0.35), (0.0, BAY), PALE);
+    front(&mut out, 2.2, (TALL, TALL + 0.35), (0.0, BAY), SHADE);
     out.of(Stuff::Lamp);
     front(
         &mut out,
@@ -157,7 +160,10 @@ pub fn pit_lane() -> Shape {
         let at = |x: f32, z: f32| vec3(x, y, z);
         out.face([at(x0, 0.0), at(x0, BAY), at(x1, BAY), at(x1, 0.0)], paint);
     };
-    slab(-2.55, 13.2, 0.03, CONCRETE.map(|c| c * 0.55));
+    // In strips, as it's darker under the wall and the balcony.
+    for two in [-2.55, -1.0, -0.1, 0.5, 2.0, 5.0, 9.0, 11.0, 12.2, 13.2].windows(2) {
+        slab(two[0], two[1], 0.03, CONCRETE.map(|c| c * 0.55));
+    }
     slab(7.0, 7.15, 0.035, WHITE);
     out
 }
@@ -166,7 +172,7 @@ pub fn pit_lane() -> Shape {
 pub fn pit_wall(number: u32) -> Shape {
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
-    out.block(Vec3::ZERO, vec3(0.35, 1.25, BAY), [0.012, 0.014, 0.02]);
+    out.block(Vec3::ZERO, vec3(0.35, 1.25, BAY), [0.006, 0.007, 0.01]);
     out.block(vec3(-0.02, 1.25, 0.0), vec3(0.37, 1.31, BAY), SHADE);
     let at = |y: f32, z: f32| vec3(-0.03, y, z);
     let low = [at(0.15, 2.0), at(0.15, 6.0), at(1.15, 6.0), at(1.15, 2.0)];
@@ -284,13 +290,13 @@ fn disc(out: &mut Shape, centre: Vec3, radius: f32, paint: Paint) {
 
 /// Little flags on a line between two poles, across the track.
 pub fn flags(across: f32) -> Shape {
-    const HIGH: f32 = 8.0;
+    const HIGH: f32 = 8.6;
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
     for x in [0.0, -across] {
         out.beam(Vec3::X * x, vec3(x, HIGH + 0.4, 0.0), 0.12, STEEL);
     }
-    let many = (across / 0.55) as u32;
+    let many = (across / 0.9) as u32;
     let hang = |i: u32| {
         let t = i as f32 / many as f32;
         vec3(-across * t, HIGH - 1.1 * 4.0 * t * (1.0 - t), 0.0)
@@ -305,7 +311,7 @@ pub fn flags(across: f32) -> Shape {
         let (a, b) = (hang(i), hang(i + 1));
         out.beam(a, b, 0.02, DARK);
         let (a, b) = (a.lerp(b, 0.1), a.lerp(b, 0.9));
-        let tip = (a + b) * 0.5 - vec3(0.0, 0.62, 0.12);
+        let tip = (a + b) * 0.5 - vec3(0.0, 1.0, 0.15);
         out.sheet([a, tip, tip, b], COLOURS[i as usize % 4]);
     }
     out
