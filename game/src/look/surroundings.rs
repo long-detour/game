@@ -31,6 +31,8 @@ const SIDE: u32 = 128;
 const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 /// The sky's dome is on this layer, and this camera doesn't look at it.
 pub const SKY: usize = 2;
+/// Nor at trees with all their branches, on this one: it sees the far picture of every tree.
+pub const WITH_BRANCHES: usize = 3;
 /// Which sides it draws, as in `CUBE_MAP_FACES`, and how near to the middle of the car what's in them
 /// may be. That leaves the car itself out.
 const SIDES: [(usize, f32); 5] = [(0, 1.08), (4, 2.35), (1, 1.08), (2, 1.0), (5, 2.35)];

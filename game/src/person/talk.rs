@@ -43,7 +43,6 @@ pub fn speak(
     mut talk: ResMut<Talk>,
     time: Res<Time<Virtual>>,
     speech: Single<(&mut Visibility, &Children), With<Speech>>,
-    mut keys: Single<&mut hud::Help>,
     mut texts: Query<&mut Text>,
 ) {
     // Photo mode has put all words away.
@@ -54,7 +53,6 @@ pub fn speak(
     talk.left -= time.delta_secs();
     if let Some(words) = talk.new.take() {
         talk.left = READS;
-        keys.off = true;
         if let Ok(mut text) = texts.get_mut(children[0]) {
             text.0 = words;
         }

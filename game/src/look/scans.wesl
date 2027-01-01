@@ -6,7 +6,8 @@ import long_detour::look::{light::{SUN, PI, exposed, sunshine, sun_light, sky_li
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var bumps: texture_2d_array<f32>;
-/// Light through it, 0 for a stone; how far it sways; how far off it's gone.
+/// Light through it, 0 for a stone; how far it sways; how far off it's gone; how much brighter than
+/// its photograph.
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var<uniform> form: vec4<f32>;
 
 struct Out {
@@ -75,13 +76,15 @@ fn fragment(in: Out, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     }
     let n = bumped(N, b.xy * 2.0 - 1.0, dpx, dpy, dux, duy);
     let soaked = wet();
-    var base = c.rgb * in.tag.z;
+    var base = c.rgb * in.tag.z * form.w;
     var r = b.z;
     // Stones drink the rain and darken; on leaves it lies as a film.
     if (leaf) { base *= 1.5 * mix(vec3<f32>(1.0), vec3<f32>(0.82, 0.92, 0.72), soaked); r = mix(r, r * 0.6, soaked); } else {
         // Moss on what looks up, and grass grown up its foot.
         let fuzz = c.g * 2.0 - 0.5;
         let moss = clamp(smoothstep(0.55, 0.95, n.y + fuzz * 0.5) * 0.65 + smoothstep(0.30, 0.02, in.tag.w + fuzz * 0.15), 0.0, 1.0);
+        // Granite, whatever colour the scan's had.
+        base = mix(vec3<f32>(dot(base, vec3<f32>(0.35, 0.5, 0.15))), base, 0.22) * vec3<f32>(0.98, 1.0, 1.02);
         base = mix(base * 1.25, vec3<f32>(0.085, 0.125, 0.030) * (0.55 + 1.6 * c.g), moss * 0.85);
         r = mix(r, 0.95, moss);
         base *= 1.0 - 0.36 * soaked; r = mix(r, r * 0.55, soaked); }

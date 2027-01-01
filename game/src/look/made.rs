@@ -52,7 +52,7 @@ fn load(
             photo: images.add(photo::layers(&[colour], true, false)),
             bumps: images.add(photo::layers(&[bumps], false, false)),
             // No leaf, doesn't sway, and never too far off: whole stretches come and go.
-            form: Vec4::new(0.0, 0.0, 1.0e6, 0.0),
+            form: Vec4::new(0.0, 0.0, 1.0e6, 1.0),
         }))
     };
     let barrel = surface(
