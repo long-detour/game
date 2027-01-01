@@ -1,6 +1,7 @@
 //! A race track: a road that closes on itself, where `s` counts from the start line and wraps round.
 //! Its line, its width and the land come from `crates/road/lap/`, which says whose they are.
 
+mod banks;
 mod land;
 mod near;
 mod walls;
@@ -11,6 +12,8 @@ use crate::{
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
+
+pub use self::banks::{BANKS, Bank, CREST};
 
 /// The narrowest places in the file are mistakes of whoever measured them from above.
 const NARROWEST: f32 = 5.0;
@@ -189,7 +192,7 @@ impl Lap {
             1.0 => self.land.height(x, z),
             t => lerp(made, self.land.height(x, z), t),
         };
-        (height, s, lateral, p)
+        (height + Bank::up(s, lateral), s, lateral, p)
     }
 
     pub fn height(&self, x: f32, z: f32) -> f32 {

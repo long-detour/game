@@ -9,7 +9,10 @@ use super::{
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
-use road::{Road, lap::Lap};
+use road::{
+    Road,
+    lap::{Bank, CREST, Lap},
+};
 
 const RED: Paint = [0.34, 0.02, 0.018];
 const WHITE: Paint = [0.5, 0.5, 0.49];
@@ -19,6 +22,8 @@ const STRAIGHT: (f32, f32) = (345.0, 440.0);
 /// From this bend on, 1/m, there's a wall, and from that one on tyres.
 const WALL: f32 = 0.006;
 const TYRES: f32 = 0.0125;
+/// From and to along the lap: the stand on the bare bank.
+const BALCONY: (f32, f32) = (3606.0, 3734.0);
 /// Up to here it's nearly straight.
 const GENTLE: f32 = 0.004;
 
@@ -62,7 +67,8 @@ pub fn rows(road: &Road) -> Vec<Row> {
                 put(What::Hoarding, 1.6);
             }
             // Camps behind the fence, before the trees begin, and every so often a marshal.
-            let camp = unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
+            let level = Bank::at(s, side).is_none();
+            let camp = level && unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
             if i % 90 == 40 {
                 put(What::Brought(Model::Tower), 3.2);
             } else if camp && group >= 0.16 && i % 4 == 2 && bend < GENTLE {
@@ -81,6 +87,19 @@ pub fn rows(road: &Road) -> Vec<Row> {
             }
         }
     }
+    // On the bare bank a small stand, and a fence along its crest.
+    let on_top = |what, past: f32, out: f32| Row {
+        what,
+        from: BALCONY.0 - past,
+        to: BALCONY.1 + past,
+        lateral: -CREST - out,
+        end: -CREST - out,
+    };
+    rows.extend([
+        on_top(What::Fence, 40.0, 0.0),
+        on_top(What::Net, 40.0, 0.0),
+        on_top(What::Stand(7), 0.0, 3.0),
+    ]);
     rows
 }
 

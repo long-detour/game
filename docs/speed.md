@@ -35,7 +35,7 @@ With a real graphics card, open `?bench`: it goes through the lake, dusk, the st
 
 Before you make something faster, find out what's slow. Most of our guesses were wrong, and the largest gains came from things nobody had suspected.
 
-- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. `--card` draws with the computer's graphics card, without a limit.
+- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. Pushed to `build/namesN`, GitHub makes such a build in about ten minutes. `--also 'place=track&car=racer'` adds to the address. `--card` draws with the computer's graphics card, without a limit.
 - **The commands:** `node web/commands.mjs dist` counts what a frame sends to the graphics card, by kind: passes, things drawn, buffers written, and what's set although it's set already.
 - **The graphics card:** the browser can say when each pass starts and ends. Look at both, not only at how long each took: passes overlap, and one that waits for another seems slow without being so. That's how the two biggest gains of New Year's Day 2027 were found.
 - **What could a part save at most?** Leave it out behind a word for `?try=` (`leaves_out` in `game/src/look/mod.rs`) and measure that first. If even that saves nothing, a cleverer version won't either.
