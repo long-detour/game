@@ -214,7 +214,15 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     }
     let chrome = pbr.material.metallic > 0.9 && pbr.material.clearcoat < 0.5;
     // From further away even the largest bead is smaller than a pixel.
-    let near = (1.0 - smoothstep(0.005, 0.010, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+    var near = (1.0 - smoothstep(0.005, 0.010, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+@if(VERTEX_UVS_A) {
+    // The lining of its cabin is painted too, and it doesn't rain in there.
+    let out = in.on.xyz - vec3<f32>(0.0, 0.85, -0.15);
+    let way = vec3<f32>(dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[0].xyz),
+        dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[1].xyz),
+        dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[2].xyz));
+    if (!is_front || (all(abs(out) < vec3<f32>(0.66, 0.42, 0.85)) && dot(out, way) < 0.0)) { near = 0.0; }
+}
 @if(STANDARD_MATERIAL_CLEARCOAT) {
     if (near > 0.0) {
         let world = mesh_functions::get_world_from_local(in.instance);
