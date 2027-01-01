@@ -151,7 +151,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
-        let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
+        let ragged = (small - 0.5) * 2.1 + (medium - 0.5) * 1.5;
         let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
         // A drive: two bare tracks where the wheels go, and short, trodden grass between them.
         // Only the slabs with a drive know of it: metres to the right of its middle, and past its end.
