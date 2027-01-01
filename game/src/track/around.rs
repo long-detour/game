@@ -16,9 +16,6 @@ const WHITE: Paint = [0.5, 0.5, 0.49];
 
 /// Metres from the start line where the straight's own list ends, and from the lap's end where it begins.
 const STRAIGHT: (f32, f32) = (345.0, 440.0);
-/// How far past the asphalt the rail stands, and how much further behind a bed of gravel.
-const PAST: f32 = 9.0;
-const GRAVEL: f32 = 17.5;
 /// From this bend on, 1/m, there's a wall, and from that one on tyres.
 const WALL: f32 = 0.006;
 const TYRES: f32 = 0.0125;
@@ -30,20 +27,6 @@ fn outside(lap: &Lap, s: f32, side: f32) -> f32 {
     -lap.edges(s).bend * side
 }
 
-/// Metres right of the middle where the rail is.
-fn lateral(road: &Road, lap: &Lap, s: f32, side: f32) -> f32 {
-    let bed = ((outside(lap, s, side) - 0.003) / 0.0035).clamp(0.0, 1.0);
-    let bed = bed * bed * (3.0 - 2.0 * bed);
-    (road.at(s).half_width + PAST + GRAVEL * bed) * side
-}
-
-/// Whether the lap has no nearer part there, so that nothing stands on the track's other side.
-fn own(road: &Road, s: f32, lateral: f32) -> bool {
-    let frame = road.at(s);
-    let p = frame.pos + Vec3::new(frame.right.x, 0.0, frame.right.z).normalize() * lateral;
-    (road.nearest(p.x, p.z).1 - lateral).abs() < 0.4
-}
-
 pub fn rows(road: &Road) -> Vec<Row> {
     let Some(lap) = road.lap() else {
         return vec![];
@@ -53,13 +36,10 @@ pub fn rows(road: &Road) -> Vec<Row> {
     for side in [-1.0f32, 1.0] {
         for i in 0..many {
             let s = STRAIGHT.0 + i as f32 * LENGTH;
-            let (a, b) = (
-                lateral(road, lap, s, side),
-                lateral(road, lap, s + LENGTH, side),
-            );
-            if !own(road, s, a + side * 2.0) || !own(road, s + LENGTH, b + side * 2.0) {
+            // What one sees is what stops the car.
+            let (Some(a), Some(b)) = (lap.barrier(s, side), lap.barrier(s + LENGTH, side)) else {
                 continue;
-            }
+            };
             let mut put = |what, out: f32| {
                 rows.push(Row {
                     what,

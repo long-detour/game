@@ -6,7 +6,7 @@ import numpy as np
 from car import Model, pane, write
 from ironvale import seen
 from painted import WHEELBASE, WHITE, fewer, on_sheet, taken, windows, within
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # The sheet, in pixels, and where each of the car's own pictures is on it: left, top, side.
 SHEET = (3072, 3072)
@@ -16,13 +16,24 @@ TILES = {"BODY": (0, 0, 2048), "CHASSIS": (2048, 0, 1024), "INTERIOR": (2048, 10
 KEEPS = {"BODY": 0.42, "CHASSIS": 0.3, "INTERIOR": 0.05, "GLASS": 0.2, "WHEEL": 0.11, "TIRE": 1}
 # Its own glass and lamps, by name. The rest of what has the glass's picture is frames and reflectors.
 PANES = ("WindScreen", "SideWindow", "RearWindow", "HeadlightCover")
-LAMPS = {"HeadLightGlass": "lens", "RedTailLight": "bulbs", "LED": "bulbs"}
+LAMPS = {"HeadLightGlass": "lens", "HeadLightChrome": "chrome", "RedTailLight": "bulbs", "LED": "bulbs"}
+# Our own, for it is seen from behind most of the time: a bar beside each tail lamp, twice, and the lamp for rain. Middle, size.
+BARS = [((side * 0.415, high, 2.034), (0.20, 0.022, 0.008)) for side in (-1, 1) for high in (0.58, 0.64)] + [((0, 0.42, 2.246), (0.13, 0.07, 0.012))]
 # Names of others: where, on a picture 2048 wide (left, top, right, bottom), and the ground they're on.
 NAMES = {"BODY": [((650, 228, 790, 272), (35, 31, 32)), ((1288, 826, 1324, 958), (35, 31, 32)), ((1778, 1494, 1818, 1630), (35, 31, 32))],
          "GLASS": [((930, 1160, 1040, 1830), (0, 0, 0))],
          "TIRE": [((240, 1610, 1740, 1800), (15, 15, 15))]}
-# Its maker painted it light green. Ours is a dark petrol blue, and its number stands on white.
-PAINT, BOARD = np.array([14, 44, 62]), np.array([222, 222, 214])
+# Its maker painted it light green and black. Ours is blue and graphite, both with metal in them as that shows
+# the clouds; its number stands on white.
+PAINT, DARK, BOARD = np.array([44, 98, 140]), np.array([78, 81, 88]), np.array([222, 222, 214])
+METAL, ROUGH = 0.75, 0.24
+# What we write on it, on a picture 2048 wide: the words, their middle, how high, how far turned, and the colour.
+ORANGE, PALE = (255, 120, 24), (236, 232, 222)
+WORDS = {"BODY": [("DETOUR", (722, 251), 26, -4, PALE), ("DETOUR", (1799, 1562), 26, -94, PALE), ("MARROWBY", (735, 425), 44, 0, ORANGE),
+                  ("MARROWBY", (1632, 1560), 44, -90, ORANGE)],
+         "GLASS": [("LONG DETOUR", (985, 1495), 78, 90, ORANGE)],
+         "TIRE": [("DETOUR", (410, 1705), 96, 0, PALE), ("QUILLMARE", (1440, 1705), 96, 0, PALE)]}
+FONT = "/usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf"
 BOARDS = [(650, 225, 795, 375), (1280, 305, 1415, 390), (1250, 822, 1326, 960), (1676, 1488, 1820, 1634)]
 # Whoever drives has their eyes here.
 EYE = np.array([-0.35, 0.87, 0.25])
@@ -46,14 +57,45 @@ def unnamed(picture, which):
 
 
 def repainted(picture):
-    """What's green on the body gets our colours, as light or dark as it was."""
+    """What's green on the body gets our colours, as light or dark as it was, and what's black gets graphite."""
     of = np.asarray(picture).astype(float)
     light = of[..., 1] / 195
     green = ((of[..., 1] - of[..., 2]) / of[..., 1].clip(20) * 4).clip(0, 1) * (of[..., 1] > of[..., 0])
-    to = np.broadcast_to(PAINT, of.shape).copy()
+    to, boards = np.broadcast_to(PAINT, of.shape).copy(), np.zeros(of.shape[:2], bool)
     for left, top, right, bottom in BOARDS:
         to[top:bottom, left:right] = BOARD
+        boards[top:bottom, left:right] = True
+    of[(of.max(2) < 14) & ~boards] = DARK
     return Image.fromarray((of + (to * light[..., None] - of) * green[..., None]).clip(0, 255).astype(np.uint8))
+
+
+def metallic(rest, colour):
+    """How open, rough and metallic the body is: where it has paint, that's ours."""
+    of, colour = np.asarray(rest).copy(), np.asarray(colour.convert("RGB")).astype(int)
+    green = (colour[..., 1] - colour[..., 2] > 40) & (colour[..., 1] >= colour[..., 0])
+    painted = green | (colour.max(2) < 14)
+    of[painted, 1], of[painted, 2] = 255 * ROUGH, 255 * METAL
+    return Image.fromarray(of)
+
+
+def written(picture, which):
+    """With our words on it."""
+    for words, middle, high, turn, colour in WORDS.get(which, ()):
+        font = ImageFont.truetype(FONT, high)
+        left, top, right, bottom = font.getbbox(words)
+        word = Image.new("L", (right - left + 8, bottom - top + 8))
+        ImageDraw.Draw(word).text((4 - left, 4 - top), words, 255, font)
+        word = word.rotate(turn, Image.BICUBIC, expand=True)
+        picture.paste(colour, (middle[0] - word.width // 2, middle[1] - word.height // 2), word)
+    return picture
+
+
+def brakes(picture):
+    """Its calipers are of a dull bronze; ours are yellow."""
+    of = np.asarray(picture).astype(int)
+    bronze = (of[..., 0] - of[..., 2] > 14) & (of[..., 0] > 60)
+    yellow = np.array([245, 180, 10]) * (of.max(2, keepdims=True) / 165).clip(0, 1)
+    return Image.fromarray(np.where(bronze[..., None], yellow, of).astype(np.uint8))
 
 
 def sheets(model, name):
@@ -64,8 +106,11 @@ def sheets(model, name):
         for which, (left, top, side) in TILES.items():
             picture = model.picture(materials[which][texture]["index"])
             picture = picture.convert("RGB") if ending else unnamed(picture, which)
-            if which == "BODY" and not ending:
-                picture = repainted(picture)
+            if which == "BODY":
+                picture = metallic(picture, model.picture(materials[which]["baseColorTexture"]["index"])) if ending else repainted(picture)
+            if which == "WHEEL" and not ending:
+                picture = brakes(picture)
+            picture = picture if ending else written(picture, which)
             sheet.paste(picture.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
         sheet.save(f"{name}{ending}.webp", quality=84, method=6)
 
@@ -85,6 +130,27 @@ def piece(part, which, keep, middle=(0, 0, 0)):
     if keep < 1:
         at, normals, uv, faces = fewer(at, normals, uv, faces, keep)
     return at, normals, faces, WHITE, None, on_sheet(uv, faces, kind(part), TILES, SHEET)
+
+
+def opened(part):
+    """Its grilles are pictures with holes, which ours are not. They're dark plates, and go where lamps are behind them."""
+    middle = part["at"][part["faces"]].mean(1)
+    if "RearGrill" in part["name"]:
+        return abs(middle[:, 0]) < 0.535
+    return middle[:, 1] < 0.27 if part["name"].startswith("Body-Grille_") else np.ones(len(middle), bool)
+
+
+def bar(middle, size):
+    """A lamp as a box."""
+    at, normals = [], []
+    for axis in range(3):
+        for side in (-1, 1):
+            a, b = np.eye(3)[(axis + 1) % 3], np.eye(3)[(axis + 2) % 3]
+            way = np.eye(3)[axis] * side
+            at += [(way + a * i + b * j * side) * np.array(size) / 2 + middle for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            normals += [way] * 4
+    faces = np.concatenate([[[i, i + 1, i + 2], [i, i + 2, i + 3]] for i in range(0, 24, 4)])
+    return np.array(at), np.array(normals), faces, WHITE, None, np.zeros((24, 2))
 
 
 def wheels(parts, meshes):
@@ -110,7 +176,9 @@ def convert(model):
              np.concatenate([np.full(len(p["faces"]), clear(p)) for p in still]))
     hit = seen(*whole) | within(*whole, eye=EYE)
     print(f"{len(hit)} triangles without the wheels, {hit.sum()} of them seen")
+    meshes["bulbs"] += [bar(*one) for one in BARS]
     for part, which in zip(still, np.split(hit, np.cumsum([len(p["faces"]) for p in still])[:-1])):
+        which = which & opened(part)
         lamp = next((to for name, to in LAMPS.items() if name in part["name"]), None)
         if clear(part):
             for at, normals, faces in windows(part):
