@@ -4,5 +4,6 @@ import bevy_pbr::prepass::io::VertexOutput;
 @group(constants::MATERIAL_BIND_GROUP) @binding(3) var<uniform> form: vec4<f32>;
 @fragment
 fn fragment(in: VertexOutput) {
-    if (form.x > 0.0 && textureSampleLevel(photo, photo_sampler, in.uv, 0, 1.0).a < 0.4) { discard; }
+    // The third largest copy, as in `plants_shadow.wesl`.
+    if (form.x > 0.0 && textureSampleLevel(photo, photo_sampler, in.uv, 0, 2.0).a < 0.42) { discard; }
 }
