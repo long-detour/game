@@ -7,11 +7,12 @@
 //! Racing games have done it like this for long, one side after the other.
 
 use super::bend::Bends;
-use crate::{camera::MainCamera, drive::Drive, quality::Quality};
+use crate::{camera::MainCamera, car_body::Body, drive::Drive, quality::Quality};
 use bevy::{
     camera::{
         CameraUpdateSystems, Exposure, Hdr, ManualTextureViewHandle, RenderTarget,
-        primitives::CUBE_MAP_FACES, visibility::RenderLayers,
+        primitives::{CUBE_MAP_FACES, Frustum},
+        visibility::{RenderLayers, VisibilitySystems},
     },
     core_pipeline::tonemapping::{DebandDither, Tonemapping},
     light::{Cascades, ShadowFilteringMethod, SimulationLightSystems},
@@ -24,6 +25,7 @@ use bevy::{
         renderer::{RenderDevice, RenderQueue},
         texture::{ManualTextureView, ManualTextureViews},
     },
+    shape::ViewFrustum,
 };
 
 /// Pixels along a side.
@@ -33,6 +35,10 @@ const FORMAT: TextureFormat = TextureFormat::Rgba16Float;
 pub const SKY: usize = 2;
 /// Nor at trees with all their branches, on this one: it sees the far picture of every tree.
 pub const WITH_BRANCHES: usize = 3;
+/// Nor at your own car, which would stand all round it.
+pub const YOURS: usize = 4;
+/// Metres. What stands further off is a hair on the paint.
+const FAR: f32 = 300.0;
 /// Which sides it draws, as in `CUBE_MAP_FACES`, and how near to the middle of the car what's in them
 /// may be. That leaves the car itself out.
 const SIDES: [(usize, f32); 5] = [(0, 1.08), (4, 2.35), (1, 1.08), (2, 1.0), (5, 2.35)];
@@ -45,17 +51,26 @@ pub struct SurroundingsPlugin;
 
 impl Plugin for SurroundingsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(PostStartup, spawn).add_systems(
-            PostUpdate,
-            (
-                look_round
-                    .after(TransformSystems::Propagate)
-                    .before(CameraUpdateSystems),
-                without_shadow_map
-                    .after(SimulationLightSystems::UpdateDirectionalLightCascades)
-                    .before(SimulationLightSystems::UpdateLightFrusta),
-            ),
-        );
+        app.add_systems(First, mark_yours)
+            .add_systems(
+                PostUpdate,
+                count.after(bevy::camera::visibility::VisibilitySystems::CheckVisibility),
+            )
+            .add_systems(PostStartup, spawn)
+            .add_systems(
+                PostUpdate,
+                (
+                    look_round
+                        .after(TransformSystems::Propagate)
+                        .before(CameraUpdateSystems),
+                    end_far_off
+                        .after(VisibilitySystems::UpdateFrusta)
+                        .before(VisibilitySystems::CheckVisibility),
+                    without_shadow_map
+                        .after(SimulationLightSystems::UpdateDirectionalLightCascades)
+                        .before(SimulationLightSystems::UpdateLightFrusta),
+                ),
+            );
     }
 }
 
@@ -174,7 +189,7 @@ fn look_round(
         aspect_ratio: 1.0,
         near,
         near_clip_plane: Vec4::new(0.0, 0.0, -1.0, -near),
-        far: 300.0,
+        far: FAR,
     });
     // The same as yours, so that not one shader has to be made for it.
     smooth.set_if_neq(*msaa);
@@ -200,6 +215,27 @@ impl Switch for Mut<'_, Camera> {
             self.is_active = on;
         }
     }
+}
+
+/// Your car's own parts, and what is hung on them later.
+fn mark_yours(
+    mut commands: Commands,
+    new: Query<Entity, (Added<Mesh3d>, Without<RenderLayers>)>,
+    above: Query<&ChildOf>,
+    bodies: Query<(), With<Body>>,
+) {
+    for part in &new {
+        if above.iter_ancestors(part).any(|one| bodies.contains(one)) {
+            commands.entity(part).insert(RenderLayers::layer(YOURS));
+        }
+    }
+}
+
+/// The engine leaves out what's beside a picture, not what's too far off. This camera needs no near
+/// end, so the far one is looked at in its place.
+fn end_far_off(round: Single<&mut Frustum, With<Round>>) {
+    let mut ends = round.into_inner();
+    ends.half_spaces[ViewFrustum::NEAR_PLANE_IDX] = ends.half_spaces[ViewFrustum::FAR_PLANE_IDX];
 }
 
 /// As for the lake's mirror: the shade that was worked out beforehand will do.
@@ -263,5 +299,61 @@ mod tests {
                 "{way} on {side}: {drawn}, {at}"
             );
         }
+    }
+}
+
+fn count(
+    views: Query<(
+        Has<Round>,
+        &bevy::camera::visibility::VisibleEntities,
+        &Camera,
+    )>,
+    things: Query<(&Mesh3d, &GlobalTransform, Option<&RenderLayers>)>,
+    mut sizes: Local<bevy::platform::collections::HashMap<AssetId<Mesh>, usize>>,
+    meshes: Res<Assets<Mesh>>,
+    eye: Single<&GlobalTransform, With<MainCamera>>,
+) {
+    for (id, m) in meshes.iter() {
+        if sizes.contains_key(&id) {
+            continue;
+        }
+        let n = match m.try_indices() {
+            Ok(i) => i.len() / 3,
+            Err(_) => 0,
+        };
+        if n > 0 {
+            sizes.insert(id, n);
+        }
+    }
+    for (round, seen, camera) in &views {
+        if !camera.is_active {
+            continue;
+        }
+        let mut all = vec![];
+        let mut far = [0usize; 4];
+        for &e in seen.iter(std::any::TypeId::of::<Mesh3d>()) {
+            let Ok((mesh, at, _)) = things.get(e) else {
+                continue;
+            };
+            let n = sizes.get(&mesh.0.id()).copied().unwrap_or(0);
+            let d = at.translation().distance(eye.translation());
+            far[if d < 60.0 {
+                0
+            } else if d < 300.0 {
+                1
+            } else if d < 1000.0 {
+                2
+            } else {
+                3
+            }] += 1;
+            all.push((n, d as i32));
+        }
+        all.sort();
+        let sum: usize = all.iter().map(|a| a.0).sum();
+        println!(
+            "COUNT round={round} things {} triangles {sum} by distance {far:?} largest {:?}",
+            all.len(),
+            &all[all.len().saturating_sub(12)..]
+        );
     }
 }

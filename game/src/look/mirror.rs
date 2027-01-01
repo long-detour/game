@@ -5,7 +5,7 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
-    surroundings::{SKY, WITH_BRANCHES},
+    surroundings::{SKY, WITH_BRANCHES, YOURS},
 };
 use crate::{
     camera::MainCamera,
@@ -120,7 +120,7 @@ fn spawn(
     };
     commands.spawn((
         MirrorCamera,
-        RenderLayers::from_layers(&[0, SKY, WITH_BRANCHES]),
+        RenderLayers::from_layers(&[0, SKY, WITH_BRANCHES, YOURS]),
         Camera3d::default(),
         Camera {
             order: -1,

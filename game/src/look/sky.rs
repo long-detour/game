@@ -105,7 +105,7 @@ fn spawn_sun(mut commands: Commands, quality: Res<Quality>) {
         },
         shadows(quality.has()),
         Transform::default().looking_to(-sun_direction(), Vec3::Y),
-        RenderLayers::from_layers(&[0, ONLY_SHADOWS]),
+        RenderLayers::from_layers(&[0, ONLY_SHADOWS, super::surroundings::YOURS]),
     ));
 }
 
