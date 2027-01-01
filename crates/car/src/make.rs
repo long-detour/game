@@ -19,6 +19,9 @@ pub struct Make {
     pub(crate) grip_rear: f32,
     /// On each side, shared between the front wheel and the rear one.
     pub(crate) brake_torque: f32,
+    /// On each rear wheel, the share of its grip that's left to a tyre held by it, and how much the
+    /// car is kept from spinning meanwhile.
+    pub(crate) handbrake: [f32; 3],
     pub(crate) air_drag: f32,
     /// How hard the air presses it onto the road: newtons at 1 m/s, and with the square of that.
     pub(crate) downforce: f32,
@@ -59,6 +62,7 @@ pub static COUPE: Make = Make {
     grip_front: 1.16,
     grip_rear: 1.16,
     brake_torque: 2_300.0,
+    handbrake: [1_600.0, 1.0, 0.0],
     air_drag: 0.42,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
@@ -98,6 +102,7 @@ pub static PICKUP: Make = Make {
     // More than in front: so much push would turn a newcomer round.
     grip_rear: 1.20,
     brake_torque: 2_850.0,
+    handbrake: [1_600.0, 1.0, 0.0],
     air_drag: 0.60,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
@@ -135,12 +140,14 @@ pub static RACER: Make = Make {
     damp_rebound: 6000.0,
     bar_front: 30_000.0,
     bar_rear: 20_000.0,
-    grip_front: 2.05,
-    grip_rear: 2.30,
-    brake_torque: 3_900.0,
-    air_drag: 0.62,
+    grip_front: 3.0,
+    grip_rear: 3.3,
+    brake_torque: 4_500.0,
+    // It slides without losing speed.
+    handbrake: [300.0, 0.15, 1.6],
+    air_drag: 0.55,
     downforce: 1.6,
-    steer_g: [2.05, 0.000_16],
+    steer_g: [2.25, 0.000_16],
     answers: [0.80, 0.045, 0.02],
     idle: 1_100.0,
     redline: 8_000.0,
@@ -150,14 +157,14 @@ pub static RACER: Make = Make {
     gears: [2.9, 2.05, 1.55, 1.20, 0.92],
     final_drive: 3.7,
     engine_inertia: 0.10,
-    engine_brake: 80.0,
+    engine_brake: 260.0,
     curve: &[
         (0.0, 300.0),
         (1500.0, 380.0),
         (3000.0, 470.0),
-        (5000.0, 530.0),
-        (6500.0, 520.0),
-        (7500.0, 475.0),
+        (5000.0, 560.0),
+        (6500.0, 580.0),
+        (7500.0, 550.0),
         (8300.0, 300.0),
     ],
 };
