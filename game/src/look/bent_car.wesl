@@ -8,6 +8,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import long_detour::look::bent::{bend, bent};
+import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
 struct Car {
@@ -42,22 +43,6 @@ fn vertex(packed: Vertex) -> Car {
     return out;
 }
 
-fn dice(p: vec3<f32>) -> f32 {
-    var q = fract(p * 0.1031);
-    q += dot(q, q.zyx + 31.32);
-    return fract((q.x + q.y) * q.z);
-}
-
-fn blots(p: vec3<f32>) -> f32 {
-    let i = floor(p);
-    let f = fract(p);
-    let u = f * f * (3.0 - 2.0 * f);
-    let e = vec2<f32>(0.0, 1.0);
-    let low = mix(mix(dice(i), dice(i + e.yxx), u.x), mix(dice(i + e.xyx), dice(i + e.yyx), u.x), u.y);
-    let high = mix(mix(dice(i + e.xxy), dice(i + e.yxy), u.x), mix(dice(i + e.xyy), dice(i + e.yyy), u.x), u.y);
-    return mix(low, high, u.z);
-}
-
 /// How much dust and how much mud is here, 0 to 1. The wheels throw it up behind them, and most of
 /// it stays low.
 fn soiled(at: vec3<f32>) -> vec2<f32> {
@@ -89,6 +74,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let made = stuff(in.color.a);
     let pixel = max(length(dpdx(in.on.xyz)), length(dpdy(in.on.xyz)));
     let facing = max(dot(pbr.N, pbr.V), 0.0);
+    let turns = vec2<f32>(length(dpdx(in.world_normal)), length(dpdy(in.world_normal)));
     if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
@@ -136,6 +122,11 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.92, most);
         pbr.material.metallic *= 1.0 - most;
         pbr.material.clearcoat *= 1.0 - most;
+    }
+    pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns);
+    pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns);
+    if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
+        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)));
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {

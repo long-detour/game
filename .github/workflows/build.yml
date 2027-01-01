@@ -14,6 +14,10 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+# As in ci.yml: the cache's name depends on it, and without the cache the engine is built anew.
+env:
+  CARGO_NET_RETRY: 10
+
 jobs:
   web:
     runs-on: ubuntu-latest

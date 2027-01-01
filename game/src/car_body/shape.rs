@@ -122,7 +122,12 @@ impl Shape {
         simple
     }
 
-    pub fn mesh(self) -> Mesh {
+    pub fn mesh(mut self) -> Mesh {
+        // A car that hasn't got this part: one triangle with no size, as a mesh can't be empty.
+        if self.indices.is_empty() {
+            self.vertex(Vec3::ZERO, Vec3::Y);
+            self.indices = vec![0; 3];
+        }
         Mesh::new(
             PrimitiveTopology::TriangleList,
             // Kept at hand too, for the dents.

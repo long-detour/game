@@ -2,6 +2,7 @@
 
 use crate::{
     camera::{Fixed, MainCamera, View},
+    car_body::from_artist,
     drive::{Drive, DriveSet},
     drivers::Place,
     greet::Greets,
@@ -65,7 +66,8 @@ fn sit(
     let Ok((mut at, mut seen, mut held)) = people.get_mut(you.0.whole) else {
         return;
     };
-    seen.set_if_neq(if drive.empty {
+    // There's no seat for them yet in the artist's car.
+    seen.set_if_neq(if drive.empty || from_artist() {
         Visibility::Hidden
     } else {
         Visibility::Visible
