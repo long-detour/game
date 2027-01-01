@@ -51,8 +51,8 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     }
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
     // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
-    let dense = if out < DEEP { 0.85 } else { 0.35 };
-    if wood < 0.42 || by(1) > dense {
+    let dense = if out < DEEP { 0.9 } else { 0.35 };
+    if wood < 0.27 || by(1) > dense {
         return None;
     }
     // Bushes and young firs at the edge, for the trunks not to stand bare.

@@ -1,68 +1,140 @@
 //! The roofed stand with its seats and the people in them.
 
 use super::{
-    pieces::{BAY, CONCRETE, DARK, GREEN, PALE, SHADE, STEEL},
+    pieces::{BAY, CONCRETE, GREEN, PALE, SHADE, STEEL},
     shape::{Paint, Shape, unit},
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
 
-/// A roofed stand, 8 m of it: steps with seats and people, `deep` rows, under a roof on girders.
-/// `seats` is the colour of the empty ones; `number` tells one bay from the next.
+const RISE: f32 = 0.46;
+const DEPTH: f32 = 0.82;
+/// How high the first row is, over the wall with the boards.
+const FRONT: f32 = 2.5;
+/// Under the roof there's little light.
+const DIM: Paint = [0.016, 0.02, 0.022];
+
+/// A roofed stand, 8 m of it: so many `rows` of seats with people in groups, a dark gallery behind
+/// them, and a roof on girders. `seats` is the colour of the seats; `number` tells the bays apart.
 pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
-    const RISE: f32 = 0.46;
-    const DEPTH: f32 = 0.82;
     let mut out = Shape::default();
-    let front = 2.3;
-    out.block(vec3(0.0, 0.0, 0.0), vec3(0.25, front + 0.9, BAY), CONCRETE);
-    // Green sheets below, and a dark band for the boards over them.
-    out.of(Stuff::Ribs)
-        .block(vec3(-0.05, 0.25, 0.1), vec3(0.0, 1.9, BAY - 0.1), GREEN);
-    out.of(Stuff::Sheet)
-        .block(vec3(-0.06, 1.95, 0.0), vec3(0.0, 3.1, BAY), DARK);
-    if number % 2 == 0 {
-        let at = |y: f32, z: f32| vec3(-0.08, y, z);
-        let name = [0, 1, 4, 3, 2, 5, 6, 7][number as usize / 2 % 8];
-        out.board(
-            [at(2.0, 1.8), at(2.0, 6.0), at(3.05, 6.0), at(3.05, 1.8)],
-            name,
-            0.85,
-        );
-    }
+    boards(&mut out, number);
     out.of(Stuff::Concrete);
+    // Every other bay has steps in its middle.
+    let steps = |seat: u32| number % 2 == 1 && (6..8).contains(&seat);
     for row in 0..rows {
-        let (x, y) = (0.6 + row as f32 * DEPTH, front + row as f32 * RISE);
-        let tone = CONCRETE.map(|c| c * (0.95 - 0.5 * row as f32 / rows as f32));
+        let (x, y) = (0.6 + row as f32 * DEPTH, FRONT + row as f32 * RISE);
+        let tone = CONCRETE.map(|c| c * (0.8 - 0.35 * row as f32 / rows as f32));
+        let at = |x: f32, y: f32, z: f32| vec3(x, y, z);
+        let (low, next) = (y - RISE, x + DEPTH);
         out.face(
             [
-                vec3(x, y - RISE, 0.0),
-                vec3(x, y - RISE, BAY),
-                vec3(x, y, BAY),
-                vec3(x, y, 0.0),
+                at(x, low, 0.0),
+                at(x, low, BAY),
+                at(x, y, BAY),
+                at(x, y, 0.0),
             ],
             tone,
         );
         out.face(
             [
-                vec3(x, y, 0.0),
-                vec3(x, y, BAY),
-                vec3(x + DEPTH, y, BAY),
-                vec3(x + DEPTH, y, 0.0),
+                at(x, y, 0.0),
+                at(x, y, BAY),
+                at(next, y, BAY),
+                at(next, y, 0.0),
             ],
             tone,
         );
-        for seat in 0..13 {
-            let z = 0.75 + seat as f32 * 0.54;
+        for seat in (0..14).filter(|&seat| !steps(seat)) {
+            let z = 0.49 + seat as f32 * 0.54;
             let luck = |k: u32| unit(number * 977 + row * 31 + seat, k);
-            sit(&mut out, vec3(x + 0.42, y, z), luck(1) < 0.55, seats, luck);
+            // People come in groups, and most seats are empty.
+            let group = unit(number * 53 + (seat + row) / 4, 40 + row / 3);
+            let taken = luck(1) < if group < 0.4 { 0.75 } else { 0.08 };
+            sit(&mut out, vec3(x + 0.42, y, z), taken, seats, luck);
         }
     }
-    roof(
-        &mut out,
-        0.6 + rows as f32 * DEPTH,
-        front + rows as f32 * RISE + 4.6,
-    );
+    let (back, high) = (0.6 + rows as f32 * DEPTH, FRONT + rows as f32 * RISE);
+    gallery(&mut out, (back, high), number);
+    roof(&mut out, back + 5.0, high + 7.2);
     out
+}
+
+/// The wall in front of the first row, with names along it, as large as it allows.
+fn boards(out: &mut Shape, number: u32) {
+    out.block(vec3(0.0, 0.0, 0.0), vec3(0.25, FRONT + 0.5, BAY), CONCRETE);
+    out.of(Stuff::Ribs)
+        .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), GREEN);
+    let dark = [0.006, 0.007, 0.009];
+    out.of(Stuff::Sheet)
+        .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
+    // Mostly the two dark ones, as one long band.
+    let name = [0, 4, 0, 4, 0, 1, 4, 0, 4, 5][number as usize % 10];
+    let at = |y: f32, z: f32| vec3(-0.08, y, z);
+    let (low, high) = (1.45, 2.95);
+    out.board(
+        [at(low, 1.0), at(low, 7.0), at(high, 7.0), at(high, 1.0)],
+        name,
+        0.8,
+    );
+    for y in [0.25, 0.5] {
+        let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
+        out.beam(rail, rail + Vec3::Z * BAY, 0.05, DIM);
+    }
+}
+
+/// What's behind the last row: a wall with doors, a balcony over it, and dark glass.
+fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
+    const BALCONY: f32 = 2.9;
+    out.of(Stuff::Concrete);
+    let wall = |x: f32, (y0, y1): (f32, f32), (z0, z1): (f32, f32)| {
+        [
+            vec3(x, y0, z0),
+            vec3(x, y0, z1),
+            vec3(x, y1, z1),
+            vec3(x, y1, z0),
+        ]
+    };
+    let ground = high - RISE;
+    out.face(
+        wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
+        SHADE.map(|c| c * 0.8),
+    );
+    out.block(
+        vec3(back - 0.3, high + BALCONY, 0.0),
+        vec3(back + 5.0, high + BALCONY + 0.3, BAY),
+        SHADE,
+    );
+    out.block(
+        vec3(back - 0.1, ground, 0.1),
+        vec3(back + 0.5, high + 7.0, 0.7),
+        SHADE,
+    );
+    out.of(Stuff::Glass);
+    out.face(
+        wall(back + 3.0, (high + BALCONY + 0.3, high + 7.2), (0.0, BAY)),
+        [0.006, 0.012, 0.012],
+    );
+    if number % 3 == 1 {
+        out.face(
+            wall(back + 0.55, (high, high + 2.2), (3.0, 5.0)),
+            [0.006, 0.014, 0.014],
+        );
+    }
+    out.of(Stuff::Sheet);
+    for y in [0.6, 0.9, 1.2, 1.5] {
+        let rail = vec3(back - 0.25, high + BALCONY + y, 0.0);
+        out.beam(rail, rail + Vec3::Z * BAY, 0.05, DIM);
+    }
+    if number % 5 == 2 {
+        let name = [3, 2, 7, 6][number as usize / 5 % 4];
+        let at = |y: f32, z: f32| vec3(back - 0.34, high + BALCONY + y, z);
+        out.board(
+            [at(0.1, 0.9), at(0.1, 7.1), at(1.65, 7.1), at(1.65, 0.9)],
+            name,
+            0.7,
+        );
+    }
 }
 
 /// The wall at the `back`, and from its top at `wall` a roof on girders, out over the front.
@@ -75,12 +147,12 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
             vec3(back, wall, BAY),
             vec3(back, wall, 0.0),
         ],
-        SHADE,
+        DIM,
     );
     // The roof rises towards the track, so that everybody sees it.
     let (low, lip) = (vec3(back + 0.5, wall, 0.0), vec3(-1.5, wall + 2.2, 0.0));
     let along = Vec3::Z * BAY;
-    out.face([low, lip, lip + along, low + along], SHADE);
+    out.face([low, lip, lip + along, low + along], DIM);
     let up = Vec3::Y * 0.3;
     out.face(
         [low + up + along, lip + up + along, lip + up, low + up],
@@ -93,7 +165,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
     // A wide girder a bay, deep at the back and thin at the edge, and purlins from one to the next.
     out.of(Stuff::Sheet);
-    let (girder, thick) = ([0.1, 0.135, 0.13], Vec3::Z * 0.34);
+    let (girder, thick) = ([0.085, 0.115, 0.11], Vec3::Z * 0.34);
     let under = [low - Vec3::Y * 1.5, lip - Vec3::Y * 0.35];
     out.face([under[0], under[1], lip, low], girder);
     out.face(
@@ -106,7 +178,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
     for i in 1..9 {
         let at = low.lerp(lip, i as f32 / 9.0) - Vec3::Y * 0.12;
-        out.beam(at, at + along, 0.16, [0.2, 0.22, 0.22]);
+        out.beam(at, at + along, 0.16, [0.16, 0.18, 0.18]);
     }
     out.block(
         vec3(back - 0.5, 0.0, 0.0),
@@ -115,54 +187,100 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
 }
 
-/// A seat, empty or with somebody in it: a body, a head, and nothing one can't see from the track.
+/// A seat, and maybe somebody in it, in a rain coat with the hood up: nothing that one can't see
+/// from the track.
 fn sit(out: &mut Shape, at: Vec3, taken: bool, seats: Paint, luck: impl Fn(u32) -> f32) {
-    let wide = Vec3::Z * 0.21;
-    let back = at + vec3(0.2, 0.0, 0.0);
+    let wide = Vec3::Z * 0.22;
+    let (back, high) = (at + Vec3::X * 0.2, Vec3::Y * 0.45);
     if !taken {
-        let high = Vec3::Y * 0.42;
+        let (edge, seat) = (at - Vec3::X * 0.2, Vec3::Y * 0.2);
+        let lean = high + Vec3::X * 0.06;
         out.face(
             [
-                back - wide,
-                back + wide,
-                back + wide + high,
-                back - wide + high,
+                back - wide + seat * 0.6,
+                back + wide + seat * 0.6,
+                back + wide + lean,
+                back - wide + lean,
             ],
             seats,
         );
+        out.face(
+            [
+                edge - wide,
+                edge + wide,
+                edge + wide + seat,
+                edge - wide + seat,
+            ],
+            seats.map(|c| c * 0.55),
+        );
+        out.face(
+            [
+                edge - wide + seat,
+                edge + wide + seat,
+                back + wide + seat,
+                back - wide + seat,
+            ],
+            seats.map(|c| c * 0.85),
+        );
         return;
     }
-    const COATS: [Paint; 7] = [
-        [0.3, 0.03, 0.025],
-        [0.03, 0.07, 0.22],
-        [0.4, 0.4, 0.38],
-        [0.02, 0.02, 0.025],
-        [0.42, 0.28, 0.03],
-        [0.05, 0.16, 0.1],
-        [0.12, 0.13, 0.15],
+    const COATS: [Paint; 9] = [
+        [0.02, 0.025, 0.04],
+        [0.015, 0.016, 0.02],
+        [0.03, 0.07, 0.2],
+        [0.3, 0.3, 0.29],
+        [0.03, 0.04, 0.05],
+        [0.24, 0.03, 0.025],
+        [0.4, 0.3, 0.04],
+        [0.04, 0.09, 0.07],
+        [0.36, 0.11, 0.03],
     ];
-    let coat = COATS[(luck(2) * 6.99) as usize].map(|c| c * (0.6 + 0.6 * luck(3)));
-    let (foot, tall) = (at - Vec3::X * 0.1, 0.62 + 0.14 * luck(4));
-    let (chest, lean) = (Vec3::Y * tall, Vec3::X * 0.12);
-    let wide = wide * (0.9 + 0.2 * luck(5));
+    let coat = COATS[(luck(2) * 8.99) as usize].map(|c| c * (0.5 + 0.5 * luck(3)));
+    let wide = wide * (0.95 + 0.2 * luck(5));
+    let tall = Vec3::Y * (0.56 + 0.12 * luck(4));
+    // Knees, then a body that gets narrower to the shoulders, then the hood.
+    let knee = at - Vec3::X * 0.32 + Vec3::Y * 0.3;
+    let (foot, chest) = (
+        at - Vec3::X * 0.05 + Vec3::Y * 0.28,
+        at + tall + Vec3::Y * 0.18,
+    );
+    let shoulder = wide * 0.72;
     out.face(
         [
-            foot - wide,
-            foot + wide,
-            foot + wide + chest + lean,
-            foot - wide + chest + lean,
+            knee - wide - Vec3::Y * 0.3,
+            knee + wide - Vec3::Y * 0.3,
+            knee + wide,
+            knee - wide,
         ],
+        coat.map(|c| c * 0.5),
+    );
+    out.face(
+        [knee - wide, knee + wide, foot + wide, foot - wide],
+        coat.map(|c| c * 0.9),
+    );
+    out.face(
+        [foot - wide, foot + wide, chest + shoulder, chest - shoulder],
         coat,
     );
-    let head = foot + chest + lean + Vec3::Y * 0.02;
-    let (half, high) = (Vec3::Z * 0.085, Vec3::Y * 0.23);
-    let skin = [0.34, 0.19, 0.12].map(|c: f32| c * (0.45 + 0.75 * luck(6)));
+    let (half, head) = (Vec3::Z * 0.12, Vec3::Y * 0.27);
     out.face(
         [
-            head - half,
-            head + half,
-            head + half + high,
-            head - half + high,
+            chest - half,
+            chest + half,
+            chest + half * 0.6 + head,
+            chest - half * 0.6 + head,
+        ],
+        coat.map(|c| c * 1.15),
+    );
+    let (half, face) = (Vec3::Z * 0.06, chest - Vec3::X * 0.02 + Vec3::Y * 0.05);
+    let skin = [0.3, 0.17, 0.11].map(|c: f32| c * (0.4 + 0.6 * luck(6)));
+    let high = Vec3::Y * 0.14;
+    out.face(
+        [
+            face - half,
+            face + half,
+            face + half + high,
+            face - half + high,
         ],
         skin,
     );
