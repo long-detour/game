@@ -1,0 +1,7 @@
+build terrace
+t850 place=track&car=racer&at=850
+t1500 place=track&car=racer&at=1500
+t2550 place=track&car=racer&at=2550
+t3400 place=track&car=racer&at=3400
+t4250 place=track&car=racer&at=4250
+t560 place=track&car=racer&at=560
