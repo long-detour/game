@@ -1,0 +1,261 @@
+// What a camera and an eye add to the finished picture. `shade`: how much of the sky things near
+// each place hide from it, after "Screen Space Indirect Lighting with Visibility Bitmask" (Therrien,
+// Levesque, Gilet, 2023). `soften`: its grain away. `settle`: onto the picture. `finish`: blur at
+// speed, a flare, contrast and colour.
+import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
+
+struct Picture {
+    before: mat4x4<f32>,
+    car: mat4x4<f32>,
+    lens: vec4<f32>,
+    sun: vec4<f32>,
+    look: vec4<f32>,
+}
+
+@group(0) @binding(0) var picture: texture_2d<f32>;
+@group(0) @binding(1) var shades: texture_2d<f32>;
+@group(0) @binding(2) var smoothly: sampler;
+@if(MULTISAMPLED)
+@group(0) @binding(3) var depth: texture_depth_multisampled_2d;
+@if(!MULTISAMPLED)
+@group(0) @binding(3) var depth: texture_depth_2d;
+@group(0) @binding(4) var<uniform> u: Picture;
+
+const PI: f32 = 3.14159265;
+
+fn depth_at(uv: vec2<f32>) -> f32 {
+    let size = vec2<f32>(textureDimensions(depth));
+    return textureLoad(depth, vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size), 0);
+}
+
+/// Where that is, in metres from the camera: right, up, and -z ahead. The sky is far away.
+fn place(uv: vec2<f32>, d: f32) -> vec3<f32> {
+    let far = u.lens.z / max(d, 0.00001);
+    return vec3<f32>((uv.x * 2.0 - 1.0) * u.lens.x * far, (1.0 - uv.y * 2.0) * u.lens.y * far, -far);
+}
+
+fn clip(uv: vec2<f32>, d: f32) -> vec4<f32> { return vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0); }
+
+/// 1 on your car. The road begins just under it.
+fn on_car(uv: vec2<f32>, d: f32) -> f32 {
+    if (d <= 0.0) { return 0.0; }
+    let h = u.car * clip(uv, d);
+    let p = abs(h.xyz / h.w - vec3<f32>(0.0, 0.89, 0.0));
+    return f32(p.x < 1.15 && p.y < 0.82 && p.z < 2.6);
+}
+
+/// Another for each pixel, evenly spread among neighbours.
+fn grain(p: vec2<f32>) -> f32 { return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715)))); }
+
+const SLICES: i32 = 2;
+const STEPS: i32 = 5;
+/// How far something can be and still shade a place, and how thick it's taken to be. Metres.
+const REACH: f32 = 0.8;
+const THICK: f32 = 0.35;
+
+/// The way the surface faces, from the nearer neighbour on each side.
+fn facing(uv: vec2<f32>, p: vec3<f32>, px: vec2<f32>) -> vec3<f32> {
+    let x = vec2<f32>(px.x, 0.0);
+    let y = vec2<f32>(0.0, px.y);
+    let r = place(uv + x, depth_at(uv + x)) - p;
+    let l = p - place(uv - x, depth_at(uv - x));
+    let b = place(uv + y, depth_at(uv + y)) - p;
+    let t = p - place(uv - y, depth_at(uv - y));
+    let across = select(l, r, abs(r.z) < abs(l.z));
+    let down = select(t, b, abs(b.z) < abs(t.z));
+    return normalize(cross(down, across));
+}
+
+/// Which of 32 parts of the half circle over a place lie between two angles, both 0 to 1.
+fn parts(a: f32, b: f32) -> u32 {
+    let first = u32(clamp(a, 0.0, 1.0) * 32.0);
+    let many = u32(ceil(clamp(b - a, 0.0, 1.0) * 32.0));
+    if (many == 0u || first > 31u) { return 0u; }
+    return (0xffffffffu >> (32u - min(many, 32u))) << first;
+}
+
+@fragment
+fn shade(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let uv = in.uv;
+    let d = depth_at(uv);
+    if (d <= 0.0) { return vec4<f32>(1.0, 6000.0, 0.0, 1.0); }
+    let p = place(uv, d);
+    let far = -p.z;
+    let car = on_car(uv, d);
+    // Farther off it's finer than a pixel, and lost in the haze.
+    if (far > 70.0) { return vec4<f32>(1.0, far, car, 1.0); }
+    let px = 1.0 / vec2<f32>(textureDimensions(depth));
+    let n = facing(uv, p, px);
+    let v = normalize(-p);
+    // That far on the screen, as a part of its height.
+    let wide = min(REACH / (far * u.lens.y * 2.0), 0.16);
+    let dice = grain(in.position.xy);
+    var open = 0.0;
+    for (var s = 0; s < SLICES; s++) {
+        let turn = (f32(s) + dice) * PI / f32(SLICES);
+        let way = vec2<f32>(cos(turn), sin(turn));
+        let side = vec3<f32>(way.x, -way.y, 0.0);
+        let axis = normalize(cross(side, v));
+        let flat_ = n - axis * dot(n, axis);
+        let long = max(length(flat_), 0.0001);
+        let tangent = cross(v, axis);
+        let tilt = atan2(dot(flat_, tangent), dot(flat_, v));
+        var hidden = 0u;
+        for (var hand = -1.0; hand < 2.0; hand += 2.0) {
+            for (var i = 0; i < STEPS; i++) {
+                let k = (f32(i) + fract(dice * 7.0 + 0.5)) / f32(STEPS);
+                let at = uv + hand * way * vec2<f32>(1.0 / u.lens.w, 1.0) * (wide * k * k + 1.5 * px.y);
+                if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { break; }
+                let there = depth_at(at);
+                if (there <= 0.0) { continue; }
+                let q = place(at, there) - p;
+                let apart = length(q);
+                if (apart > REACH * 1.5) { continue; }
+                let front = atan2(dot(q, tangent), dot(q, v));
+                let behind = q - v * THICK;
+                let back = atan2(dot(behind, tangent), dot(behind, v));
+                let a = (front - tilt) / PI + 0.5;
+                let b = (back - tilt) / PI + 0.5;
+                hidden |= parts(min(a, b), max(a, b));
+            }
+        }
+        open += 1.0 - f32(countOneBits(hidden)) / 32.0;
+    }
+    open /= f32(SLICES);
+    open = mix(open, 1.0, smoothstep(35.0, 70.0, far));
+    return vec4<f32>(open, far, car, 1.0);
+}
+
+/// How much two places belong together, by how far off they are.
+fn same(a: f32, b: f32) -> f32 { return max(1.0 - abs(a - b) / (0.03 * min(a, b) + 0.05), 0.0); }
+
+@fragment
+fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let here = vec2<i32>(in.position.xy);
+    let most = vec2<i32>(textureDimensions(shades)) - 1;
+    let middle = textureLoad(shades, here, 0);
+    var sum = middle.r;
+    var all_ = 1.0;
+    for (var y = -2; y <= 2; y++) {
+        for (var x = -2; x <= 2; x++) {
+            if (x == 0 && y == 0) { continue; }
+            let one = textureLoad(shades, clamp(here + vec2<i32>(x, y), vec2<i32>(0), most), 0);
+            let w = same(middle.g, one.g);
+            sum += one.r * w;
+            all_ += w;
+        }
+    }
+    return vec4<f32>(sum / all_, middle.g, middle.b, 1.0);
+}
+
+@fragment
+fn settle(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let c = textureLoad(picture, vec2<i32>(in.position.xy), 0);
+    let d = depth_at(in.uv);
+    if (d <= 0.0) { return c; }
+    let far = u.lens.z / d;
+    // Of the four nearest, those that belong to what's here.
+    let size = vec2<f32>(textureDimensions(shades));
+    let at = in.uv * size - 0.5;
+    let f = fract(at);
+    var sum = 0.0;
+    var all_ = 0.0;
+    for (var i = 0; i < 4; i++) {
+        let o = vec2<i32>(i & 1, i >> 1u);
+        let one = textureLoad(shades, clamp(vec2<i32>(floor(at)) + o, vec2<i32>(0), vec2<i32>(size) - 1), 0);
+        let b = mix(1.0 - f, f, vec2<f32>(o));
+        let w = b.x * b.y * same(far, one.g) + 0.0001;
+        sum += one.r * w;
+        all_ += w;
+    }
+    // Only the sky's light is missing there. What the sun or a lamp shines on stays bright.
+    let light = dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var open = pow(sum / all_, 1.0 + 0.6 * u.look.y);
+    if (on_car(in.uv, d) < 0.5) { open *= under_car(in.uv, d); }
+    return vec4<f32>(c.rgb * mix(1.0, mix(open, 1.0, smoothstep(0.5, 2.5, light)), u.look.y), c.a);
+}
+
+/// How much of the sky your car leaves to the road at `uv`: almost none under it and where a tyre
+/// stands. The screen alone doesn't know that, as most of it is hidden behind the car.
+fn under_car(uv: vec2<f32>, d: f32) -> f32 {
+    let h = u.car * clip(uv, d);
+    let p = h.xyz / h.w;
+    if (p.y > 0.35 || abs(p.x) > 3.0 || abs(p.z) > 4.5) { return 1.0; }
+    let past = max(abs(p.xz) - vec2<f32>(0.70, 1.95), vec2<f32>(0.0));
+    let body = exp(-length(past) * 3.2) * 0.80;
+    let tyre = (abs(p.xz) - vec2<f32>(0.72, 1.275)) / vec2<f32>(0.17, 0.26);
+    let wheel = exp(-dot(tyre, tyre) * 0.9) * 0.85;
+    return 1.0 - (1.0 - (1.0 - body) * (1.0 - wheel)) * (1.0 - smoothstep(0.08, 0.35, abs(p.y)));
+}
+
+const TAPS: i32 = 12;
+
+/// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
+/// goes along with us.
+fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
+    let sharp = textureSampleLevel(picture, smoothly, uv, 0.0).rgb;
+    let d = depth_at(uv);
+    if (on_car(uv, d) > 0.5) { return sharp; }
+    let was = u.before * clip(uv, d);
+    if (was.w <= 0.0) { return sharp; }
+    var way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
+    let long = length(way * vec2<f32>(u.lens.w, 1.0));
+    if (long < 0.0015) { return sharp; }
+    way *= min(long, 0.09) / long;
+    var sum = sharp;
+    var all_ = 1.0;
+    let dice = grain(pixel);
+    for (var i = 0; i < TAPS; i++) {
+        let at = uv + way * ((f32(i) + dice) / f32(TAPS) - 0.5);
+        if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
+        // Your car doesn't smear into what goes by behind it.
+        let w = 1.0 - textureSampleLevel(shades, smoothly, at, 0.0).b;
+        if (w < 0.99) { continue; }
+        sum += min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0));
+        all_ += 1.0;
+    }
+    return sum / all_;
+}
+
+/// What the lens makes of the sun: a wide thin streak, and its own glasses mirrored on a line
+/// through the middle.
+fn flare(uv: vec2<f32>) -> vec3<f32> {
+    if (u.sun.z <= 0.0) { return vec3<f32>(0.0); }
+    var seen = 0.0;
+    for (var i = 0; i < 9; i++) {
+        let at = u.sun.xy + (vec2<f32>(f32(i % 3), f32(i / 3)) - 1.0) * 0.008;
+        if (all(at > vec2<f32>(0.0)) && all(at < vec2<f32>(1.0))) { seen += f32(depth_at(at) <= 0.0) / 9.0; }
+    }
+    if (seen <= 0.0) { return vec3<f32>(0.0); }
+    let wide = vec2<f32>(u.lens.w, 1.0);
+    let to = (uv - u.sun.xy) * wide;
+    var sum = vec3<f32>(1.0, 0.62, 0.35) * 0.35 * exp(-abs(to.y) * 160.0 - abs(to.x) * 2.2);
+    let line = (0.5 - u.sun.xy) * wide;
+    for (var i = 0; i < 5; i++) {
+        let k = vec4<f32>(0.55, 0.9, 1.35, 1.7)[i % 4] + 0.5 * f32(i / 4);
+        let size = vec4<f32>(0.02, 0.045, 0.03, 0.09)[i % 4];
+        let r = length(to - line * k) / size;
+        let tint = mix(vec3<f32>(1.0, 0.55, 0.25), vec3<f32>(0.35, 0.65, 1.0), f32(i) / 4.0);
+        sum += tint * 0.05 * (1.0 - smoothstep(0.75, 1.0, r)) * (0.5 + 0.5 * r * r);
+    }
+    return sum * seen * u.sun.z;
+}
+
+@fragment
+fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
+    let uv = in.uv;
+    var c = max(streaked(uv, in.position.xy), vec3<f32>(0.0)) + flare(uv);
+    // Dark darker, bright brighter, around a middle grey; by night less, or nothing would be left.
+    let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
+    let strong = mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w)) * u.look.z;
+    let wanted = 0.42 * pow(light / 0.42, strong);
+    c = mix(vec3<f32>(light), c, 0.94) * (wanted / light);
+    // Shadows are the sky's, a little blue; what's bright is a little warm.
+    let bright = smoothstep(0.05, 1.2, light);
+    c *= mix(vec3<f32>(0.90, 0.98, 1.10), vec3<f32>(1.05, 1.0, 0.94), bright);
+    // Towards the corners a lens gets less light.
+    let out = (uv - 0.5) * vec2<f32>(1.0, 0.9);
+    c *= 1.0 - 0.75 * dot(out, out);
+    c *= 1.0 + (grain(in.position.xy + fract(u.look.w * 7.0) * 97.0) - 0.5) * 0.035;
+    return vec4<f32>(c, 1.0);
+}
