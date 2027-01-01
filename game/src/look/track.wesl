@@ -117,7 +117,7 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
         let t = fract(along);
         let ends = smoothstep(0.02, 0.10, t) * smoothstep(0.35 + 0.6 * hash(one + 3.0), 0.25, t * 0.9);
         let middle = ideal * 0.8 + (hash(one + 5.0) - 0.5) * 5.0 + (hash(one + 9.0) - 0.5) * 5.0 * t * t;
-        sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.35 + 0.65 * hash(one + 11.0));
+        sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.55 + 0.45 * hash(one + 11.0));
     }
     return min(sum, 1.0) * (1.0 - jointed(s)) * clamp(0.5 / max(soft, 0.1), 0.0, 1.0);
 }
@@ -141,12 +141,12 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
     a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
     let rubber = skidded(t.lat, s, ideal, soft);
-    a.c *= 1.0 - 0.65 * rubber;
+    a.c *= 1.0 - 0.8 * rubber;
     a.n *= 1.0 - 0.6 * rubber;
 
     // White edges, worn where the stones stand up.
     let worn = smoothstep(0.25, 0.60, noise(vec2<f32>(t.lat * 9.0, s * 2.3)) * 0.5 + noise(vec2<f32>(t.lat * 31.0, s * 27.0)) * 0.3 + a.h * 0.3);
-    var paint = line(past(t) + 0.14, 0.09, soft) * mix(0.95, worn, 0.5);
+    var paint = line(past(t) + 0.14, 0.065, soft) * mix(0.75, worn, 0.7);
     var colour = vec3<f32>(1.15, 1.13, 1.08);
     paint = max(paint, starting_box(t.lat, s, soft, fine.y) * mix(0.9, worn, 0.6));
     // The start line: two rows of squares.
@@ -157,7 +157,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
         colour = mix(vec3<f32>(0.015), vec3<f32>(1.25), step(0.5, white));
     }
     a.c = mix(a.c, colour, paint);
-    a.r = mix(a.r, 0.5, paint);
+    a.r = mix(min(a.r, 1.0) + rubber, 0.5, paint); // Over 1 is rubber: see ground.wesl.
 
     // Kerbs: red and white by turns, three slabs each, sooty from tyres.
     let on = smoothstep(-soft, soft, past(t));
