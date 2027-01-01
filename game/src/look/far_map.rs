@@ -2,11 +2,12 @@
 //!
 //! In `high` it begins where a pixel of the screen already covers some centimetres. Finer shadows
 //! than the screen shows cost the graphics card as much as any, above all those of leaves, where
-//! each pixel of the map asks the leaf's photograph whether it's there.
+//! each pixel of the map asks the leaf's photograph whether it's there. Two thirds of its width and
+//! height look the same, and save about 0.9 ms of 12.7 on a MacBook Air M5.
 
-use crate::camera::MainCamera;
+use crate::{camera::MainCamera, quality::Quality};
 use bevy::{
-    light::{Cascades, SimulationLightSystems},
+    light::{Cascades, DirectionalLightShadowMap, SimulationLightSystems},
     prelude::*,
 };
 
@@ -14,10 +15,9 @@ pub struct FarMapPlugin;
 
 impl Plugin for FarMapPlugin {
     fn build(&self, app: &mut App) {
-        let sizes = [("far75", 0.75), ("far66", 0.66), ("far50", 0.5)];
-        let size = sizes.into_iter().find(|(word, _)| super::leaves_out(word));
-        if let Some((_, part)) = size {
-            app.insert_resource(Part(part)).add_systems(
+        // Without it, to compare.
+        if !super::leaves_out("wholemap") {
+            app.add_systems(
                 PostUpdate,
                 smaller
                     .after(SimulationLightSystems::UpdateDirectionalLightCascades)
@@ -27,25 +27,25 @@ impl Plugin for FarMapPlugin {
     }
 }
 
-/// How much of the map's width and height is used.
-#[derive(Resource, Clone, Copy)]
-struct Part(f32);
-
 fn smaller(
-    part: Res<Part>,
+    quality: Res<Quality>,
     eye: Single<Entity, With<MainCamera>>,
-    map: Res<bevy::light::DirectionalLightShadowMap>,
+    map: Res<DirectionalLightShadowMap>,
     mut suns: Query<&mut Cascades>,
 ) {
+    let part = quality.has().far_map;
+    if part >= 1.0 {
+        return;
+    }
+    let scale = Mat4::from_scale(Vec3::new(part, part, 1.0));
     for mut sun in &mut suns {
         let Some(maps) = sun.cascades.get_mut(&*eye) else {
             continue;
         };
-        for map_ in maps.iter_mut().skip(1) {
-            let scale = Mat4::from_scale(Vec3::new(part.0, part.0, 1.0));
-            map_.clip_from_cascade = scale * map_.clip_from_cascade;
-            map_.clip_from_world = on_the_grid(scale * map_.clip_from_world, map.size);
-            map_.texel_size /= part.0;
+        for further in maps.iter_mut().skip(1) {
+            further.clip_from_cascade = scale * further.clip_from_cascade;
+            further.clip_from_world = on_the_grid(scale * further.clip_from_world, map.size);
+            further.texel_size /= part;
         }
     }
 }
