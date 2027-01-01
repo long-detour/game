@@ -85,6 +85,13 @@ fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
     })
 }
 
+/// How sharp a picture stays that's seen at a slant. Without a graphics card, as screenshots are drawn,
+/// that would take minutes, or for ever where a surface has no clear slant.
+fn slanted() -> u16 {
+    let without_card = std::env::args().any(|arg| arg == "--screenshot");
+    if without_card { 1 } else { 8 }
+}
+
 /// A square of soft blotches, 64 to a side, that repeats without a seam.
 fn soft_noise(size: u32) -> Vec<u8> {
     let cell = |x: u32, y: u32| {
@@ -129,9 +136,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     }
     let count = webps.len() as u32 + u32::from(noise);
     let mut image = image(w, h, count, data, srgb, levels);
-    // Pictures are drawn without a graphics card, which this would take minutes.
-    let without_card = std::env::args().any(|arg| arg == "--screenshot");
-    image.sampler = sampler(true, if without_card { 1 } else { 8 });
+    image.sampler = sampler(true, slanted());
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
@@ -256,6 +261,17 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
     let levels = tiles.levels(w, h);
     let mut image = image(w, h, 1, with_mips(w, h, data, false, levels), false, levels);
     image.sampler = sampler(false, 1);
+    image
+}
+
+/// The picture wrapped around a model. Its parts lie close together on it, so the smallest copies,
+/// where they'd run into each other, are left out.
+pub fn sheet(webp: &[u8], srgb: bool) -> Image {
+    let (w, h, data) = unpack(webp);
+    let levels = w.min(h).ilog2() - 4;
+    let data = with_mips(w, h, data, srgb, levels);
+    let mut image = image(w, h, 1, data, srgb, levels);
+    image.sampler = sampler(false, slanted());
     image
 }
 

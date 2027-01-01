@@ -1,5 +1,15 @@
 // The glass of your car's tail lamps: three bars on each side, ribbed, with bulbs behind them.
 
+/// The same for the Iron Howl's: a tall one at each end of its wings, with two bulbs above each other.
+fn behind_tall_glass(at: vec3<f32>, pixel: f32) -> vec2<f32> {
+    const RIB: f32 = 0.012;
+    let high = at.y - 0.445;
+    let off = (abs(high) - 0.042) / 0.036;
+    let sharp = 1.0 - smoothstep(0.25, 0.5, pixel / RIB);
+    let turn = at.y / RIB * 6.28319;
+    return vec2<f32>((0.9 + 2.6 * exp(-off * off)) * (1.0 + 0.3 * sharp * cos(turn)), 0.0);
+}
+
 /// How brightly the glass glows here, 1 on average or so, and how far its ribs lean, to the right.
 fn behind_glass(at: vec3<f32>, pixel: f32) -> vec2<f32> {
     const LOWEST: f32 = 0.537;

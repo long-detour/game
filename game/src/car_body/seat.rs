@@ -70,11 +70,26 @@ const IRONVALE: Seat = Seat {
     knees: 0.05,
 };
 
+const HOWL: Seat = Seat {
+    eye: Vec3::new(-0.3147, 1.0, -0.02),
+    feet: Vec3::new(-0.3147, -0.60, -0.12),
+    wheel: Vec3::new(-0.3147, 0.766, -0.416),
+    lean: -0.2618,
+    rim: 0.170,
+    dials: [
+        (Vec3::new(-0.421, 0.727, -0.544), 260.0),
+        (Vec3::new(-0.211, 0.727, -0.544), 8000.0),
+    ],
+    needle: 1.0,
+    sweep: 4.18879,
+    knees: 0.05,
+};
+
 pub fn seat() -> &'static Seat {
-    if which() == Which::Ironvale {
-        &IRONVALE
-    } else {
-        &OURS
+    match which() {
+        Which::Ironvale => &IRONVALE,
+        Which::Howl => &HOWL,
+        Which::Ours | Which::Concept => &OURS,
     }
 }
 
@@ -188,7 +203,7 @@ pub fn furnish(
     glow: Material,
     meshes: &mut Assets<Mesh>,
 ) {
-    let matte = &parts.paints.matte.clone();
+    let matte = &parts.paints.yours[1].clone();
     let mut part = |shape: Shape, material: &Material, at: Transform| {
         car.spawn((
             Mesh3d(meshes.add(shape.mesh())),

@@ -26,6 +26,8 @@ pub struct Set {
     pub tail: [Handle<Mesh>; 2],
     pub amber: Handle<Mesh>,
     pub wheel: [(Handle<Mesh>, Material); 2],
+    /// The rear ones, where they're others.
+    pub rear: Option<[(Handle<Mesh>, Material); 2]>,
     /// Front and rear.
     pub bumpers: [(Handle<Mesh>, Material); 2],
     /// Seen by the sun only.
@@ -59,11 +61,11 @@ impl Set {
         shapes: &Shapes,
         wheel: &(Shape, Shape),
         paints: &Paints,
-        lens: &Material,
+        [lens, matte]: [&Material; 2],
         mut add: impl FnMut(&Shape) -> Handle<Mesh>,
     ) -> Self {
         let (tyre, rim) = wheel;
-        let (chrome, matte) = (&paints.chrome, &paints.matte);
+        let chrome = &paints.chrome;
         let dull = shapes.dull();
         let mut fixed = vec![
             (add(&shapes.chrome), chrome.clone()),
@@ -80,6 +82,7 @@ impl Set {
             tail: [add(&shapes.tail), add(&shapes.bulbs)],
             amber: add(&shapes.amber),
             wheel: [(add(tyre), matte.clone()), (add(rim), chrome.clone())],
+            rear: None,
             bumpers: [0, 1].map(|i| (add(&shapes.bumpers[i]), chrome.clone())),
             shadow: (add(&shadow(shapes, wheel)), matte.clone()),
         }
@@ -151,7 +154,8 @@ impl Set {
         // The rim's face looks right; on the left it is turned round.
         let turn = if i.is_multiple_of(2) { PI } else { 0.0 };
         let side = Transform::from_rotation(Quat::from_rotation_y(turn));
-        for (mesh, material) in &self.wheel {
+        let own = self.rear.as_ref().filter(|_| i >= 2);
+        for (mesh, material) in own.unwrap_or(&self.wheel) {
             wheel.spawn((
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material.clone()),

@@ -37,7 +37,10 @@ fn seen(r: vec3<f32>, over: vec3<f32>) -> vec4<f32> {
         // All along the arc, a little to one side and the other. More than a fifth of a turn is too much for it.
         let looks = clamp(ceil(arc / 0.02), 5.0, 16.0);
         let step_ = over * min(1.0, 1.2 / arc) / looks;
-        for (var i = 0.0; i < looks; i += 1.0) {
+        // With a fixed end: where a surface has no normal `looks` isn't a number, and it would go on for ever.
+        for (var k = 0; k < 16; k++) {
+            let i = f32(k);
+            if (i >= looks) { break; }
             let side = select(-1.0, 1.0, fract(i * 0.5) > 0.25);
             there += look(from_car(r + step_ * (i + 0.5 - looks * 0.5)) + a * side);
         }

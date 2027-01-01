@@ -28,6 +28,8 @@ pub const BULBS: [f32; 2] = [0.9, 9.0];
 
 pub struct Paints {
     pub all: Vec<Material>,
+    /// The paint of yours, and its cabin and all that's dull.
+    pub yours: [Material; 2],
     pub cream: Material,
     pub chrome: Material,
     pub matte: Material,
@@ -43,6 +45,7 @@ impl Paints {
     pub fn new(
         materials: &mut Assets<CarMaterial>,
         glasses: &mut Assets<GlassMaterial>,
+        sheets: Option<[Handle<Image>; 2]>,
         bends: &Bends,
     ) -> Self {
         let mut add = |base| materials.add(bends.on(base));
@@ -52,24 +55,28 @@ impl Paints {
             emissive: LENS_GLOW * 0.7,
             ..default()
         };
+        let all = PAINTS.map(|(r, g, b)| add(metallic(Color::srgb(r, g, b))));
+        // Rubber, seats, seams, the number plate: the colours are in the mesh.
+        let matte = add(StandardMaterial {
+            perceptual_roughness: 0.8,
+            reflectance: 0.25,
+            double_sided: true,
+            cull_mode: None,
+            ..default()
+        });
+        let yours = sheets.map_or_else(
+            || [all[0].clone(), matte.clone()],
+            |sheets| [0.6, 0.0].map(|coat| add(painted(&sheets, coat))),
+        );
         Self {
-            all: PAINTS
-                .map(|(r, g, b)| add(metallic(Color::srgb(r, g, b))))
-                .to_vec(),
+            all: all.to_vec(),
+            yours,
+            matte,
             cream: add(lacquer(CREAM)),
             chrome: add(StandardMaterial {
                 base_color: Color::srgb(0.90, 0.90, 0.91),
                 perceptual_roughness: 0.05,
                 metallic: 1.0,
-                ..default()
-            }),
-            // Rubber, seats, seams, the number plate: the colours are in the mesh.
-            matte: add(StandardMaterial {
-                base_color: Color::WHITE,
-                perceptual_roughness: 0.8,
-                reflectance: 0.25,
-                double_sided: true,
-                cull_mode: None,
                 ..default()
             }),
             glass: glasses.add(Cracks::on(
@@ -95,6 +102,22 @@ impl Paints {
                 BULBS.map(|glow| add(lamp(Color::srgb(0.45, 0.02, 0.015), 0.3, glow))),
             ],
         }
+    }
+}
+
+/// As its maker painted it. `coat`: how much of a clear coat is left on it.
+fn painted([colour, rest]: &[Handle<Image>; 2], coat: f32) -> StandardMaterial {
+    StandardMaterial {
+        base_color_texture: Some(colour.clone()),
+        metallic_roughness_texture: Some(rest.clone()),
+        occlusion_texture: Some(rest.clone()),
+        metallic: 1.0,
+        perceptual_roughness: 1.0,
+        clearcoat: coat,
+        clearcoat_perceptual_roughness: 0.12,
+        double_sided: true,
+        cull_mode: None,
+        ..default()
     }
 }
 
