@@ -30,6 +30,7 @@ def grown(m):
     (lm,(P,N,T),I),=[x for x in parts if x[0]['name'] in('Boughs','Leaves')];woods=[x for x in parts if x[0]['name'].startswith('Bark')]
     at=np.cumsum([0]+[len(x[1][0]) for x in woods]);Q,QN,QT=(np.concatenate([x[1][k] for x in woods]) for k in range(3))
     tone=[((np.asarray(picture(x[0]).convert('RGB'),'f4')/255)**2.2).mean((0,1)) for x in woods]
+    tone=[t.mean()+(t-t.mean())*.72 for t in tone]
     return (P,N,T,I,lm),(Q,QN,QT,np.concatenate([x[2]+o for x,o in zip(woods,at)]).astype('u4'),woods[0][0]),np.concatenate([np.tile(t,(len(x[1][0]),1)) for t,x in zip(tone,woods)])
 def walk(i,M):
     d=g['nodes'][i];M=M@local(d)
@@ -47,10 +48,17 @@ else:
     (P,N,T,I,lm),(Q,QN,QT,J,wm)=found[leaves],found[wood]
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
+if name in('fir','fir2'):
+    # the game makes them nearly twice as tall, and a trunk would grow as thick as an oak's
+    for y in np.arange(0,H,.25):
+        ring=(Q[:,1]>=y-.5)&(Q[:,1]<y+.75);core=ring&(np.hypot(Q[:,0],Q[:,2])<.6)
+        if not core.any(): continue
+        mid=np.median(Q[core][:,[0,2]],0);here=core&(Q[:,1]>=y)&(Q[:,1]<y+.25);Q[np.ix_(here,[0,2])]=mid+(Q[np.ix_(here,[0,2])]-mid)*.58
 # only the part of the photograph its leaves use
 low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).convert('RGBA');w,h=im.size;box=[int(lo[0]*w),int(lo[1]*h),int(np.ceil(hi[0]*w)),int(np.ceil(hi[1]*h))]
 T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=np.asarray(im.crop(box).resize((768,768),Image.LANCZOS),'f4')/255
 # an evening's green, not a toy's
+if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.66)*[1.10,.94,.84]
 Image.fromarray((np.clip(bleed(a),0,1)*255+.5).astype('u1')).save(f'{out}/{name}.webp',quality=70,alpha_quality=75,method=6,exact=True)
 ctr=np.array([0,np.percentile(P[:,1],40),0]);rr=np.percentile(np.abs(P-ctr),97,axis=0);rr[[0,2]]=rr[[0,2]].mean();rad=np.abs(P[:,[0,2]]).max()
