@@ -228,7 +228,8 @@ fn tell(drive: Res<Drive>) {
         #[wasm_bindgen(js_name = longDetourHere)]
         fn long_detour_here(s: f32);
     }
-    long_detour_here(drive.s);
+    // Where it's drawn, a little before the newest step.
+    long_detour_here(drive.s - drive.car.speed() * (STEP - drive.left));
 }
 
 #[cfg(not(target_arch = "wasm32"))]

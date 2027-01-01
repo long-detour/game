@@ -9,8 +9,20 @@ const fixed = Number(new URLSearchParams(location.search).get('scale'));
 // 85% of the width and height of 1920x1080, stretched: a quarter less to draw, and hardly softer, as
 // the last step of the picture sharpens it. A screen with very fine pixels has far more than that.
 const MOST_PIXELS = 1632 * 918;
+// When the browser began the frame that's being made. Frames are shown this far apart, however long
+// each took to make, so the game moves by it: `game/src/clock.rs`. In this file, as every page has it.
+let began = performance.now();
+window.longDetourFrame = () => began;
+const ask = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = callback => ask(time => {
+  began = time;
+  callback(time);
+});
 let wanted = 1;
 let scale = 1;
+// Where on the road the car is, and since when.
+let where = 0;
+let since = 0;
 
 function fit() {
   const density = window.devicePixelRatio || 1;
@@ -38,7 +50,7 @@ export function watch() {
   let last = 0;
   requestAnimationFrame(function tick(now) {
     if (now > settled && !document.hidden) {
-      const share = next(now - last);
+      const share = next(now - last, now - since > 1000);
       if (share !== wanted) {
         wanted = share;
         fit();
@@ -68,8 +80,11 @@ window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 // first place for it after `at`.
 window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 
-// The game says every frame how many metres along the road the car is; `smooth.js` listens.
-window.longDetourHere = () => {};
+// The game says every frame how many metres along the road the car is; `smooth.js` listens too.
+window.longDetourHere = s => {
+  if (Math.abs(s - where) > 0.02) since = performance.now();
+  where = s;
+};
 
 // `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
 // are in `leaves_out` in game/src/look/mod.rs.

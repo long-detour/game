@@ -8,6 +8,7 @@ mod cafe;
 mod camera;
 mod camp;
 mod car_body;
+mod clock;
 mod dents;
 mod dirt;
 mod dog;
@@ -114,6 +115,7 @@ fn game(app: &mut App) {
             quality::QualityPlugin,
             front::FrontPlugin,
             early::EarlyPlugin,
+            clock::ClockPlugin,
         ),
         drive::DrivePlugin,
         camera::CameraPlugin,
