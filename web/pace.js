@@ -72,6 +72,8 @@ window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).g
 window.longDetourCam = () => new Float32Array((new URLSearchParams(location.search).get('cam') ?? '').split(',').filter(Boolean).map(Number));
 // `?scene=0.85`: the scene is drawn at so much of the picture's width and height: game/src/look/picture.rs.
 window.longDetourScene = () => parseFloat(new URLSearchParams(location.search).get('scene') ?? (track ? 0.85 : 1));
+// `?film=0,1.4,0.95,0.18`: how much the shade is lifted, contrast, middle grey, sharpness: the same file.
+window.longDetourFilm = () => new Float32Array((new URLSearchParams(location.search).get('film') ?? '').split(',').filter(Boolean).map(Number));
 // `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
 window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?yardstick=83`: a bare straight in the rain, driven at so many km/h: game/src/yardstick.rs.
