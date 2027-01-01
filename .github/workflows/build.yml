@@ -1,0 +1,35 @@
+# A game to look at, without waiting for a computer of your own: push any branch to `build/NAME`, as in
+# `git push origin HEAD:build/car`, and some minutes later `gh run download -n dist-car -D dist-car`
+# has what web/build.sh makes. Nothing is checked here, and nothing is published.
+name: Build
+
+on:
+  push:
+    branches: ['build/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          # What the job `web` in ci.yml has left from main: the same name, so the same cache.
+          key: ${{ hashFiles('Cargo.toml') }}
+          save-if: false
+      - run: web/build.sh
+      - id: name
+        run: echo "name=${GITHUB_REF_NAME#build/}" | tr / - >>"$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ steps.name.outputs.name }}
+          path: dist
+          retention-days: 3
