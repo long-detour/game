@@ -21,6 +21,8 @@ web/build.sh                          # into dist/
 python3 -m http.server -d dist        # then open http://localhost:8000
 ```
 
+GitHub builds it for you, too, several at once: `git push origin HEAD:build/NAME`, and some minutes later `gh run download RUN -n dist-NAME -D dist` (`gh run list -b build/NAME` has the number). That checks and publishes nothing.
+
 A good first change is [a mile of your own](docs/add-a-mile.md): one new file and two lines. Others that are waiting for somebody are the [good first issues](https://github.com/long-detour/game/labels/good%20first%20issue).
 
 ## Where things are
