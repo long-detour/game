@@ -15,12 +15,15 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
 /// the stones' bumps it fills, and its waves. A race track's hides them altogether.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.28);
-/// How rough still water is in the rain, and where its waves fade, metres: seen flat they'd be white as frost.
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.07);
+/// How rough still water is in the rain. Its waves: where they fade, metres, and how many to a metre.
 @if(TRACK) const STILL: f32 = 0.12;
 @if(!TRACK) const STILL: f32 = 0.04;
-@if(TRACK) const NEAR: vec2<f32> = vec2<f32>(4.0, 16.0);
-@if(!TRACK) const NEAR: vec2<f32> = vec2<f32>(9.0, 30.0);
+/// 1 where no stone reaches out of the water.
+@if(TRACK) const LEVEL: f32 = 1.0;
+@if(!TRACK) const LEVEL: f32 = 0.0;
+@if(TRACK) const NEAR: vec3<f32> = vec3<f32>(3.0, 11.0, 58.0);
+@if(!TRACK) const NEAR: vec3<f32> = vec3<f32>(9.0, 30.0, 15.0);
 /// How far the tallest stones stand out of it: roughness.
 @if(TRACK) const STONY: f32 = 0.10;
 @if(!TRACK) const STONY: f32 = 0.30;
@@ -271,14 +274,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     var sheet = 0.0;
     if (soaked > 0.0) {
         let track = exp(-pow((abs(side - 1.85) - 0.76) / 0.34, 2.0));
-        // How deep water stands, in parts of the stones' height: it gathers in the wheel tracks, at the
-        // road's edge and in hollows, and the highest stones stick out of it.
+        // How deep water stands, in parts of the stones' height. The highest stick out of it.
         @if(TRACK) let hollows = standing(edge, s);
         @if(!TRACK) let hollows = noise(vec2<f32>(lat * 0.8, s * 0.16) + 60.0) * 0.6 + noise(vec2<f32>(lat * 1.9, s * 0.55) + 80.0) * 0.3 + noise(vec2<f32>(lat * 6.0, s * 3.0) + 20.0) * 0.1;
         @if(TRACK) let low = 0.0;
         @if(!TRACK) let low = track * 0.10 + 0.10 * smoothstep(3.0, 3.7, side);
         let puddle = max(in.color.b, 0.0) * paved + (noise(vec2<f32>(lat * 1.7, s * 0.9) + 30.0) - 0.5) * 0.12;
-        let deep = max(hollows + low - 0.56, (puddle - 0.16) * 0.8) * 5.0 - k.h * 0.55 + (soaked - 1.0);
+        let deep = max(hollows + low - 0.56, (puddle - 0.16) * 0.8) * 5.0 - mix(k.h, 0.5, LEVEL) * 0.55 + (soaked - 1.0);
         pool = smoothstep(0.0, 0.22, deep) * mix(smoothstep(0.55, 0.75, hollows) * 0.6, 1.0, paved);
         // Round each puddle the stones are soaked, further away only damp.
         let damp = smoothstep(-0.9, 0.0, deep);
@@ -289,8 +291,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(TRACK) { pool = smoothstep(0.1, 1.5, deep) * paved; } // Shallow, with soft edges.
         k.r = mix(k.r, STILL, pool);
         k.n *= 1.0 - 0.97 * pool;
-        // Between the puddles a film of water runs over the whole road. It fills what lies between the
-        // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
+        // A film of water between the puddles: only the tallest stones stand out, so it shines unevenly.
         sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
         @if(TRACK) { sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * (1.0 - 0.7 * smoothstep(0.0, 0.2, abs(lat) - edge.half)); }
         k.r = mix(k.r, FILM.x + (k.h - 0.5) * STONY, sheet * 0.97);
@@ -305,7 +306,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(TRACK) let wavy = water;
         @if(!TRACK) let wavy = sheet;
         if (waved * wavy > 0.0) {
-            let w = p * 15.0;
+            let w = p * NEAR.z;
             ripple += (slope(w, 0.35) + 0.5 * slope(w * 2.3 + 9.0, 0.805)) * wavy * waved * FILM.w;
         }
     }
@@ -382,7 +383,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         stands *= 1.0 - 0.15 * skin;
         if (skin > 0.0) {
             let up_ahead = normalize(vec3<f32>(-V.x, 0.1 * length(V.xz), -V.z));
-            // Waves of a centimetre or two, finer than those one sees from further off.
             let small = slope(p * 55.0, 0.4) * 0.30;
             let waves = ripple * 0.8 + small * max(sheet, 0.35 * pool);
             let turned = reflect(-V, normalize(N + vec3<f32>(waves.x, 0.0, waves.y)));
