@@ -19,6 +19,9 @@ DARK, MIDDLE, WHITE = 0.42, 0.92, 1.9
 TINT = np.array([0.90, 1.0, 1.13])
 # The weather dims what things mirror by this much: `sky.intensity` in game/src/look/weather.rs.
 INTENSITY = 0.8
+# Dull things get this much more light than the clouds seem to give: clouds that bright would be white in
+# the picture. Measured beside Project Endurance: grass, rail and walls lacked 1.6 to 2.3 times.
+GIVEN = 1.9
 
 
 def graded(sky):
@@ -80,7 +83,7 @@ def cubes(sky, out):
                 for one in sizes:
                     file.write(np.dstack([one[face], np.ones(one.shape[1:3])]).astype("<f2").tobytes())
 
-    write([blurred(8, 1)], "sky_diffuse.bin")
+    write([blurred(8, 1) * GIVEN], "sky_diffuse.bin")
     rough = [max((i / 6) ** 2, 0.02) for i in range(7)]
     write([blurred(64 >> i, min(2 / r**2 - 2, 1500) + 1e-3) for i, r in enumerate(rough)], "sky_specular.bin")
 
