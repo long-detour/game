@@ -10,10 +10,10 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) const RINGS: f32 = 0.5;
 @if(!TRACK) const RINGS: f32 = 1.0;
 
-/// The film between the puddles: how rough, and how much it mirrors seen from above. A race track's
-/// open asphalt drains, and is nearly black there.
-@if(TRACK) const FILM: vec2<f32> = vec2<f32>(0.24, 0.035);
-@if(!TRACK) const FILM: vec2<f32> = vec2<f32>(0.13, 0.10);
+/// The film between the puddles: how rough, how much it mirrors seen from above, how much of
+/// the stones' bumps it fills, and its waves. A race track's open asphalt drains: it's matt and nearly black.
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.40, 0.03, 0.35, 0.05);
+@if(!TRACK) const FILM: vec4<f32> = vec4<f32>(0.13, 0.10, 0.8, 0.16);
 
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
 /// its own and a new one every second or so. `many`: in how many of the squares one falls.
@@ -279,7 +279,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
         sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
         k.r = mix(k.r, FILM.x, sheet * 0.97);
-        k.n *= 1.0 - 0.8 * sheet;
+        k.n *= 1.0 - FILM.z * sheet;
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
@@ -291,7 +291,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let here = noise(w) + 0.5 * noise(w * 2.3 + 9.0);
             let east = noise(w + vec2<f32>(0.35, 0.0)) + 0.5 * noise((w + vec2<f32>(0.35, 0.0)) * 2.3 + 9.0);
             let south = noise(w + vec2<f32>(0.0, 0.35)) + 0.5 * noise((w + vec2<f32>(0.0, 0.35)) * 2.3 + 9.0);
-            ripple += vec2<f32>(here - east, here - south) * sheet * close * 0.16;
+            ripple += vec2<f32>(here - east, here - south) * sheet * close * FILM.w;
         }
     }
 

@@ -3,10 +3,11 @@
 
 mod land;
 mod near;
+mod walls;
 
 use self::{land::Land, near::Near};
 use crate::{
-    Frame, Ground, Side, Surface,
+    Frame, Ground, Side, Solid, Surface,
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -55,6 +56,11 @@ pub struct Edges {
 
 /// A kerb's full width.
 const KERB: f32 = 1.3;
+/// It rises outwards, this high, and falls again behind. Each of its slabs, a metre long, stands out
+/// a little before the next: a wheel on it hums. Metres.
+const RISES: f32 = 0.05;
+const FALLS: f32 = 0.3;
+const HUMS: f32 = 0.004;
 /// Behind it lie stones with holes for the grass, so many times as wide. As hard as the road.
 const STONES: f32 = 3.5 / KERB;
 /// Where a gravel bed begins and ends, metres past the asphalt.
@@ -66,6 +72,7 @@ pub struct Lap {
     step: f32,
     land: Land,
     near: Near,
+    walls: Vec<[Option<Solid>; 2]>,
 }
 
 impl Lap {
@@ -74,12 +81,15 @@ impl Lap {
         let land = Land::read(include_str!("../lap/land.txt"), line[0].0);
         let samples = measure(&line, step, &land);
         let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>());
-        Self {
+        let mut lap = Self {
             samples,
             step,
             land,
             near,
-        }
+            walls: vec![],
+        };
+        lap.walls = lap.walls();
+        lap
     }
 
     /// Once round, metres.
@@ -173,6 +183,7 @@ impl Lap {
         let level = self.level(s, p.half, lateral.signum());
         let t = smoothstep(level, level + MEETS, lateral.abs());
         let made = p.y - bank(p.curvature) * lateral.clamp(-p.half - LEVEL, p.half + LEVEL);
+        let made = made + RISES * on_kerb(&p, lateral);
         let height = match t {
             0.0 => made,
             1.0 => self.land.height(x, z),
@@ -187,12 +198,16 @@ impl Lap {
 
     pub fn ground(&self, x: f32, z: f32) -> Ground {
         let (height, s, lateral, p) = self.section(x, z);
-        let normal = if lateral.abs() < p.half + LEVEL - 0.3 {
+        let kerb = on_kerb(&p, lateral);
+        let height = height + HUMS * kerb * (std::f32::consts::TAU * s).sin();
+        let out = lateral.abs() - p.half;
+        let normal = if out < LEVEL - 0.3 && !(-0.2..KERB + FALLS + 0.2).contains(&out) {
             self.at(s).up
         } else {
             const E: f32 = 0.3;
-            let dx = self.height(x + E, z) - height;
-            let dz = self.height(x, z + E) - height;
+            let here = self.height(x, z);
+            let dx = self.height(x + E, z) - here;
+            let dz = self.height(x, z + E) - here;
             Vec3::new(-dx, E, -dz).normalize()
         };
         Ground {
@@ -220,6 +235,16 @@ fn edges(bend: f32) -> Edges {
         gravel: [gravel(1.0), gravel(-1.0)],
         bend,
     }
+}
+
+/// How high on a kerb that is: 0 beside it, 1 on its ridge.
+fn on_kerb(p: &Sample, lateral: f32) -> f32 {
+    let out = lateral.abs() - p.half;
+    if !(0.0..KERB + FALLS).contains(&out) {
+        return 0.0;
+    }
+    let up = (out / KERB).min((KERB + FALLS - out) / FALLS);
+    up * edges(p.bend).kerb[usize::from(lateral > 0.0)] / KERB
 }
 
 fn surface(p: &Sample, lateral: f32) -> Surface {

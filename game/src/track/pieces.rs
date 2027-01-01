@@ -94,10 +94,12 @@ pub fn net() -> Shape {
     out
 }
 
+/// How deep and how high the garages are.
+pub const DEEP: f32 = 12.0;
+pub const TALL: f32 = 8.6;
+
 /// A garage of the pits with its door, a floor of windows over it, and a lit edge under the roof.
 pub fn garage(number: u32) -> Shape {
-    const DEEP: f32 = 12.0;
-    const TALL: f32 = 8.6;
     let mut out = Shape::default();
     out.of(Stuff::Sheet);
     out.of(Stuff::Concrete)
@@ -158,7 +160,10 @@ pub fn pit_lane() -> Shape {
         let at = |x: f32, z: f32| vec3(x, y, z);
         out.face([at(x0, 0.0), at(x0, BAY), at(x1, BAY), at(x1, 0.0)], paint);
     };
-    slab(-2.55, 13.2, 0.03, CONCRETE.map(|c| c * 0.55));
+    // In strips, as it's darker under the wall and the balcony.
+    for two in [-2.55, -1.0, -0.1, 0.5, 2.0, 5.0, 9.0, 11.0, 12.2, 13.2].windows(2) {
+        slab(two[0], two[1], 0.03, CONCRETE.map(|c| c * 0.55));
+    }
     slab(7.0, 7.15, 0.035, WHITE);
     out
 }

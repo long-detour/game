@@ -30,6 +30,10 @@ Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left
 
 Changed: `tools/painted.py` scaled it (to 2.55 m between the axles), left out what nobody sees, gave it fewer triangles, and put its pictures, smaller, on two sheets. Its normal maps are left out.
 
+**Race Car 01** by [toddeppe](https://sketchfab.com/3d-models/race-car-01-7243b4952d4341ff96d2c5a9ff431238), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changed: `tools/racer.py` scaled it (to 2.55 m between the axles), left out what nobody sees, gave it fewer triangles, and put its pictures on two sheets. The names of a real race and a tyre maker are painted over, and its green paint is our dark blue. Its normal maps are left out.
+
 ## The pines and the birches
 
 Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one. Their boughs were baked at 2048 pixels (`export-glb.mjs PACK --shape N --texture 4096 --triangles 12000,3200,1750` for the pine, `12000,4500,2800` for the birches); at the usual 512 a birch leaf is three pixels wide.

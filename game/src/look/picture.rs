@@ -24,6 +24,7 @@ use bevy::{
     },
     shader::load_shader_library,
 };
+use std::sync::OnceLock;
 
 pub struct PicturePlugin;
 
@@ -111,6 +112,13 @@ fn scene(all: UVec2) -> Vec4 {
     share.extend(size.x).extend(size.y)
 }
 
+/// `?film=0,1.4,0.95,0.18` tries out other numbers, without building anything.
+fn film(weather: &Weather) -> Vec4 {
+    static ASKED: OnceLock<Option<Vec4>> = OnceLock::new();
+    let asked = ASKED.get_or_init(|| <[f32; 4]>::try_from(page::film()).ok().map(Vec4::from));
+    asked.unwrap_or(FAIR.lerp(GREY, weather.dull))
+}
+
 fn develop(
     mut commands: Commands,
     quality: Res<Quality>,
@@ -195,7 +203,7 @@ fn follow(
         sunward,
         mist,
         scene: scene(camera.physical_viewport_size().unwrap_or(UVec2::ONE)),
-        film: FAIR.lerp(GREY, weather.dull),
+        film: film(&weather),
     };
 }
 
@@ -285,11 +293,17 @@ mod page {
         /// NaN without `?scene`.
         #[wasm_bindgen(js_name = longDetourScene)]
         pub fn scene() -> f32;
+        #[wasm_bindgen(js_name = longDetourFilm)]
+        pub fn film() -> Vec<f32>;
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 mod page {
+    pub fn film() -> Vec<f32> {
+        let asked = std::env::var("LONG_DETOUR_FILM").unwrap_or_default();
+        asked.split(',').filter_map(|n| n.parse().ok()).collect()
+    }
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
         let usual = if crate::track::asked() { 0.85 } else { 1.0 };

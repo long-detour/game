@@ -252,9 +252,9 @@ impl Road {
     /// The solid things whose surface is within `reach` of a place, seen from above.
     pub fn solids_near(&self, x: f32, z: f32, reach: f32, out: &mut Vec<Solid>) {
         out.clear();
-        // A lap has none of a mile's posts and trees.
-        if self.lap().is_some() {
-            return;
+        // A lap has none of a mile's posts and trees, but rails of its own.
+        if let Some(lap) = self.lap() {
+            return lap.solids_near(x, z, reach, out);
         }
         for index in self.index_of(z + reach)..=self.index_of(z - reach) {
             let placed = self.placed(index);

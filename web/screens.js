@@ -130,6 +130,8 @@ const THEIRS = [
     'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept'],
   ['Iron Howl V8', 'IRON HOWL V8 by dark_igorek, CC BY 4.0. Changed for this game.',
     'https://sketchfab.com/3d-models/iron-howl-v8-47a361137a3749858d21b2ce8bcbe21e'],
+  ['The race car', 'Race Car 01 by toddeppe, CC BY 4.0. Changed for this game.',
+    'https://sketchfab.com/3d-models/race-car-01-7243b4952d4341ff96d2c5a9ff431238'],
   ['Sky, ground and plants', 'From Poly Haven, given to everybody (CC0).', 'https://polyhaven.com'],
   ['The engine', 'Bevy, and the people who make it.', 'https://bevy.org'],
 ];

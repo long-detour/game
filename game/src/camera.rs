@@ -1,6 +1,8 @@
 //! The camera: behind the car, on its bonnet, or in the driver's seat (C changes). Much of what speed feels like is
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
+#[cfg(test)]
+mod answer;
 mod glance;
 mod room;
 mod view;
@@ -62,8 +64,8 @@ pub struct Rig {
     time: f32,
 }
 
-/// It trembles most from this speed on, m/s.
-const FAST: f32 = 42.0;
+/// How rough asphalt is to a wheel, metres.
+const SMOOTH: f32 = 0.0015;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
     if let Some(shot) = shot {
@@ -109,12 +111,12 @@ fn lowest(road: &TheRoad, car: &Car, eye: Vec3) -> f32 {
 }
 
 impl Rig {
-    /// It trembles with the road under it: nothing on smooth asphalt at a walk, a lot on grass.
-    /// `fast` is its own speed, 0 to 1.
-    fn shake(&self, car: &Car, fast: f32) -> Vec3 {
+    /// It trembles with the road under it: nothing on asphalt, where a calm picture is what feels fast,
+    /// and a lot on grass.
+    fn shake(&self, car: &Car) -> Vec3 {
         let rough = car.wheels.iter().map(|w| w.rough).sum::<f32>() / 4.0;
         let shake =
-            (rough * 1.2 + 0.004 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
+            (rough - SMOOTH).max(0.0) * 1.2 * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
         let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
         // It breathes a little, as if somebody held it.
         let breath = Vec3::new(wave(0.7, 0.43), wave(1.1, 0.61), 0.0) * 0.012;
@@ -182,8 +184,7 @@ impl Rig {
         jump(&mut self.lead, lead, ease(0.35));
         self.time += dt;
 
-        let fast = (self.speed / FAST).min(1.0);
-        let shake = self.shake(car, fast);
+        let shake = self.shake(car);
         let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
         let room = room::room(self.speed, car.pushed);
         let fov = room.view;

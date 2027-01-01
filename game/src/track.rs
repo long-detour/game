@@ -5,6 +5,7 @@
 
 mod around;
 mod ground;
+mod light;
 mod models;
 mod pieces;
 mod place;
