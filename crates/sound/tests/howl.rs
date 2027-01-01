@@ -78,8 +78,10 @@ fn it_is_never_a_whisper() {
         .map(|(rpm, gas)| all(&steady(rpm, gas, 0.0)));
     println!("idle {idle:.1}, pull {pull:.1}, top {top:.1}, lifted {lift:.1} dB");
     assert!(idle > -24.0 && lift > -25.0, "{idle} and {lift}");
-    assert!((1.5..9.0).contains(&(pull - idle)) && (3.0..12.0).contains(&(pull - lift)));
-    assert!(top > pull && top < -9.0);
+    // As in a game whose sound one likes to hear for long: pulling it changes its voice, not by much its
+    // loudness. Before, it was 15 dB, and idling got lost.
+    assert!((-1.0..4.0).contains(&(pull - idle)) && (1.0..6.0).contains(&(pull - lift)));
+    assert!((top - pull).abs() < 3.0 && top < -12.0);
 }
 
 #[test]

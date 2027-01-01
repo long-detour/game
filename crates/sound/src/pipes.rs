@@ -109,7 +109,7 @@ impl Pipe {
             let deep = self.deep.next(hiss, 95.0, 1.0).band;
             let roar = self.roar.next(hiss, 420.0, 0.7).band;
             let jet = self.jet.next(hiss, 1900.0 + 700.0 * pushed, 0.8).band;
-            ((deep * 2.6 + roar * 1.3) * 1.6).tanh() * 0.34 + jet * 0.05
+            ((deep * 2.6 + roar * 1.3) * 1.6).tanh() * 0.24 + jet * 0.035
         };
         // Each crackle is a small bang of its own.
         if crackles > 0.0 && self.noise.next() > 1.0 - 64.0 / rate {
