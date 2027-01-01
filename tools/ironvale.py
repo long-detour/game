@@ -9,9 +9,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from car import CARPET, CLOTH, JOINT, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
+from car import CARPET, CLOTH, JOINT, LEATHER, PLASTIC, RUBBER, STEEL, TRIM, Model, fewer, pane, write
 from ironvale_lamps import dress, outwards
-from ironvale_skin import Bonnet, joint
+from ironvale_skin import Bonnet, joint, slim
 
 WHEELBASE, AXLE = 2.55, 1.4
 SCALE = WHEELBASE / (2 * AXLE)
@@ -231,6 +231,8 @@ def pieces(pictures, part, name, at, normals, faces, wheel):
     for some in kinds(np.column_stack([colour[:, :3], coat[:, :1]])):
         median = lambda of: np.median(of[some], axis=0)
         mesh, tint, stuff = look(name, material, median(colour)[:3], *median(orm)[1:3], median(coat)[0])
+        if mesh == "chrome" and not name.startswith("Mirror") and slim(at, faces[some]):
+            stuff = TRIM
         used, corners = np.unique(faces[some], return_inverse=True)
         piece = (at[used], normals[used], corners.reshape(-1, 3), open_[used])
         *piece, thin = thinner(*piece, keep(name, mesh, len(some)))
@@ -305,8 +307,10 @@ def convert(model):
                     mesh = f"{where} {mesh}"
                 meshes[mesh].append(piece)
     for name, where, part, at, normals in body:
-        if name in ("Door_L", "Door_R"):
-            line = joint(at, normals, part["faces"])
+        # Seen along which axis, and how far up: a door's window begins there.
+        edge = {"Door_L": (0, 0.735), "Door_R": (0, 0.735), "Hood": (1,)}.get(name)
+        if edge:
+            line = joint(at, normals, part["faces"], *edge)
             meshes[f"{where} matte"].append((*line, (0.01, 0.01, 0.01, 1.0 + 2.0 * JOINT), np.full(len(line[0]), 0.1)))
     middle = lambda start: [(at.min(0) + at.max(0)) / 2 for name, _, _, at, _ in body if name.startswith(start)]
     dress(meshes, middle("Parabola"), middle("Plate_blank")[0])

@@ -1,5 +1,5 @@
 // What the parts of a car are made of: paint with metal flakes, rubber, cloth, plastic, leather, carpet, steel,
-// and the dark joint round a door.
+// and the dark joint round a door or the bonnet, and thin trim.
 // Patterns lie on the car itself, in metres, and fade out before they get finer than a pixel.
 
 /// What it is and how open to the light, out of a corner's alpha: see `made_of` in car_body/shape.rs.
