@@ -23,6 +23,7 @@ It needs a browser with WebGPU: Chrome or Edge, Safari 26, or Firefox on Windows
 | Get out and walk, get back in | F | left button |
 | View | C | top button |
 | Back on the road | R | |
+| Menu: car, light, settings, all the keys | Esc | Start |
 
 [All the keys](docs/keys.md). On a phone, your left thumb steers and your right one has the pedals.
 

@@ -38,7 +38,7 @@
 .list button.now::before { width: .95em; }
 
 /* Light: each with the sky it has. */
-#front .hour { position: relative; display: grid; grid-template-columns: 3.1em 1fr; align-items: center; column-gap: 1.1em; padding: .55em 0; opacity: .8; transition: opacity .2s; }
+#front .hour { position: relative; display: grid; grid-template-columns: 3.1em 1fr; align-items: center; column-gap: 1.1em; padding: .55em 0; opacity: .88; transition: opacity .2s; }
 .hour i { grid-row: span 2; width: 3.1em; height: 3.1em; border-radius: 50%; box-shadow: 0 0 0 1px #fff6e638; }
 .hour b { font-size: 1.25em; font-weight: 500; align-self: end; line-height: 1.25; }
 .hour small { align-self: start; }
