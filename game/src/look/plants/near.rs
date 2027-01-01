@@ -1,15 +1,25 @@
 //! The plants that are there as meshes: those around the camera.
 
-use super::{Branches, Garden, Nursery, ROCK};
+use super::{Branches, Garden, Nursery, Plant, ROCK};
 use crate::{
     camera::MainCamera,
     look::{ground::SLAB, sky::ONLY_SHADOWS, surroundings::WITH_BRANCHES},
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag, prelude::*};
 
-/// From here on they have half their sprays, each larger, as their shadows always have; a third
-/// further where trees have their branches further.
-const LIGHT: f32 = 24.0;
+/// From the first on they have half their sprays, each larger, as their shadows always have. From the
+/// second on it's a quarter, and no twigs, and their shadows have no more. Both are a third further
+/// where trees have their branches further.
+const LIGHTER: [f32; 2] = [24.0, 36.0];
+
+/// One that's there as a mesh.
+pub struct Near {
+    entity: Entity,
+    /// What casts its shadow. A rock does that itself.
+    shade: Option<Entity>,
+    /// 0 with all its sprays, up to 2.
+    level: usize,
+}
 
 /// Puts the near ones there as we come, and takes them away behind us.
 pub fn come_near(
@@ -18,24 +28,28 @@ pub fn come_near(
     (nursery, further): (Res<Nursery>, Res<Branches>),
     mut garden: ResMut<Garden>,
 ) {
-    let light_from = LIGHT * further.0.clamp(0.7, 1.33);
+    let lighter = LIGHTER.map(|from| from * further.0.clamp(0.7, 1.33));
     let eye = camera.translation;
     let here = (-eye.z / SLAB).floor() as i32;
     let Garden { slabs, near, .. } = &mut *garden;
-    near.retain(|&(slab, i), (entity, light)| {
+    near.retain(|&(slab, i), one| {
         let plant = slabs.get(&slab).map(|(plants, _)| &plants[i]);
         let away = plant.map_or(f32::MAX, |p| p.at.translation.distance(eye));
-        let stays = plant.is_some_and(|plant| away < plant.reach(further.0) + 5.0);
-        if !stays {
-            commands.entity(*entity).despawn();
+        let Some(plant) = plant.filter(|plant| away < plant.reach(further.0) + 5.0) else {
+            commands.entity(one.entity).despawn();
             return false;
-        }
+        };
         // Not to and fro where somebody waits just there.
-        let now = away > light_from + if *light { -1.0 } else { 1.0 };
-        if let Some(plant) = plant.filter(|plant| plant.species < ROCK && now != *light) {
-            *light = now;
-            let mesh = nursery.species[plant.species].seen(now);
-            commands.entity(*entity).insert(Mesh3d(mesh));
+        let edge = |i| if one.level > i { -1.0 } else { 1.0 };
+        let level = (0..2).filter(|&i| away > lighter[i] + edge(i)).count();
+        if plant.species < ROCK && level != one.level {
+            one.level = level;
+            let kind = &nursery.species[plant.species];
+            commands.entity(one.entity).insert(Mesh3d(kind.seen(level)));
+            if let Some(shade) = one.shade {
+                let mesh = kind.seen(level.max(1));
+                commands.entity(shade).insert(Mesh3d(mesh));
+            }
         }
         true
     });
@@ -44,40 +58,47 @@ pub fn come_near(
             continue;
         };
         for (i, plant) in plants.iter().enumerate() {
+            let away = plant.at.translation.distance(eye);
             // A little before the first of it is seen.
-            if plant.at.translation.distance_squared(eye) > (plant.reach(further.0) + 3.0).powi(2)
-                || near.contains_key(&(slab, i))
-            {
-                continue;
+            if away < plant.reach(further.0) + 3.0 && !near.contains_key(&(slab, i)) {
+                let level = lighter.iter().filter(|&&from| away > from).count();
+                near.insert((slab, i), put(plant, level, &nursery, &mut commands));
             }
-            let light = plant.at.translation.distance(eye) > light_from;
-            let entity = if plant.species >= ROCK {
-                commands
-                    .spawn((
-                        Mesh3d(nursery.rocks[plant.species - ROCK].clone()),
-                        MeshMaterial3d(nursery.rock.clone()),
-                        plant.at,
-                    ))
-                    .id()
-            } else {
-                let kind = &nursery.species[plant.species];
-                commands
-                    .spawn((
-                        Mesh3d(kind.seen(light)),
-                        MeshMaterial3d(kind.near.clone()),
-                        MeshTag::new(plant.tag),
-                        plant.at,
-                        NotShadowCaster,
-                        RenderLayers::layer(WITH_BRANCHES),
-                        children![(
-                            Mesh3d(kind.shadow.clone()),
-                            MeshMaterial3d(kind.near.clone()),
-                            RenderLayers::layer(ONLY_SHADOWS),
-                        )],
-                    ))
-                    .id()
-            };
-            near.insert((slab, i), (entity, light));
         }
+    }
+}
+
+fn put(plant: &Plant, level: usize, nursery: &Nursery, commands: &mut Commands) -> Near {
+    if plant.species >= ROCK {
+        let rock = commands.spawn((
+            Mesh3d(nursery.rocks[plant.species - ROCK].clone()),
+            MeshMaterial3d(nursery.rock.clone()),
+            plant.at,
+        ));
+        return Near {
+            entity: rock.id(),
+            shade: None,
+            level,
+        };
+    }
+    let kind = &nursery.species[plant.species];
+    let shade = commands.spawn((
+        Mesh3d(kind.seen(level.max(1))),
+        MeshMaterial3d(kind.near.clone()),
+        RenderLayers::layer(ONLY_SHADOWS),
+    ));
+    let shade = shade.id();
+    let mut tree = commands.spawn((
+        Mesh3d(kind.seen(level)),
+        MeshMaterial3d(kind.near.clone()),
+        MeshTag::new(plant.tag),
+        plant.at,
+        NotShadowCaster,
+        RenderLayers::layer(WITH_BRANCHES),
+    ));
+    Near {
+        entity: tree.add_child(shade).id(),
+        shade: Some(shade),
+        level,
     }
 }

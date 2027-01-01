@@ -152,6 +152,7 @@ impl Material for Far {
 struct Species {
     mesh: Handle<Mesh>,
     shadow: Handle<Mesh>,
+    distant: Handle<Mesh>,
     near: Handle<Lit<Leaves>>,
     far: Handle<Lit<Far>>,
     /// Half its width or height, whichever is more.
@@ -162,9 +163,9 @@ struct Species {
 }
 
 impl Species {
-    /// Its mesh near by, or `light` from further off.
-    fn seen(&self, light: bool) -> Handle<Mesh> {
-        if light { &self.shadow } else { &self.mesh }.clone()
+    /// Its mesh near by, 0, from further off, or from far off, 2.
+    fn seen(&self, level: usize) -> Handle<Mesh> {
+        [&self.mesh, &self.shadow, &self.distant][level].clone()
     }
 }
 
@@ -211,7 +212,7 @@ impl Plant {
 struct Garden {
     slabs: HashMap<i32, (Vec<Plant>, Vec<Entity>)>,
     /// And whether it's the light model.
-    near: HashMap<(i32, usize), (Entity, bool)>,
+    near: HashMap<(i32, usize), near::Near>,
     /// `Has::grass` as it was sown.
     sown: f32,
     /// Grass, by stretch of road.
@@ -295,6 +296,7 @@ fn load(
                 let Model {
                     mesh,
                     shadow,
+                    distant,
                     shape,
                 } = plant_mesh(bin, i < BUSH);
                 let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
@@ -307,6 +309,7 @@ fn load(
                 Species {
                     mesh: meshes.add(mesh),
                     shadow: meshes.add(shadow),
+                    distant: meshes.add(distant),
                     near: leaves.add(live.lit(Leaves {
                         photo: of.photo,
                         form: form.clone(),
