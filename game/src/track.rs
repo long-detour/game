@@ -4,6 +4,10 @@
 //! frame. Nothing of it is made on the long road.
 
 mod ground;
+mod pieces;
+mod place;
+mod shape;
+mod stand;
 
 use crate::{
     drive::Drive,
@@ -34,7 +38,7 @@ impl Plugin for TrackPlugin {
                 },
                 rain: 0.3,
             })
-            .add_systems(PostStartup, (ground::lay, alone));
+            .add_systems(PostStartup, (ground::lay, place::put_up, alone));
     }
 }
 

@@ -1,0 +1,161 @@
+//! Plain pieces with painted corners, built straight and then bent along the road.
+//!
+//! A piece has its own axes: x away from the road, y up, z the way one drives. All in metres.
+
+use bevy::{
+    asset::RenderAssetUsages, mesh::Indices, prelude::*, render::render_resource::PrimitiveTopology,
+};
+use road::Road;
+
+/// Linear red, green and blue.
+pub type Paint = [f32; 3];
+
+#[derive(Default, Clone)]
+pub struct Shape {
+    pub places: Vec<Vec3>,
+    pub normals: Vec<Vec3>,
+    pub paints: Vec<Paint>,
+    /// Counter-clockwise, seen from outside, where x, y and z turn like a right hand's.
+    pub corners: Vec<u32>,
+}
+
+impl Shape {
+    /// Four corners, counter-clockwise from the side one sees.
+    pub fn face(&mut self, at: [Vec3; 4], paint: Paint) {
+        let first = self.places.len() as u32;
+        let normal = (at[1] - at[0]).cross(at[3] - at[0]).normalize_or_zero();
+        self.places.extend(at);
+        self.normals.extend([normal; 4]);
+        self.paints.extend([paint; 4]);
+        self.corners.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
+    }
+
+    /// Seen from both sides.
+    pub fn sheet(&mut self, at: [Vec3; 4], paint: Paint) {
+        self.face(at, paint);
+        self.face([at[3], at[2], at[1], at[0]], paint);
+    }
+
+    /// A box between two corners.
+    pub fn block(&mut self, low: Vec3, high: Vec3, paint: Paint) {
+        let middle = (low + high) * 0.5;
+        let half = (high - low) * 0.5;
+        self.beam_along(
+            middle,
+            [Vec3::X * half.x, Vec3::Y * half.y, Vec3::Z * half.z],
+            paint,
+        );
+    }
+
+    /// A straight beam from `a` to `b`, `thick` across.
+    pub fn beam(&mut self, a: Vec3, b: Vec3, thick: f32, paint: Paint) {
+        let way = (b - a).normalize_or_zero();
+        let side = if way.y.abs() > 0.9 { Vec3::X } else { Vec3::Y };
+        let across = way.cross(side).normalize_or_zero();
+        let over = across.cross(way);
+        let half = thick * 0.5;
+        self.beam_along(
+            (a + b) * 0.5,
+            [across * half, over * half, (b - a) * -0.5],
+            paint,
+        );
+    }
+
+    /// A box round `middle` that reaches so far each way.
+    fn beam_along(&mut self, middle: Vec3, [x, y, z]: [Vec3; 3], paint: Paint) {
+        // Whichever way the three turn, the faces look outwards.
+        let z = if x.cross(y).dot(z) < 0.0 { -z } else { z };
+        for (out, a, b) in [(x, y, z), (y, z, x), (z, x, y)] {
+            for (out, a) in [(out, a), (-out, -a)] {
+                let m = middle + out;
+                self.face([m - a - b, m + a - b, m + a + b, m - a + b], paint);
+            }
+        }
+    }
+
+    /// Puts `piece` beside the road: its z = 0 at `s`, its x = 0 at `lateral` metres to the right of
+    /// the middle, and its x pointing away from the road. Long pieces follow the bend.
+    pub fn put(&mut self, piece: &Self, road: &Road, s: f32, lateral: f32, origin: Vec3) {
+        let first = self.places.len() as u32;
+        let side = if lateral < 0.0 { -1.0 } else { 1.0 };
+        for (at, normal) in piece.places.iter().zip(&piece.normals) {
+            let frame = road.at(s + at.z);
+            let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+            let fwd = Vec3::new(frame.fwd.x, 0.0, frame.fwd.z).normalize();
+            let out = right * side;
+            self.places
+                .push(frame.pos + right * lateral + out * at.x + Vec3::Y * at.y - origin);
+            self.normals
+                .push(out * normal.x + Vec3::Y * normal.y + fwd * normal.z);
+        }
+        self.paints.extend(&piece.paints);
+        // To the right of the road the axes turn like a left hand's.
+        for corner in piece.corners.as_chunks::<3>().0 {
+            let [a, b, c] = corner.map(|i| first + i);
+            self.corners
+                .extend(if side > 0.0 { [a, c, b] } else { [a, b, c] });
+        }
+    }
+
+    pub fn triangles(&self) -> usize {
+        self.corners.len() / 3
+    }
+
+    pub fn mesh(self) -> Mesh {
+        let paints: Vec<_> = self
+            .paints
+            .iter()
+            .map(|&[r, g, b]| [r, g, b, 1.0])
+            .collect();
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.places)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, paints)
+        .with_inserted_indices(Indices::U32(self.corners))
+    }
+}
+
+/// 0 to 1, always the same for the same numbers.
+pub fn unit(a: u32, b: u32) -> f32 {
+    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+    ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every face of a closed piece looks away from its middle, on both sides of the road.
+    #[test]
+    fn faces_look_outwards() {
+        let road = Road::new(vec![road::miles::yardstick()]);
+        let mut block = Shape::default();
+        block.block(Vec3::new(1.0, 0.0, 2.0), Vec3::new(2.0, 3.0, 6.0), [1.0; 3]);
+        block.beam(
+            Vec3::new(1.5, 1.0, 3.0),
+            Vec3::new(1.2, 2.5, 5.0),
+            0.2,
+            [1.0; 3],
+        );
+        assert_eq!(block.triangles(), 24);
+        for lateral in [-9.0, 9.0] {
+            let mut stood = Shape::default();
+            stood.put(&block, &road, 100.0, lateral, Vec3::ZERO);
+            for (part, corners) in stood.corners.chunks(36).enumerate() {
+                let places = &stood.places[part * 24..(part + 1) * 24];
+                let middle = places.iter().sum::<Vec3>() / 24.0;
+                for &[a, b, c] in corners.as_chunks::<3>().0 {
+                    let [p, q, r] = [a, b, c].map(|i| stood.places[i as usize]);
+                    let normal = (q - p).cross(r - p).normalize();
+                    assert!(normal.dot(p - middle) > 0.0, "{lateral}: inside out");
+                    assert!(normal.dot(stood.normals[a as usize]) > 0.99);
+                }
+            }
+        }
+    }
+}
