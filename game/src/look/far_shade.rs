@@ -5,7 +5,7 @@
 //! it, is new in every frame. `?try=eachshade` draws both every time.
 
 use bevy::{
-    light::{Cascade, Cascades, SimulationLightSystems},
+    light::{Cascades, SimulationLightSystems, cascade::Cascade},
     prelude::*,
 };
 
