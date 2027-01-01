@@ -103,6 +103,8 @@ if (!window.isSecureContext) {
     await import('./reuse.js');
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
+    // Two can't take the card's time at once.
+    const meter = !watcher && await import('./meter.js');
     const { fetchGame } = await import('./beside.js');
     const [front, { default: init }, { wasm, tidy }] = await Promise.all([
       import('./front.js'), import('./game.js'), fetchGame(share => {
@@ -128,7 +130,7 @@ if (!window.isSecureContext) {
       front.ready();
       watch();
       tidy();
-      if (watcher) watcher.watch();
+      (watcher || meter).watch();
     }));
   } catch (error) {
     console.error(error);
