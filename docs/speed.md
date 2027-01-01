@@ -57,6 +57,8 @@ Then the graphics driver has to compile the shaders. `web/pipelines.js` sees whi
 
 **What's solid and what's see-through is drawn in one pass.** The engine used to take two. Between them the whole picture went to memory and back, in `high` with four samples a pixel: written, read and written again, for a few panes of glass. In one pass the samples never leave the graphics card, and a frame takes 11.8 ms instead of 13.5 on the same MacBook Air, with the same picture. A camera asks for it with `OnePass`. Something see-through that reads the picture's depth, or what's already drawn behind it, wouldn't work in there (silver-cocoa-53).
 
+**Nothing is written that the picture before still reads.** The mirror is drawn before your picture, and each camera's things were prepared on the graphics card just before its turn, all in the same memory. So the card had to finish the mirror before it could begin the shadows. Now everything is prepared before the first camera draws, and a frame on a wet road is about 0.8 ms shorter in `high` on the same MacBook Air (`AllViewsOnce` in our engine, silver-cocoa-53). Nothing got cheaper, only more of it happens at the same time.
+
 ## How fast it is now
 
 Measured on an Apple M5 laptop in Chrome, at about 1920x940: a steady 60 frames a second in all ten places that `?bench` goes to, after a download of about 15 MB. Nobody has tried it on a slower laptop yet. What we expect there is a softer picture, and on a weak one fewer than 60 frames a second.
