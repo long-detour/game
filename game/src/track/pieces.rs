@@ -1,7 +1,7 @@
 //! What stands along a race track's start and finish straight, a bay at a time.
 
 use super::{
-    shape::{Paint, Shape, unit},
+    shape::{Paint, Shape},
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
@@ -13,10 +13,9 @@ pub(super) const PALE: Paint = [0.42, 0.43, 0.44];
 pub(super) const CONCRETE: Paint = [0.2, 0.2, 0.195];
 pub(super) const GREEN: Paint = [0.012, 0.06, 0.035];
 pub(super) const SHADE: Paint = [0.05, 0.055, 0.06];
-const GREY: Paint = [0.24, 0.245, 0.25];
 /// Thin white cloth: the sky behind it shines through.
 const CLOTH: Paint = [0.95, 0.95, 0.95];
-const WHITE: Paint = [0.75, 0.75, 0.75];
+pub(super) const WHITE: Paint = [0.75, 0.75, 0.75];
 
 /// From one pillar to the next, of the stand and of the garages.
 pub const BAY: f32 = 8.0;
@@ -92,140 +91,6 @@ pub fn net() -> Shape {
     out.of(Stuff::Net);
     for (a, b) in [(low, knee), (knee, top)] {
         out.face([a, a + along, b + along, b], STEEL);
-    }
-    out
-}
-
-/// How deep and how high the garages are.
-pub const DEEP: f32 = 12.0;
-pub const TALL: f32 = 8.6;
-
-/// A garage of the pits with its door, a floor of windows over it, and a lit edge under the roof.
-pub fn garage(number: u32) -> Shape {
-    let mut out = Shape::default();
-    out.of(Stuff::Sheet);
-    out.of(Stuff::Concrete)
-        .block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), GREY);
-    let front = |out: &mut Shape, x: f32, (y0, y1): (f32, f32), (z0, z1): (f32, f32), paint| {
-        out.block(vec3(-x, y0, z0), vec3(0.0, y1, z1), paint);
-    };
-    let open = unit(number, 3) < 0.3;
-    out.of(Stuff::Shutter);
-    front(
-        &mut out,
-        0.02,
-        (0.0, 3.3),
-        (1.0, 7.0),
-        if open { DARK } else { [0.2, 0.21, 0.22] },
-    );
-    out.of(Stuff::Concrete);
-    front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), GREY);
-    // Over the doors a dark band, then glass behind a balcony, and names under the roof.
-    out.of(Stuff::Sheet);
-    front(&mut out, 0.5, (3.6, 4.5), (0.0, BAY), DARK);
-    if unit(number, 5) < 0.6 {
-        let at = |y: f32, z: f32| vec3(-0.06, y, z);
-        let name = (unit(number, 6) * 7.99) as u32;
-        out.board(
-            [at(7.3, 1.6), at(7.3, 6.4), at(8.5, 6.4), at(8.5, 1.6)],
-            name,
-            0.9,
-        );
-    }
-    out.of(Stuff::Glass);
-    front(&mut out, 0.02, (5.2, 7.2), (0.2, 7.8), [0.02, 0.028, 0.035]);
-    out.of(Stuff::Sheet);
-    for z in [2.0, 4.0, 6.0] {
-        front(&mut out, 0.05, (5.2, 7.2), (z - 0.04, z + 0.04), STEEL);
-    }
-    front(&mut out, 1.6, (4.5, 4.7), (0.0, BAY), CONCRETE);
-    for y in [5.1, 5.45, 5.8] {
-        out.beam(vec3(-1.55, y, 0.0), vec3(-1.55, y, BAY), 0.04, STEEL);
-    }
-    out.beam(vec3(-1.55, 4.7, 0.1), vec3(-1.55, 5.8, 0.1), 0.05, STEEL);
-    front(&mut out, 2.2, (TALL, TALL + 0.35), (0.0, BAY), SHADE);
-    out.of(Stuff::Lamp);
-    front(
-        &mut out,
-        2.25,
-        (TALL + 0.05, TALL + 0.3),
-        (0.0, BAY),
-        [8.0, 8.0, 7.8],
-    );
-    out
-}
-
-/// The pits' ground, from the track's edge under the wall to the garages, and a line a car stays behind.
-pub fn pit_lane() -> Shape {
-    let mut out = Shape::default();
-    let mut slab = |x0: f32, x1: f32, y: f32, paint: Paint| {
-        let at = |x: f32, z: f32| vec3(x, y, z);
-        out.face([at(x0, 0.0), at(x0, BAY), at(x1, BAY), at(x1, 0.0)], paint);
-    };
-    // In strips, as it's darker under the wall and the balcony.
-    for two in [-2.55, -1.0, -0.1, 0.5, 2.0, 5.0, 9.0, 11.0, 12.2, 13.2].windows(2) {
-        slab(two[0], two[1], 0.03, CONCRETE.map(|c| c * 0.55));
-    }
-    slab(7.0, 7.15, 0.035, WHITE);
-    out
-}
-
-/// The wall between the pits and the track, and on it the dark screens people stand behind.
-pub fn pit_wall(number: u32) -> Shape {
-    let mut out = Shape::default();
-    out.of(Stuff::Sheet);
-    out.block(Vec3::ZERO, vec3(0.35, 1.25, BAY), [0.006, 0.007, 0.01]);
-    out.block(vec3(-0.02, 1.25, 0.0), vec3(0.37, 1.31, BAY), SHADE);
-    let at = |y: f32, z: f32| vec3(-0.03, y, z);
-    let low = [at(0.15, 2.0), at(0.15, 6.0), at(1.15, 6.0), at(1.15, 2.0)];
-    out.board(low, number / 2 % 8, 0.9);
-    let (z0, z1) = (1.1, 6.9);
-    out.block(vec3(0.1, 1.3, z0), vec3(0.16, 4.1, z1), DARK);
-    // A net of wires before it, and a brim against the rain.
-    let wire = [0.09, 0.105, 0.12];
-    for i in 0..=20 {
-        let z = z0 + (z1 - z0) * i as f32 / 20.0;
-        out.face(
-            [
-                vec3(0.09, 1.3, z - 0.02),
-                vec3(0.09, 1.3, z + 0.02),
-                vec3(0.09, 4.1, z + 0.02),
-                vec3(0.09, 4.1, z - 0.02),
-            ],
-            wire,
-        );
-    }
-    for i in 0..=10 {
-        let y = 1.3 + 0.28 * i as f32;
-        out.face(
-            [
-                vec3(0.085, y - 0.02, z0),
-                vec3(0.085, y - 0.02, z1),
-                vec3(0.085, y + 0.02, z1),
-                vec3(0.085, y + 0.02, z0),
-            ],
-            wire,
-        );
-    }
-    out.sheet(
-        [
-            vec3(-0.5, 4.45, z0),
-            vec3(-0.5, 4.45, z1),
-            vec3(0.16, 4.1, z1),
-            vec3(0.16, 4.1, z0),
-        ],
-        DARK,
-    );
-    for i in 0..=20 {
-        let z = z0 + (z1 - z0) * i as f32 / 20.0;
-        out.beam(vec3(-0.5, 4.44, z), vec3(0.14, 4.09, z), 0.03, wire);
-    }
-    for t in [0.0, 0.5] {
-        let at = vec3(-0.5, 4.44, z0).lerp(vec3(0.14, 4.09, z0), t);
-        out.beam(at, at + Vec3::Z * (z1 - z0), 0.04, wire);
-    }
-    for z in [z0, z1] {
-        out.beam(vec3(0.13, 1.2, z), vec3(0.13, 4.2, z), 0.1, STEEL);
     }
     out
 }

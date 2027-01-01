@@ -8,6 +8,7 @@ mod ground;
 mod light;
 mod models;
 mod pieces;
+mod pits;
 mod place;
 mod shape;
 mod stand;

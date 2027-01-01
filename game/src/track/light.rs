@@ -4,7 +4,7 @@
 //! What stands along a track is nearly the same from metre to metre. So seen along the track, as a cut
 //! through it, each row is a few boxes, and a line to the sky hits one or it doesn't.
 
-use super::{pieces, place::What, stand};
+use super::{pits, place::What, stand};
 use bevy::{math::Vec2, platform::collections::HashMap, prelude::*};
 
 /// A box in the cut: metres away from the road, and up. Lets so much light through.
@@ -30,15 +30,15 @@ fn blockers(what: What) -> Vec<Blocker> {
         What::PitWall => {
             let screens = Blocker {
                 lets: 0.3,
-                ..solid((0.1, 0.16), (1.3, 4.3))
+                ..solid((0.1, 0.16), (1.3, 3.8))
             };
             vec![solid((0.0, 0.35), (0.0, 1.3)), screens]
         }
         What::Garages => vec![
-            solid((0.0, pieces::DEEP), (0.0, pieces::TALL)),
-            solid((-2.2, 0.0), (pieces::TALL, pieces::TALL + 0.35)),
-            solid((-1.6, 0.0), (4.5, 4.7)),
-            solid((-0.5, 0.0), (3.6, 4.5)),
+            solid((0.0, pits::DEEP), (0.0, pits::TALL)),
+            solid((-pits::EAVES, 0.0), (pits::LIT, pits::TALL)),
+            solid((-1.6, 0.0), (pits::FLOOR - 0.2, pits::FLOOR)),
+            solid((-0.5, 0.0), (3.6, pits::FLOOR - 0.2)),
         ],
         What::Stand(rows) => {
             let (back, high) = stand::last(rows);

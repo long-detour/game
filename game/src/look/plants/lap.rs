@@ -8,7 +8,7 @@ use road::Road;
 use std::f32::consts::TAU;
 
 /// From one tree to the next, before each goes a little astray; and how far past the lap they go.
-const APART: f32 = 8.0;
+const APART: f32 = 6.8;
 const PAST: f32 = 260.0;
 /// Trees in so large a square have their far pictures together: fewer draws, more behind you.
 const PLOT: f32 = 400.0;
@@ -57,7 +57,7 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
         return None;
     }
     // Bushes and young firs at the edge, for the trunks not to stand bare.
-    if out < 10.0 && by(2) < 0.35 {
+    if out < 10.0 && by(2) < 0.55 {
         let bush = by(3) < 0.6;
         return Some(if bush {
             (BUSH + usize::from(by(4) < 0.4), 0.9 + 0.6 * by(5))
@@ -102,7 +102,7 @@ pub fn plant(
             let plot = plots
                 .entry(plot)
                 .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
-            let tint = ((0.16 + 0.05 * by(9)) * 100.0).floor();
+            let tint = ((0.2 + 0.06 * by(9)) * 100.0).floor();
             // Dark, as wet leaves are against a bright sky. A dull day: as much light for all, and less at their feet.
             let foot = Vec3::new(p.x, road.height(p.x, p.y) - 0.2, p.y);
             plot.stand(

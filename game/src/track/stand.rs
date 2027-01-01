@@ -12,7 +12,7 @@ pub const DEPTH: f32 = 0.82;
 /// How high the first row is, over the wall with the boards.
 pub const FRONT: f32 = 2.5;
 /// Under the roof there's little light.
-const DIM: Paint = [0.03, 0.038, 0.04];
+const DIM: Paint = [0.038, 0.05, 0.052];
 
 /// Where a row's floor begins, and how high it is.
 pub fn step(row: u32) -> (f32, f32) {
@@ -90,7 +90,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.board(
         [at(low, 1.0), at(low, 7.0), at(high, 7.0), at(high, 1.0)],
         name,
-        1.0,
+        1.4,
     );
     for y in [0.25, 0.5] {
         let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
@@ -113,7 +113,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     let ground = high - RISE;
     out.face(
         wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE,
+        SHADE.map(|c| c * 1.8),
     );
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),
