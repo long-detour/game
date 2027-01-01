@@ -4,7 +4,7 @@ use super::{
     ARCH, FRONT, HALF_BASE, HALF_LENGTH, MID, REAR,
     doors::{self, Cutout, Door, Piece},
     ends,
-    shape::{Shape, hex, round},
+    shape::{Shape, cloth, hex, round},
     skin::*,
     under::under,
 };
@@ -314,7 +314,7 @@ fn details(s: &mut Shapes, flip: Vec3) {
 }
 
 fn inside(s: &mut Shapes) {
-    s.matte.colour = hex(SEAT);
+    s.matte.colour = cloth(SEAT);
     for x in [-0.33, 0.33] {
         s.matte
             .ellipsoid(Vec3::new(x, 0.90, 0.34), Vec3::new(0.22, 0.20, 0.07));
