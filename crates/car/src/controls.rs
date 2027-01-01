@@ -2,7 +2,7 @@
 
 use crate::{
     BRAKE_DOWN, BRAKE_UP, CASTER, CASTER_FROM, Car, FOLLOW, Input, KEY_BUILD, KEY_FIRST, MAX_LOCK,
-    STEER_G, STEER_SLIP, STEER_TIME, STEER_TIME_ANALOG, STEER_TIME_BACK, STEER_TIME_SPEED, STEP,
+    STEER_SLIP, STEER_TIME, STEER_TIME_ANALOG, STEER_TIME_BACK, STEER_TIME_SPEED, STEP,
     THROTTLE_DOWN, THROTTLE_UP, TRACK, WHEELBASE,
 };
 
@@ -89,10 +89,17 @@ impl Car {
         }
     }
 
+    /// As many g as full steering asks for at this speed.
+    pub(crate) fn steer_g(&self) -> f32 {
+        let [still, air] = self.make.steer_g;
+        still + air * self.speed().powi(2)
+    }
+
     /// The front wheels' angle when the steering is all the way over, at this speed.
     pub fn full_lock(&self) -> f32 {
         let v2 = self.speed().powi(2).max(1.0);
-        ((WHEELBASE * STEER_G * 9.81 / v2).atan() + STEER_SLIP * (1.0 - self.speed().abs() / 120.0))
+        ((WHEELBASE * self.steer_g() * 9.81 / v2).atan()
+            + STEER_SLIP * (1.0 - self.speed().abs() / 120.0))
             .min(MAX_LOCK)
     }
 }

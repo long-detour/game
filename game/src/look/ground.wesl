@@ -7,8 +7,13 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing};
 
 /// On still water as wide as a race track's, rings run further.
-@if(TRACK) const RINGS: f32 = 0.55;
+@if(TRACK) const RINGS: f32 = 0.5;
 @if(!TRACK) const RINGS: f32 = 1.0;
+
+/// The film between the puddles: how rough, and how much it mirrors seen from above. A race track's
+/// open asphalt drains, and is nearly black there.
+@if(TRACK) const FILM: vec2<f32> = vec2<f32>(0.24, 0.035);
+@if(!TRACK) const FILM: vec2<f32> = vec2<f32>(0.13, 0.10);
 
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
 /// its own and a new one every second or so. `many`: in how many of the squares one falls.
@@ -273,7 +278,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Between the puddles a film of water runs over the whole road. It fills what lies between the
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
         sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
-        k.r = mix(k.r, 0.13, sheet * 0.97);
+        k.r = mix(k.r, FILM.x, sheet * 0.97);
         k.n *= 1.0 - 0.8 * sheet;
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.
@@ -331,7 +336,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
         // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
         // behind the car, too, and not only towards the sun.
-        let least = mix(0.02, 0.10, sheet);
+        let least = mix(0.02, FILM.y, sheet);
         let strong = film * pow(1.0 - k.r, 3.0) * (least + (1.0 - least) * pow(1.0 - max(dot(flat_, V), 0.0), 5.0));
         var stands = vec4<f32>(0.0);
         if (weather.mirror.y >= 2.0) {

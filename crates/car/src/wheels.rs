@@ -2,9 +2,9 @@
 
 use crate::{
     BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DIFF_LOCK,
-    DOWNFORCE, DRIVELINE, GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY,
-    PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS,
-    SOILED_IN, STEER_G, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
+    DRIVELINE, GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT,
+    PEAK_ANGLE_REAR, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP,
+    WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -43,7 +43,7 @@ impl Car {
         // Air.
         let v = self.vel.length();
         force -= self.vel * v * self.make.air_drag;
-        force -= up * v * v * DOWNFORCE;
+        force -= up * v * v * self.make.downforce;
         force += self.forward() * self.make.mass * self.boosted();
 
         if self.speed() > 5.0 && !input.handbrake {
@@ -176,7 +176,7 @@ impl Car {
     fn calm(&self, up: Vec3) -> Vec3 {
         let v = self.speed();
         let asked = (self.wheels[0].steer + self.wheels[1].steer) * 0.5;
-        let most = STEER_G * 9.81 / v;
+        let most = self.steer_g() * 9.81 / v;
         let wanted = (v * asked.tan() / WHEELBASE).clamp(-most, most);
         let yaw = self.yaw_rate();
         let over = if yaw * (yaw - wanted) > 0.0 {
