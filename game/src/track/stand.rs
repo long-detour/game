@@ -5,14 +5,29 @@ use super::{
     shape::{Paint, Shape, unit},
     surface::Stuff,
 };
-use bevy::math::{Vec3, vec3};
+use bevy::math::{Vec2, Vec3, vec3};
 
 const RISE: f32 = 0.46;
-const DEPTH: f32 = 0.82;
+pub const DEPTH: f32 = 0.82;
 /// How high the first row is, over the wall with the boards.
-const FRONT: f32 = 2.5;
+pub const FRONT: f32 = 2.5;
 /// Under the roof there's little light.
-const DIM: Paint = [0.016, 0.02, 0.022];
+const DIM: Paint = [0.03, 0.038, 0.04];
+
+/// Where a row's floor begins, and how high it is.
+pub fn step(row: u32) -> (f32, f32) {
+    (0.6 + row as f32 * DEPTH, FRONT + row as f32 * RISE)
+}
+
+/// Where the last of so many rows ends.
+pub fn last(rows: u32) -> (f32, f32) {
+    step(rows)
+}
+
+/// The lower edge of the roof, over the `back`, and the upper one, over the front.
+pub fn eaves(back: f32, wall: f32) -> (Vec2, Vec2) {
+    (Vec2::new(back + 0.5, wall), Vec2::new(-1.5, wall + 2.2))
+}
 
 /// A roofed stand, 8 m of it: so many `rows` of seats with people in groups, a dark gallery behind
 /// them, and a roof on girders. `seats` is the colour of the seats; `number` tells the bays apart.
@@ -23,8 +38,8 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
     // Every other bay has steps in its middle.
     let steps = |seat: u32| number % 2 == 1 && (6..8).contains(&seat);
     for row in 0..rows {
-        let (x, y) = (0.6 + row as f32 * DEPTH, FRONT + row as f32 * RISE);
-        let tone = CONCRETE.map(|c| c * (0.8 - 0.35 * row as f32 / rows as f32));
+        let (x, y) = step(row);
+        let tone = CONCRETE.map(|c| c * 0.7);
         let at = |x: f32, y: f32, z: f32| vec3(x, y, z);
         let (low, next) = (y - RISE, x + DEPTH);
         out.face(
@@ -54,7 +69,7 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
             sit(&mut out, vec3(x + 0.42, y, z), taken, seats, luck);
         }
     }
-    let (back, high) = (0.6 + rows as f32 * DEPTH, FRONT + rows as f32 * RISE);
+    let (back, high) = last(rows);
     gallery(&mut out, (back, high), number);
     roof(&mut out, back + 5.0, high + 7.2);
     out
@@ -150,7 +165,8 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
         DIM,
     );
     // The roof rises towards the track, so that everybody sees it.
-    let (low, lip) = (vec3(back + 0.5, wall, 0.0), vec3(-1.5, wall + 2.2, 0.0));
+    let (low, lip) = eaves(back, wall);
+    let (low, lip) = (low.extend(0.0), lip.extend(0.0));
     let along = Vec3::Z * BAY;
     out.face([low, lip, lip + along, low + along], DIM);
     let up = Vec3::Y * 0.3;

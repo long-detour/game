@@ -19,6 +19,8 @@ pub struct Shape {
     pub stuffs: Vec<Stuff>,
     /// Where on its board a corner is. What repeats is laid on by the metre, in `put`.
     pub uvs: Vec<Vec2>,
+    /// How much of the sky each corner sees, 0 to 1. Only what's put up has it.
+    pub opens: Vec<f32>,
     /// Counter-clockwise, seen from outside, where x, y and z turn like a right hand's.
     pub corners: Vec<u32>,
     /// What the next faces are made of.
@@ -164,10 +166,14 @@ impl Shape {
 
     pub fn mesh(self) -> Mesh {
         let corners = self.paints.iter().zip(&self.stuffs).zip(&self.uvs);
+        let opens = self.opens.iter().copied().chain(std::iter::repeat(1.0));
         let paints: Vec<_> = corners
-            .map(|((&[r, g, b], &stuff), uv)| {
+            .zip(opens)
+            .map(|(((&[r, g, b], &stuff), uv), open)| {
                 let second = stuff == Stuff::Board && uv.x >= 2.0;
-                [r, g, b, stuff as u32 as f32 + f32::from(u8::from(second))]
+                // Which stuff, and behind the point how much sky.
+                let stuff = stuff as u32 as f32 + f32::from(u8::from(second));
+                [r, g, b, stuff + 0.05 + 0.9 * open]
             })
             .collect();
         Mesh::new(

@@ -100,10 +100,11 @@ pub fn put_up(
         .chain(around::rows(&road.0))
         .collect();
     let models = Models::load();
+    let mut cuts = Cuts::default();
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
             let list = list.iter().filter(|row| (row.what == What::Net) == open);
-            let Some((origin, shape)) = build(list, &models, &road.0, stretch) else {
+            let Some((origin, shape)) = build(list, &models, &road.0, stretch, &mut cuts) else {
                 continue;
             };
             let mut stood = commands.spawn((
@@ -159,11 +160,14 @@ pub fn build<'a>(
     models: &Models,
     road: &Road,
     stretch: i32,
+    cuts: &mut Cuts,
 ) -> Option<(Vec3, Shape)> {
     let (low, high) = (stretch as f32 * STRETCH, (stretch + 1) as f32 * STRETCH);
     let origin = road.at((low + high) * 0.5).pos;
     let mut all = Shape::default();
-    for row in list {
+    let near = |row: &&Row| row.from < high && row.to >= low;
+    let rows: Vec<&Row> = list.into_iter().filter(near).collect();
+    for row in &rows {
         for (number, s) in row.within(low, high) {
             let long = (row.to - row.from).max(1.0);
             let lateral =
@@ -174,7 +178,23 @@ pub fn build<'a>(
             } else {
                 number
             };
-            all.put(&row.piece(number, models), road, s, lateral, origin);
+            let piece = row.piece(number, models);
+            all.put(&piece, road, s, lateral, origin);
+            let beside = rows.iter().filter(|other| {
+                other.lateral * row.lateral > 0.0 && other.from <= s && other.to > s
+            });
+            let cut = cuts.of(beside.map(|other| {
+                (
+                    other.what,
+                    (other.lateral - row.lateral) * row.lateral.signum(),
+                )
+            }));
+            let places = piece.places.iter().zip(&piece.normals);
+            all.opens.extend(places.map(|(at, normal)| match row.what {
+                // Hardly any light gets under a lorry.
+                What::Brought(_) => (0.25 + at.y * 0.7).min(1.0),
+                _ => cut.open(at.truncate(), *normal),
+            }));
         }
     }
     (all.triangles() > 0).then_some((origin, all))
@@ -194,9 +214,10 @@ mod tests {
             .chain(around::rows(&road))
             .collect();
         let models = &Models::load();
+        let mut cuts = Cuts::default();
         let mut found = 0;
         for stretch in STRETCHES {
-            let Some((origin, shape)) = build(&list, models, &road, stretch) else {
+            let Some((origin, shape)) = build(&list, models, &road, stretch, &mut cuts) else {
                 continue;
             };
             found += shape.triangles();
