@@ -55,6 +55,8 @@ export function watch() {
 window.longDetourStart = () => parseFloat(new URLSearchParams(location.search).get('at'));
 // `?cam=12,0.35,-66,38,-3`: the camera stands there, see game/src/stand.rs.
 window.longDetourCam = () => new Float32Array((new URLSearchParams(location.search).get('cam') ?? '').split(',').filter(Boolean).map(Number));
+// `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
+window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
 // Fireworks over the fjord from 30 December to 6 January, by the player's own clock.
 window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
@@ -69,7 +71,9 @@ window.longDetourHere = () => {};
 
 // `?try=nobloom,near35`: leaves things out of the picture, to measure what each one costs. The words
 // are in `leaves_out` in game/src/look/mod.rs.
+// A game that's to stand still keeps its own clock (`?still`), and not the browser's.
 window.longDetourTry = (word) =>
+  (word === 'owntime' && window.longDetourStill() >= 0) ||
   (new URLSearchParams(location.search).get('try') ?? '').split(',').includes(word);
 
 window.longDetourPace = () => ({ scale, wanted });

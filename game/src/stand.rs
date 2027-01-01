@@ -1,13 +1,22 @@
 //! `?cam=x,y,z,yaw,pitch` in the page's address: the camera stands there and looks that way, in
 //! metres and degrees, as `--cam` has it for a picture. With `?at=`, so that the road is there.
+//!
+//! `?still=8`: after eight seconds the game stands still, and every frame until then is a sixtieth of
+//! a second, however long it took. So two builds can be photographed at the same moment, with the same
+//! clouds, wind and rain, and `tools/same.py` can say what differs.
 
 use crate::camera::{Fixed, MainCamera};
 use bevy::prelude::*;
+use bevy::time::{TimeSystems, TimeUpdateStrategy, Virtual};
+use std::time::Duration;
 
 pub struct StandPlugin;
 
 impl Plugin for StandPlugin {
     fn build(&self, app: &mut App) {
+        if let Some(moment) = page::still().filter(|s| s.is_finite()) {
+            still_at(app, moment);
+        }
         let Some(place) = page::cam().as_deref().and_then(placed) else {
             return;
         };
@@ -18,6 +27,21 @@ impl Plugin for StandPlugin {
             },
         );
     }
+}
+
+/// Even steps up to that second, and then none.
+fn still_at(app: &mut App, moment: f32) {
+    let step = Duration::from_secs_f64(1.0 / 60.0);
+    app.insert_resource(TimeUpdateStrategy::ManualDuration(step));
+    app.add_systems(
+        First,
+        (move |mut time: ResMut<Time<Virtual>>| {
+            if time.elapsed_secs() >= moment && !time.is_paused() {
+                time.pause();
+            }
+        })
+        .before(TimeSystems),
+    );
 }
 
 /// Where that is, if they're five numbers that make sense.
@@ -37,9 +61,15 @@ mod page {
     extern "C" {
         #[wasm_bindgen(js_name = longDetourCam)]
         fn long_detour_cam() -> Vec<f32>;
+        #[wasm_bindgen(js_name = longDetourStill)]
+        fn long_detour_still() -> f32;
     }
     pub fn cam() -> Option<Vec<f32>> {
         Some(long_detour_cam())
+    }
+    /// NaN without `?still`.
+    pub fn still() -> Option<f32> {
+        Some(long_detour_still())
     }
 }
 
@@ -48,11 +78,26 @@ mod page {
     pub fn cam() -> Option<Vec<f32>> {
         None
     }
+    pub fn still() -> Option<f32> {
+        None
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_stands_still_at_the_second_asked_for() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        still_at(&mut app, 0.5);
+        for _ in 0..90 {
+            app.update();
+        }
+        let gone = app.world().resource::<Time<Virtual>>().elapsed_secs();
+        assert!((0.5..0.52).contains(&gone), "{gone} s");
+    }
 
     #[test]
     fn it_looks_the_way_the_numbers_say() {
