@@ -122,6 +122,10 @@ if fir:
     for v in WV:
         r=np.hypot(v[0],v[2])
         if r<.22: k=1.45+1.1*np.exp(-v[1]/.35);v[0]*=k;v[2]*=k
+if name=='pine':
+    # Its crown is heavy, and an old one is tall: a thicker trunk, most of all at the foot.
+    for v in WV:
+        k=.08*min(max(1-v[1]/H,0),1);v[0]+=v[3]*k;v[2]+=v[5]*k
 import struct
 with open(f'{out}/{name}.bin','wb') as f:
     f.write(struct.pack('<7f',H,0,0,ctr[1],rr[0],rr[1],rad))
