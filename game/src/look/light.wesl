@@ -105,7 +105,7 @@ fn horizon(d: vec3<f32>) -> vec3<f32> {
     let warm = exp(night() * vec3<f32>(-6.0, -7.6, -8.0));
     let fair = vec3<f32>(0.300, 0.285, 0.330) * left()
         + (vec3<f32>(2.05, 1.32, 0.70) * exp(-away * 2.1) + vec3<f32>(6.0, 3.3, 1.1) * exp(-away * 8.0)) * warm;
-    return mix(fair, mix(vec3<f32>(0.125, 0.140, 0.160), vec3<f32>(0.175, 0.185, 0.200), dull()) * through() * left() + min(fair, vec3<f32>(0.6)) * 0.05, cloud()) + lightning() * 0.5;
+    return mix(fair, mix(vec3<f32>(0.125, 0.140, 0.160), vec3<f32>(0.315, 0.333, 0.360), dull()) * through() * left() + min(fair, vec3<f32>(0.6)) * 0.05, cloud()) + lightning() * 0.5;
 }
 
 /// What the sky gives a surface facing `n`, already averaged.
