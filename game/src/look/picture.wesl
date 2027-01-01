@@ -1,7 +1,7 @@
 // What a camera and an eye add to the finished picture. `shade`: how much of the sky things near
 // each place hide from it, after "Screen Space Indirect Lighting with Visibility Bitmask" (Therrien,
-// Levesque, Gilet, 2023). `soften`: its grain away. `settle`: onto the picture. `finish`: blur at
-// speed, a flare, contrast and colour.
+// Levesque, Gilet, 2023). `soften`: its grain away. `finish`: the shade onto the
+// picture, blur at speed, a flare, contrast and colour.
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 
 struct Picture {
@@ -48,7 +48,7 @@ fn on_car(uv: vec2<f32>, d: f32) -> f32 {
 fn grain(p: vec2<f32>) -> f32 { return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715)))); }
 
 const SLICES: i32 = 2;
-const STEPS: i32 = 5;
+const STEPS: i32 = 4;
 /// How far something can be and still shade a place, and how thick it's taken to be. Metres.
 const REACH: f32 = 0.8;
 const THICK: f32 = 0.35;
@@ -148,15 +148,11 @@ fn soften(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(sum / all_, middle.g, middle.b, 1.0);
 }
 
-@fragment
-fn settle(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
-    let c = textureLoad(picture, vec2<i32>(in.position.xy), 0);
-    let d = depth_at(in.uv);
-    if (d <= 0.0) { return c; }
-    let far = u.lens.z / d;
-    // Of the four nearest, those that belong to what's here.
+/// How open to the light it is at `uv`, `far` metres off: of the four nearest answers, those that
+/// belong to what's here.
+fn open_at(uv: vec2<f32>, far: f32) -> f32 {
     let size = vec2<f32>(textureDimensions(shades));
-    let at = in.uv * size - 0.5;
+    let at = uv * size - 0.5;
     let f = fract(at);
     var sum = 0.0;
     var all_ = 0.0;
@@ -168,24 +164,32 @@ fn settle(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
         sum += one.r * w;
         all_ += w;
     }
-    // Only the sky's light is missing there. What the sun or a lamp shines on stays bright.
-    let light = dot(c.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
-    var open = pow(sum / all_, 1.0 + 0.6 * u.look.y);
-    if (on_car(in.uv, d) < 0.5) { open *= under_car(in.uv, d); }
-    return vec4<f32>(c.rgb * mix(1.0, mix(open, 1.0, smoothstep(0.5, 2.5, light)), u.look.y), c.a);
+    return sum / all_;
 }
 
-/// How much of the sky your car leaves to the road at `uv`: almost none under it and where a tyre
-/// stands. The screen alone doesn't know that, as most of it is hidden behind the car.
-fn under_car(uv: vec2<f32>, d: f32) -> f32 {
-    let h = u.car * clip(uv, d);
-    let p = h.xyz / h.w;
-    if (p.y > 0.35 || abs(p.x) > 3.0 || abs(p.z) > 4.5) { return 1.0; }
-    let past = max(abs(p.xz) - vec2<f32>(0.70, 1.95), vec2<f32>(0.0));
-    let body = exp(-length(past) * 3.2) * 0.80;
-    let tyre = (abs(p.xz) - vec2<f32>(0.72, 1.275)) / vec2<f32>(0.17, 0.26);
-    let wheel = exp(-dot(tyre, tyre) * 0.9) * 0.85;
-    return 1.0 - (1.0 - (1.0 - body) * (1.0 - wheel)) * (1.0 - smoothstep(0.08, 0.35, abs(p.y)));
+/// Only the sky's light is missing in the shade. What the sun or a lamp shines on stays bright.
+fn shaded(c: vec3<f32>, open: f32) -> vec3<f32> {
+    let light = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return c * mix(1.0, mix(open, 1.0, smoothstep(0.35, 1.6, light)), u.look.y);
+}
+
+fn pixel_at(at: vec2<i32>) -> vec3<f32> {
+    return textureLoad(picture, clamp(at, vec2<i32>(0), vec2<i32>(textureDimensions(picture)) - 1), 0).rgb;
+}
+
+/// A little sharper than it came, more where there's little contrast, as AMD's CAS does it: the
+/// game is drawn smaller than it's shown.
+fn sharpened(at: vec2<i32>) -> vec3<f32> {
+    let c = pixel_at(at);
+    let n = pixel_at(at + vec2<i32>(0, -1));
+    let s = pixel_at(at + vec2<i32>(0, 1));
+    let e = pixel_at(at + vec2<i32>(1, 0));
+    let w = pixel_at(at + vec2<i32>(-1, 0));
+    let low = min(c, min(min(n, s), min(e, w)));
+    let high = max(c, max(max(n, s), max(e, w)));
+    let even = sqrt(clamp(low / max(high, vec3<f32>(0.0001)), vec3<f32>(0.0), vec3<f32>(1.0)));
+    let k = -0.13 * even;
+    return clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), low * 0.9, high * 1.1);
 }
 
 const TAPS: i32 = 12;
@@ -193,8 +197,10 @@ const TAPS: i32 = 12;
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
 fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
-    let sharp = textureSampleLevel(picture, smoothly, uv, 0.0).rgb;
     let d = depth_at(uv);
+    var open = 1.0;
+    if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
+    let sharp = shaded(sharpened(vec2<i32>(pixel)), open);
     if (on_car(uv, d) > 0.5) { return sharp; }
     let was = u.before * clip(uv, d);
     if (was.w <= 0.0) { return sharp; }
@@ -209,9 +215,9 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         let at = uv + way * ((f32(i) + dice) / f32(TAPS) - 0.5);
         if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
         // Your car doesn't smear into what goes by behind it.
-        let w = 1.0 - textureSampleLevel(shades, smoothly, at, 0.0).b;
-        if (w < 0.99) { continue; }
-        sum += min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0));
+        let there = textureSampleLevel(shades, smoothly, at, 0.0);
+        if (there.b > 0.01) { continue; }
+        sum += shaded(min(textureSampleLevel(picture, smoothly, at, 0.0).rgb, vec3<f32>(20.0)), there.r);
         all_ += 1.0;
     }
     return sum / all_;
@@ -245,13 +251,14 @@ fn flare(uv: vec2<f32>) -> vec3<f32> {
 fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv;
     var c = max(streaked(uv, in.position.xy), vec3<f32>(0.0)) + flare(uv);
-    // Dark darker, bright brighter, around a middle grey; by night less, or nothing would be left.
+    // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
+    // left. Measured against what it should look like: most of it is neither black nor white.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
-    let strong = mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w)) * u.look.z;
-    // A toe as film has one: what's nearly black becomes black.
-    let toe = mix(0.045, 0.004, smoothstep(0.2, 0.7, u.sun.w)) * u.look.z;
-    let wanted = 0.42 * pow(light / 0.42, strong) * (light / (light + toe)) * 1.12;
-    c = mix(vec3<f32>(light), c, 0.94) * (wanted / light);
+    let strong = mix(1.0, mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w)), u.look.z);
+    let wanted = 0.20 * pow(light / 0.20, strong) * 1.34
+        // What's in the shade can still be read: a car's gaps, its wheels.
+        * (1.0 + 0.85 * u.look.z * (1.0 - smoothstep(0.0, 0.14, light)));
+    c = mix(vec3<f32>(light), c, 1.06) * (wanted / light);
     // Shadows are the sky's, a little blue; what's bright is a little warm.
     let bright = smoothstep(0.05, 1.2, light);
     c *= mix(vec3<f32>(0.90, 0.98, 1.10), vec3<f32>(1.05, 1.0, 0.94), bright);
