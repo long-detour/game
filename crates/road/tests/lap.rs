@@ -170,21 +170,28 @@ fn the_rail_drifts_outwards() {
     let lap = road.lap().unwrap();
     let length = lap.length() as i32;
     for side in [-1.0, 1.0] {
-        let (mut wide, mut all, mut most) = (0, 0, 0.0f32);
+        let (mut wide, mut all, mut closes, mut opens) = (0, 0, (0.0f32, 0), (0.0f32, 0));
         for s in 350..length - 445 {
-            let at = |s: i32| lap.barrier(s as f32, side).map(f32::abs);
+            let at = |s: i32| {
+                let out = lap.barrier(s as f32, side)?.abs();
+                Some(out - road.at(s as f32).half_width)
+            };
             let (Some(a), Some(b)) = (at(s), at(s + 1)) else {
                 continue;
             };
-            // Where a bed of gravel begins it swings out behind it, faster.
-            if [s, s + 1].map(|s| -lap.edges(s as f32).bend * side > 0.003) != [false; 2] {
-                continue;
+            // Further out it may go at once: only what comes nearer stands in one's way.
+            if a - b > closes.0 {
+                closes = (a - b, s);
             }
-            most = most.max((a - b).abs());
+            if b - a > opens.0 {
+                opens = (b - a, s);
+            }
             all += 1;
-            wide += i32::from(a - road.at(s as f32).half_width > 13.0);
+            wide += i32::from(a > 13.0);
         }
-        println!("{side}: {wide} of {all} m wide, at most {most:.2} m a metre, of {length}");
-        assert!(wide > 1500 && most < 0.2, "{wide} {most}");
+        println!(
+            "{side}: {wide} of {all} m wide, comes nearer by at most {closes:?}, goes out by {opens:?}"
+        );
+        assert!(wide > 1500 && closes.0 < 0.2, "{wide} {closes:?}");
     }
 }

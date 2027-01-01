@@ -15,6 +15,10 @@ const BEHIND_GRAVEL: f32 = 17.5;
 const WIDER: f32 = 5.5;
 const BEHIND: f32 = 5.0;
 const DRIFT: f32 = 0.09;
+/// Before gravel it swings out by so much a metre, and after it comes back by so much: gently, or it
+/// would be a wall across the way of a car that slides along it.
+const OPENS: f32 = 0.6;
+const CLOSES: f32 = 0.18;
 /// From this bend on, 1/m, old tyres stand before it, so thick.
 const TYRES: f32 = 0.0125;
 const TYRE: f32 = 0.75;
@@ -41,9 +45,7 @@ impl Lap {
             };
         }
         let p = self.sample(s);
-        let bed = smoothstep(0.003, 0.0065, -p.bend * side);
-        let wider = self.wider(s, side) * (1.0 - bed);
-        let lateral = (p.half + PAST + wider + BEHIND_GRAVEL * bed) * side;
+        let lateral = (p.half + PAST + self.wider(s, side)) * side;
         self.owns(s, lateral + 2.0 * side).then_some(lateral)
     }
 
@@ -92,7 +94,32 @@ impl Lap {
                 *wide = wide.min(near[0][k].min(near[1][k]) + DRIFT * step);
             }
         }
+        for (k, side) in [-1.0, 1.0].into_iter().enumerate() {
+            let gravel = self.behind_gravel(side, many);
+            for (row, out) in room.iter_mut().zip(gravel) {
+                row[k] = row[k].max(out);
+            }
+        }
         room
+    }
+
+    /// The same for the beds of gravel on that side: how much further out it has to stand.
+    fn behind_gravel(&self, side: f32, many: usize) -> Vec<f32> {
+        let step = self.length() / many as f32;
+        let bed = |s: f32| {
+            let bend = self.sample(s.rem_euclid(self.length())).bend;
+            BEHIND_GRAVEL * smoothstep(0.003, 0.0065, -bend * side)
+        };
+        // A bed may begin between two points.
+        let around = |i: usize| (-5..=5).map(move |k| bed(i as f32 * step + k as f32 * step / 5.0));
+        let mut out: Vec<f32> = (0..many).map(|i| around(i).fold(0.0, f32::max)).collect();
+        for i in 0..many * 2 {
+            out[(i + 1) % many] = out[(i + 1) % many].max(out[i % many] - CLOSES * step);
+        }
+        for i in (0..many * 2).rev() {
+            out[i % many] = out[i % many].max(out[(i + 1) % many] - OPENS * step);
+        }
+        out
     }
 
     /// Both sides' pieces, for every `STEP` of the way.
