@@ -13,8 +13,9 @@ const place = ([file]) => new URL(file === 'game_bg.wasm' ? file : WHERE + file,
 // The store's name for it: the game's own file is called the same in every build.
 const key = ([file, , hash]) => new URL(`/${STORE}/${hash}/${file}`, location.href).href;
 
-async function load(what, signal) {
-  const kept = await store?.match(key(what)).catch(() => null);
+// What's kept may be the very thing that came only in part: a new try goes past it, and replaces it.
+async function load(what, signal, again) {
+  const kept = !again && await store?.match(key(what)).catch(() => null);
   if (kept) return kept;
   const response = await fetch(place(what), { signal });
   if (response.ok) store?.put(key(what), response.clone()).catch(() => {});
@@ -29,7 +30,7 @@ const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 /** Loads everything that's needed. `progress` hears how much of it is there, from 0 to 1. Returns the game's file. */
 export async function fetchGame(progress) {
   let got = 0;
-  const stream = what => whole(what[0], what[1], signal => load(what, signal), bytes => {
+  const stream = what => whole(what[0], what[1], (...how) => load(what, ...how), bytes => {
     got += bytes;
     progress(got / TOTAL);
   });

@@ -54,6 +54,28 @@ assert.equal((await load([100, 200, 300, 400, 500, 600, 1000])).asked, 7);
 assert.equal(gaveUp(), false);
 await assert.rejects(load([400, null, null, null, 1000]), Lost);
 await assert.rejects(load([null, null, null, null, 1000]), /a file: Failed to fetch/);
+// A slow line that never breaks: forty files wait for their turn, longer than anyone's patience.
+let line = Promise.resolve();
+const slow = async () => new Response(new ReadableStream({
+  async pull(controller) {
+    const mine = line.then(() => new Promise(done => setTimeout(done, 5)));
+    line = mine;
+    await mine;
+    controller.enqueue(FILE);
+    controller.close();
+  },
+}));
+const many = Array.from({ length: 40 }, () => whole('a file', FILE.length, slow, () => {}, { waits: [], patience: 40 }));
+for (const one of await Promise.all(many.map(stream => new Response(stream).arrayBuffer()))) assert.equal(one.byteLength, 1000);
+
+// Only the first try may take what's in the store.
+const tries = [];
+await new Response(whole('a file', FILE.length, async (_, again) => {
+  tries.push(again);
+  return new Response(FILE.slice(0, tries.length > 1 ? 1000 : 555));
+}, () => {}, quick)).arrayBuffer();
+assert.deepEqual(tries, [false, true]);
+
 // A file that's gone isn't asked for twice.
 await assert.rejects(load(['gone', 1000]), /a file: 404/);
 assert.equal(gaveUp(), true);

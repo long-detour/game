@@ -133,7 +133,7 @@ if (!window.isSecureContext) {
     console.error(error);
     // Parts of the page itself are fetched too, and then it's the browser that says so.
     const { gaveUp } = await import('./again.js').catch(() => ({ gaveUp: () => true }));
-    if (gaveUp() || /import|fetch/i.test(error.message)) {
+    if (gaveUp() || /dynamically imported module|importing a module script/i.test(error.message)) {
       fail('');
       message.append(document.getElementById('broken-off').content);
       message.querySelector('button').onclick = () => location.reload();
