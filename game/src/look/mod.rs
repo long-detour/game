@@ -2,6 +2,7 @@
 //! `plants.rs` what grows. They share `light.wesl`, so near and far agree on sun and haze.
 
 mod bend;
+mod film;
 mod fireflies;
 mod glass;
 mod ground;
@@ -35,6 +36,7 @@ impl Plugin for LookPlugin {
             bend::BendPlugin,
             glass::GlassPlugin,
             mirror::MirrorPlugin,
+            film::FilmPlugin,
         ));
         #[cfg(not(target_arch = "wasm32"))]
         from_disk(app);

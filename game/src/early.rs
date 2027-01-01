@@ -18,6 +18,7 @@ use std::time::Duration;
 pub enum Turn {
     Rain,
     Splashes,
+    WetRoad,
     /// Lightning and sparks.
     Glow,
     Marks,

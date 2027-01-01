@@ -33,6 +33,8 @@ pub struct Has {
     /// How large the image is that the lake mirrors its shore from, as a part of the window's width
     /// and height. 0: it mirrors only the sky.
     pub mirror: f32,
+    /// Whether a wet road mirrors what's on the screen: cars, lamps, trees.
+    pub wet_mirrors: bool,
 }
 
 impl Quality {
@@ -46,6 +48,7 @@ impl Quality {
             branches: 1.0,
             grass: 1.0,
             mirror: 0.0,
+            wet_mirrors: false,
         };
         match self {
             Self::Low => Has {
@@ -62,6 +65,7 @@ impl Quality {
                 branches: 1.7,
                 grass: 2.0,
                 mirror: 0.5,
+                wet_mirrors: true,
                 ..NORMAL
             },
             Self::Ultra => Has {
@@ -70,6 +74,7 @@ impl Quality {
                 branches: 2.8,
                 grass: 3.0,
                 mirror: 1.0,
+                wet_mirrors: true,
                 ..NORMAL
             },
         }
@@ -177,6 +182,7 @@ mod tests {
             assert!(less.shadows <= more.shadows && less.maps <= more.maps);
             assert!(less.shaded <= more.shaded && less.branches <= more.branches);
             assert!(less.grass <= more.grass && less.mirror <= more.mirror);
+            assert!(less.wet_mirrors <= more.wet_mirrors);
             // A tree with branches casts a shadow, so it has to stand within the map.
             assert!(less.branches * 53.0 < less.shaded && more.branches * 53.0 < more.shaded);
         }
