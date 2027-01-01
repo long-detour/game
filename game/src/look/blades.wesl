@@ -1,0 +1,164 @@
+// Grass, blade by blade: see blades.rs for what a tile's mesh holds.
+import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{wind, lit}};
+
+/// Height, how much grows, sun past hills and woods, how dry: soil.rs.
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> soil: array<vec4<f32>>;
+const TILE: f32 = 2.0;
+const CELLS: i32 = 128;
+const CELL: f32 = 0.5;
+
+struct Blade {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world: vec4<f32>,
+    @location(1) sunlit: vec3<f32>,
+    @location(2) sky: vec3<f32>,
+    /// The air's own light, and the sun as worked out beforehand.
+    @location(3) air: vec4<f32>,
+}
+
+fn cell(c: vec2<i32>) -> vec4<f32> {
+    return soil[(c.y & (CELLS - 1)) * CELLS + (c.x & (CELLS - 1))];
+}
+
+fn soil_at(p: vec2<f32>) -> vec4<f32> {
+    let q = p / CELL;
+    let i = vec2<i32>(floor(q));
+    let f = fract(q);
+    return mix(mix(cell(i), cell(i + vec2<i32>(1, 0)), f.x), mix(cell(i + vec2<i32>(0, 1)), cell(i + vec2<i32>(1, 1)), f.x), f.y);
+}
+
+/// Three numbers of its own for each tile.
+fn dice(at: vec2<f32>) -> vec3<f32> {
+    let i = vec2<u32>(vec2<i32>(round(at)));
+    var v = vec3<u32>(i, i.x ^ 0x5bd1e995u) * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v = v ^ (v >> vec3<u32>(16u));
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return vec3<f32>(v >> vec3<u32>(8u)) / 16777216.0;
+}
+
+/// Which share of the blades is still there that far off. `LEVELS` in blades.rs goes by it.
+fn standing(away: f32) -> f32 { return pow(5.0 / max(away, 5.0), 1.2); }
+
+/// How far the car presses the grass down here, 0 to 1. Behind it, it takes a while to rise.
+fn pressed(p: vec3<f32>) -> f32 {
+    let arm = p - weather.car.xyz;
+    if (dot(arm, arm) > 80.0) { return 0.0; }
+    let ahead = weather.ahead.xyz;
+    let along = dot(arm, ahead);
+    let aside = dot(arm, normalize(vec3<f32>(-ahead.z, 0.0, ahead.x)));
+    let there = (1.0 - smoothstep(2.1, 2.5, along)) * smoothstep(-2.3 - weather.car.w, -2.1, along);
+    return there * (1.0 - smoothstep(0.85, 1.15, abs(aside)));
+}
+
+/// Half a blade's width at `up`, 0 to 1, in metres.
+fn half_width(up: f32, stalk: bool, own: f32) -> f32 {
+    if (stalk) { return select(0.0013, 0.0075 + 0.004 * own, up > 0.8 && up < 0.99); }
+    return (0.0032 + 0.0022 * own) * (1.0 - 0.55 * up * up);
+}
+
+struct Bent { middle: vec3<f32>, tip: vec3<f32> }
+
+/// The curve of a blade: from its root towards `middle`, and from there to its tip.
+fn bent(root: vec3<f32>, lean: vec2<f32>, tall: f32, droop: f32, under: f32) -> Bent {
+    var out: Bent;
+    let to = vec3<f32>(lean.x, 0.0, lean.y);
+    out.middle = root + tall * (vec3<f32>(0.0, 0.86, 0.0) + to * 0.16 * droop);
+    out.tip = root + tall * (vec3<f32>(0.0, 1.0 - 0.55 * droop * droop, 0.0) + to * 0.82 * droop);
+    // Wind: a wave over the meadow, and each blade's own trembling.
+    let sway = wind(root) + 0.05 * sin(globals.time * 4.3 + root.x * 9.0 + root.z * 7.0);
+    let blown = vec3<f32>(1.0, 0.0, 0.5) * sway * tall;
+    out.middle += blown * 0.30;
+    out.tip += blown * 0.95 - vec3<f32>(0.0, 0.25 * abs(sway) * tall, 0.0);
+    // The car lays them down the way it goes.
+    let ahead = weather.ahead.xyz * tall;
+    out.middle = mix(out.middle, root + ahead * 0.5 + vec3<f32>(0.0, 0.03, 0.0), under);
+    out.tip = mix(out.tip, root + ahead + vec3<f32>(0.0, 0.04, 0.0), under);
+    return out;
+}
+
+/// What a blade gives back of the light: green to straw, paler at the tip, and rain greens it all.
+fn coloured(dry: f32, tuft: f32, own: f32, up: f32, stalk: bool) -> vec3<f32> {
+    let straw = vec3<f32>(0.42, 0.33, 0.155);
+    if (stalk) { return mix(straw * 0.8, vec3<f32>(0.50, 0.38, 0.25), smoothstep(0.7, 0.85, up)); }
+    let green = mix(vec3<f32>(0.120, 0.205, 0.042), vec3<f32>(0.215, 0.275, 0.070), own);
+    // Most tufts are of one mind, with a dead blade here and there.
+    let old = clamp(smoothstep(0.25, 1.25, dry * 0.75 + tuft * 0.45) + 0.9 * step(0.88, fract(own * 17.0)) + 0.25 * up * up, 0.0, 1.0);
+    return mix(green, straw, old * (1.0 - 0.25 * weather.wet));
+}
+
+@vertex
+fn vertex(packed: Vertex) -> Blade {
+    var out: Blade;
+    out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0);
+    let v = decompress_vertex(packed, packed.instance_index);
+    let corner = mesh_functions::get_world_from_local(packed.instance_index)[3].xyz;
+    let own = dice(corner.xz);
+    let stalk = v.color.z > 0.5;
+    let tuft = fract(v.color.w + own.z);
+    // The same tile lies differently everywhere.
+    let turn = vec2<f32>(cos(own.z * 6.2831853), sin(own.z * 6.2831853));
+    let arm = vec2<f32>(v.color.x * turn.x - v.color.y * turn.y, v.color.x * turn.y + v.color.y * turn.x);
+    let at = corner.xz + fract(v.position.xz + own.xy) * TILE + arm;
+    let ground = soil_at(at);
+    let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
+    let share = standing(away);
+    // The last ones to stand grow out of the ground, or back into it.
+    let there = share * ground.y;
+    let grown = clamp((there - v.position.y) / (0.12 * share) , 0.0, 1.0) * (1.0 - smoothstep(25.0, 29.5, away));
+    if (grown <= 0.0) { return out; }
+
+    // Low at the gravel, taller out in the meadow; a tuft grows together.
+    let size = (0.26 + 0.30 * smoothstep(0.1, 0.9, ground.y)) * (0.62 + 0.62 * tuft) * (0.9 + 0.2 * ground.w);
+    let tall = size * (0.55 + 0.6 * v.uv_b.x) * select(1.0, 1.55, stalk) * mix(0.35, 1.0, grown);
+    var droop = 0.25 + 0.75 * v.uv_b.y;
+    if (stalk) { droop = 0.14 + 0.22 * v.uv_b.y; }
+    // Out from the middle of the tuft, those without one anywhere.
+    let round = v.uv_b.y * 6.2831853 + own.x * 6.0;
+    let lean = normalize(arm * 14.0 + 0.55 * vec2<f32>(cos(round), sin(round)) + vec2<f32>(0.001, 0.0));
+    let under = pressed(vec3<f32>(at.x, ground.x, at.y));
+    let root = vec3<f32>(at.x, ground.x - 0.015, at.y);
+    let b = bent(root, lean, tall, droop, under);
+
+    let up = v.uv.y;
+    let p = mix(mix(root, b.middle, up), mix(b.middle, b.tip, up), up);
+    let along = normalize(mix(b.middle - root, b.tip - b.middle, up) + vec3<f32>(0.0, 1e-5, 0.0));
+    let V = normalize(view.world_position - p);
+    // Never quite edge on, or half of them would be gone.
+    let flat = vec3<f32>(-lean.y, 0.0, lean.x);
+    var facing_us = cross(along, V);
+    facing_us = facing_us / max(length(facing_us), 1e-4);
+    facing_us *= select(-1.0, 1.0, dot(facing_us, flat) >= 0.0);
+    let across = normalize(mix(flat, facing_us, 0.55));
+    // Those that stay make up for those that went, and none gets thinner than a pixel.
+    let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.viewport.w);
+    let wide = max(half_width(up, stalk, v.uv_b.x) * pow(share, -0.6), pixel * 0.45);
+    let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
+
+    // A blade is a shallow gutter; further off what counts is the meadow as a whole.
+    var n = cross(across, along);
+    n *= select(-1.0, 1.0, n.y >= 0.0);
+    n = normalize(n + across * v.uv.x * 0.45 + vec3<f32>(0.0, 0.35 + 0.05 * min(away, 20.0), 0.0));
+    // Down between the blades it's dark, and so low a sun only finds their upper ends.
+    let level = clamp((p.y - ground.x) / (size * 0.85), 0.0, 1.0);
+    let open = mix(0.16, 1.0, smoothstep(0.0, 0.9, level));
+    let passes = select(0.75, 1.15, stalk && up > 0.7);
+    let light = lit(p, n, V, open, passes, 0.0);
+    let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
+    let finds = mix(0.10, 1.0, smoothstep(0.15, 0.85, level));
+    let tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
+    let air = haze(p);
+    out.sunlit = exposed(light.sun * (tint + gleam * 0.35) * finds) * air.a;
+    out.sky = exposed(light.sky * tint) * air.a;
+    out.air = vec4<f32>(exposed(air.rgb), ground.z);
+    out.world = world;
+    out.position = position_world_to_clip(world.xyz);
+    return out;
+}
+
+@fragment
+fn fragment(in: Blade) -> @location(0) vec4<f32> {
+    let sun = sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, in.air.w);
+    return vec4<f32>(max(in.sunlit, vec3<f32>(0.0)) * sun + max(in.sky, vec3<f32>(0.0)) + in.air.rgb, 1.0);
+}
