@@ -26,8 +26,16 @@ Changed: `tools/car.py` scaled it, left out the number plate, the emblem on the 
 
 Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left out what nobody sees with everything shut, gave it fewer triangles, and took its colours and shade from its pictures into the corners. Its paint is ours.
 
-## The birches
+## The pines and the birches
 
-**Five Birch trees pack (lowpoly, LODs)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/none-08fe5117138e4fdaa7ca440ef1201e07).
+Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one.
 
-Changed: `tools/ready.py` took two of the five, with about half of their bark's triangles, made the leaves' picture smaller and less green, kept the bark's colour in the corners, and took pictures of them for far away.
+Growing them needs something that reads the transparency in AVIF pictures. ffmpeg 5 doesn't and says nothing: the trees then have dark rags between their leaves.
+
+## The firs and the bushes
+
+**Realistic fir trees pack (LODS, gameready)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7).
+
+**Bush models pack (gameready, LODs)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/none-f2d9ffd3e6a94cf0b9464ccd66a4c2f8).
+
+Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.
