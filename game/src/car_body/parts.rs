@@ -142,8 +142,8 @@ impl Parts {
             .panels
             .each_ref()
             .map(|panel| hung(panel, &paints, meshes));
-        // Nothing opens on an artist's car yet, so there's no second copy of it to keep.
-        let holes = if model::chosen() {
+        // Where nothing opens there's no second copy of it to keep.
+        let holes = if apart.panels[0].paint.positions.is_empty() {
             own.skins()
         } else {
             apart.open().map(|shape| meshes.add(shape.mesh()))

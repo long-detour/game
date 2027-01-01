@@ -228,10 +228,13 @@ def thinned(meshes):
 
 
 def write(meshes, path):
+    """`meshes` has the pieces of each mesh, in the order that car_body/model.rs reads them."""
     out = io.BytesIO()
-    for name in MESHES:
-        pieces = meshes[name]
+    for name, pieces in meshes.items():
         looks = [piece[3] for piece in pieces]
+        if not pieces:
+            out.write(struct.pack("<3I6f", *[0] * 9))
+            continue
         at = np.concatenate([p[0] for p in pieces])
         normals = np.concatenate([p[1] for p in pieces])
         open_ = np.concatenate([np.ones(len(p[0])) if p[4] is None else p[4] for p in pieces])

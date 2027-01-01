@@ -25,6 +25,22 @@ STUFF = [
       "Quarter_trim", "Console", "Rear_median", "Rear_center"), LEATHER),
     (("Dash", "Binnacle", "Brow", "Fascia", "Glove", "Column", "Door_cap", "Quarter_cap", "Pad", "Lower_pad"), PLASTIC),
 ]
+# What moves with a door, and with each of the lids. Everything else stays with the body.
+DOOR = ("Door_", "Armrest", "Crank", "Escutcheon", "Handle", "Knob", "Latch_L", "Latch_R", "Lock_", "Mirror_Pod", "Mirror_Seal",
+        "Mirror_Silver", "Mirror_foot", "Mirror_stalk", "Pull_foot", "Release_handle", "Reveal_Door", "Seal_Door", "Rosette", "Waist_pad")
+STAYS = ("Door_striker",)
+BONNET = ("Hood", "Insulation")
+BOOT = ("Trunk_lid",)
+PANELS = ("left", "right", "bonnet", "boot")
+
+
+def group(name):
+    side = name.removesuffix("_Inner")[-2:]
+    if name.startswith(DOOR) and not name.startswith(STAYS) and side in ("_L", "_R"):
+        return "left" if side == "_L" else "right"
+    if name.startswith(BONNET) and "link" not in name:
+        return "bonnet"
+    return "boot" if name.startswith(BOOT) else "body"
 
 
 def linear(colour):
@@ -75,7 +91,7 @@ def points(at, faces, apart):
     return a[which] + (b - a)[which] * u[:, None] + (c - a)[which] * v[:, None], which
 
 
-def seen(at, faces, clear, views=90, pixel=0.013):
+def seen(at, faces, clear, views=70, pixel=0.013):
     """Which triangles anybody outside can see, through the windows too."""
     spots, whose = points(at, faces[~clear], pixel * 0.75)
     spots = spots.astype(np.float32)
@@ -125,6 +141,9 @@ def look(name, material, colour, rough, metal, coat):
         return "lens", (1.0, 1.0, 1.0), 0
     if material == "MI_IV_Body_LOD0" and coat > 128:
         return "paint", (1.0, 1.0, 1.0), 0
+    if material == "MI_IV_Drive_LOD0" and colour[1] > colour[0] + 9:
+        # Under the bonnet it's painted too, in a green that isn't our car's.
+        colour = np.full(3, colour.mean())
     colour = tuple(linear(np.round(colour / 6) * 6))
     if metal > 150:
         return ("chrome", colour, 0) if rough < 90 else ("matte", colour, STEEL)
@@ -147,52 +166,102 @@ def keep(name, mesh, count):
         return 0.6
     if mesh == "glass":
         return 0.35
-    return 0.25 if count > 600 else 0.45
+    return 0.2 if count > 600 else 0.35
+
+
+def area(at, faces):
+    a, b, c = (at[faces[:, i]] for i in range(3))
+    return np.linalg.norm(np.cross(b - a, c - a), axis=1).sum() / 2
+
+
+def thinner(at, normals, faces, open_, share):
+    """As `fewer`, but a narrow frame must not close over its own opening."""
+    whole = area(at, faces)
+    while share < 0.95:
+        thin = fewer(at, normals, faces, open_, share)
+        if abs(area(thin[0], thin[2]) / whole - 1) < 0.14:
+            return thin
+        share += 0.2
+    return at, normals, faces, open_
+
+
+def pieces(pictures, part, name, at, normals, faces, wheel):
+    """A part as pieces of one look each, and the mesh that each belongs to."""
+    material = part["material"]["name"]
+    if "Glass" in material:
+        thin = thinner(at, normals, faces, np.ones(len(at)), keep(name, "glass", len(faces)))
+        yield "glass", (*thin[:3], pane(at), None)
+        return
+    colour, orm, coat = pictures.at(material, part["uv"][faces].mean(1))
+    # What the artist painted is for a lamp from everywhere. In the cabin there's less of it.
+    open_ = shade(pictures, part)
+    if "Body" in material:
+        # Most of what paint shows is the sky in its clear coat.
+        open_ = 1 - 0.55 * (1 - open_)
+    if "Cabin" in material:
+        open_ = open_ * 0.6
+    for some in kinds(np.column_stack([colour[:, :3], coat[:, :1]])):
+        median = lambda of: np.median(of[some], axis=0)
+        mesh, tint, stuff = look(name, material, median(colour)[:3], *median(orm)[1:3], median(coat)[0])
+        used, corners = np.unique(faces[some], return_inverse=True)
+        piece = (at[used], normals[used], corners.reshape(-1, 3), open_[used])
+        *piece, thin = thinner(*piece, keep(name, mesh, len(some)))
+        if wheel:
+            mesh = "rim" if mesh == "chrome" else "tyre"
+        yield mesh, (*piece, (*tint, 1.0 + 2.0 * stuff), thin)
+
+
+def sights(parts):
+    """For each part which triangles one sees with all shut, and which only when something is open."""
+    first = np.cumsum([0] + [len(p[3]) for p in parts])
+    at = np.concatenate([p[3] for p in parts])
+    faces = np.concatenate([p[2]["faces"] + f for p, f in zip(parts, first)])
+    repeat = lambda of: np.repeat(of, [len(p[2]["faces"]) for p in parts])
+    clear = repeat(["Glass" in p[2]["material"]["name"] for p in parts])
+    body = repeat([group(p[0]) == "body" for p in parts])
+    shut = seen(at, faces, clear)
+    open_ = shut.copy()
+    for some in (body, ~body):
+        open_[some] |= seen(at, faces[some], clear[some])
+    print(f"{len(faces)} triangles, {shut.sum()} seen with all shut, {open_.sum()} with something open")
+    ends = np.cumsum([len(p[2]["faces"]) for p in parts])[:-1]
+    return zip(np.split(shut, ends), np.split(open_ & ~shut, ends))
 
 
 def convert(model):
-    meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim")}
+    names = ["paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim"]
+    names += [f"{panel} {mesh}" for panel in PANELS for mesh in ("paint", "matte", "chrome", "glass", "under")]
+    meshes = {name: [] for name in [*names, "bay matte", "bay chrome"]}
     pictures = Pictures(model)
-    parts = []
+    body = []
     for part in model.parts:
         name = part["path"].rsplit("/", 1)[1]
         wheel = is_wheel(name)
-        if not wheel or name.endswith(WHEEL):
-            parts.append((name, wheel, part, *placed(part, wheel)))
-    body = [p for p in parts if not p[1]]
-    first = np.cumsum([0] + [len(p[3]) for p in body])
-    at = np.concatenate([p[3] for p in body])
-    faces = np.concatenate([p[2]["faces"] + f for p, f in zip(body, first)])
-    clear = np.concatenate([np.full(len(p[2]["faces"]), "Glass" in p[2]["material"]["name"]) for p in body])
-    shown = seen(at, faces, clear)
-    print(f"{shown.sum()} of {len(faces)} triangles can be seen")
-    start = 0
-    for name, wheel, part, at, normals in parts:
-        faces, material = part["faces"], part["material"]["name"]
-        if not wheel:
-            faces, start = faces[shown[start : start + len(faces)]], start + len(faces)
-        if not len(faces):
-            continue
-        if "Glass" in material:
-            thin = fewer(at, normals, faces, np.ones(len(at)), keep(name, "glass", len(faces)))
-            meshes["glass"].append((*thin[:3], pane(at), None))
-            continue
-        colour, orm, coat = pictures.at(material, part["uv"][faces].mean(1))
-        # What the artist painted is for a lamp from everywhere. In the cabin there's less of it.
-        open_ = shade(pictures, part)
-        if "Body" in material:
-            # Most of what paint shows is the sky in its clear coat.
-            open_ = 1 - 0.55 * (1 - open_)
-        if "Cabin" in material:
-            open_ = open_ * 0.6
-        for group in kinds(np.column_stack([colour[:, :3], coat[:, :1]])):
-            median = lambda of: np.median(of[group], axis=0)
-            mesh, tint, stuff = look(name, material, median(colour)[:3], *median(orm)[1:3], median(coat)[0])
-            used, some = np.unique(faces[group], return_inverse=True)
-            piece = (at[used], normals[used], some.reshape(-1, 3), open_[used])
-            *piece, thin = fewer(*piece, keep(name, mesh, len(group)))
-            mesh = ("rim" if mesh == "chrome" else "tyre") if wheel else mesh
-            meshes[mesh].append((*piece, (*tint, 1.0 + 2.0 * stuff), thin))
+        if wheel and name.endswith(WHEEL):
+            for mesh, piece in pieces(pictures, part, name, *placed(part, True), part["faces"], True):
+                meshes[mesh].append(piece)
+        elif not wheel:
+            body.append((name, group(name), part, *placed(part, False)))
+    for (name, where, part, at, normals), (shut, later) in zip(body, sights(body)):
+        if name.endswith("_Inner"):
+            # Right under the skin: only its edge could be seen.
+            shut, later = np.zeros_like(shut), shut | later
+        if name.startswith("Jamb_Door"):
+            # A sheet over the whole doorway. Its rim is what we need.
+            y, z = at[part["faces"]].mean(1)[:, 1:].T
+            later &= (np.abs(z - 0.03) > 0.49) | (y < 0.27)
+            shut &= later
+        for which, hidden in ((shut, False), (later, True)):
+            if not which.any():
+                continue
+            for mesh, piece in pieces(pictures, part, name, at, normals, part["faces"][which], False):
+                if hidden:
+                    # Seen for a moment: no paint and no lamps of its own.
+                    bright = mesh == "chrome" and where == "body"
+                    mesh = "bay chrome" if bright else "bay matte" if where == "body" else f"{where} under"
+                elif where != "body":
+                    mesh = f"{where} {mesh}"
+                meshes[mesh].append(piece)
     return meshes
 
 
