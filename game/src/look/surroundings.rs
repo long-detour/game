@@ -40,6 +40,8 @@ pub const SKY: usize = 2;
 pub const WITH_BRANCHES: usize = 3;
 /// Nor at your own car, which would stand all round it.
 pub const YOURS: usize = 4;
+/// Only this camera sees what's on this layer: the road, which mirrors and so can't be in a mirror itself.
+pub const FOR_PAINT: usize = 6;
 /// What every other camera looks at: whoever adds a layer to leave out here, adds it to these.
 pub const EVERYTHING: [usize; 4] = [0, SKY, WITH_BRANCHES, YOURS];
 /// Metres. What stands further off is a hair on the paint.
@@ -145,7 +147,7 @@ fn spawn(mut commands: Commands, bends: Res<Bends>, mut views: ResMut<ManualText
             ..default()
         },
         RenderTarget::TextureView(ManualTextureViewHandle(VIEWS)),
-        RenderLayers::layer(0),
+        RenderLayers::from_layers(&[0, FOR_PAINT]),
         Hdr,
         Tonemapping::None,
         DebandDither::Disabled,
