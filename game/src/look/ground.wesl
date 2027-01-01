@@ -6,16 +6,16 @@ import long_detour::look::light::{SUN, sun_light, shadows_end, PI, exposed, hori
 import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler, mirror, ASPHALT, WORN, GRASS, GRAVEL, ROCK, LITTER, Skin, noise, slope, skin, blend, raised};
 @if(TRACK) import long_detour::look::track::{Track, paved_to, race_track, gravel_bed, mown, standing, clouds};
 
-/// Cells of the rings to each 31 cm, and how steep they are. In rain they're 20 to 60 cm across.
-@if(TRACK) const RINGS: vec2<f32> = vec2<f32>(1.15, 0.36);
-@if(!TRACK) const RINGS: vec2<f32> = vec2<f32>(1.0, 0.10);
+/// Cells of the rings to each 31 cm, how steep they are and how fast they fade. In rain they're 20 to 60 cm across.
+@if(TRACK) const RINGS: vec3<f32> = vec3<f32>(1.15, 0.80, 1.4);
+@if(!TRACK) const RINGS: vec3<f32> = vec3<f32>(1.0, 0.10, 2.0);
 /// In how many of the cells a drop falls, in the rain; from where to where one sees less of it, metres.
-@if(TRACK) const MANY: vec3<f32> = vec3<f32>(0.5, 5.0, 17.0);
+@if(TRACK) const MANY: vec3<f32> = vec3<f32>(0.5, 4.0, 12.0);
 @if(!TRACK) const MANY: vec3<f32> = vec3<f32>(0.9, 9.0, 30.0);
 
 /// The film between the puddles: how rough, how much it mirrors seen from above, how much of
 /// the stones' bumps it fills, and its waves. A race track's hides them altogether.
-@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.13);
+@if(TRACK) const FILM: vec4<f32> = vec4<f32>(0.22, 0.42, 1.00, 0.10);
 /// How rough still water is in the rain. Its waves: where they fade, metres, and how many to a metre.
 @if(TRACK) const STILL: f32 = 0.12;
 @if(!TRACK) const STILL: f32 = 0.04;
@@ -34,17 +34,17 @@ import long_detour::look::skins::{colours, colours_sampler, bumps, bumps_sampler
 fn rings(p: vec2<f32>, many: f32) -> vec2<f32> {
     var sum = vec2<f32>(0.0);
     let q = p * 3.2;
-    let home = floor(q);
     for (var i = 0; i < 9; i++) {
-        let cell = home + vec2<f32>(f32(i % 3) - 1.0, f32(i / 3) - 1.0);
+        let cell = floor(q) + vec2<f32>(f32(i % 3) - 1.0, f32(i / 3) - 1.0);
         let time = globals.time * 0.9 + hash(cell + 17.0);
         let turn = floor(time);
-        if (hash(cell + turn * 7.3) > many) { continue; }
+        let drop = hash(cell + turn * 7.3) / many;
+        if (drop > 1.0) { continue; }
         let age = time - turn;
         let away = q - cell - vec2<f32>(hash(cell + turn * 3.1), hash(cell + turn * 5.7 + 41.0));
         let far = length(away);
         let behind = far - age * 1.25;
-        sum += away / max(far, 0.02) * sin(behind * 44.0) * exp(-behind * behind * 90.0) * (1.0 - age) * (1.0 - age);
+        sum += away / max(far, 0.02) * sin(behind * 44.0) * exp(-behind * behind * 90.0) * pow(1.0 - age, RINGS.z) * (1.0 - 0.8 * drop);
     }
     return sum;
 }
