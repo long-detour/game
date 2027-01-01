@@ -1,7 +1,7 @@
 //! The roofed stand with its seats and the people in them.
 
 use super::{
-    pieces::{BAY, CONCRETE, GREEN, PALE, SHADE, STEEL},
+    pieces::{BAY, CONCRETE, PALE, SHADE, STEEL},
     shape::{Paint, Shape, unit},
     surface::Stuff,
 };
@@ -12,6 +12,10 @@ pub const DEPTH: f32 = 0.82;
 /// How high the first row is, over the wall with the boards.
 pub const FRONT: f32 = 2.5;
 /// Under the roof there's little light.
+/// The panels under the names.
+const TEAL: Paint = [0.05, 0.095, 0.1];
+/// The roof from below.
+const UNDER: Paint = [0.012, 0.02, 0.022];
 const DIM: Paint = [0.038, 0.05, 0.052];
 
 /// Where a row's floor begins, and how high it is.
@@ -81,7 +85,7 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
 fn boards(out: &mut Shape, number: u32) {
     out.block(vec3(0.0, 0.0, 0.0), vec3(0.25, FRONT + 0.5, BAY), CONCRETE);
     out.of(Stuff::Ribs)
-        .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), GREEN);
+        .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), TEAL);
     let dark = [0.006, 0.007, 0.009];
     out.of(Stuff::Sheet)
         .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
@@ -170,7 +174,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     let (low, lip) = eaves(back, wall);
     let (low, lip) = (low.extend(0.0), lip.extend(0.0));
     let along = Vec3::Z * BAY;
-    out.face([low, lip, lip + along, low + along], DIM);
+    out.face([low, lip, lip + along, low + along], UNDER);
     let up = Vec3::Y * 0.3;
     out.face(
         [low + up + along, lip + up + along, lip + up, low + up],
@@ -183,7 +187,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
     // A wide girder a bay, deep at the back and thin at the edge, and purlins from one to the next.
     out.of(Stuff::Sheet);
-    let (girder, thick) = ([0.085, 0.115, 0.11], Vec3::Z * 0.34);
+    let (girder, thick) = ([0.15, 0.2, 0.19], Vec3::Z * 0.34);
     let under = [low - Vec3::Y * 1.5, lip - Vec3::Y * 0.35];
     out.face([under[0], under[1], lip, low], girder);
     out.face(
@@ -196,7 +200,7 @@ fn roof(out: &mut Shape, back: f32, wall: f32) {
     );
     for i in 1..9 {
         let at = low.lerp(lip, i as f32 / 9.0) - Vec3::Y * 0.12;
-        out.beam(at, at + along, 0.16, [0.16, 0.18, 0.18]);
+        out.beam(at, at + along, 0.16, [0.24, 0.29, 0.28]);
     }
     out.block(
         vec3(back - 0.5, 0.0, 0.0),
@@ -260,55 +264,69 @@ const COATS: [Paint; 9] = [
     [0.36, 0.11, 0.03],
 ];
 
-/// In a rain coat with the hood up: nothing that one can't see from the track.
+/// In a rain coat with the hood up, some under an umbrella: nothing that one can't see from the track.
 fn somebody(out: &mut Shape, at: Vec3, luck: impl Fn(u32) -> f32) {
     let coat = COATS[(luck(2) * 8.99) as usize].map(|c| c * (1.1 + 0.9 * luck(3)));
-    let wide = Vec3::Z * 0.22 * (0.95 + 0.2 * luck(5));
-    let tall = Vec3::Y * (0.56 + 0.12 * luck(4));
-    // Knees, then a body that gets narrower to the shoulders, then the hood.
-    let knee = at - Vec3::X * 0.32 + Vec3::Y * 0.3;
-    let (foot, chest) = (
-        at - Vec3::X * 0.05 + Vec3::Y * 0.28,
-        at + tall + Vec3::Y * 0.18,
+    let tone = |k: f32| coat.map(|c| c * k);
+    let (wide, tall) = (0.2 + 0.04 * luck(5), 0.5 + 0.12 * luck(4));
+    // As far forward, up and aside as that, from the seat's middle.
+    let p = |x: f32, y: f32, z: f32| at + Vec3::new(-x, 0.28 + y, z);
+    let mut front = |a: [f32; 3], b: [f32; 3], paint: Paint| {
+        let ([x0, y0, z0], [x1, y1, z1]) = (a, b);
+        out.face(
+            [p(x0, y0, -z0), p(x0, y0, z0), p(x1, y1, z1), p(x1, y1, -z1)],
+            paint,
+        );
+    };
+    // Shins, thighs, a coat that's widest at the elbows, and round shoulders.
+    front(
+        [0.34, -0.28, wide * 0.8],
+        [0.3, 0.04, wide * 0.85],
+        tone(0.4),
     );
-    let shoulder = wide * 0.72;
-    out.face(
-        [
-            knee - wide - Vec3::Y * 0.3,
-            knee + wide - Vec3::Y * 0.3,
-            knee + wide,
-            knee - wide,
-        ],
-        coat.map(|c| c * 0.5),
+    front([0.3, 0.04, wide * 0.85], [0.08, 0.06, wide], tone(0.95));
+    front(
+        [0.1, 0.04, wide],
+        [0.06, tall * 0.45, wide * 1.2],
+        tone(0.75),
     );
-    out.face(
-        [knee - wide, knee + wide, foot + wide, foot - wide],
-        coat.map(|c| c * 0.9),
+    front(
+        [0.06, tall * 0.45, wide * 1.2],
+        [0.02, tall * 0.86, wide],
+        tone(1.0),
     );
-    out.face(
-        [foot - wide, foot + wide, chest + shoulder, chest - shoulder],
-        coat,
+    front(
+        [0.02, tall * 0.86, wide],
+        [-0.02, tall, wide * 0.45],
+        tone(1.2),
     );
-    let (half, head) = (Vec3::Z * 0.12, Vec3::Y * 0.27);
-    out.face(
-        [
-            chest - half,
-            chest + half,
-            chest + half * 0.6 + head,
-            chest - half * 0.6 + head,
-        ],
-        coat.map(|c| c * 1.15),
+    // The hood: narrow at the neck and the crown.
+    front([0.02, tall, 0.07], [0.05, tall + 0.11, 0.125], tone(0.8));
+    front(
+        [0.05, tall + 0.11, 0.125],
+        [0.0, tall + 0.25, 0.07],
+        tone(1.15),
     );
-    let (half, face) = (Vec3::Z * 0.06, chest - Vec3::X * 0.02 + Vec3::Y * 0.05);
-    let skin = [0.3, 0.17, 0.11].map(|c: f32| c * (0.4 + 0.6 * luck(6)));
-    let high = Vec3::Y * 0.14;
-    out.face(
-        [
-            face - half,
-            face + half,
-            face + half + high,
-            face - half + high,
-        ],
-        skin,
-    );
+    let skin = [0.3, 0.17, 0.11].map(|c: f32| c * (0.5 + 0.7 * luck(6)));
+    front([0.06, tall + 0.03, 0.05], [0.07, tall + 0.15, 0.065], skin);
+    if luck(7) < 0.16 {
+        umbrella(
+            out,
+            p(0.1, tall + 0.42, 0.0),
+            COATS[(luck(8) * 4.99) as usize],
+        );
+    }
+}
+
+/// Six slopes from its tip at `top`.
+fn umbrella(out: &mut Shape, top: Vec3, paint: Paint) {
+    let rim = |i: u32| {
+        let turn = i as f32 / 6.0 * std::f32::consts::TAU;
+        top + Vec3::new(turn.cos() * 0.48, -0.2, turn.sin() * 0.48)
+    };
+    for i in 0..3 {
+        // Two slopes at a time; from the track one sees the inside.
+        let (a, b, c) = (rim(i * 2), rim(i * 2 + 1), rim(i * 2 + 2));
+        out.sheet([top, c, b, a], paint.map(|k| k * (1.0 + 0.5 * i as f32)));
+    }
 }
