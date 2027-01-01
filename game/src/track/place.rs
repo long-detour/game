@@ -67,7 +67,7 @@ pub const STRAIGHT: &[Row] = &[
     row(What::Rail, -440.0, 340.0, -12.0),
     row(What::Fence, -440.0, 340.0, -12.5),
     row(What::Net, -440.0, 340.0, -12.5),
-    row(What::Stand(26), -328.0, 336.0, -19.0),
+    row(What::Stand(10), -328.0, 336.0, -19.0),
     row(What::PitLane, -320.0, 264.0, 10.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
     row(What::Garages, -320.0, 264.0, 23.0),
@@ -75,9 +75,9 @@ pub const STRAIGHT: &[Row] = &[
     row(What::Fence, 264.0, 344.0, 13.5),
     row(What::Net, 264.0, 344.0, 13.5),
     one(What::Gantry(21.0), 3.0, 10.6),
-    one(What::Flags(21.0), 64.0, 10.6),
-    one(What::Flags(21.0), 128.0, 10.6),
-    one(What::Flags(21.0), 220.0, 10.6),
+    one(What::Flags(21.0), 26.0, 10.6),
+    one(What::Flags(21.0), 74.0, 10.6),
+    one(What::Flags(21.0), 150.0, 10.6),
     one(What::Tower, 272.0, 24.0),
 ];
 
@@ -100,10 +100,11 @@ pub fn put_up(
         .chain(around::rows(&road.0))
         .collect();
     let models = Models::load();
+    let mut cuts = Cuts::default();
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
             let list = list.iter().filter(|row| (row.what == What::Net) == open);
-            let Some((origin, shape)) = build(list, &models, &road.0, stretch) else {
+            let Some((origin, shape)) = build(list, &models, &road.0, stretch, &mut cuts) else {
                 continue;
             };
             let mut stood = commands.spawn((
@@ -131,7 +132,7 @@ impl Row {
             What::Rail => pieces::rail(),
             What::Fence => pieces::fence(),
             What::Net => pieces::net(),
-            What::Stand(rows) => stand::stand(rows, [0.55, 0.56, 0.56], number),
+            What::Stand(rows) => stand::stand(rows, [0.5, 0.5, 0.5], number),
             What::Garages => pieces::garage(number),
             What::PitWall => pieces::pit_wall(number),
             What::PitLane => pieces::pit_lane(),
@@ -159,11 +160,14 @@ pub fn build<'a>(
     models: &Models,
     road: &Road,
     stretch: i32,
+    cuts: &mut Cuts,
 ) -> Option<(Vec3, Shape)> {
     let (low, high) = (stretch as f32 * STRETCH, (stretch + 1) as f32 * STRETCH);
     let origin = road.at((low + high) * 0.5).pos;
     let mut all = Shape::default();
-    for row in list {
+    let near = |row: &&Row| row.from < high && row.to >= low;
+    let rows: Vec<&Row> = list.into_iter().filter(near).collect();
+    for row in &rows {
         for (number, s) in row.within(low, high) {
             let long = (row.to - row.from).max(1.0);
             let lateral =
@@ -174,7 +178,23 @@ pub fn build<'a>(
             } else {
                 number
             };
-            all.put(&row.piece(number, models), road, s, lateral, origin);
+            let piece = row.piece(number, models);
+            all.put(&piece, road, s, lateral, origin);
+            let beside = rows.iter().filter(|other| {
+                other.lateral * row.lateral > 0.0 && other.from <= s && other.to > s
+            });
+            let cut = cuts.of(beside.map(|other| {
+                (
+                    other.what,
+                    (other.lateral - row.lateral) * row.lateral.signum(),
+                )
+            }));
+            let places = piece.places.iter().zip(&piece.normals);
+            all.opens.extend(places.map(|(at, normal)| match row.what {
+                // Hardly any light gets under a lorry.
+                What::Brought(_) => (0.25 + at.y * 0.7).min(1.0),
+                _ => cut.open(at.truncate(), *normal),
+            }));
         }
     }
     (all.triangles() > 0).then_some((origin, all))
@@ -194,9 +214,10 @@ mod tests {
             .chain(around::rows(&road))
             .collect();
         let models = &Models::load();
+        let mut cuts = Cuts::default();
         let mut found = 0;
         for stretch in STRETCHES {
-            let Some((origin, shape)) = build(&list, models, &road, stretch) else {
+            let Some((origin, shape)) = build(&list, models, &road, stretch, &mut cuts) else {
                 continue;
             };
             found += shape.triangles();

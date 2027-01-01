@@ -24,7 +24,10 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
-    post_process::{bloom::Bloom, light_shafts::LightShafts},
+    post_process::{
+        bloom::{Bloom, BloomPrefilter},
+        light_shafts::LightShafts,
+    },
     prelude::*,
     render::{
         render_resource::{AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError},
@@ -117,6 +120,28 @@ pub struct Skies {
     pub grey: (Handle<Image>, Handle<Image>),
 }
 
+fn skies(images: &mut Assets<Image>) -> Skies {
+    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
+    let mut pair = |diffuse: &[u8], specular: &[u8]| {
+        (
+            images.add(photo::cube(diffuse, 8, 1)),
+            images.add(photo::cube(specular, 64, 7)),
+        )
+    };
+    Skies {
+        fair: pair(diffuse, specular),
+        grey: if crate::track::asked() {
+            let (diffuse, specular) = (
+                asset!("track/sky_diffuse.bin"),
+                asset!("track/sky_specular.bin"),
+            );
+            pair(diffuse, specular)
+        } else {
+            pair(&photo::grey(diffuse), &photo::grey(specular))
+        },
+    }
+}
+
 fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
@@ -128,25 +153,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
-    let mut pair = |diffuse: &[u8], specular: &[u8]| {
-        (
-            images.add(photo::cube(diffuse, 8, 1)),
-            images.add(photo::cube(specular, 64, 7)),
-        )
-    };
-    let skies = Skies {
-        fair: pair(diffuse, specular),
-        grey: if crate::track::asked() {
-            let (diffuse, specular) = (
-                asset!("track/sky_diffuse.bin"),
-                asset!("track/sky_specular.bin"),
-            );
-            pair(diffuse, specular)
-        } else {
-            pair(&photo::grey(diffuse), &photo::grey(specular))
-        },
-    };
+    let skies = skies(&mut images);
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.
@@ -155,9 +162,22 @@ fn dress_camera(
         ShadowFilteringMethod::Hardware2x2,
         Tonemapping::TonyMcMapface,
         grading,
-        Bloom {
-            intensity: 0.06,
-            ..Bloom::NATURAL
+        if crate::track::asked() {
+            // Only lamps glow. A share of the whole bright sky would lie on everything beside it, and
+            // nothing would be black.
+            Bloom {
+                intensity: 0.06,
+                prefilter: BloomPrefilter {
+                    threshold: 5.0,
+                    threshold_softness: 0.3,
+                },
+                ..Bloom::OLD_SCHOOL
+            }
+        } else {
+            Bloom {
+                intensity: 0.06,
+                ..Bloom::NATURAL
+            }
         },
         // From our own Bevy.
         LightShafts {
@@ -186,7 +206,11 @@ fn dress_camera(
         },
     ));
     commands.insert_resource(skies);
-    let mut camera = commands.entity(camera);
+    leave_out(commands.entity(camera));
+}
+
+/// What `?try=` takes from the picture, to see what it costs.
+fn leave_out(mut camera: EntityCommands) {
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();
     }

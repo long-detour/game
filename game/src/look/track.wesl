@@ -4,6 +4,9 @@
 import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
 import long_detour::look::light::hash;
 
+/// The start line's near edge, metres along.
+const LINE: f32 = 0.0;
+
 /// Half the asphalt's width, how it bends there (1/m, to the right), and metres right of the middle.
 struct Track { half: f32, bend: f32, lat: f32 }
 
@@ -33,8 +36,10 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
 
 /// How near the water is to standing on it, 0 to 1: wide, flat hollows, drawn out along the track.
 fn standing(t: Track, s: f32) -> f32 {
-    let wide = noise(vec2<f32>(t.lat * 0.17 + 11.0, s * 0.040)) * 0.62 + noise(vec2<f32>(t.lat * 0.47, s * 0.13) + 40.0) * 0.26;
-    return wide + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.12 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0);
+    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.62 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.26;
+    // Most of it where the cars have pressed the road down.
+    let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
+    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.12 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0);
 }
 
 /// A band from -`half` to `half`, soft by a pixel.
@@ -59,9 +64,9 @@ fn lattice(a: Skin, t: Track, s: f32, fine: vec2<f32>) -> Skin {
 
 /// The places of the cars at the start, one left, one right, eight metres apart.
 fn starting_box(lat: f32, s: f32, across: f32, along: f32) -> f32 {
-    let i = floor((s - 2.0) / 8.0);
+    let i = floor((s - LINE - 2.0) / 8.0);
     if (i < 0.0 || i > 15.0) { return 0.0; }
-    let front = s - 2.0 - i * 8.0 - 6.0;
+    let front = s - LINE - 2.0 - i * 8.0 - 6.0;
     let off = lat - select(-3.2, 3.2, fract(i * 0.5) > 0.25);
     let soft = along * 0.7 + 0.004;
     let bar = line(front, 0.06, soft) * line(off, 1.35, across);
@@ -92,7 +97,12 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let strip = floor((t.lat / t.half + 1.0) * 1.5);
     let age = noise(vec2<f32>(strip * 7.3, s * 0.011)) * 0.6 + noise(vec2<f32>(t.lat * 0.5, s * 0.05)) * 0.4;
     a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
-    a.c *= mix(0.80, 1.15, age);
+    a.c *= mix(0.95, 1.35, age);
+    // What one still sees of it from twenty metres on: stones in clumps, and dirt.
+    let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
+    let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
+    a.c *= mix(0.70, 1.30, clumps.h) * mix(0.80, 1.20, dirt);
+    a.r += (clumps.h - 0.5) * 0.2;
     let soft = fine.x * 0.7 + 0.004;
     let seam = line(abs(t.lat) - t.half / 3.0, 0.012, soft) * clamp(0.03 / max(fine.x, 0.01), 0.0, 1.0);
     a.c *= 1.0 - 0.5 * seam;
@@ -106,14 +116,14 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     // White edges, worn where the stones stand up.
     let worn = smoothstep(0.25, 0.60, noise(vec2<f32>(t.lat * 9.0, s * 2.3)) * 0.5 + noise(vec2<f32>(t.lat * 31.0, s * 27.0)) * 0.3 + a.h * 0.3);
     var paint = line(past(t) + 0.14, 0.09, soft) * mix(0.95, worn, 0.5);
-    var colour = vec3<f32>(0.62, 0.61, 0.58);
+    var colour = vec3<f32>(1.15, 1.13, 1.08);
     paint = max(paint, starting_box(t.lat, s, soft, fine.y) * mix(0.9, worn, 0.6));
     // The start line: two rows of squares.
-    if (s > 0.0 && s < 2.0) {
-        let square = floor(vec2<f32>(t.lat, s));
+    if (s > LINE && s < LINE + 2.0) {
+        let square = floor(vec2<f32>(t.lat, s - LINE));
         let white = abs(fract((square.x + square.y) * 0.5) * 2.0);
         paint = mix(0.95, worn, 0.3);
-        colour = mix(vec3<f32>(0.015), vec3<f32>(0.66), step(0.5, white));
+        colour = mix(vec3<f32>(0.015), vec3<f32>(1.25), step(0.5, white));
     }
     a.c = mix(a.c, colour, paint);
     a.r = mix(a.r, 0.5, paint);
