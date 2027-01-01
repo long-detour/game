@@ -1,7 +1,7 @@
 //! Steam from under a bonnet that's folded into the engine: yours, and those near you. And what your
 //! exhaust breathes out in the cold and wet.
 
-use super::puffs::Puffs;
+use super::puffs::{Breath, Puffs};
 use crate::{
     car_body::pipes,
     drive::Drive,
@@ -61,14 +61,14 @@ fn puff(puffs: &mut Puffs, car: &Car, wreck: &Wreck) {
 
 /// Breaths a second out of both pipes, at this speed in m/s: the wind soon tears them apart.
 fn breaths(speed: f32) -> f32 {
-    26.0 * (1.0 - speed / 14.0).clamp(0.0, 1.0)
+    11.0 * (1.0 - speed / 14.0).clamp(0.0, 1.0)
 }
 
 /// What the exhaust breathes out, seen while the car stands or rolls in wet air.
 pub fn breath(
     (drive, road, weather): (Res<Drive>, Res<TheRoad>, Res<Weather>),
     time: Res<Time>,
-    mut puffs: ResMut<Puffs>,
+    mut breath: ResMut<Breath>,
     (mut due, mut left): (Local<f32>, Local<bool>),
     mut without: Local<Option<bool>>,
 ) {
@@ -81,18 +81,21 @@ pub fn breath(
     if *without.get_or_insert_with(|| leaves_out("nobreath")) {
         return;
     }
-    *due += rate * time.delta_secs().min(0.1);
+    // An idling engine doesn't breathe evenly: with even puffs it would be a veil.
+    let uneven = 1.0 + 0.9 * (time.elapsed_secs() * 7.3).sin() * (time.elapsed_secs() * 2.9).sin();
+    *due += rate * uneven * time.delta_secs().min(0.1);
     let pose = drive.pose();
     let (pipe, out) = pipes();
     while *due >= 1.0 {
         *due -= 1.0;
         *left = !*left;
         let side = Vec3::new(if *left { -1.0 } else { 1.0 }, 1.0, 1.0);
-        puffs.breathe(
+        breath.0.breathe(
             pose.transform_point(pipe * side),
             pose.rotation * (out * side),
             car.vel,
-            0.20 + 0.15 * car.throttle,
+            // Under a storm's clouds there's little light for it to catch.
+            (0.42 + 0.15 * car.throttle) * (1.0 - 0.6 * weather.cloud * (1.0 - weather.dull)),
         );
     }
 }
@@ -103,7 +106,7 @@ mod tests {
 
     #[test]
     fn an_exhaust_is_seen_standing_and_not_at_speed() {
-        assert!(breaths(0.0) > 20.0);
+        assert!(breaths(0.0) > 8.0);
         assert!(breaths(30.0) <= 0.0);
     }
 

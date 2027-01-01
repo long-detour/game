@@ -1,7 +1,7 @@
 // Which WebGPU commands a frame sends, by kind, and how many of them set what's already set.
 // Chrome checks each one on a single thread of its own. Nothing is drawn meanwhile.
 // node web/commands.mjs DIST [--quality high] [--try nomirror] [--at 60] [--frames 200]
-//   [--also 'place=track&car=racer']
+//   [--also 'place=track&car=racer'] [--stand]
 // `write`: what goes into which buffer, and how much of it was there already, byte for byte.
 import { parseArgs } from 'node:util';
 import { open, serve, wait } from './browser.mjs';
@@ -11,7 +11,7 @@ const { values, positionals: [dist] } = parseArgs({
   options: {
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' },
     at: { type: 'string', default: '60' }, frames: { type: 'string', default: '200' },
-    also: { type: 'string', default: '' },
+    also: { type: 'string', default: '' }, stand: { type: 'boolean', default: false },
   },
 });
 if (!dist) throw new Error('node web/commands.mjs DIST');
@@ -68,7 +68,7 @@ try {
     window.draw_(false);
     (${watch})();
     (function tick() { window.frames_++; requestAnimationFrame(tick); })();` });
-  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto&${values.also}`;
+  const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}${values.stand ? '' : '&auto'}&${values.also}`;
   await browser.call('Page.navigate', { url: `${site.address}?${asks}` });
   await wait(0.5);
   if (!await browser.started()) throw new Error('The game did not start');
