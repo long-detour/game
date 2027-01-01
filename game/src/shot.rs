@@ -85,6 +85,8 @@ pub struct Shot {
     camera: Option<Transform>,
     /// A camera that looks at the car: degrees round it (0 is behind), degrees up, metres away.
     orbit: Option<Vec3>,
+    /// km/h on a bare straight: `yardstick.rs`.
+    pub yardstick: Option<f32>,
     pub size: UVec2,
     pub frames: u32,
 }
@@ -126,6 +128,7 @@ impl Shot {
             view: View::Chase,
             camera: None,
             orbit: None,
+            yardstick: None,
             size: UVec2::new(1280, 720),
             frames: 30,
         };
@@ -197,6 +200,7 @@ impl Shot {
                 let (w, h) = value.split_once('x').unwrap_or_else(|| usage());
                 self.size = UVec2::new(number(w), number(h));
             }
+            "--yardstick" => self.yardstick = Some(number(value)),
             "--frames" => self.frames = number(value),
             _ => usage(),
         }
@@ -255,6 +259,7 @@ fn usage() -> ! {
          \x20   --orbit yaw,pitch,distance  looks at the car; yaw 0 is from behind, 90 from its right\n\
          \x20   --flashes yes               no picture, but looks for flashes: see tools/flashes.sh\n\
          \x20   --laps N                    no picture, but drives N laps and says what grows\n\
+         \x20   --yardstick KMH             on a bare straight in the rain, exactly so fast\n\
          \x20   --size WxH                  1280x720 if left out\n\
          \x20   --frames N                  frames of 1/30 s to run first, 30 if left out"
     );

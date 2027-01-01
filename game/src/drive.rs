@@ -28,6 +28,8 @@ pub struct DriveSet;
 #[derive(Clone, Copy, Default)]
 pub struct Driver {
     pub autopilot: bool,
+    /// Exactly this fast, m/s, whatever the engine can do: `yardstick.rs`.
+    pub holds: Option<f32>,
     /// On its way into a crash, for measuring; until you press something.
     crash: Option<Crash>,
 }
@@ -130,6 +132,7 @@ impl Drive {
             let ahead = road.0.at(self.s + 5.0 + v * 0.5);
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
             let pace = others.pace(self.s, v).min(24.0);
+            let pace = self.driver.holds.unwrap_or(pace);
             self.input = car::follow(&self.car, target, pace);
         }
         if let Some(crash) = &mut self.driver.crash {
@@ -154,6 +157,10 @@ impl Drive {
         self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
         let (car, wreck) = (&mut self.car, &mut self.wreck);
         car.step_bending(&self.input, road, wreck);
+        if let Some(speed) = self.driver.holds {
+            let ahead = car.forward();
+            car.vel += ahead * (speed - car.vel.dot(ahead));
+        }
         others.step((car, wreck), &road.0, road);
     }
 

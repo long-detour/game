@@ -7,6 +7,11 @@ mod mile_04;
 
 use crate::Mile;
 
+/// Not part of the trip: straight, flat and bare, for ever. `game/src/yardstick.rs` measures there.
+pub fn yardstick() -> Mile {
+    Mile::new("The yardstick", "silver-cocoa-53")
+}
+
 pub fn all() -> Vec<Mile> {
     vec![
         mile_01::mile(), //

@@ -11,6 +11,7 @@ use crate::{
     look::{NOT_MIRRORED, Weather, leaves_out},
     sound::Around,
     world::TheRoad,
+    yardstick::Yardstick,
 };
 use bevy::{
     asset::{RenderAssetUsages, embedded_asset},
@@ -101,10 +102,11 @@ fn storm(
     road: Res<TheRoad>,
     camera: Single<&Transform, With<MainCamera>>,
     time: Res<Time>,
+    yardstick: Option<Res<Yardstick>>,
 ) {
     let storm = &mut *storm;
     let dt = time.delta_secs().min(0.1);
-    storm.rain = road.0.storm(drive.s);
+    storm.rain = yardstick.map_or_else(|| road.0.storm(drive.s), |_| Yardstick::RAIN);
     storm.thunder = None;
     storm.since += dt;
     if storm.rain > 0.35 {
@@ -151,7 +153,12 @@ fn darken(
     drive: Res<Drive>,
     (road, light): (Res<TheRoad>, Res<Light>),
     mut weather: ResMut<Weather>,
+    yardstick: Option<Res<Yardstick>>,
 ) {
+    if yardstick.is_some() {
+        *weather = Yardstick::WEATHER;
+        return;
+    }
     weather.cloud = road
         .0
         .storm(drive.s + 150.0)

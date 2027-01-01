@@ -14,6 +14,7 @@ const PLACES = {
   drive: 'at=60&auto',
   lake: 'at=850&auto',
   storm: 'at=3860&auto',
+  yardstick: 'yardstick=83',
 };
 // Seconds the game has run by then. The car that drives itself is quick by now.
 const MOMENT = 5;

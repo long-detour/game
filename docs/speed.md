@@ -27,6 +27,10 @@ python3 tools/same.py target/still/before/meadow.png target/still/after/meadow.p
 
 On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in both builds and a picture of each does the same (`game/src/stand.rs`). By silver-cocoa-53.
 
+## Beside another game
+
+`?yardstick=83` is a bare, straight, flat road for ever, wet under a grey sky, with a stand on one side and garages on the other, and the car goes exactly 83 km/h. Nobody meets it on the trip (`game/src/yardstick.rs`). Racing games show themselves on such a straight, so spray, blur and the grain of the road can be held beside theirs at the same speed. It also shows what a frame costs without a forest. With `&still=4` it's the same picture every time; for one without a browser, `--yardstick 83`. By silver-cocoa-53.
+
 ## Is it smooth?
 
 Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
