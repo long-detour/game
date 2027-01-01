@@ -123,6 +123,11 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let pixel = max(length(dpdx(in.on.xyz)), length(dpdy(in.on.xyz)));
     let facing = max(dot(pbr.N, pbr.V), 0.0);
     let turns = vec2<f32>(length(dpdx(in.world_normal)), length(dpdy(in.world_normal)));
+    // How what it mirrors turns from one pixel to the next, in the direction in which that is most.
+    let smooth_r = reflect(-pbr.V, normalize(in.world_normal));
+    let across = dpdx(smooth_r);
+    let down = dpdy(smooth_r);
+    let over = select(down, across, dot(across, across) > dot(down, down));
     if (pbr.material.clearcoat > 0.5 && pbr.material.metallic > 0.0) {
         // The flakes lie under the clear coat, which stays smooth. Seen from the side there's more
         // pigment than metal in the way, so the colour is deeper.
@@ -219,7 +224,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         facing_out = pbr.clearcoat_N;
         let r = reflect(-pbr.V, facing_out);
         if (in.on.w > 0.5 && is_seen()) {
-            let there = seen(r, 2.0 * max(turns.x, turns.y));
+            let there = seen(r, over);
             pbr.specular_occlusion = 1.0 - there.a;
             // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
             let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));
