@@ -248,7 +248,9 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     // Dark darker, bright brighter, around a middle grey; by night less, or nothing would be left.
     let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
     let strong = mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w)) * u.look.z;
-    let wanted = 0.42 * pow(light / 0.42, strong);
+    // A toe as film has one: what's nearly black becomes black.
+    let toe = mix(0.045, 0.004, smoothstep(0.2, 0.7, u.sun.w)) * u.look.z;
+    let wanted = 0.42 * pow(light / 0.42, strong) * (light / (light + toe)) * 1.12;
     c = mix(vec3<f32>(light), c, 0.94) * (wanted / light);
     // Shadows are the sky's, a little blue; what's bright is a little warm.
     let bright = smoothstep(0.05, 1.2, light);
