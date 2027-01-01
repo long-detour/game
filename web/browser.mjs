@@ -11,7 +11,7 @@ const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', wasm:
 /** Serves a folder. Returns its address and how to stop. */
 export async function serve(folder) {
   const server = createServer(async (request, response) => {
-    const name = request.url.split('?')[0].slice(1) || 'index.html';
+    const name = request.url.split('?')[0].slice(1).replace(/(^|\/)$/, '$1index.html');
     const body = name.includes('..') ? null : await readFile(join(resolve(folder), name)).catch(() => null);
     if (!body) return response.writeHead(404).end();
     const type = types[name.split('.').pop()] ?? 'application/octet-stream';
@@ -137,15 +137,15 @@ const watchCanvas = () => {
 const CARD = ['--disable-frame-rate-limit', '--disable-gpu-vsync'];
 
 /** Opens a browser with one page of this size; `webgpu: false` is one that doesn't have it, and
- * `card: true` draws with the computer's graphics card, without a limit. */
-export async function open(width, height, { webgpu = true, card = false } = {}) {
+ * `card: true` draws with the computer's graphics card, without a limit. `more` is for Chrome. */
+export async function open(width, height, { webgpu = true, card = false, more = [] } = {}) {
   // The page gets its size further down. The window is larger, because Chrome counts one of 320x180
   // as hidden and gives it no frames.
   const how = card ? CARD : webgpu ? SOFTWARE : ['--disable-blink-features=WebGPU'];
   const profile = await mkdtemp(join(tmpdir(), 'long-detour-'));
   const browser = spawn(process.env.CHROMIUM ?? 'chromium', [
     '--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    ...how, `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
+    ...how, ...more, `--window-size=${Math.max(width, 960)},${Math.max(height, 540)}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   // Also when the check gives up on it.
   const end = () => browser.kill('SIGKILL');
