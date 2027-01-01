@@ -1,0 +1,5 @@
+build lap62
+track place=track&at=60
+bend place=track&at=850&auto
+road at=45
+storm at=3860&auto
