@@ -61,6 +61,9 @@ pub struct GroundMaterial {
     #[texture(2, dimension = "2d_array")]
     #[sampler(3)]
     bumps: Handle<Image>,
+    /// What the wet road mirrors, from mirror.rs.
+    #[texture(4)]
+    mirror: Handle<Image>,
 }
 
 impl Material for GroundMaterial {
@@ -90,7 +93,10 @@ impl Material for WaterMaterial {
 
 #[derive(Resource)]
 pub struct Skins {
+    /// The road and its verge, which mirror when they're wet.
     pub ground: Handle<Lit<GroundMaterial>>,
+    /// The same for what the mirror itself shows: the land further off, and rocks.
+    pub land: Handle<Lit<GroundMaterial>>,
     pub water: Handle<Lit<WaterMaterial>>,
 }
 
@@ -127,14 +133,21 @@ pub fn load(
         ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
     let bumps =
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
+    let mirror = images.add(super::mirror::nothing(UVec2::ONE));
+    let ground = GroundMaterial {
+        colours: images.add(photo::layers(&colours, true, true)),
+        bumps: images.add(photo::layers(&bumps, false, false)),
+        mirror: mirror.clone(),
+    };
     commands.insert_resource(Skins {
-        ground: grounds.add(live.lit(GroundMaterial {
-            colours: images.add(photo::layers(&colours, true, true)),
-            bumps: images.add(photo::layers(&bumps, false, false)),
+        land: grounds.add(live.lit(GroundMaterial {
+            mirror: images.add(super::mirror::nothing(UVec2::ONE)),
+            ..ground.clone()
         })),
+        ground: grounds.add(live.lit(ground)),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
-            mirror: images.add(super::mirror::nothing(UVec2::ONE)),
+            mirror,
         })),
     });
 }
