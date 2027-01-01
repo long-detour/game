@@ -28,6 +28,17 @@ A rowing boat lies at the nearest shore of every mile with water: on mile 1 belo
 
 With the graphics settings on high or ultra (`O`) every lake mirrors what stands round it and the sky above, and the ripples tear the image. A second camera, as far below the water as you are above, draws it, only while there's water in view: `game/src/look/mirror.rs`. The water looks it up in `game/src/look/water.wesl`. On low and normal it mirrors a photograph of the sky. **Whatever you add to the world is mirrored by itself;** what shouldn't be gets `RenderLayers::layer(NOT_MIRRORED)`, and a material with a shader of its own has to be a `Lit` one, or the mirror sees its back. For a picture: `--at 5925 --speed 0 --row 30,0,2 --weather 1,0,0,0 --quality high`. In the browser `?quality=high&at=5925&try=boat` starts in the rowing boat. By mighty-raven-66.
 
+## The wet road
+
+In the rain a film of water covers the whole road, and puddles stand in it. The block "Wet" in `game/src/look/ground.wesl` makes both: `pool` is a puddle, `sheet` the film between them. The film is smoother than stone and only the tallest stones stand out of it. Rings and a fine ripple run over it, and both end 30 m away, or they'd shimmer.
+
+- **It mirrors more than real water,** a tenth of what's above it instead of a fiftieth. Otherwise the road right behind the car looks dry: you look steeply down there, and there's only the dark car to mirror.
+- **It blurs what it mirrors.** A sharp picture that ripples tilt is torn to scraps.
+- On high and ultra the camera of the lake's mirror draws what stands beside the road, too. It's ready about two seconds after the start, and then fades in.
+- By day the headlamps hardly light the road, even in a storm: `seen` in `game/src/night.rs`.
+
+Shadow maps leave out what can't shade anything in view: `game/src/look/casters.rs`. At mile 4 that saves 1.3 ms of 12.6 on an M5 on high, and `?try=allcasters` puts it all back. By mighty-raven-66.
+
 ## The lighthouse
 
 ![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
