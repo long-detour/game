@@ -31,6 +31,10 @@ Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left
 
 Changed: `tools/ready.py` took two of the five, with about half of their bark's triangles, made the leaves' picture smaller and less green, kept the bark's colour in the corners, and took pictures of them for far away.
 
+## The pines
+
+Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT): a Scots pine, 21 m tall, its crown 3.6 m to each side and starting at 12 m. Its pictures are CC0. **Those of its needles and its upper bark are AI-generated**, as its author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took its lightest model but one.
+
 ## The firs and the bushes
 
 **Realistic fir trees pack (LODS, gameready)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/realistic-fir-trees-pack-lods-gameready-f58e8b6d733e4b0586e5b7db847b89e7).

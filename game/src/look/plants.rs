@@ -233,7 +233,7 @@ fn load(
 ) {
     // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
-        (plant!("pine", "pine"), 0.85, NEAR, 0.30),
+        (plant!("pine", "pine"), 0.8, NEAR, 0.30),
         (plant!("fir", "fir"), 1.65, NEAR, 0.35),
         (plant!("fir2", "fir"), 2.1, NEAR, 0.35),
         (plant!("young", "fir"), 1.0, NEAR, 0.35),
