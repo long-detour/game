@@ -180,7 +180,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         facing_out = pbr.clearcoat_N;
         let r = reflect(-pbr.V, facing_out);
         if (in.on.w > 0.5 && is_seen()) {
-            let there = seen(r);
+            let there = seen(r, 2.0 * max(turns.x, turns.y));
             pbr.specular_occlusion = 1.0 - there.a;
             // The clear coat mirrors like glass. Below it the flakes do, in their own colour.
             let coat = pbr.material.clearcoat * (0.04 + 0.96 * pow(1.0 - max(dot(facing_out, pbr.V), 0.0), 5.0));

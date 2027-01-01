@@ -241,7 +241,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     yours = (mesh_functions::get_tag(in.instance_index) & 255u) == 1u;
     if (yours && is_seen()) {
-        there = seen(r);
+        there = seen(r, 0.0);
         pbr.specular_occlusion = 1.0 - there.a;
     } else {
         pbr.specular_occlusion = skyline(in.world_position.xyz, r, 1.0);
