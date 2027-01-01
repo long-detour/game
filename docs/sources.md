@@ -2,6 +2,8 @@
 
 The code is under the MIT licence. Everything here is public domain (CC0), except your car and the birches: see below. There are no recordings: every sound is worked out from numbers.
 
+The engines' loops (`crates/sound/revs`) were written by [engine-sim](https://github.com/ange-yaghi/engine-sim) by AngeTheGreat (Ange Yaghi), MIT: two of the engines that come with it, and the echo of an exhaust from its sound library. It runs without its window thanks to the renderer in [tesla-pi](https://github.com/elwinchia/tesla-pi) by elwinchia, BSD 3-Clause. Neither program is in this repository; `tools/revs` fetches them.
+
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
 - Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
