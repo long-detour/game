@@ -94,6 +94,8 @@ A tree within 50 metres is a model with about 900 leaf cards and a trunk. Furthe
 
 **A model gets simpler in two steps** (by mighty-raven-66), in the normal setting at 24 and 36 metres: first half its sprays, each larger, then a quarter, and of the wood only what goes up by more than a fifth of the tree's height. Its shadow is simpler by a step from the start. `?try=twigs` leaves out the second step, to compare.
 
+**A fir's twigs are as fine as a real one's** (by mighty-raven-66). The model comes with twigs that were as thick as an arm once the tree stood here, and from across the road they looked like an oak's leaves. `tools/fine.py` puts each bough together from many small copies of those twigs, inside about the same outline. The picture is filtered like the road's (`edge_on` in `game/src/look/photo.rs`), as boughs lie nearly flat and are seen edge on.
+
 **No two stretches of wood are the same height** (by mighty-raven-66). Three in ten trees are young, and one in eight is old and stands above the others: a pine or fir up to 1.7 times its usual height, a birch up to 1.3, because one that towers over firs looks like a palm (`aged` in `crates/road/src/built/stand.rs`). Where light reaches the ground, beside the road and where few trees stand, a fir keeps its boughs down to the grass; deep in the woods it shows its bare trunk (`in_the_light` in `game/src/look/plants/grow.rs`).
 
 **The graphics settings** change how far that goes (`Has` in `game/src/quality.rs`):
