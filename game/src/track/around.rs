@@ -26,7 +26,7 @@ const TYRES: f32 = 0.0125;
 const BALCONY: (f32, f32) = (3606.0, 3734.0);
 /// Where one hangs in the sky: metres along, to the side, and up.
 const BALLOONS: [(f32, f32, f32); 4] = [
-    (335.0, -95.0, 70.0),
+    (340.0, -42.0, 72.0),
     (1980.0, -170.0, 85.0),
     (2980.0, -150.0, 60.0),
     (4190.0, 130.0, 75.0),
