@@ -23,6 +23,9 @@ use std::f32::consts::TAU;
 /// Metres from the middle of the road where a car seldom gets: here plants that nothing stops at may stand.
 const EDGE: f32 = 13.0;
 
+/// So many slabs in a row have their far pictures together: each species in each is one more thing to draw.
+const ROW: i32 = 2;
+
 pub fn grow(
     mut commands: Commands,
     slabs: Res<Slabs>,
@@ -33,53 +36,78 @@ pub fn grow(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let garden = &mut *garden;
-    garden.slabs.retain(|index, (_, entities)| {
-        let stays = slabs.built.contains_key(index);
+    garden.slabs.retain(|i, _| slabs.built.contains_key(i));
+    for &index in slabs.built.keys() {
+        garden.slabs.entry(index).or_insert_with(|| {
+            let mut plot = Plot::new(index, &nursery);
+            plot.plant(&road.0, &mut lie);
+            (plot.plants, plot.sheets)
+        });
+    }
+    let Garden { slabs, far, .. } = garden;
+    // A row is there while all its slabs are: it comes and goes far off.
+    let whole = |row: i32| (row * ROW..(row + 1) * ROW).all(|i| slabs.contains_key(&i));
+    far.retain(|&row, entities| {
+        let stays = whole(row);
         if !stays {
             entities.iter().for_each(|&e| commands.entity(e).despawn());
         }
         stays
     });
-    let new: Vec<i32> = slabs
-        .built
-        .keys()
-        .copied()
-        .filter(|index| !garden.slabs.contains_key(index))
-        .collect();
-    for index in new {
-        let mut plot = Plot::new(index, &nursery);
-        plot.plant(&road.0, &mut lie);
-        let middle = plot.middle;
-        let entities = plot
-            .sheets
-            .into_iter()
-            .zip(&nursery.species)
-            .enumerate()
-            .filter(|(_, (sheet, _))| !sheet.positions.is_empty())
-            .map(|(species, (sheet, kind))| {
-                let around = around(&sheet);
-                commands
-                    .spawn((
-                        Mesh3d(meshes.add(sheet.mesh())),
-                        MeshMaterial3d(kind.far.clone()),
-                        Transform::from_translation(middle),
-                        around,
-                        VisibilityRange::abrupt(0.0, seen_from(species)),
-                        NotShadowCaster,
-                    ))
-                    .id()
-            })
-            .collect();
-        garden.slabs.insert(index, (plot.plants, entities));
+    for row in slabs.keys().map(|i| i.div_euclid(ROW)) {
+        if whole(row) && !far.contains_key(&row) {
+            let sheets = (row * ROW..(row + 1) * ROW).map(|i| &slabs[&i].1);
+            far.insert(
+                row,
+                pictures(row, sheets, &nursery, &mut meshes, &mut commands),
+            );
+        }
     }
 }
 
-/// How far off a slab's plants of a kind are there. A bush is only a few pixels high from here on,
-/// and every kind in every slab is one more thing to draw.
+/// The middle of a row, from which its pictures are measured.
+fn middle(row: i32) -> Vec3 {
+    Vec3::new(0.0, 0.0, -(row as f32 + 0.5) * ROW as f32 * SLAB)
+}
+
+/// The far pictures of a row: of each species one mesh, from the `sheets` of its slabs.
+fn pictures<'a>(
+    row: i32,
+    sheets: impl Iterator<Item = &'a Vec<Sheet>>,
+    nursery: &Nursery,
+    meshes: &mut Assets<Mesh>,
+    commands: &mut Commands,
+) -> Vec<Entity> {
+    let mut all: Vec<Sheet> = nursery.species.iter().map(|_| default()).collect();
+    for slab in sheets {
+        all.iter_mut().zip(slab).for_each(|(all, one)| all.add(one));
+    }
+    all.into_iter()
+        .zip(&nursery.species)
+        .enumerate()
+        .filter(|(_, (sheet, _))| !sheet.positions.is_empty())
+        .map(|(species, (sheet, kind))| {
+            let around = around(&sheet);
+            commands
+                .spawn((
+                    Mesh3d(meshes.add(sheet.mesh())),
+                    MeshMaterial3d(kind.far.clone()),
+                    Transform::from_translation(middle(row)),
+                    around,
+                    VisibilityRange::abrupt(0.0, seen_from(species)),
+                    NotShadowCaster,
+                ))
+                .id()
+        })
+        .collect()
+}
+
+/// How far off a row's plants of a kind are there, from its middle. A bush is only a few pixels high from here on,
+/// and every kind in every row is one more thing to draw.
 fn seen_from(species: usize) -> f32 {
     match species {
-        YOUNG => 700.0,
-        BUSH.. => 450.0,
+        YOUNG => 750.0,
+        BUSH.. => 500.0,
         _ => f32::MAX,
     }
 }
@@ -119,7 +147,7 @@ impl<'a> Plot<'a> {
         Self {
             nursery,
             reach: (z0, z1),
-            middle: Vec3::new(0.0, 0.0, (z0 + z1) * 0.5),
+            middle: middle(index.div_euclid(ROW)),
             plants: vec![],
             sheets: nursery.species.iter().map(|_| default()).collect(),
         }
