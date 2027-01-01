@@ -38,6 +38,8 @@ impl Plugin for PlantsPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "plants.wesl");
         embedded_asset!(app, "plants_shadow.wesl");
+        embedded_asset!(app, "plants_shadow_own.wesl");
+        embedded_asset!(app, "plants_shadow_third.wesl");
         embedded_asset!(app, "far.wesl");
         load_shader_library!(app, "crown.wesl");
         app.add_plugins((
@@ -93,7 +95,14 @@ impl Material for Leaves {
         "embedded://long_detour/look/plants.wesl".into()
     }
     fn prepass_fragment_shader() -> ShaderRef {
-        "embedded://long_detour/look/plants_shadow.wesl".into()
+        // Tries, for timing: the copy of the photograph that the card chooses, or a small one.
+        if super::leaves_out("shadeown") {
+            "embedded://long_detour/look/plants_shadow_own.wesl".into()
+        } else if super::leaves_out("shadethird") {
+            "embedded://long_detour/look/plants_shadow_third.wesl".into()
+        } else {
+            "embedded://long_detour/look/plants_shadow.wesl".into()
+        }
     }
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::AlphaToCoverage
