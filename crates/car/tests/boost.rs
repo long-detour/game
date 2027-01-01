@@ -1,7 +1,7 @@
 //! The boost: a few seconds of push, then it fills up again.
 mod track;
 use car::{Car, Input};
-use track::{FLAT, GO, NONE, in_range, rolling, run};
+use track::{FLAT, GO, NONE, STOP, in_range, rolling, run};
 
 const BOOST: Input = Input { boost: true, ..GO };
 
@@ -39,8 +39,9 @@ fn it_runs_out_and_fills_again() {
 fn not_while_braking() {
     let mut car = rolling(100.0);
     let both = Input {
-        brake: 1.0,
-        ..BOOST
+        throttle: 1.0,
+        boost: true,
+        ..STOP
     };
     car.step(&both, &FLAT);
     run(&mut car, 1.0, |_, _| both);
