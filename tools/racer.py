@@ -6,7 +6,7 @@ import livery
 import numpy as np
 from car import Model, pane, write
 from ironvale import seen
-from painted import WHEELBASE, WHITE, fewer, on_sheet, taken, windows, within
+from painted import BAYS, OPENS, WHEELBASE, WHITE, fewer, on_sheet, taken, windows, within
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 # The sheet, in pixels, and where each of the car's own pictures is on it: left, top, side.
@@ -194,7 +194,7 @@ def wheels(parts, meshes):
 
 def convert(model):
     parts = model.parts
-    meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering")}
+    meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering", *OPENS, *BAYS)}
     wheels([p for p in parts if kind(p) in ("TIRE", "WHEEL")], meshes)
     still = [p for p in parts if kind(p) not in ("TIRE", "WHEEL")]
     clear = lambda part: any(name in part["name"] for name in PANES)

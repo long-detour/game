@@ -200,7 +200,9 @@ fn open_at(uv: vec2<f32>, far: f32) -> f32 {
         sum += one.r * w;
         all_ += w;
     }
-    return sum / all_;
+    // At arm's length, from the driver's seat, the half-size picture shows as stairs round everything, and as
+    // night behind the wheel.
+    return mix(1.0, sum / all_, smoothstep(0.9, 2.2, far));
 }
 
 /// Only the sky's light is missing in the shade. What the sun or a lamp shines on stays bright.

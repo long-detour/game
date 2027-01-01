@@ -16,6 +16,8 @@ use std::time::Duration;
 /// milliseconds, and all in one frame would be a hitch. A new thing gets a line here.
 #[derive(Clone, Copy)]
 pub enum Turn {
+    /// The cars of the others, which may come along at once.
+    Others,
     Rain,
     Splashes,
     /// Lightning and sparks.

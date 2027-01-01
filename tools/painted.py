@@ -3,6 +3,7 @@ and NAME.webp and NAME_orm.webp, its pictures on one sheet each: colour, and how
 metallic. It's for dark_igorek's cars, which are all made in the same way. See docs/car.md."""
 import sys
 
+import dials
 import fast_simplification
 import numpy as np
 from car import Model, pane, write
@@ -14,20 +15,27 @@ from scipy.spatial import cKDTree
 
 WHEELBASE = 2.55
 # The sheet, in pixels, and where each of the car's own pictures is on it: left, top, side.
-SHEET = (3072, 2496)
+SHEET = (3072, 2688)
 TILES = {"body_two": (0, 0, 1536), "body_one": (1536, 0, 1536), "details_two": (0, 1536, 768), "details_one": (768, 1536, 768),
          "interior": (1536, 1536, 768), "wheels": (2304, 1536, 768)}
 # The dials lie in the interior's picture, and there they'd be too small to read. So they're below all that once more, larger:
 # what's taken (left, top, right, bottom, 0 to 1), and where it goes. Speed, then revolutions.
 TILT = 0.265  # how far they lean back, radians
-FACES = {(0.897, 0.746, 0.993, 0.842): (0, 2304, 192), (0.902, 0.544, 0.998, 0.640): (192, 2304, 192)}
+FACES = {(0.897, 0.746, 0.993, 0.842): (0, 2304, 384), (0.902, 0.544, 0.998, 0.640): (384, 2304, 384)}
 # How much of its triangles each keeps. One looks at the body, and through dark glass at the cabin.
 KEEPS = {"body_two": 0.45, "body_one": 0.4, "details_two": 0.35, "details_one": 0.25, "interior": 0.25, "wheels": 0.3}
+# What opens, in the order of car_body/panels.rs, and what each is made of. Nothing opens at its tail.
+PANELS = ("left door", "right door", "bonnet", "boot")
+OPENS = [f"{panel} {mesh}" for panel in PANELS for mesh in ("paint", "matte", "chrome", "glass", "under")]
+# What only shows when something is open.
+BAYS = ["bay matte", "bay chrome"]
 WHITE = (1.0, 1.0, 1.0, 1.0)
 # Iron Howl's driver has their eyes here. Its steering wheel: its middle, and how far it leans, radians; and its dials. See seat.rs.
 EYE = np.array([-0.3147, 1.0, -0.02])
 WHEEL = np.array([-0.3147, 0.766, -0.416])
 LEAN = np.radians(15)
+# So much larger they get, and so far they come forward out of the dashboard, metres.
+LARGER, FORWARD = 1.3, 0.006
 DIALS = np.array([[-0.421, 0.727, -0.547], [-0.211, 0.727, -0.547]])
 
 
@@ -49,11 +57,10 @@ def sheets(model, name):
             picture = model.picture(materials[which][texture]["index"]).convert("RGB")
             sheet.paste(picture.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
             for box, (left, top, side) in FACES.items() if which == "interior" else ():
-                face = picture.crop([round(edge * picture.size[0]) for edge in box])
+                face = picture.crop([round(edge * picture.size[0]) for edge in box]).resize([side // share] * 2, Image.LANCZOS)
                 if not ending:
-                    # Thin lines in a dull colour, on black: lighter, or they drown.
-                    face = face.point(lambda light: min(255, round(light * 1.45)))
-                sheet.paste(face.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
+                    face = dials.face(dials.TURNS if left else dials.SPEED, face)
+                sheet.paste(face, (left // share, top // share))
         sheet.save(f"{name}{ending}.webp", quality=82, method=6)
 
 
@@ -172,7 +179,7 @@ def steering(part):
 def opened(at, faces):
     """The dials, so that whoever drives can read them: the chrome round each is a deep funnel that covers
     the numbers, and the hub in its middle covers the needle. Both, and the glass, become flatter, the
-    chrome narrower and the hub smaller. The faces themselves stay as they are."""
+    chrome narrower and the hub smaller. And all of it grows, faces and all."""
     one, middle, size = pieces(at, faces)
     at = at.copy()
     back = np.array([0, np.sin(TILT), np.cos(TILT)])
@@ -190,7 +197,7 @@ def opened(at, faces):
             elif size[which, 0] < 0.045:
                 new = far * 0.5
             # A face lies flat already.
-            at[corners] = dial + flat * (new / far.clip(1e-6))[:, None] + (high * np.where(high > 0.001, 0.42, 1.0))[:, None] * back
+            at[corners] = dial + flat * (LARGER * new / far.clip(1e-6))[:, None] + (FORWARD + high * np.where(high > 0.001, 0.42, 1.0))[:, None] * back
     return at
 
 
@@ -200,7 +207,7 @@ def faces_of(part):
     middle = part["at"][part["faces"]].mean(1)
     for (box, (left, top, side)), dial in zip(FACES.items(), DIALS):
         low, high = np.array(box[:2]), np.array(box[2:])
-        which = ((on > low) & (on < high)).all((1, 2)) & (np.linalg.norm(middle - dial, axis=1) < 0.05)
+        which = ((on > low) & (on < high)).all((1, 2)) & (np.linalg.norm(middle - dial, axis=1) < 0.05 * LARGER + FORWARD)
         at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
         print(f"a dial's face has {which.sum()} triangles")
         yield which, (at, normals, faces, WHITE, None, ((uv - low) / (high - low) * side + (left, top)) / SHEET)
@@ -229,6 +236,35 @@ def dashboard(part):
     return (kind(part) == "interior") & (middle[:, 2] > -1.0) & (middle[:, 2] < -0.36) & (middle[:, 1] > 0.5)
 
 
+def bonnet(part):
+    """The bonnet is a loose piece of the body: its triangles."""
+    one, middle, size = pieces(part["at"], part["faces"])
+    which = (abs(middle[:, 0]) < 0.02) & (size[:, 0] > 1.2) & (size[:, 1] < 0.25) & (size[:, 2] > 0.9) & (middle[:, 2] < -1)
+    return which[one]
+
+
+def opening(parts):
+    """Says of each part to what it belongs that opens, and makes the bonnet a part of its own."""
+    for part in parts:
+        side = {"door_l": PANELS[0], "door_r": PANELS[1]}.get(part["name"][:6], "")
+        lid = bonnet(part) if kind(part) == "body_two" and not side else np.zeros(len(part["faces"]), bool)
+        for which, panel in ((~lid, side), (lid, PANELS[2])):
+            if which.any():
+                at, normals, uv, faces = taken(part["faces"][which], part["at"], part["normals"], part["uv"])
+                print(f"{panel or 'body'}: {part['name']}, {len(faces)} triangles")
+                yield {**part, "at": at, "normals": normals, "uv": uv, "faces": faces, "panel": panel}
+
+
+def looked_at(parts):
+    """Which triangles one sees with all shut, and which only when something is open. A panel keeps all
+    of its own: open, one sees it from behind."""
+    first = np.cumsum([0] + [len(p["at"]) for p in parts])
+    each = lambda what: np.concatenate([np.full(len(p["faces"]), what(p)) for p in parts])
+    at, faces = np.concatenate([p["at"] for p in parts]), np.concatenate([p["faces"] + f for p, f in zip(parts, first)])
+    glass, panel = each(lambda p: kind(p) == "glass"), each(lambda p: bool(p["panel"]))
+    return at, faces, glass, panel
+
+
 def tub(at):
     """How much light gets there, 0 to 1. Deep in the pickup's bed it's little, and the picture doesn't say so."""
     inside = (abs(at[:, 0]) < 0.62) & (at[:, 2] > 0.42) & (at[:, 2] < 1.86)
@@ -249,26 +285,32 @@ def convert(model):
         part["at"] = turned(part["at"] - [(front + back) / 2, 0, 0]) * scale
         part["normals"] = turned(part["normals"])
         part["name"] = part["path"].rsplit("/", 1)[1]
-    still = [p for p in parts if kind(p) != "wheels"]
-    first = np.cumsum([0] + [len(p["at"]) for p in still])
-    whole = (np.concatenate([p["at"] for p in still]), np.concatenate([p["faces"] + f for p, f in zip(still, first)]),
-             np.concatenate([np.full(len(p["faces"]), kind(p) == "glass") for p in still]))
+    still = list(opening([p for p in parts if kind(p) != "wheels"]))
+    at, faces, glass, panel = looked_at(still)
     for part in still:
         if kind(part) in ("interior", "glass"):
             part["at"] = opened(part["at"], part["faces"])
-    hit = seen(*whole)
+    hit = seen(at, faces, glass)
     print(f"{hit.sum()} triangles seen from outside")
-    hit |= within(*whole) | np.concatenate([dashboard(p) for p in still])
+    hit |= within(at, faces, glass) | np.concatenate([dashboard(p) for p in still]) | panel
+    behind = ~hit
+    behind[~panel] &= seen(at, faces[~panel], glass[~panel])
     print(f"{len(hit)} triangles without the wheels, {hit.sum()} of them seen")
-    meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering")}
-    for part, which in zip(still, np.split(hit, np.cumsum([len(p["faces"]) for p in still])[:-1])):
+    meshes = {name: [] for name in ("paint", "chrome", "matte", "glass", "lens", "bulbs", "amber", "tyre", "rim", "rear tyre", "steering", *OPENS, *BAYS)}
+    ends = np.cumsum([len(p["faces"]) for p in still])[:-1]
+    for part, which, later in zip(still, np.split(hit, ends), np.split(behind, ends)):
+        of = f"{part['panel']} " if part["panel"] else ""
+        if later.any() and kind(part) != "glass":
+            at, normals, uv, faces = taken(part["faces"][later], part["at"], part["normals"], part["uv"])
+            at, normals, uv, faces = fewer(at, normals, uv, faces, KEEPS[kind(part)] * 0.6)
+            meshes["bay matte"].append((at, normals, faces, WHITE, None, on_sheet(uv, faces, kind(part))))
         if kind(part) == "glass":
             for at, normals, faces in windows(part):
                 size, middle = np.ptp(at, axis=0), (at.min(0) + at.max(0)) / 2
                 print(f"  pane at {middle.round(2)}, {size.round(2)} large, {len(faces)} triangles")
                 name = "glass" if abs(middle[2]) < 1.5 else "bulbs" if middle[2] > 0 else "lens"
                 look = pane(at) if name == "glass" else WHITE
-                meshes[name].append((at, normals, faces, look, None, np.zeros((len(at), 2))))
+                meshes[of + name].append((at, normals, faces, look, None, np.zeros((len(at), 2))))
         elif which.any():
             if kind(part) == "interior" and "body" in part["name"]:
                 wheel, needle = steering(part)
@@ -285,7 +327,7 @@ def convert(model):
                 if some.any():
                     at, normals, uv, faces = taken(part["faces"][some], part["at"], part["normals"], part["uv"])
                     at, normals, uv, faces = fewer(at, normals, uv, faces, keep) if keep < 1 else (at, normals, uv, faces)
-                    meshes[name].append((at, normals, faces, WHITE, tub(at) if name == "paint" else None, on_sheet(uv, faces, kind(part))))
+                    meshes[of + name].append((at, normals, faces, WHITE, tub(at) if name == "paint" else None, on_sheet(uv, faces, kind(part))))
     for end, name in (("front", "tyre"), ("back", "rear tyre")):
         for at, normals, uv, faces in wheels([p for p in parts if f"{end}_w" in p["name"]], end):
             meshes[name].append((at, normals, faces, WHITE, None, uv))
