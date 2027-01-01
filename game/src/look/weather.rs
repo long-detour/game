@@ -5,7 +5,7 @@ use super::{
     plants::Branches,
     sky::{Skies, UNIT},
 };
-use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
+use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken, world::TheRoad};
 use bevy::{
     ecs::system::SystemParamItem,
     mesh::MeshVertexBufferLayoutRef,
@@ -70,7 +70,9 @@ pub type Lit<M> = ExtendedMaterial<M, Live>;
 const LAMPS: usize = 2;
 /// The weather, then for each lamp: place and reach, direction and cone, colour and cone. Then your
 /// car and where we look from, for the plants.
-const NUMBERS: usize = CAR + 24;
+const NUMBERS: usize = DRIVE + road::Drive::POINTS * 2;
+/// The gravel drive nearest to where we look from.
+const DRIVE: usize = CAR + 24;
 const CAR: usize = 4 + LAMPS * 12;
 
 /// One small buffer that all our materials share. Writing to it touches no material, so changing
@@ -169,6 +171,7 @@ fn send(
         (Res<Shaken>, Res<Mirror>),
         Res<Branches>,
     ),
+    road: Res<TheRoad>,
     mut without: Local<Option<[bool; 2]>>,
 ) {
     let [no_cloud, dry] =
@@ -203,8 +206,27 @@ fn send(
     if let Some(plane) = &mirror.plane {
         numbers[CAR + 20..CAR + 24].copy_from_slice(&plane.numbers());
     }
+    numbers[DRIVE..].copy_from_slice(&drive_near(&road.0, eye.translation()));
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);
+}
+
+/// The line of the gravel drive that's nearest, or one that's far from everything.
+fn drive_near(road: &road::Road, eye: Vec3) -> [f32; NUMBERS - DRIVE] {
+    let here = road.index_of(eye.z);
+    let placed = (here - 1..=here + 1).map(|index| road.placed(index));
+    let all = placed.flat_map(|mile| mile.drives().iter().map(move |d| (d, mile.origin.xz())));
+    let away = |(drive, origin): &(&road::Drive, Vec2)| {
+        (drive.points[0] + *origin).distance_squared(eye.xz())
+    };
+    let nearest = all.min_by(|a, b| away(a).total_cmp(&away(b)));
+    let mut line = [1.0e7; NUMBERS - DRIVE];
+    if let Some((drive, origin)) = nearest {
+        for (out, &p) in line.chunks_mut(2).zip(&drive.points) {
+            out.copy_from_slice(&(p + origin).to_array());
+        }
+    }
+    line
 }
 
 /// Does for Bevy's own materials what light.wesl does for ours.

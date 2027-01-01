@@ -21,8 +21,9 @@ fn exposed(c: vec3<f32>) -> vec3<f32> { return c * view.exposure * 800.0; }
 /// stands that was run into, and how far it leans now. `eye`: where the picture on the screen is seen from, also in a
 /// mirror; and how much further than in the normal setting plants have all their leaves. `mirror`: the
 /// plane that mirrors what stands on it: how high it lies, 1 for water or 2 for the wet road (0 none), and its normal's x and z.
+/// `drive`: the nearest gravel drive that leaves the road, a line of twelve places, x and z.
 struct Lamp { place: vec3<f32>, reach: f32, ahead: vec3<f32>, scale: f32, colour: vec3<f32>, offset: f32 }
-struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32> }
+struct Weather { night: f32, cloud: f32, wet: f32, flash: f32, lamps: array<Lamp, 2>, car: vec4<f32>, ahead: vec4<f32>, ring: vec4<f32>, struck: vec4<f32>, eye: vec4<f32>, mirror: vec4<f32>, drive: array<vec4<f32>, 6> }
 @group(constants::MATERIAL_BIND_GROUP) @binding(20) var<uniform> weather: Weather;
 
 /// 0 the low sun, 0.4 it has just gone, 0.65 blue dusk, 1 night with a moon.

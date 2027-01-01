@@ -14,6 +14,7 @@ pub mod noise;
 pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
 use built::Built;
+pub use built::Drive;
 use glam::{Vec2, Vec3};
 use std::sync::OnceLock;
 
@@ -244,6 +245,11 @@ impl<'a> Placed<'a> {
     /// Its poles, fences and walls, in its own coordinates.
     pub fn rows(&self) -> Vec<Row> {
         self.built.rows()
+    }
+
+    /// Its gravel drives, in its own coordinates.
+    pub fn drives(&self) -> &'a [Drive] {
+        self.built.drives()
     }
 
     /// Metres to the right of the road's middle, for a place in the world.

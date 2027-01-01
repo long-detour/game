@@ -1,19 +1,20 @@
 //! A mile worked out for quick answers: how high, how steep and what's there, for any place.
 
+mod drive;
+mod solid;
 mod stand;
 mod trace;
 
+pub use self::drive::Drive;
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
-    Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface, cafe,
-    mile::{Along, Kind, Land, Mile, Prop, Puddle, Side, Solid},
+    Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface,
+    mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid},
     noise::{lerp, smoothstep},
 };
-use glam::{Quat, Vec2, Vec3};
+use glam::{Vec2, Vec3};
 use std::collections::HashMap;
 
-/// The solid things, in squares of this size.
-const CELL: f32 = 24.0;
 /// This much of each end belongs to the join with the next mile.
 const JOIN: f32 = 110.0;
 
@@ -25,6 +26,7 @@ pub(crate) struct Built {
     /// The first sample at or past each metre of -z.
     by_z: Vec<u16>,
     end: Vec3,
+    drives: Vec<Drive>,
     props: Vec<Prop>,
     solids: HashMap<(i32, i32), Vec<Solid>>,
 }
@@ -52,89 +54,14 @@ impl Built {
             course,
             by_z,
             end,
+            drives: vec![],
             props: vec![],
             solids: HashMap::new(),
         };
+        built.drives = built.find_drives();
         built.props = built.stand_things();
         built.make_solid();
         built
-    }
-
-    /// Writes down what a car can't go through.
-    fn make_solid(&mut self) {
-        for line in self.rail_lines() {
-            for ends in line.windows(2) {
-                self.add_solid(Solid {
-                    a: ends[0],
-                    b: ends[1],
-                    radius: 0.12,
-                    wall: false,
-                });
-            }
-        }
-        for row in self.rows() {
-            let (radius, alone) = match row.along {
-                Along::Poles => (0.17, true),
-                Along::Fence => (0.10, false),
-                Along::Wall => (0.28, false),
-                Along::Table => (0.8, true),
-                Along::Barn => (5.6, true),
-                Along::Boat => (1.2, true),
-                Along::Barrel => (0.32, true),
-                // A car rolls over it.
-                Along::Tyre => continue,
-            };
-            for (i, &a) in row.points.iter().enumerate() {
-                let next = if alone { None } else { row.points.get(i + 1) };
-                self.add_solid(Solid {
-                    a,
-                    b: next.copied().unwrap_or(a),
-                    radius,
-                    wall: false,
-                });
-            }
-        }
-        for i in 0..self.props.len() {
-            let Prop {
-                kind,
-                pos,
-                yaw,
-                scale,
-                ..
-            } = self.props[i];
-            if kind == Kind::Cafe {
-                self.add_walls(pos, yaw);
-            }
-            if let Some(radius) = kind.radius() {
-                self.add_solid(Solid {
-                    a: pos,
-                    b: pos,
-                    radius: radius * scale,
-                    wall: false,
-                });
-            }
-        }
-    }
-
-    /// In pieces: a thing is found by where its middle is.
-    fn add_walls(&mut self, pos: Vec3, yaw: f32) {
-        const LONG: f32 = 2.0;
-        let turn = Quat::from_rotation_y(yaw);
-        for [from, to] in cafe::walls() {
-            let pieces = (from.distance(to) / LONG).ceil();
-            let at = |i: f32| {
-                let p = from.lerp(to, i / pieces);
-                pos + turn * Vec3::new(p.x, 0.0, p.y)
-            };
-            for i in 0..pieces as i32 {
-                self.add_solid(Solid {
-                    a: at(i as f32),
-                    b: at(i as f32 + 1.0),
-                    radius: 0.12,
-                    wall: true,
-                });
-            }
-        }
     }
 
     pub fn end(&self) -> Vec3 {
@@ -276,7 +203,7 @@ impl Built {
         let p = hermite(&self.samples, s);
         // The verge drops a little into a ditch, and from there the land takes over.
         let tilt = -bank(p.curvature) * lateral.clamp(-bench, bench);
-        let ditch = -0.38 * smoothstep(bench, bench + 2.6, d);
+        let ditch = -0.38 * smoothstep(bench, bench + 2.6, d) * (1.0 - self.filled(x, z));
         let made = p.y + tilt + ditch;
         if d <= bench + 2.6 {
             return (made, s, lateral);
@@ -300,7 +227,7 @@ impl Built {
         let bench = self.bench(s, lateral.signum());
         let surface = if lateral.abs() <= HALF_WIDTH {
             Surface::Asphalt
-        } else if lateral.abs() <= bench {
+        } else if lateral.abs() <= bench || self.on_drive(x, z, 0.0) {
             Surface::Gravel
         } else {
             Surface::Grass
@@ -319,28 +246,6 @@ impl Built {
             surface,
             s,
             lateral,
-        }
-    }
-
-    fn add_solid(&mut self, solid: Solid) {
-        let middle = (solid.a + solid.b) / 2.0;
-        let cell = |v: f32| (v / CELL).floor() as i32;
-        let key = (cell(middle.x), cell(middle.z));
-        self.solids.entry(key).or_default().push(solid);
-    }
-
-    pub fn solids_near(&self, at: Vec2, reach: f32, mut each: impl FnMut(Solid)) {
-        // The thickest thing, with room to spare.
-        let far = reach + 2.5;
-        let cell = |v: f32| (v / CELL).floor() as i32;
-        for cx in cell(at.x - far)..=cell(at.x + far) {
-            for cz in cell(at.y - far)..=cell(at.y + far) {
-                for &solid in self.solids.get(&(cx, cz)).into_iter().flatten() {
-                    if solid.distance(at) < reach {
-                        each(solid);
-                    }
-                }
-            }
         }
     }
 }
