@@ -100,6 +100,7 @@ if (!window.isSecureContext) {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
     await import('./reuse.js');
+    await import('./frozen.js');
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     const { fetchGame } = await import('./beside.js');
