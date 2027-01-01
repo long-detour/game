@@ -10,7 +10,7 @@ use crate::{
     dents::broken,
     drive::{Drive, DriveSet},
     front::{Front, Light},
-    look::{CarMaterial, Weather},
+    look::{CarMaterial, Weather, leaves_out},
     shot::Shot,
     world::TheRoad,
 };
@@ -152,7 +152,11 @@ fn few_lamps(
     mut commands: Commands,
 ) {
     commands.entity(*camera).insert(small_grid());
-    if let Some(card) = &mut all.gpu_clustering {
+    // The processor finds the places of three lamps at once. On the card it took five compute passes
+    // for each camera in every frame, by day, too.
+    if !leaves_out("cardlamps") {
+        all.gpu_clustering = None;
+    } else if let Some(card) = &mut all.gpu_clustering {
         // Every lamp in every place, and room to spare.
         card.initial_index_list_capacity = PLACES as usize * 8;
         card.initial_z_slice_list_capacity = 64;
