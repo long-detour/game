@@ -130,7 +130,7 @@ const STRETCH: f32 = 8.0;
 const UNTIL: f32 = 800.0;
 /// How far off they're there, and up to where they have all their leaves.
 const REACH: f32 = 85.0;
-const WHOLE: f32 = 17.0;
+const WHOLE: f32 = 15.0;
 /// Places tried on each side of a stretch, in the normal setting, and how far out they go.
 const PLACES: f32 = 75.0;
 const WIDE: (f32, f32) = (4.9, 24.0);

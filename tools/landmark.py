@@ -14,7 +14,6 @@ from scan import fewer, pack
 # own units).
 LANDMARKS = {
     'red-barn': (['Barn_Barn_0'], 16000, 1024, 1.0),
-    'old-boat': (['Boat_Main_0', 'Oar1_Main_0', 'Oar2_Main_0'], 3600, 1024, 0.01),
 }
 
 def world(nodes, parents, i):

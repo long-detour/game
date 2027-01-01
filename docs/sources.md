@@ -14,7 +14,6 @@ From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`
 By other artists, licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), made smaller by `tools/landmark.py`, with the shade put into the colour:
 
 - [Red Barn](https://sketchfab.com/3d-models/red-barn-906b74a1b8d7443eb66545dcc8a1b1c7) by volvor, without its decorations.
-- [Old Boat](https://sketchfab.com/3d-models/none-a9ce4ca0cac14f448c72bb94ad193437) by donnichols.
 
 ## Your car
 

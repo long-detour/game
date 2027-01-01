@@ -30,7 +30,6 @@ impl Built {
                 Along::Wall => (0.28, false),
                 Along::Table => (0.8, true),
                 Along::Barn => (5.6, true),
-                Along::Boat => (1.2, true),
                 Along::Barrel => (0.32, true),
                 Along::Gate => (0.13, true),
                 Along::Letterbox => (0.08, true),
