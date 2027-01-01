@@ -10,13 +10,13 @@ mod light;
 mod seats;
 
 pub use card::card;
-pub use dash::{DIAL_Y, DIAL_Z, DIALS, points, scales};
+pub use dash::{DIAL_Y, DIAL_Z, DIALS, MIRROR, mirror_at, mirror_looks, points, scales};
 pub use light::Light;
 
 use super::{
     ARCH,
-    shape::{Shape, cloth, hex, plastic, round},
-    skin::{flank_x, from_wheel},
+    shape::{Shape, cloth, hex, plastic},
+    skin::{deck_at, flank_x, from_wheel},
 };
 use bevy::prelude::*;
 
@@ -64,6 +64,15 @@ fn facing(s: &mut Shape, [rows, cols]: [usize; 2], at: impl Fn(f32, f32) -> Vec3
     }
 }
 
+/// Something small and round, of few triangles.
+fn ball(s: &mut Shape, centre: Vec3, size: Vec3) {
+    s.grid(7, 13, centre, |r, c| {
+        let (sin, cos) = (std::f32::consts::PI * r as f32 / 6.0).sin_cos();
+        let (out, along) = (std::f32::consts::TAU * (c % 12) as f32 / 12.0).sin_cos();
+        centre + Vec3::new(sin * along, sin * out, cos) * size
+    });
+}
+
 pub fn smooth(from: f32, to: f32, v: f32) -> f32 {
     let t = ((v - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -73,6 +82,13 @@ pub fn smooth(from: f32, to: f32, v: f32) -> f32 {
 fn wall(z: f32, y: f32) -> f32 {
     let clear = smooth(ARCH + 0.02, ARCH + 0.07, from_wheel(z, y));
     BETWEEN + (WIDE - BETWEEN) * clear
+}
+
+/// A point on it, `up` from 0 to 1: it ends under the body's skin.
+fn beside(z: f32, up: f32) -> Vec3 {
+    let top = (deck_at(z, WIDE).y - 0.02).min(0.855);
+    let y = 0.27 + (top - 0.27) * up;
+    Vec3::new(wall(z, y), y, z)
 }
 
 fn floor(s: &mut Shape) {
@@ -101,10 +117,7 @@ fn walls(s: &mut Shape, side: f32) {
     let flip = Vec3::new(side, 1.0, 1.0);
     // Beside the feet.
     s.colour = cloth(CARPET);
-    facing(s, [9, 9], |r, c| {
-        let (z, y) = (FEET + 0.40 * c, 0.27 + 0.62 * r);
-        Vec3::new(wall(z, y), y, z) * flip
-    });
+    facing(s, [9, 9], |r, c| beside(FEET + 0.40 * c, r) * flip);
     // The sill, from under the door over its edge and down to the floor.
     s.colour = plastic(PLASTIC);
     const SILL: [(f32, f32); 7] = [
@@ -125,15 +138,14 @@ fn walls(s: &mut Shape, side: f32) {
     // Beside the back seat, and over the wheel.
     s.colour = hex(LEATHER);
     facing(s, [17, 25], |r, c| {
-        let (z, y) = (0.44 + (BOOT - 0.44) * c, 0.27 + 0.63 * r);
-        Vec3::new(wall(z, y), y, z) * flip
+        beside(0.44 + (BOOT - 0.44) * c, r) * flip
     });
     // The edge towards the door.
     s.colour = plastic(PLASTIC);
     for (z, out) in [(-0.50, 0.03), (0.445, 0.03)] {
         s.cuboid(
-            Vec3::new(0.735 + out / 2.0, 0.60, z) * flip,
-            Vec3::new(0.07, 0.62, 0.016),
+            Vec3::new(0.735 + out / 2.0, 0.575, z) * flip,
+            Vec3::new(0.07, 0.57, 0.016),
         );
     }
     // The shelf under the rear window, and the trim along the windows' lower edge.
@@ -180,7 +192,7 @@ fn console(s: &mut Shape) {
     let knob = Vec3::new(0.0, 0.625, -0.085);
     s.tube(&[Vec3::new(0.0, 0.50, -0.10), knob], 0.006, 8);
     s.colour = plastic(PLASTIC);
-    s.ellipsoid(knob, Vec3::new(0.021, 0.024, 0.021));
+    ball(s, knob, Vec3::new(0.021, 0.024, 0.021));
     // The handbrake lies there, its button at the front.
     let brake = [
         Vec3::new(0.035, 0.455, 0.32),
@@ -189,5 +201,5 @@ fn console(s: &mut Shape) {
     ];
     s.tube(&brake, 0.013, 8);
     s.colour = hex(STEEL);
-    s.ellipsoid(brake[2], Vec3::new(0.009, 0.009, 0.014));
+    ball(s, brake[2], Vec3::new(0.009, 0.009, 0.014));
 }

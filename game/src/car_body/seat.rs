@@ -14,7 +14,7 @@ use crate::{
     drive::Drive,
 };
 use bevy::{light::NotShadowCaster, prelude::*};
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::TAU;
 
 /// The eyes of whoever drives, in the car.
 pub const EYE: Vec3 = Vec3::new(-0.33, 1.085, 0.17);

@@ -1,6 +1,6 @@
 //! What a door has on its inner side.
 
-use super::{LEATHER, PLASTIC, STEEL, smooth};
+use super::{LEATHER, PLASTIC, STEEL, ball, smooth};
 use crate::car_body::{
     shape::{Shape, hex, plastic},
     skin::flank,
@@ -24,7 +24,7 @@ pub fn card(s: &mut Shape, deep: f32) {
         let edge = |v: f32, size: f32| smooth(0.0, 0.03, v.min(1.0 - v) * size);
         let size = to - from;
         let high = edge(k.x, size.x) * edge(k.y, size.y);
-        let pleat = (k.x * 11.0 * PI).sin().abs().sqrt();
+        let pleat = (k.x * 11.0 * PI).sin().abs();
         on(at.x, at.y, 0.002 + high * (0.008 + 0.008 * pleat))
     });
     // The armrest.
@@ -45,9 +45,9 @@ pub fn card(s: &mut Shape, deep: f32) {
     s.colour = hex(STEEL);
     let hub = on(-0.27, 0.50, 0.02);
     let knob = hub + Vec3::new(-0.022, -0.055, 0.075);
-    s.ellipsoid(hub, Vec3::new(0.014, 0.017, 0.017));
+    ball(s, hub, Vec3::new(0.014, 0.017, 0.017));
     s.tube(&[hub - Vec3::X * 0.014, knob + Vec3::X * 0.012], 0.0055, 8);
     s.tube(&[on(-0.33, 0.645, 0.03), on(-0.24, 0.65, 0.034)], 0.007, 8);
     s.colour = plastic(PLASTIC);
-    s.ellipsoid(knob, Vec3::new(0.016, 0.010, 0.010));
+    ball(s, knob, Vec3::new(0.016, 0.010, 0.010));
 }

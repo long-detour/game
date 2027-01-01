@@ -1,11 +1,8 @@
 //! The dashboard, with its dials, its radio and the column the steering wheel is on.
 
-use super::{PLASTIC, STEEL, smooth};
+use super::{PLASTIC, STEEL, ball, smooth};
 use crate::{
-    car_body::{
-        shape::{Shape, hex, plastic, round, rubber},
-        skin::cabin,
-    },
+    car_body::shape::{Shape, hex, plastic, round, rubber},
     lettering::{glyph, text_width},
 };
 use bevy::prelude::*;
@@ -53,6 +50,7 @@ pub fn dashboard(matte: &mut Shape, paint: &mut Shape) {
     }
     radio(matte);
     column(matte);
+    mirror(matte);
     pedals(matte);
 }
 
@@ -78,7 +76,14 @@ fn board(s: &mut Shape, paint: &mut Shape) {
     const ACROSS: usize = 41;
     let rows = TOP.len() + FRONT.len();
     s.grid(rows, ACROSS, Vec3::new(0.0, 0.8, -0.45), |r, c| {
-        let x = -0.722 + 1.444 * c as f32 / (ACROSS - 1) as f32;
+        let share = 2.0 * c as f32 / (ACROSS - 1) as f32 - 1.0;
+        // Under the windows it reaches out to the doors.
+        let y = if r < TOP.len() {
+            TOP[r].1
+        } else {
+            FRONT[r - TOP.len()].1
+        };
+        let x = share * (0.716 + 0.058 * smooth(0.87, 0.75, y));
         let glass = 0.38 - 1.02 * round(x / 0.735, 5.0);
         // It comes towards you at both ends.
         let bow = 0.03 * (x / 0.72).powi(4);
@@ -116,7 +121,7 @@ fn board(s: &mut Shape, paint: &mut Shape) {
         s.tube(side, 0.0016, 4);
     }
     s.colour = hex(STEEL);
-    s.ellipsoid(strip(0.35, 0.788), Vec3::new(0.014, 0.005, 0.007));
+    ball(s, strip(0.35, 0.788), Vec3::new(0.014, 0.005, 0.007));
 }
 
 /// Over the dials, against the sun: an arch with a rounded edge, that runs out to the front.
@@ -143,7 +148,13 @@ fn hood(s: &mut Shape) {
         let (sin, cos) = (PI * c as f32 / 32.0).sin_cos();
         let boxy = |v: f32| v.signum() * v.abs().powf(0.55);
         let x = middle + 0.138 * size * boxy(cos);
-        Vec3::new(x, LOW + HIGH * (size * high) * boxy(sin), z)
+        // Its sides lean back.
+        let lean = if r < 7 {
+            0.045 * (1.0 - boxy(sin))
+        } else {
+            0.0
+        };
+        Vec3::new(x, LOW + HIGH * (size * high) * boxy(sin), z - lean)
     };
     s.grid(ROWS.len(), 33, Vec3::new(middle, LOW, -0.3), arch);
     // What the dials are set in.
@@ -178,7 +189,7 @@ fn dial(s: &mut Shape, at: Vec3, size: f32) {
 fn vent(s: &mut Shape, at: Vec3) {
     dial(s, at, 0.030);
     s.colour = plastic(PLASTIC);
-    s.ellipsoid(at, Vec3::new(0.024, 0.024, 0.010));
+    ball(s, at, Vec3::new(0.024, 0.024, 0.010));
     for up in [-0.011, 0.0, 0.011] {
         let wide = (0.024f32.powi(2) - up * up).sqrt() * 0.85;
         let from = at + Vec3::new(-wide, up, 0.009);
@@ -194,10 +205,43 @@ fn radio(s: &mut Shape) {
     for x in [-0.075, 0.075] {
         let at = RADIO + Vec3::new(x, 0.0, 0.012);
         s.colour = plastic(PLASTIC);
-        s.ellipsoid(at, Vec3::new(0.0135, 0.0135, 0.014));
+        ball(s, at, Vec3::new(0.0135, 0.0135, 0.014));
         s.colour = hex(STEEL);
-        s.ellipsoid(at + Vec3::Z * 0.008, Vec3::new(0.008, 0.008, 0.007));
+        ball(s, at + Vec3::Z * 0.008, Vec3::new(0.008, 0.008, 0.007));
     }
+}
+
+/// Where the inner mirror is, and which way it looks: at whoever drives, past their head.
+pub const MIRROR: Vec3 = Vec3::new(0.0, 1.150, -0.135);
+pub fn mirror_looks() -> Quat {
+    Quat::from_euler(EulerRot::YXZ, -0.38, -0.06, 0.0)
+}
+
+/// Its shape, `size` of its half width and height, `off` metres in front of its middle.
+pub fn mirror_at(turn: f32, size: f32, off: f32) -> Vec3 {
+    let (sin, cos) = turn.sin_cos();
+    let boxy = |v: f32| v.signum() * v.abs().powf(0.5);
+    let flat = Vec3::new(0.108 * boxy(cos), 0.030 * boxy(sin), 0.0) * size;
+    MIRROR + mirror_looks() * (flat + Vec3::Z * off)
+}
+
+/// Its back and its foot. The glass is chrome, see ../coupe.rs.
+fn mirror(s: &mut Shape) {
+    s.colour = plastic(PLASTIC);
+    const ROWS: [(f32, f32); 6] = [
+        (0.96, 0.001),
+        (1.0, 0.004),
+        (1.04, 0.0),
+        (1.0, -0.014),
+        (0.75, -0.024),
+        (0.0, -0.028),
+    ];
+    s.grid(ROWS.len(), 41, MIRROR, |r, c| {
+        mirror_at(TAU * c as f32 / 40.0, ROWS[r].0, ROWS[r].1)
+    });
+    let foot = Vec3::new(0.0, 1.205, -0.10);
+    s.tube(&[mirror_at(0.0, 0.0, -0.02), foot], 0.006, 8);
+    ball(s, foot, Vec3::new(0.02, 0.01, 0.02));
 }
 
 /// From the steering wheel to under the dashboard, with a lever on each side of it.
@@ -216,7 +260,7 @@ fn column(s: &mut Shape) {
         s.colour = hex(STEEL);
         s.tube(&[from, tip], 0.0035, 6);
         s.colour = plastic(PLASTIC);
-        s.ellipsoid(tip, Vec3::new(0.016, 0.006, 0.006));
+        ball(s, tip, Vec3::new(0.016, 0.006, 0.006));
     }
 }
 

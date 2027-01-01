@@ -1,6 +1,6 @@
 //! Seats: cushions with pleats and raised sides.
 
-use super::{FLOOR, LEATHER, PLASTIC, STEEL, smooth};
+use super::{FLOOR, LEATHER, PLASTIC, STEEL, ball, smooth};
 use crate::car_body::shape::{Shape, hex, plastic, round};
 use bevy::prelude::*;
 use std::f32::consts::FRAC_PI_2;
@@ -34,11 +34,15 @@ fn along(line: &[(f32, f32)], share: f32) -> Vec2 {
         + to * (t3 - t2)
 }
 
-/// Columns over the front of a pad, and round each of its edges.
-const FACE: usize = 40;
-const EDGE: usize = 4;
+/// Columns round each edge of a pad.
+const EDGE: usize = 3;
 
 impl Pad<'_> {
+    /// Columns over its front: four for each pleat.
+    fn face(&self) -> usize {
+        (4.0 * self.pleats) as usize + 4
+    }
+
     /// Across it: how far out, as a share of its half width less the edge, and the edge's turn.
     fn across(&self, col: usize, wide: f32) -> Vec2 {
         let edge = (self.thick * 0.45).min(0.035);
@@ -49,20 +53,20 @@ impl Pad<'_> {
         };
         if col < EDGE {
             turned(-1.0, 1.0 - col as f32 / EDGE as f32)
-        } else if col > EDGE + FACE {
-            turned(1.0, (col - EDGE - FACE) as f32 / EDGE as f32)
+        } else if col > EDGE + self.face() {
+            turned(1.0, (col - EDGE - self.face()) as f32 / EDGE as f32)
         } else {
-            let u = 2.0 * (col - EDGE) as f32 / FACE as f32 - 1.0;
+            let u = 2.0 * (col - EDGE) as f32 / self.face() as f32 - 1.0;
             Vec2::new(u * flat, 0.0)
         }
     }
 
     fn sew(&self, s: &mut Shape) {
-        const ENDS: [f32; 6] = [0.0, 0.006, 0.022, 0.05, 0.09, 0.15];
+        const ENDS: [f32; 5] = [0.0, 0.008, 0.03, 0.07, 0.14];
         let mut ks = ENDS.to_vec();
-        ks.extend((1..8).map(|i| 0.15 + 0.7 * i as f32 / 8.0));
+        ks.extend((1..5).map(|i| 0.14 + 0.72 * i as f32 / 5.0));
         ks.extend(ENDS.iter().rev().map(|k| 1.0 - k));
-        let cols = FACE + 2 * EDGE + 1;
+        let cols = self.face() + 2 * EDGE + 1;
         let inside = along(self.line, 0.5);
         let front = self.out(0.5);
         let inside = inside - front * self.thick * 0.5;
@@ -82,7 +86,7 @@ impl Pad<'_> {
             if c < cols {
                 let middle = 1.0 - smooth(0.52, 0.60, u.abs());
                 let held = smooth(0.5, 0.85, u.abs());
-                let pleat = (self.pleats * u * std::f32::consts::PI).sin().abs().sqrt() - 1.0;
+                let pleat = (self.pleats * u * std::f32::consts::PI).sin().abs() - 1.0;
                 let sewn = smooth(0.06, 0.12, k) * smooth(0.06, 0.12, 1.0 - k);
                 at.y += self.hold * held + 0.008 * pleat * middle * sewn * self.pleats.min(1.0);
             }
@@ -171,7 +175,11 @@ fn front(s: &mut Shape, x: f32) {
     }
     s.colour = plastic(PLASTIC);
     for out in [-0.222, 0.222] {
-        s.ellipsoid(Vec3::new(x + out, 0.36, 0.25), Vec3::new(0.012, 0.05, 0.06));
+        ball(
+            s,
+            Vec3::new(x + out, 0.36, 0.25),
+            Vec3::new(0.012, 0.05, 0.06),
+        );
     }
 }
 

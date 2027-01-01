@@ -237,8 +237,9 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
     let top = |r: usize, c: usize| roof(8.0 * c as f32 / 96.0, r as f32 / 12.0);
     s.paint.grid(13, 97, CABIN, top);
     s.cabin.colour = cloth(LINING);
-    s.cabin
-        .grid(13, 97, Vec3::Y * 3.0, |r, c| top(r, c) - Vec3::Y * THICK);
+    s.cabin.grid(7, 49, Vec3::Y * 3.0, |r, c| {
+        top(2 * r, 2 * c) - Vec3::Y * THICK
+    });
 }
 
 fn cabin_walls(s: &mut Shapes, cutout: &Cutout) {
@@ -330,8 +331,10 @@ fn inside(s: &mut Shapes) {
         .collect();
     s.wheel.colour = hex(BLACK);
     s.wheel.tube(&ring, 0.013, 6);
-    s.chrome
-        .ellipsoid(Vec3::new(0.0, 1.165, -0.10), Vec3::new(0.10, 0.028, 0.012));
+    let middle = cabin::MIRROR - cabin::mirror_looks() * Vec3::Z;
+    s.chrome.grid(2, 41, middle, |r, c| {
+        cabin::mirror_at(TAU * c as f32 / 40.0, 0.97 * r as f32, 0.002)
+    });
 }
 
 #[cfg(test)]
@@ -346,6 +349,26 @@ mod tests {
         println!("paint, matte, chrome, glass: {count:?} triangles");
         // Four times in a frame: in the picture and in three maps of the shadows.
         assert!(count.iter().sum::<usize>() < 60_000);
+    }
+
+    #[test]
+    fn zz_count() {
+        let s = build();
+        for (n, x) in [
+            ("cabin", &s.cabin),
+            ("matte", &s.matte),
+            ("paint", &s.paint),
+            ("door matte", &s.doors[0].matte),
+        ] {
+            println!(
+                "{n} {} theirs {}",
+                x.indices.len() / 3,
+                x.simpler(0.09).indices.len() / 3
+            );
+        }
+        let mut c = Shape::default();
+        crate::car_body::cabin::furnish(&mut c, &mut Shape::default());
+        println!("furnish {}", c.indices.len() / 3);
     }
 
     #[test]

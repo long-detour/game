@@ -7,9 +7,9 @@ use bevy::prelude::*;
 pub struct Light(Vec<(Vec3, Vec3)>);
 
 /// What gets everywhere, from one thing to the next.
-const LEAST: f32 = 0.09;
+const LEAST: f32 = 0.16;
 /// Leather and cloth pass light on, too.
-const PASSED_ON: f32 = 1.5;
+const PASSED_ON: f32 = 2.0;
 
 impl Light {
     pub fn through(windows: &[([f32; 2], [f32; 2])]) -> Self {
