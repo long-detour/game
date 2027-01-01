@@ -105,10 +105,10 @@ fn vertex(packed: Vertex) -> Blade {
     let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
     let share = standing(away);
     // The last ones to stand grow out of the ground, or back into it.
-    let there = share * min(ground.y * 11.0, 1.0);
+    let there = share * min(ground.y * 9.0, 1.0);
     let grown = clamp((there - v.position.y) / (0.12 * share) , 0.0, 1.0) * (1.0 - smoothstep(25.0, 29.5, away));
     // Seed heads come in drifts, where it's dry.
-    if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)))) { return out; }
+    if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)) * smoothstep(0.12, 0.45, ground.y))) { return out; }
 
     // Low at the gravel, taller out in the meadow; a tuft grows together.
     let size = mix(0.10, 0.56, smoothstep(0.0, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
@@ -135,7 +135,7 @@ fn vertex(packed: Vertex) -> Blade {
     let across = normalize(mix(flat, facing_us, 0.55));
     // Those that stay make up for those that went, and none gets thinner than a pixel.
     let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.viewport.w);
-    let wide = max(half_width(up, stalk, v.uv_b.x) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
+    let wide = max(half_width(up, stalk, v.uv_b.x) * clamp(tall * 3.3, 0.35, 1.0) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
     let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
 
     // A blade is a shallow gutter; further off what counts is the meadow as a whole.
