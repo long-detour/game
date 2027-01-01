@@ -7,6 +7,11 @@ use road::Road;
 #[derive(Resource, Default)]
 pub struct TheRoad(pub Road);
 
+/// Not on the race track, which has its own ground and nothing of what grows by the long road.
+pub fn on_the_long_road(road: Res<TheRoad>) -> bool {
+    road.0.lap().is_none()
+}
+
 pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {

@@ -10,7 +10,7 @@ import { afoot, key, photographs } from './touch.js';
 
 const asked = new URLSearchParams(location.search);
 /** Whoever asks for a place or a measurement is on the road at once. */
-const AT_ONCE = ['at', 'auto', 'bench', 'smooth', 'crash', 'yardstick'].some(word => asked.has(word));
+const AT_ONCE = ['at', 'auto', 'bench', 'smooth', 'crash', 'yardstick', 'place'].some(word => asked.has(word));
 const STATES = ['driving', 'title', 'stopped'];
 let state = AT_ONCE ? 'driving' : 'title';
 window.longDetourFront = () => STATES.indexOf(state);

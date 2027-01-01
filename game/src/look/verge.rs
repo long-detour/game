@@ -10,7 +10,7 @@ use super::{
     plants::unit,
     scans::{Scan, models},
 };
-use crate::{beside::asset, camera::MainCamera, quality::Quality, world::TheRoad};
+use crate::{beside::asset, camera::MainCamera, quality::Quality, world::{TheRoad, on_the_long_road}};
 use bevy::{
     camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag,
     platform::collections::HashMap, prelude::*,
@@ -29,7 +29,7 @@ impl Plugin for VergePlugin {
             .add_systems(Startup, load)
             .add_systems(
                 Update,
-                (anew.run_if(resource_changed::<Quality>), grow)
+                (anew.run_if(resource_changed::<Quality>), grow.run_if(on_the_long_road))
                     .chain()
                     .after(Built),
             );

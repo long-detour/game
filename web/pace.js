@@ -71,6 +71,8 @@ window.longDetourCam = () => new Float32Array((new URLSearchParams(location.sear
 window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?yardstick=83`: a bare straight in the rain, driven at so many km/h: game/src/yardstick.rs.
 window.longDetourYardstick = () => parseFloat(new URLSearchParams(location.search).get('yardstick'));
+// `?place=track`: the race track instead of the long road, see game/src/track.rs. `at` is metres from its start line.
+window.longDetourPlace = () => new URLSearchParams(location.search).get('place') ?? '';
 // `?auto`: the car drives itself, so that a measurement goes the same way every time.
 // Fireworks over the fjord from 30 December to 6 January, by the player's own clock.
 window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };

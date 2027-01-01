@@ -18,7 +18,7 @@ use super::{
     lie::Lie,
     weather::{Lit, Live},
 };
-use crate::{camera::MainCamera, quality::Quality, world::TheRoad};
+use crate::{camera::MainCamera, quality::Quality, world::{TheRoad, on_the_long_road}};
 use bevy::{
     asset::embedded_asset,
     camera::{
@@ -57,7 +57,7 @@ impl Plugin for BladesPlugin {
                 Update,
                 (
                     sow.run_if(resource_changed::<Quality>),
-                    (till, lay).chain().run_if(|lawn: Res<Lawn>| lawn.grows()),
+                    (till, lay).chain().run_if(|lawn: Res<Lawn>| lawn.grows()).run_if(on_the_long_road),
                 )
                     .chain()
                     .after(Built),

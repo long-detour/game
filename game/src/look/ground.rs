@@ -15,7 +15,7 @@ use super::{
 use crate::{
     beside::asset,
     camera::{CameraSet, MainCamera},
-    world::TheRoad,
+    world::{TheRoad, on_the_long_road},
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
@@ -45,7 +45,7 @@ impl Plugin for GroundPlugin {
         .init_resource::<Lie>()
         .init_resource::<Slabs>()
         .add_systems(Startup, load)
-        .add_systems(Update, build.in_set(Built).after(CameraSet));
+        .add_systems(Update, build.in_set(Built).after(CameraSet).run_if(on_the_long_road));
     }
 }
 
