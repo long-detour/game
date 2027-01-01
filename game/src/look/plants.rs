@@ -162,9 +162,11 @@ struct Species {
 }
 
 const PINE: usize = 0;
-const OAK: usize = 3;
-const BUSH: usize = 5;
-const ROCK: usize = 7;
+/// A young fir.
+const YOUNG: usize = 3;
+const OAK: usize = 4;
+const BUSH: usize = 6;
+const ROCK: usize = 8;
 /// Trees are meshes up to here; it has to be within the shadow map.
 const NEAR: f32 = 50.0;
 
@@ -232,11 +234,12 @@ fn load(
     // Photograph and mesh, size, how far it's a mesh, how much light its leaves let through.
     let kinds = [
         (plant!("pine", "pine"), 0.85, NEAR, 0.30),
-        (plant!("fir", "fir"), 1.9, NEAR, 0.35),
-        (plant!("fir2", "fir"), 1.55, NEAR, 0.35),
+        (plant!("fir", "fir"), 1.65, NEAR, 0.35),
+        (plant!("fir2", "fir"), 2.1, NEAR, 0.35),
+        (plant!("young", "fir"), 1.0, NEAR, 0.35),
         (plant!("birch2", "birch"), 1.25, NEAR, 0.42),
         (plant!("birch", "birch"), 1.35, NEAR, 0.42),
-        (plant!("shrub", "shrub"), 0.75, 42.0, 0.60),
+        (plant!("shrub", "shrub"), 1.15, 42.0, 0.60),
         (plant!("scrub", "scrub"), 1.9, 42.0, 0.45),
     ];
     let barks = [

@@ -1,7 +1,7 @@
 //! What stands in each new slab, and its far pictures.
 
 use super::{
-    BUSH, Garden, Nursery, OAK, PINE, Plant, ROCK,
+    BUSH, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet, unit},
     mow::GRASS,
 };
@@ -15,6 +15,9 @@ use crate::{
 use bevy::{camera::primitives::Aabb, light::NotShadowCaster, prelude::*};
 use road::{Kind, Prop, Road};
 use std::f32::consts::TAU;
+
+/// Metres from the middle of the road where a car seldom gets: here plants that nothing stops at may stand.
+const EDGE: f32 = 13.0;
 
 pub fn grow(
     mut commands: Commands,
@@ -116,6 +119,9 @@ impl<'a> Plot<'a> {
                         let which = (prop.variety * 4.0).floor().min(3.0) as usize;
                         let species = PINE + [0, 1, 1, 2][which];
                         self.tree(species, i, prop, p, (sun, lie), 0.0);
+                        if road.nearest(p.x, p.z).1.abs() > EDGE {
+                            self.under(i, prop, p, (sun, lie));
+                        }
                     }
                     Kind::Broadleaf => {
                         let leafy = (prop.variety > 0.6) as usize;
@@ -123,12 +129,12 @@ impl<'a> Plot<'a> {
                     }
                     // In the woods, every other bush is a young fir.
                     Kind::Bush if prop.variety < 0.5 && lie.wooded(p.x, p.z) > 0.1 => {
-                        let size = 0.16 + 0.5 * prop.variety;
+                        let size = 0.35 + 1.2 * prop.variety;
                         let young = Prop {
                             scale: prop.scale * size,
                             ..*prop
                         };
-                        self.tree(PINE + 2, i, &young, p, (sun, lie), 0.0);
+                        self.tree(YOUNG, i, &young, p, (sun, lie), 0.0);
                     }
                     Kind::Bush => {
                         let side = road.nearest(p.x, p.z).1.abs();
@@ -139,6 +145,37 @@ impl<'a> Plot<'a> {
                     _ => {}
                 }
             }
+        }
+    }
+
+    /// What grows at the foot of a tree: young firs, and bushes where there's light. Nobody drives here.
+    fn under(&mut self, i: usize, tree: &Prop, foot: Vec3, (sun, lie): (f32, &Lie)) {
+        for n in 0..2_u32 {
+            let by = |salt| unit(i as u32, salt + n * 10);
+            if by(301) > 0.6 {
+                continue;
+            }
+            let away = Vec2::from_angle(by(302) * TAU) * (1.6 + 2.6 * by(303));
+            let p = foot + Vec3::new(away.x, 0.0, away.y);
+            let bush = by(304) < 0.45;
+            let small = Prop {
+                scale: if bush {
+                    0.7 + 0.6 * by(305)
+                } else {
+                    0.25 + 0.6 * by(305).powi(2)
+                },
+                yaw: by(306) * TAU,
+                ..*tree
+            };
+            let species = if bush { BUSH } else { YOUNG };
+            self.tree(
+                species,
+                i + 7919 * (n as usize + 1),
+                &small,
+                p,
+                (sun, lie),
+                1.0,
+            );
         }
     }
 
@@ -171,7 +208,7 @@ impl<'a> Plot<'a> {
         let tint = ((0.8 + 0.4 * unit(i as u32, 77)) * 100.0).floor();
         // Bushes have thin stems: they'd seem to float. The tall one only where no grass hides it.
         let stem = match species.checked_sub(BUSH) {
-            Some(0) => 0.55 * half * bare,
+            Some(0) => 0.15 * half * bare,
             Some(_) => 0.3 * half,
             None => 0.0,
         };
