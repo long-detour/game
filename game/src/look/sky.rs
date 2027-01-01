@@ -146,6 +146,8 @@ fn dress_camera(
         grading,
         Bloom {
             intensity: 0.06,
+            // Half of what it comes with. So wide a glow doesn't show it, and it takes a quarter of the work.
+            max_mip_dimension: 256,
             ..Bloom::NATURAL
         },
         // From our own Bevy.
