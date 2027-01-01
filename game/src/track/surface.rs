@@ -32,6 +32,11 @@ pub enum Stuff {
     Net = 6,
     /// The three waves of a guard rail.
     Rail,
+    /// From here on models bring their own places in their own pictures.
+    Lorry,
+    Motorhome,
+    Props,
+    Wood,
     /// It shines by itself.
     Lamp,
     Glass,
@@ -40,7 +45,10 @@ pub enum Stuff {
 impl Stuff {
     /// Its picture is laid on by the metre, and not once over the whole face.
     pub fn repeats(self) -> bool {
-        self != Self::Board
+        !matches!(
+            self,
+            Self::Board | Self::Lorry | Self::Motorhome | Self::Props | Self::Wood
+        )
     }
 
     /// How many metres its picture shows.
@@ -120,17 +128,8 @@ pub struct Surfaces {
 }
 
 macro_rules! pictures {
-    ($end:literal) => {
-        [
-            asset!(concat!("track/concrete", $end)),
-            asset!(concat!("track/sheet", $end)),
-            asset!(concat!("track/ribs", $end)),
-            asset!(concat!("track/shutter", $end)),
-            asset!(concat!("track/boards0", $end)),
-            asset!(concat!("track/boards1", $end)),
-            asset!(concat!("track/net", $end)),
-            asset!(concat!("track/rail", $end)),
-        ]
+    ($end:literal: $($name:literal)*) => {
+        [$(asset!(concat!("track/", $name, $end))),*]
     };
 }
 
@@ -140,8 +139,8 @@ fn load(
     mut surfaces: ResMut<Assets<Lit<Built>>>,
     live: Res<Live>,
 ) {
-    let photo = images.add(photo::layers(&pictures!(".webp"), true, false));
-    let bumps = images.add(photo::layers(&pictures!("_n.webp"), false, false));
+    let photo = images.add(photo::layers(&pictures!(".webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "truck" "motorhome" "props" "wood"), true, false));
+    let bumps = images.add(photo::layers(&pictures!("_n.webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "smooth" "smooth" "smooth" "smooth"), false, false));
     let mut surface = |open| {
         let (photo, bumps) = (photo.clone(), bumps.clone());
         surfaces.add(live.lit(Built { photo, bumps, open }))

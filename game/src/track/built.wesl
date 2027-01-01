@@ -10,8 +10,9 @@ import long_detour::look::light::{SUN, PI, exposed, sunshine, sun_light, sky_lig
 const BOARD: i32 = 4;
 const NET: i32 = 6;
 const RAIL: i32 = 7;
-const LAMP: i32 = 8;
-const GLASS: i32 = 9;
+const WOOD: i32 = 11;
+const LAMP: i32 = 12;
+const GLASS: i32 = 13;
 
 struct Out {
     @builtin(position) position: vec4<f32>,
@@ -48,7 +49,7 @@ fn bumped(N: vec3<f32>, b: vec2<f32>, dpx: vec3<f32>, dpy: vec3<f32>, dux: vec2<
 
 @fragment
 fn fragment(in: Out) -> @location(0) vec4<f32> {
-    let layer = min(in.stuff, RAIL);
+    let layer = min(in.stuff, WOOD);
     let dux = dpdx(in.uv);
     let duy = dpdy(in.uv);
     let c = textureSampleGrad(photo, photo_sampler, in.uv, layer, dux, duy);
@@ -68,7 +69,7 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     if (in.stuff != GLASS) {
         n = bumped(N, b.xy * 2.0 - 1.0, dpx, dpy, dux, duy);
         // Mid grey in the picture is the paint as it is; a board brings its own.
-        base *= c.rgb * select(4.63, 1.0, in.stuff >= BOARD && in.stuff < NET) * mix(1.0, old, 0.45);
+        base *= c.rgb * select(4.63, 1.0, (in.stuff >= BOARD && in.stuff < NET) || in.stuff > RAIL) * mix(1.0, old, 0.45);
         r = b.z;
     }
     // Water darkens what it soaks into, and lies as a film on what looks up.

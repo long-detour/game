@@ -2,7 +2,8 @@
 //! where a car comes off, boards and light masts.
 
 use super::{
-    pieces::{CONCRETE, DARK, LENGTH, PALE, STEEL},
+    models::Model,
+    pieces::{CONCRETE, DARK, LENGTH, STEEL},
     place::{Row, What},
     shape::{Paint, Shape, unit},
     surface::Stuff,
@@ -21,6 +22,8 @@ const GRAVEL: f32 = 17.5;
 /// From this bend on, 1/m, there's a wall, and from that one on tyres.
 const WALL: f32 = 0.006;
 const TYRES: f32 = 0.0125;
+/// Up to here it's nearly straight.
+const GENTLE: f32 = 0.004;
 
 /// How much this side is the outside of a bend, 1/m.
 fn outside(lap: &Lap, s: f32, side: f32) -> f32 {
@@ -75,11 +78,26 @@ pub fn rows(road: &Road) -> Vec<Row> {
             put(What::Net, 0.5);
             // Boards in groups of four, where there's a straight to read them on.
             let group = unit(i / 8, if side > 0.0 { 11 } else { 12 });
-            if group < 0.16 && i % 2 == 0 && bend.abs() < 0.004 {
+            if group < 0.16 && i % 2 == 0 && bend.abs() < GENTLE {
                 put(What::Hoarding, 1.6);
             }
+            // Camps behind the fence, before the trees begin, and every so often a marshal.
+            let camp = unit(i / 14, if side > 0.0 { 21 } else { 22 }) < 0.3;
+            if i % 90 == 40 {
+                put(What::Brought(Model::Tower), 3.2);
+            } else if camp && group >= 0.16 && i % 4 == 2 && bend < GENTLE {
+                let what = [
+                    Model::Motorhome,
+                    Model::Tent,
+                    Model::PaleMotorhome,
+                    Model::PaleLorry,
+                    Model::PaleMotorhome,
+                    Model::Lorry,
+                ][(unit(i, 23) * 5.99) as usize];
+                put(What::Brought(what), 6.0);
+            }
             if i % 24 == 12 {
-                put(What::Mast, 5.0);
+                put(What::Brought(Model::Mast), 2.0);
             }
         }
     }
@@ -173,24 +191,5 @@ pub fn hoarding(number: u32) -> Shape {
         number / 8 % 8,
         0.95,
     );
-    out
-}
-
-/// A tall light mast, its lamps towards the track.
-pub fn mast() -> Shape {
-    const TALL: f32 = 22.0;
-    let mut out = Shape::default();
-    out.of(Stuff::Sheet);
-    out.block(
-        vec3(-0.2, 0.0, -0.2),
-        vec3(0.2, TALL * 0.5, 0.2),
-        STEEL.map(|c| c * 0.6),
-    );
-    out.block(
-        vec3(-0.12, TALL * 0.5, -0.12),
-        vec3(0.12, TALL, 0.12),
-        STEEL.map(|c| c * 0.6),
-    );
-    out.block(vec3(-0.5, TALL, -1.4), vec3(-0.2, TALL + 0.9, 1.4), PALE);
     out
 }

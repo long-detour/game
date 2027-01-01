@@ -142,7 +142,7 @@ impl Shape {
             } else if piece.stuffs[i].repeats() {
                 by_the_metre(piece.places[i] + Vec3::Z * s, piece.normals[i])
                     / piece.stuffs[i].metres()
-            } else if side > 0.0 {
+            } else if side > 0.0 && piece.stuffs[i] == Stuff::Board {
                 // Right of the road everything is mirrored, and words mustn't be.
                 let sheet = (uv.x / 2.0).floor() * 2.0;
                 Vec2::new(sheet + 1.0 - (uv.x - sheet), uv.y)
@@ -166,7 +166,7 @@ impl Shape {
         let corners = self.paints.iter().zip(&self.stuffs).zip(&self.uvs);
         let paints: Vec<_> = corners
             .map(|((&[r, g, b], &stuff), uv)| {
-                let second = !stuff.repeats() && uv.x >= 2.0;
+                let second = stuff == Stuff::Board && uv.x >= 2.0;
                 [r, g, b, stuff as u32 as f32 + f32::from(u8::from(second))]
             })
             .collect();

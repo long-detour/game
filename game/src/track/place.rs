@@ -1,6 +1,13 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
-use super::{around, pieces, shape::Shape, stand, surface::Surfaces};
+use super::{
+    around,
+    models::{Model, Models},
+    pieces,
+    shape::Shape,
+    stand,
+    surface::Surfaces,
+};
 use crate::world::TheRoad;
 use bevy::{light::NotShadowCaster, prelude::*};
 use road::Road;
@@ -24,7 +31,8 @@ pub enum What {
     /// Old tyres in front of the rail, red and white by turns.
     Tyres,
     Hoarding,
-    Mast,
+    /// What people brought with them.
+    Brought(Model),
 }
 
 /// Something from `from` to `to`, metres along, its front so far to the right of the middle.
@@ -88,12 +96,13 @@ pub fn put_up(
         .copied()
         .chain(around::rows(&road.0))
         .collect();
+    let models = Models::load();
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
             let list = STRAIGHT
                 .iter()
                 .filter(|row| (row.what == What::Net) == open);
-            let Some((origin, shape)) = build(list, &road.0, stretch) else {
+            let Some((origin, shape)) = build(list, &models, &road.0, stretch) else {
                 continue;
             };
             let mut stood = commands.spawn((
@@ -116,7 +125,7 @@ impl Row {
         }
     }
 
-    fn piece(&self, number: u32) -> Shape {
+    fn piece(&self, number: u32, models: &Models) -> Shape {
         match self.what {
             What::Rail => pieces::rail(),
             What::Fence => pieces::fence(),
@@ -130,7 +139,7 @@ impl Row {
             What::Wall => around::wall(number),
             What::Tyres => around::tyres(number),
             What::Hoarding => around::hoarding(number),
-            What::Mast => around::mast(),
+            What::Brought(model) => models.get(model).clone(),
         }
     }
 
@@ -145,6 +154,7 @@ impl Row {
 /// Everything of `list` that begins in this stretch, and the place it's counted from.
 pub fn build<'a>(
     list: impl IntoIterator<Item = &'a Row>,
+    models: &Models,
     road: &Road,
     stretch: i32,
 ) -> Option<(Vec3, Shape)> {
@@ -162,7 +172,7 @@ pub fn build<'a>(
             } else {
                 number
             };
-            all.put(&row.piece(number), road, s, lateral, origin);
+            all.put(&row.piece(number, models), road, s, lateral, origin);
         }
     }
     (all.triangles() > 0).then_some((origin, all))
@@ -181,9 +191,10 @@ mod tests {
             .copied()
             .chain(around::rows(&road))
             .collect();
+        let models = &Models::load();
         let mut found = 0;
         for stretch in STRETCHES {
-            let Some((origin, shape)) = build(&list, &road, stretch) else {
+            let Some((origin, shape)) = build(&list, models, &road, stretch) else {
                 continue;
             };
             found += shape.triangles();
@@ -200,7 +211,7 @@ mod tests {
         let each = |row: &Row| {
             let pieces = row.within(f32::MIN, f32::MAX);
             pieces
-                .map(|(number, _)| row.piece(number).triangles())
+                .map(|(number, _)| row.piece(number, models).triangles())
                 .sum::<usize>()
         };
         assert_eq!(found, list.iter().map(each).sum::<usize>());
