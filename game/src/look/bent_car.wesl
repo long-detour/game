@@ -113,9 +113,13 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.N = normalize(pbr.N + flakes(in.on.xyz, pixel));
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
-        pbr.material.perceptual_roughness = 0.72;
+        // Wet rubber is nearly black, and shines a little.
+        let soaked = bent.glass.y * in.on.w;
+        // A tyre stands over the road and in its arch: it has little of the sky's shine.
+        pbr.specular_occlusion = 0.35;
+        pbr.material.perceptual_roughness = mix(0.72, 0.45, soaked);
         pbr.material.reflectance = vec3<f32>(0.32);
-        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel), pbr.material.base_color.a);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel) * mix(0.8, 0.4, soaked), pbr.material.base_color.a);
     } else if (made.kind == 2u) {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);

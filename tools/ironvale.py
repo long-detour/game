@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from car import CARPET, CLOTH, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
-from ironvale_lamps import dress
+from ironvale_lamps import dress, outwards
 
 WHEELBASE, AXLE = 2.55, 1.4
 SCALE = WHEELBASE / (2 * AXLE)
@@ -174,8 +174,14 @@ def upright(of):
     return np.column_stack([of[:, 0], of[:, 1] * cos - of[:, 2] * sin, of[:, 1] * sin + of[:, 2] * cos])
 
 
+# These are round and one looks straight at them: with fewer triangles they'd have corners.
+ROUND = ("Rim_", "Hub_circle", "Hub_inset", "Hubcap", "Wheel_bead", "Disc_band", "Lamp_ring", "Lamp_shield", "Parabola", "Headlight_lens", "Mirror_Pod")
+
+
 def keep(name, mesh, count):
     """How much of its triangles a part keeps. Small ones with many are far too fine."""
+    if name.startswith(ROUND):
+        return 1
     if mesh == "paint":
         return 0.9 if "valance" in name or "splash" in name else 0.6
     if mesh == "glass":
@@ -205,6 +211,11 @@ def pieces(pictures, part, name, at, normals, faces, wheel):
     if "Glass" in material or name.startswith("Headlight_lens"):
         thin = thinner(at, normals, faces, np.ones(len(at)), keep(name, "glass", len(faces)))
         yield "glass", (*thin[:3], pane(at), None)
+        return
+    if name.startswith("Parabola"):
+        # The mirror of a lamp glows with its bulb, most round the middle.
+        out = np.linalg.norm((at - (at.min(0) + at.max(0)) / 2)[:, :2], axis=1)
+        yield "lens", (at, normals, outwards(at, normals, faces.copy()), (1.0, 1.0, 1.0, 1.0), 0.28 - 0.20 * out / out.max())
         return
     colour, orm, coat = pictures.at(material, part["uv"][faces].mean(1))
     # What the artist painted is for a lamp from everywhere. In the cabin there's less of it.
@@ -269,6 +280,9 @@ def convert(model):
         if name.endswith("_Inner"):
             # Right under the skin: only its edge could be seen.
             shut, later = np.zeros_like(shut), shut | later
+        if name.startswith("Parabola"):
+            # Whole: it shows through a fluted glass, and it glows.
+            shut, later = np.ones_like(shut), np.zeros_like(later)
         if name.startswith("Jamb_Door"):
             # A sheet over the whole doorway. Its rim is what we need.
             y, z = at[part["faces"]].mean(1)[:, 1:].T
