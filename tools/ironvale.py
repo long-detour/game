@@ -9,8 +9,9 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
-from car import CARPET, CLOTH, LEATHER, PLASTIC, RUBBER, STEEL, Model, fewer, pane, write
+from car import CARPET, CLOTH, JOINT, LEATHER, PLASTIC, RUBBER, STEEL, TRIM, Model, fewer, pane, write
 from ironvale_lamps import dress, outwards
+from ironvale_skin import Bonnet, joint, slim
 
 WHEELBASE, AXLE = 2.55, 1.4
 SCALE = WHEELBASE / (2 * AXLE)
@@ -175,7 +176,8 @@ def upright(of):
 
 
 # These are round and one looks straight at them: with fewer triangles they'd have corners.
-ROUND = ("Rim_", "Hub_circle", "Hub_inset", "Hubcap", "Wheel_bead", "Disc_band", "Lamp_ring", "Lamp_shield", "Parabola", "Headlight_lens", "Mirror_Pod")
+ROUND = ("Rim_", "Hub_circle", "Hub_inset", "Hubcap", "Wheel_bead", "Disc_band", "Lamp_ring", "Lamp_shield", "Parabola", "Headlight_lens", "Mirror_Pod",
+         "Front • wrap", "Rear • wrap")
 
 
 def keep(name, mesh, count):
@@ -183,7 +185,8 @@ def keep(name, mesh, count):
     if name.startswith(ROUND):
         return 1
     if mesh == "paint":
-        return 0.9 if "valance" in name or "splash" in name else 0.6
+        # See tools/zebra.py: with less, these get smudges in what they mirror.
+        return 0.9 if any(part in name for part in ("valance", "splash", "rear_quarters")) else 0.6
     if mesh == "glass":
         return 0.35
     return 0.2 if count > 600 else 0.35
@@ -228,6 +231,8 @@ def pieces(pictures, part, name, at, normals, faces, wheel):
     for some in kinds(np.column_stack([colour[:, :3], coat[:, :1]])):
         median = lambda of: np.median(of[some], axis=0)
         mesh, tint, stuff = look(name, material, median(colour)[:3], *median(orm)[1:3], median(coat)[0])
+        if mesh == "chrome" and not name.startswith("Mirror") and slim(at, faces[some]):
+            stuff = TRIM
         used, corners = np.unique(faces[some], return_inverse=True)
         piece = (at[used], normals[used], corners.reshape(-1, 3), open_[used])
         *piece, thin = thinner(*piece, keep(name, mesh, len(some)))
@@ -276,6 +281,8 @@ def convert(model):
                 meshes["steering"].append((upright(at - STEERING_AT), upright(normals), *rest))
         elif not wheel and name not in NEEDLES:
             body.append((name, group(name), part, *placed(part, False)))
+    bonnet = next(Bonnet(at, normals, part["faces"]) for name, _, part, at, normals in body if name == "Hood")
+    body = [(name, where, part, *(bonnet.calm(at, normals) if where == "bonnet" else (at, normals))) for name, where, part, at, normals in body]
     for (name, where, part, at, normals), (shut, later) in zip(body, sights(body)):
         if name.endswith("_Inner"):
             # Right under the skin: only its edge could be seen.
@@ -299,6 +306,12 @@ def convert(model):
                 elif where != "body":
                     mesh = f"{where} {mesh}"
                 meshes[mesh].append(piece)
+    for name, where, part, at, normals in body:
+        # Seen along which axis, and how far up: a door's window begins there.
+        edge = {"Door_L": (0, 0.735), "Door_R": (0, 0.735), "Hood": (1,)}.get(name)
+        if edge:
+            line = joint(at, normals, part["faces"], *edge)
+            meshes[f"{where} matte"].append((*line, (0.01, 0.01, 0.01, 1.0 + 2.0 * JOINT), np.full(len(line[0]), 0.1)))
     middle = lambda start: [(at.min(0) + at.max(0)) / 2 for name, _, _, at, _ in body if name.startswith(start)]
     dress(meshes, middle("Parabola"), middle("Plate_blank")[0])
     return meshes

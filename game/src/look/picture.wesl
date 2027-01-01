@@ -9,6 +9,7 @@ struct Picture {
     car: mat4x4<f32>,
     lens: vec4<f32>,
     sun: vec4<f32>,
+    goal: vec4<f32>,
     look: vec4<f32>,
     from_car: mat4x4<f32>,
     hubs: array<vec4<f32>, 4>,
@@ -262,6 +263,14 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
 const FEWEST: f32 = 4.0;
 const MOST: f32 = 10.0;
 
+/// How much of the blur there is at `uv`. We follow with our eyes what we drive towards, so it's sharp round
+/// there, and so are the road before the car and behind it: below, what's to the side counts for less.
+fn beside(uv: vec2<f32>) -> f32 {
+    var off = (uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0);
+    off *= mix(vec2<f32>(1.0), vec2<f32>(0.5, 0.45), smoothstep(0.0, 0.12, off.y));
+    return mix(1.0, smoothstep(0.14, 0.75, length(off)), u.goal.z);
+}
+
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
 /// goes along with us.
 fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
@@ -271,7 +280,7 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     let was = u.before * clip(uv, d);
     var way = vec2<f32>(0.0);
     if (was.w > 0.0 && on_car(uv, d) < 0.5) {
-        way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x;
+        way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
     if (long < 0.0015) {

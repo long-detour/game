@@ -27,6 +27,9 @@ use bevy::{
 /// and what brings its own mirror image.
 pub const NOT_MIRRORED: usize = 1;
 
+/// So many seconds until the wet road mirrors all it can.
+const COMES_UP: f32 = 1.5;
+
 pub struct MirrorPlugin;
 
 impl Plugin for MirrorPlugin {
@@ -56,6 +59,8 @@ pub struct Plane {
     up: Vec3,
     height: f32,
     road: bool,
+    /// 1 when it has only just come, 0 from a second later on.
+    faint: f32,
 }
 
 impl Plane {
@@ -64,12 +69,17 @@ impl Plane {
             up: Vec3::Y,
             height: level,
             road: false,
+            faint: 0.0,
         }
     }
 
-    /// For `mirror` in light.wesl.
+    /// For `mirror` in light.wesl. How faint it is on the road goes behind the point.
     pub fn numbers(&self) -> [f32; 4] {
-        let kind = if self.road { 2.0 } else { 1.0 };
+        let kind = if self.road {
+            2.0 + 0.99 * self.faint
+        } else {
+            1.0
+        };
         [self.height, kind, self.up.x, self.up.z]
     }
 }
@@ -82,6 +92,8 @@ pub struct Mirror {
     /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
     /// too.
     rehearses: u8,
+    /// How far it has come up on the wet road, which at the start shows before this is ready.
+    up: f32,
     /// To measure what it costs.
     off: bool,
 }
@@ -93,6 +105,7 @@ impl FromWorld for Mirror {
         Self {
             plane: None,
             rehearses: if shot { 0 } else { 6 },
+            up: if shot { 1.0 } else { 0.0 },
             off: super::leaves_out("nomirror"),
         }
     }
@@ -219,7 +232,7 @@ fn look_for_water(
 /// On a wet road it's the road instead: as flat as it lies for the next metres ahead of the car.
 fn look_at_the_road(
     (quality, weather): (Res<Quality>, Res<Weather>),
-    (drive, road): (Res<Drive>, Res<TheRoad>),
+    (drive, road, time): (Res<Drive>, Res<TheRoad>, Res<Time>),
     main: Single<&GlobalTransform, With<MainCamera>>,
     mut mirror: ResMut<Mirror>,
 ) {
@@ -232,9 +245,11 @@ fn look_at_the_road(
         up,
         height: up.dot(from.pos),
         road: true,
+        faint: 1.0 - mirror.up,
     };
     if main.translation().dot(up) > plane.height + 0.05 {
         mirror.plane = Some(plane);
+        mirror.up = (mirror.up + time.delta_secs() / COMES_UP).min(1.0);
     }
 }
 
