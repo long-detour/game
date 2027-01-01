@@ -24,6 +24,13 @@ const WALL: f32 = 0.006;
 const TYRES: f32 = 0.0125;
 /// From and to along the lap: the stand on the bare bank.
 const BALCONY: (f32, f32) = (3606.0, 3734.0);
+/// Where one hangs in the sky: metres along, to the side, and up.
+const BALLOONS: [(f32, f32, f32); 4] = [
+    (335.0, -95.0, 70.0),
+    (1980.0, -170.0, 85.0),
+    (2980.0, -150.0, 60.0),
+    (4190.0, 130.0, 75.0),
+];
 /// Up to here it's nearly straight.
 const GENTLE: f32 = 0.004;
 
@@ -95,6 +102,15 @@ pub fn rows(road: &Road) -> Vec<Row> {
         lateral: -CREST - out,
         end: -CREST - out,
     };
+    for (at, lateral, up) in BALLOONS {
+        rows.push(Row {
+            what: What::Balloon(up),
+            from: at,
+            to: at,
+            lateral,
+            end: lateral,
+        });
+    }
     rows.extend([
         on_top(What::Fence, 40.0, 0.0),
         on_top(What::Net, 40.0, 0.0),

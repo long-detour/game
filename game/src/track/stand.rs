@@ -18,7 +18,7 @@ const HEDGE: Paint = [0.03, 0.12, 0.035];
 /// The gallery's posts and its floor, and railings.
 const GALLERY: Paint = [0.26, 0.27, 0.27];
 /// The roof from below.
-const UNDER: Paint = [0.14, 0.28, 0.33];
+const UNDER: Paint = [0.22, 0.47, 0.54];
 const DIM: Paint = [0.1, 0.12, 0.125];
 
 /// Where a row's floor begins, and how high it is.
@@ -90,7 +90,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.of(Stuff::Ribs)
         .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), TEAL);
     hedge(out, number);
-    let dark = [0.006, 0.007, 0.009];
+    let dark = [0.012, 0.017, 0.022];
     out.of(Stuff::Sheet)
         .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
     // Mostly the two dark ones, as one long band.
@@ -169,11 +169,12 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
         vec3(back + 0.5, high + 7.0, 0.7),
         GALLERY,
     );
+    // Behind the balcony a grey wall with a window in every bay.
+    let behind = (high + BALCONY + 0.3, high + 7.2);
+    out.face(wall(back + 3.0, behind, (0.0, BAY)), GALLERY);
     out.of(Stuff::Glass);
-    out.face(
-        wall(back + 3.0, (high + BALCONY + 0.3, high + 7.2), (0.0, BAY)),
-        [0.006, 0.012, 0.012],
-    );
+    let pane = (behind.0 + 0.9, behind.0 + 2.3);
+    out.face(wall(back + 2.97, pane, (2.2, 6.2)), [0.006, 0.012, 0.012]);
     if number % 3 == 1 {
         out.face(
             wall(back + 0.55, (high, high + 2.2), (3.0, 5.0)),
