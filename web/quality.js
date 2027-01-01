@@ -23,7 +23,7 @@ let now = chosen ?? (slow ? 'low' : 'normal');
 // Your car: `?car=concept` in the address, or the one taken in the menu the last time. Their order is that of `Which` in game/src/car_body/model.rs.
 const CARS = ['ours', 'concept', 'ironvale', 'howl', 'racer'];
 const TAKEN = 'long-detour car';
-export const car = [asked.get('car'), kept(TAKEN)].find(name => CARS.includes(name)) ?? 'ironvale';
+export const car = [asked.get('car'), kept(TAKEN)].find(name => CARS.includes(name)) ?? 'howl';
 export const keepCar = name => keep(TAKEN, name);
 window.longDetourCar = () => CARS.indexOf(car);
 
