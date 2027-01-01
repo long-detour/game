@@ -1,0 +1,28 @@
+// The pickup's: the 7.4-litre truck V8 that comes with engine-sim, in a car as heavy as ours.
+import "engine_sim.mr"
+import "engines/chevrolet/chev_truck_454.mr"
+
+units units()
+
+private node truck {
+    alias output __out:
+        vehicle(
+            mass: 1450 * units.kg,
+            drag_coefficient: 0.5,
+            cross_sectional_area: (72 * units.inch) * (60 * units.inch),
+            diff_ratio: 3.4,
+            tire_radius: 13 * units.inch,
+            rolling_resistance: 200 * units.N
+        );
+}
+private node truck_transmission {
+    alias output __out:
+        transmission(max_clutch_torque: 600 * units.lb_ft)
+        .add_gear(2.9).add_gear(1.9).add_gear(1.35).add_gear(1.0).add_gear(0.8);
+}
+public node main {
+    set_engine(chev_truck_454())
+    set_vehicle(truck())
+    set_transmission(truck_transmission())
+}
+main()
