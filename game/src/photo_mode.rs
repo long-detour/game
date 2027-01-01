@@ -103,7 +103,7 @@ fn spawn(mut commands: Commands) {
                 border_radius: BorderRadius::all(px(8)),
                 ..default()
             },
-            BackgroundColor(Color::srgba(0.04, 0.03, 0.05, 0.42)),
+            BackgroundColor(Color::srgba(0.04, 0.03, 0.05, 0.66)),
         ))
         .with_children(|list| {
             list.spawn((line("Photo mode", 24.0, 0.95), Title));

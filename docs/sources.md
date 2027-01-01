@@ -2,6 +2,8 @@
 
 The code is under the MIT licence. Everything here is public domain (CC0), except your car and the birches: see below. There are no recordings: every sound is worked out from numbers.
 
+The engines' loops (`crates/sound/revs`) were written by [engine-sim](https://github.com/ange-yaghi/engine-sim) by AngeTheGreat (Ange Yaghi), MIT: two of the engines that come with it, and the echo of an exhaust from its sound library. It runs without its window thanks to the renderer in [tesla-pi](https://github.com/elwinchia/tesla-pi) by elwinchia, BSD 3-Clause. Neither program is in this repository; `tools/revs` fetches them.
+
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
 - Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
@@ -31,7 +33,7 @@ Changed: `tools/painted.py` scaled it (to 2.55 m between the axles), left out wh
 
 ## The pines and the birches
 
-Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one. Their boughs were baked at 2048 pixels (`export-glb.mjs PACK --shape N --texture 4096 --triangles 12000,3200,1750` for the pine, `12000,4500,2800` for the birches); at the usual 512 a birch leaf is three pixels wide.
+Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one. Their boughs were baked at 2048 pixels (`export-glb.mjs PACK --shape N --texture 4096 --triangles 12000,3200,1750` for the pine, `12000,4500,2800` for the birches); at the usual 512 a birch leaf is three pixels wide. The single needles at the edge of the pine's tufts are drawn by `tools/fine.py`, in the tufts' own colours.
 
 Growing them needs something that reads the transparency in AVIF pictures. ffmpeg 5 doesn't and says nothing: the trees then have dark rags between their leaves.
 

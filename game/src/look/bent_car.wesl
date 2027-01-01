@@ -31,6 +31,8 @@ struct Car {
     @location(5) uv: vec2<f32>,
 @if(VERTEX_TANGENTS)
     @location(6) tangent: vec4<f32>,
+    /// How much more light from all round there is: see `from_the_seat`.
+    @location(7) more: f32,
 }
 
 /// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
@@ -40,7 +42,7 @@ fn thicker(at: vec3<f32>, kind: u32) -> f32 {
     let joint = kind == 7u;
     if (!joint && (material.metallic < 0.9 || material.clearcoat > 0.5)) { return 0.0; }
     let thin = joint || kind == 8u;
-    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.viewport.w);
+    let pixel = 2.0 * distance(at, view.world_position) / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
     return min(pixel * select(0.35, 0.5, thin), select(0.0025, 0.004, thin));
 }
 
@@ -69,6 +71,8 @@ fn vertex(packed: Vertex) -> Car {
     if (part == 1u) { at += vec3<f32>(0.0, bent.low.w, bent.low.z); }
     if (part == 2u) { at += vec3<f32>(0.0, bent.high.w, bent.high.z); }
     out.on = vec4<f32>(at, select(0.0, 1.0, (tag & 255u) == 1u));
+    out.more = 1.0;
+    if (out.on.w > 0.5) { out.more = from_the_seat(at, i); }
     return out;
 }
 
@@ -104,6 +108,16 @@ fn tread(at: vec3<f32>, pixel: f32) -> f32 {
     let rings = 1.0 - smoothstep(0.002, 0.004, abs(abs(out - 0.245) - 0.012));
     let worn = mix(1.0 + 0.9 * rings, 1.35 - 1.2 * max(along, across * 0.8), rolls);
     return mix(1.0, worn, sharp);
+}
+
+/// How much more of the light from all round there is, seen from in here. The cabin's shade is made to be
+/// looked at from outside, past the glass; whoever sits in it has eyes that are used to it.
+fn from_the_seat(at: vec3<f32>, i: u32) -> f32 {
+    let world = mesh_functions::get_world_from_local(i);
+    let eye = (view.world_position - world[3].xyz) * mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz);
+    let sits = all(abs(eye - vec3<f32>(0.0, 0.95, 0.1)) < vec3<f32>(0.6, 0.25, 0.5));
+    // Not the bonnet: that's out in the light.
+    return mix(1.0, select(1.0, 8.0, sits), smoothstep(-0.74, -0.62, at.z));
 }
 
 @fragment
@@ -191,6 +205,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
     }
+    pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;
     if (in.on.w > 0.5 && glow.r > 20.0 * max(glow.g, glow.b)) {
         // Only tail lamps are so red.

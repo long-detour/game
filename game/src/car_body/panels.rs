@@ -4,7 +4,7 @@
 //! `Leaf` in ../dents/panels.rs for how they open and come off.
 
 use super::{
-    doors, ironvale, lids,
+    doors, howl, ironvale, lids,
     model::{Which, which},
     shape::Shape,
 };
@@ -29,6 +29,17 @@ pub struct Panel {
 }
 
 impl Panel {
+    /// All of it, in the order the models are packed in.
+    pub fn shapes(&mut self) -> [&mut Shape; 5] {
+        [
+            &mut self.paint,
+            &mut self.matte,
+            &mut self.chrome,
+            &mut self.glass,
+            &mut self.under,
+        ]
+    }
+
     pub fn mirrored(&self) -> Panel {
         let [paint, matte, chrome, glass, under] = [
             &self.paint,
@@ -50,6 +61,9 @@ impl Panel {
 
 /// How it's held.
 pub fn hinge(panel: usize) -> Hinge {
+    if which() == Which::Howl {
+        return howl::hinge(panel);
+    }
     let artist = which() == Which::Ironvale;
     match panel {
         0 if artist => ironvale::door(-1.0),
@@ -77,6 +91,7 @@ pub fn corners(panel: usize) -> [Vec3; 5] {
             .map(|(z, y)| Vec3::new(0.0, y, z));
         }
         BONNET if which() == Which::Ironvale => ironvale::BONNET,
+        BONNET if which() == Which::Howl => howl::BONNET,
         BOOT if which() == Which::Ironvale => ironvale::BOOT,
         BONNET => lids::BONNET,
         _ => lids::BOOT,
