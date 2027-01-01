@@ -13,6 +13,7 @@ sound.workspace = true
 robot.workspace = true
 traffic.workspace = true
 wreck.workspace = true
+coach.workspace = true
 # One by one, as everything in here is downloaded by every player: Bevy's own groups (`3d_api`,
 # `ui_api`, `default_app`) bring animation, app states, JPEG and more. Sound is our own.
 bevy = { version = "0.20.1", default-features = false, features = [

@@ -14,7 +14,7 @@ mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
 pub use glass::{Cracks, GlassMaterial};
-pub use sky::sun_direction;
+pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use weather::{Lit, Live, Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};

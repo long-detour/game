@@ -36,6 +36,8 @@ pub struct Shot {
     pub row: Option<[f32; 3]>,
     /// How much dust and mud is on the car.
     pub dirt: Option<[f32; 2]>,
+    /// How far your doors are open, left and right, 0 to 1.
+    pub doors: Option<[f32; 2]>,
     /// The car is thrown into a slide.
     pub slide: bool,
     /// Metres to the first car in front; the first that comes towards you is twice as far.
@@ -46,6 +48,8 @@ pub struct Shot {
     whom: usize,
     /// It runs into something, and starts right before that.
     pub crash: Option<Kind>,
+    /// How many times as fast it runs into that.
+    pub harder: f32,
     /// Seconds that have passed before the first frame.
     pub after: f32,
     /// It watches the crash once more, and is so many seconds into that.
@@ -97,11 +101,13 @@ impl Shot {
             walk: None,
             row: None,
             dirt: None,
+            doors: None,
             slide: false,
             others: 150.0,
             looks: None,
             whom: 0,
             crash: None,
+            harder: 1.0,
             after: 0.0,
             again: None,
             weather: None,
@@ -150,6 +156,7 @@ impl Shot {
             }
             "--others" => self.others = number(value),
             "--crash" => self.crash = Some(Kind::named(value).unwrap_or_else(|| usage())),
+            "--harder" => self.harder = number(value),
             "--after" => self.after = number(value),
             "--again" => self.again = Some(number(value)),
             "--looks" => self.looks = value.parse().ok(),
@@ -168,6 +175,7 @@ impl Shot {
             "--speed" => self.speed = number(value),
             "--row" => self.row = Some(numbers(value)),
             "--dirt" => self.dirt = Some(numbers(value)),
+            "--doors" => self.doors = Some(numbers(value)),
             "--walk" => self.walk = Some(numbers(value)),
             _ => self.see(flag, value),
         }
@@ -240,12 +248,14 @@ fn usage() -> ! {
          \x20   --greet yes                 you and the nearest driver have a hand up\n\
          \x20   --others M                  metres to the first car in front\n\
          \x20   --crash tree|rail|car|cones|bush|lake  starts a few seconds before that\n\
+         \x20   --harder F                  F times as fast as that would be\n\
          \x20   --after T                   T seconds later than that\n\
          \x20   --again T                   then watches the crash once more, from T seconds on\n\
          \x20   --looks N                   what the first two look like; 0 to 5 are campers\n\
          \x20   --whom N                    --orbit looks at the Nth of the others\n\
          \x20   --slide yes                 throws it into a slide\n\
          \x20   --dirt dust,mud              on the car, each 0 to 1\n\
+         \x20   --doors left,right          how far they're open, each 0 to 1\n\
          \x20   --weather n,c,w,f           night, cloud, wet and lightning, each 0 to 1\n\
          \x20   --quality Q                 low, normal, high or ultra\n\
          \x20   --cam x,y,z,yaw,pitch       a camera that stays put; yaw 0 looks along -Z\n\
