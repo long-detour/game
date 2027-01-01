@@ -29,10 +29,12 @@ pub(in crate::look) fn models(bin: &[u8]) -> Vec<Mesh> {
             .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs.collect::<Vec<_>>());
             // A plant is darker at its foot and within: its shade is in the three bytes that the others leave empty.
             let shade = |at: usize| [6, 7, 11].map(|i| bin[at + i] as f32 / 255.0);
-            if each().any(|at| shade(at) != [0.0; 3]) {
-                let shades = each().map(shade).map(|[r, g, b]| [r, g, b, 1.0]);
-                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, shades.collect::<Vec<_>>());
-            }
+            // The others get white: with and without a colour are two shaders, and the second was only made when the
+            // first such plant came into view, in the middle of a drive.
+            let shaded = each().any(|at| shade(at) != [0.0; 3]);
+            let shades = each().map(|at| if shaded { shade(at) } else { [1.0; 3] });
+            let shades = shades.map(|[r, g, b]| [r, g, b, 1.0]);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, shades.collect::<Vec<_>>());
             at += corners * 16;
             mesh.insert_indices(Indices::U16(
                 (0..indices).map(|i| short(at + i * 2)).collect(),
