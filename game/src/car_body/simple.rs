@@ -19,6 +19,25 @@ pub fn whole(shapes: &Shapes, wheel: &(Shape, Shape), paint: Color) -> Mesh {
     joined(shapes, wheel, paint, FAR).mesh()
 }
 
+/// What casts a car's shadow, so that the rest of it is drawn only once a frame. It lies a little
+/// under the skin, or it would throw its corners' shadows on that.
+pub fn shadow(shapes: &Shapes, wheel: &(Shape, Shape)) -> Shape {
+    const COARSE: f32 = 0.05;
+    const UNDER: f32 = 0.02;
+    let solid = Shapes {
+        paint: shapes.paint.clone(),
+        matte: shapes.matte.clone(),
+        cream: shapes.cream.clone(),
+        bumpers: shapes.bumpers.clone(),
+        ..default()
+    };
+    let mut shape = joined(&solid, wheel, Color::WHITE, COARSE);
+    for (p, n) in shape.positions.iter_mut().zip(&shape.normals) {
+        *p = (Vec3::from(*p) - Vec3::from(*n) * UNDER).to_array();
+    }
+    shape
+}
+
 /// You, some time ago: only a pale shape, lighter where it faces the sky and clearer at its sides.
 pub fn ghost_mesh(shapes: &Shapes, wheel: &(Shape, Shape)) -> Mesh {
     let mut shape = joined(shapes, wheel, Color::WHITE, 0.05);
