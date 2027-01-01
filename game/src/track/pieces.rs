@@ -145,7 +145,7 @@ pub fn garage(number: u32) -> Shape {
         2.25,
         (TALL + 0.1, TALL + 0.2),
         (0.0, BAY),
-        [3.0, 3.0, 2.9],
+        [6.0, 6.0, 5.8],
     );
     out
 }
@@ -157,7 +157,7 @@ pub fn pit_lane() -> Shape {
         let at = |x: f32, z: f32| vec3(x, y, z);
         out.face([at(x0, 0.0), at(x0, BAY), at(x1, BAY), at(x1, 0.0)], paint);
     };
-    slab(-3.2, 13.2, 0.03, CONCRETE.map(|c| c * 0.55));
+    slab(-2.55, 13.2, 0.03, CONCRETE.map(|c| c * 0.55));
     slab(7.0, 7.15, 0.035, WHITE);
     out
 }
