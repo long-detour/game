@@ -110,7 +110,7 @@ impl Material for Leaves {
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-struct Far {
+pub struct Far {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,

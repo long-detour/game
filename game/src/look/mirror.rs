@@ -5,7 +5,9 @@
 use super::{
     Lit, Weather,
     ground::{GroundMaterial, Skins, WaterMaterial},
-    surroundings::EVERYTHING,
+    plants::Far,
+    sky::ONLY_SHADOWS,
+    surroundings::{EVERYTHING, SKY, WITH_BRANCHES, YOURS, mark_yours},
 };
 use crate::{
     camera::MainCamera,
@@ -36,6 +38,7 @@ impl Plugin for MirrorPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Mirror>()
             .add_systems(PostStartup, spawn)
+            .add_systems(First, hide.after(mark_yours))
             // Here, as Bevy forgets what was in view early in `PostUpdate`.
             .add_systems(PreUpdate, (look_for_water, look_at_the_road).chain())
             .add_systems(
@@ -114,6 +117,37 @@ impl FromWorld for Mirror {
 #[derive(Component)]
 struct MirrorCamera;
 
+type New<M> = (Added<MeshMaterial3d<Lit<M>>>, Without<RenderLayers>);
+
+type Neither = (
+    Added<Mesh3d>,
+    Without<RenderLayers>,
+    Without<MeshMaterial3d<Lit<GroundMaterial>>>,
+    Without<MeshMaterial3d<Lit<Far>>>,
+);
+
+/// To measure what each kind of thing costs in the mirror: `?try=mirrorland` takes the land out of it,
+/// `mirrorfar` the far pictures of trees, `mirrorrest` all that's neither. The sky, the branches and
+/// the car have layers of their own.
+fn hide(
+    mut commands: Commands,
+    lands: Query<Entity, New<GroundMaterial>>,
+    fars: Query<Entity, New<Far>>,
+    rest: Query<Entity, Neither>,
+    mut out: Local<Option<[bool; 3]>>,
+) {
+    let [land, far, others] = *out
+        .get_or_insert_with(|| ["mirrorland", "mirrorfar", "mirrorrest"].map(super::leaves_out));
+    let hidden = (lands.iter().filter(|_| land))
+        .chain(fars.iter().filter(|_| far))
+        .chain(rest.iter().filter(|_| others));
+    for one in hidden {
+        commands
+            .entity(one)
+            .insert(RenderLayers::from_layers(&[NOT_MIRRORED, ONLY_SHADOWS]));
+    }
+}
+
 /// Before there's anything to mirror, and on `low` and `normal`: one pixel with nothing in it.
 pub fn nothing(size: UVec2) -> Image {
     Image::new_target_texture(size.x, size.y, TextureFormat::Rgba16Float, None)
@@ -125,6 +159,16 @@ fn spawn(
     skins: Res<Skins>,
     waters: Res<Assets<Lit<WaterMaterial>>>,
 ) {
+    let mut sees = RenderLayers::from_layers(&EVERYTHING);
+    for (word, layer) in [
+        ("mirrorsky", SKY),
+        ("mirrorbranches", WITH_BRANCHES),
+        ("mirrorcar", YOURS),
+    ] {
+        if super::leaves_out(word) {
+            sees = sees.without(layer);
+        }
+    }
     commands
         .entity(*main)
         .insert(RenderLayers::from_layers(&EVERYTHING).with(NOT_MIRRORED));
@@ -133,7 +177,7 @@ fn spawn(
     };
     commands.spawn((
         MirrorCamera,
-        RenderLayers::from_layers(&EVERYTHING),
+        sees,
         Camera3d::default(),
         crate::night::small_grid(),
         Camera {

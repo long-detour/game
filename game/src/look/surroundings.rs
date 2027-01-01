@@ -248,7 +248,7 @@ impl Switch for Mut<'_, Camera> {
 }
 
 /// Your car's own parts, and what is hung on them later.
-fn mark_yours(
+pub(super) fn mark_yours(
     mut commands: Commands,
     new: Query<Entity, (Added<Mesh3d>, Without<RenderLayers>)>,
     above: Query<&ChildOf>,
