@@ -25,6 +25,8 @@ pub struct Around {
     pub now: sound::Around,
     /// What was smashed since the last frame: add to it.
     pub smash: Smash,
+    /// A flame burst out of the exhaust since the last frame, 0..1 strong.
+    pub burst: f32,
     strikes: Vec<f32>,
     bangs: Vec<f32>,
 }
@@ -74,10 +76,12 @@ fn tell_around(
 fn tell(
     drive: Res<Drive>,
     (time, front): (Res<Time<Virtual>>, Res<Front>),
+    mut around: ResMut<Around>,
     mut before: Local<f32>,
 ) {
     let car = &drive.car;
     let mut heard = heard(car, *before);
+    heard.burst = std::mem::take(&mut around.burst);
     // Whoever gets out turns the engine off.
     if drive.empty {
         heard.rpm = 0.0;
@@ -91,6 +95,8 @@ fn tell(
         heard.slip_front = 0.0;
         heard.slip_rear = 0.0;
         heard.bump = 0.0;
+        heard.pushed = 0.0;
+        heard.burst = 0.0;
     }
     *before = car.felt.y;
     play(&heard);
@@ -131,6 +137,8 @@ pub fn heard(car: &car::Car, felt_before: f32) -> Heard {
         bump: ((jolt - 1.2) / 8.0).max(car.thump / 6.0).clamp(0.0, 1.0),
         rub: car.bent.rub.iter().fold(0.0f32, |most, rub| most.max(*rub)) / car::MOST_RUB,
         weak: car.bent.weak,
+        pushed: car.pushed,
+        burst: 0.0,
     }
 }
 
@@ -152,6 +160,8 @@ fn play(d: &Heard) {
             bump: f32,
             rub: f32,
             weak: f32,
+            pushed: f32,
+            burst: f32,
         );
     }
     long_detour_sound(
@@ -166,6 +176,8 @@ fn play(d: &Heard) {
         d.bump,
         d.rub,
         d.weak,
+        d.pushed,
+        d.burst,
     );
 }
 
