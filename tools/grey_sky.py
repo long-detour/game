@@ -28,6 +28,11 @@ GIVEN = 1.5
 LOW = 1.4
 
 
+# Where the sun stands behind the clouds, degrees to the right of north and up. What mirrors the sky
+# has it that much brighter there: it glitters on the wet road and lies on a car's roof.
+SUN, GLOW = (-35.0, 42.0), 1.6
+
+
 def graded(sky):
     """The photograph's light in the game's units."""
     band = sky[int(len(sky) * 45 / 180) : int(len(sky) * 85 / 180)]
@@ -74,7 +79,10 @@ def cubes(sky, out):
     light = np.where((el < 0)[..., None], low * 0.16, light) / INTENSITY
     a, e = np.radians(az), np.radians(el)
     ways = np.stack([np.sin(a) * np.cos(e), np.sin(e), -np.cos(a) * np.cos(e)], -1).reshape(-1, 3)
+    az_, el_ = np.radians(SUN)
+    sun = np.array([np.sin(az_) * np.cos(el_), np.sin(el_), -np.cos(az_) * np.cos(el_)])
     light, large = light.reshape(-1, 3), np.cos(e).ravel()
+    light = light * (1 + GLOW * np.maximum(ways @ sun, 0) ** 40)[:, None]
 
     def blurred(side, power):
         to = faces(side).reshape(-1, 3)
