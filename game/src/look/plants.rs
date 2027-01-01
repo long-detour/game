@@ -169,6 +169,8 @@ impl Species {
 }
 
 const PINE: usize = 0;
+/// The one with a bare trunk.
+const FIR: usize = 1;
 /// A young fir.
 const YOUNG: usize = 3;
 const OAK: usize = 4;
