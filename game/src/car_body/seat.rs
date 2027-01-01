@@ -53,8 +53,8 @@ pub const OURS: Seat = Seat {
 
 /// Its own numbers are miles an hour.
 const IRONVALE: Seat = Seat {
-    eye: Vec3::new(-0.3635, 0.99, 0.17),
-    feet: Vec3::new(-0.3635, -0.605, 0.04),
+    eye: Vec3::new(-0.3635, 0.965, 0.17),
+    feet: Vec3::new(-0.3635, -0.63, 0.04),
     wheel: Vec3::new(-0.3635, 0.7085, -0.103),
     lean: -0.452,
     rim: 0.170,

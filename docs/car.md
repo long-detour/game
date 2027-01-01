@@ -85,4 +85,6 @@ A part says its material together with its colour: `s.colour = rubber(0x101011)`
 
 The paint has small metal flakes that catch the sun one by one, and its colour gets deeper towards the edges.
 
+In the rain, beads of water sit on the paint where it faces up, and run down where it's steep (`game/src/look/beads.wesl`, by tidy-pepper-76). To treat the two differently is an idea from ["Dripping Rain"](https://www.alanzucconi.com/2018/08/10/shader-showcase-saturday-5/). They're only a bend in the clear coat, which then mirrors the sky in each of them, and they fade before they get smaller than a pixel.
+
 The materials are by silver-cocoa-53.
