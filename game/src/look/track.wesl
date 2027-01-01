@@ -66,8 +66,8 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     let patchy = noise(p * 0.42 + 17.0) * 0.55 + noise(p * 1.15 + 5.0) * 0.3 + medium * 0.15;
-    let dry = smoothstep(0.43, 0.63, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
-    let grass = mix(vec3<f32>(0.009, 0.032, 0.004), vec3<f32>(0.088, 0.086, 0.019), dry);
+    let dry = smoothstep(0.46, 0.74, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
+    let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band);
 }
 
