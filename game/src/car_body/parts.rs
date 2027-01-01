@@ -110,8 +110,7 @@ impl Parts {
         let (mut coupe, mut camper) = (coupe::build(), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let wheel = ends::wheel();
-        let (apart, your_wheel, stance) = if model::chosen() {
-            let model = model::concept();
+        let (apart, your_wheel, stance) = if let Some(model) = model::model() {
             (model.shapes, model.wheel, model.stance)
         } else {
             (coupe.clone(), wheel.clone(), Stance::OURS)

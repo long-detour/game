@@ -4,12 +4,13 @@ materials, in the car's own frame, with the shade the artist painted in kept in 
 
     python3 tools/car.py CarConcept.glb game/assets/car/concept.bin
 
-Needs numpy, Pillow and fast-simplification. What goes where is in MADE_OF, and the format is in car_body/model.rs."""
+Needs numpy, scipy, Pillow and fast-simplification. What goes where is in MADE_OF, and the format is in car_body/model.rs."""
 import io, json, struct
 import sys
 import fast_simplification
 import numpy as np
 from PIL import Image
+from scipy.spatial import cKDTree
 from car_tail import dress
 
 # The model's own sizes: where its axles are along it, and how far its wheels are from the middle.
@@ -105,6 +106,7 @@ class Model:
                 "at": self.numbers(has["POSITION"]) @ at[:3, :3].T + at[:3, 3],
                 "normals": normals / np.linalg.norm(normals, axis=1, keepdims=True).clip(1e-9),
                 "faces": self.numbers(piece["indices"]).reshape(-1, 3).astype(np.int64),
+                "uv": self.numbers(has["TEXCOORD_0"]) if "TEXCOORD_0" in has else None,
                 "shade": self.numbers(has["TEXCOORD_1"]) if "TEXCOORD_1" in has else None})
         for child in node.get("children", []):
             self.walk(child, at, path)
@@ -140,12 +142,8 @@ def fewer(at, normals, faces, open_, keep):
     flat = np.cross(out[tri[:, 1]] - out[tri[:, 0]], out[tri[:, 2]] - out[tri[:, 0]])
     flat /= np.linalg.norm(flat, axis=1, keepdims=True).clip(1e-12)
     spot, face = out[tri].reshape(-1, 3), np.repeat(flat, 3, axis=0)
-    best = np.empty(len(spot), int)
-    for start in range(0, len(spot), 2000):
-        s, f = spot[start : start + 2000], face[start : start + 2000]
-        away = ((s[:, None] - at[None]) ** 2).sum(2)
-        away += 4e-4 * (1 - f @ normals.T)
-        best[start : start + 2000] = away.argmin(1)
+    # How far away its spot is, and how far its normal is turned.
+    _, best = cKDTree(np.hstack([at, normals * 0.014])).query(np.hstack([spot, face * 0.014]))
     # Corners in one spot that found the same normal are one corner again.
     key = np.column_stack([tri.reshape(-1), best])
     _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
