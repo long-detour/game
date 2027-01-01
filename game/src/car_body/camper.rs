@@ -127,11 +127,13 @@ fn windows(s: &mut Shapes) {
 
 /// A piece of the wall, or of what's a little inside it.
 fn patch(shape: &mut Shape, p: [f32; 2], y: [f32; 2], inward: f32) {
-    let steps = (((p[1] - p[0]) * 12.0) as usize).max(2);
-    shape.grid(5, steps + 1, MIDDLE, |r, c| {
+    // Nobody sees the bends of the inner wall from close by.
+    let (rows, fine) = if inward < THICK { (4, 12.0) } else { (2, 6.0) };
+    let steps = (((p[1] - p[0]) * fine) as usize).max(2);
+    shape.grid(rows + 1, steps + 1, MIDDLE, |r, c| {
         let at = wall(
             p[0] + (p[1] - p[0]) * c as f32 / steps as f32,
-            y[0] + (y[1] - y[0]) * r as f32 / 4.0,
+            y[0] + (y[1] - y[0]) * r as f32 / rows as f32,
         );
         let out = Vec3::new(at.x, 0.0, at.z - 0.04).normalize();
         at - out * inward
@@ -171,9 +173,10 @@ fn curtains(matte: &mut Shape, p: [f32; 2]) {
 
 /// A shallow dome with a gutter round it, or the ceiling, this far `under` it.
 fn roof(shape: &mut Shape, under: f32) {
-    shape.grid(9, 97, MIDDLE, |r, c| {
-        let (sin, cos) = (r as f32 / 8.0 * FRAC_PI_2).sin_cos();
-        let edge = wall(8.0 * c as f32 / 96.0, TOP);
+    let (rows, cols) = if under > 0.0 { (4, 32) } else { (8, 96) };
+    shape.grid(rows + 1, cols + 1, MIDDLE, |r, c| {
+        let (sin, cos) = (r as f32 / rows as f32 * FRAC_PI_2).sin_cos();
+        let edge = wall(8.0 * c as f32 / cols as f32, TOP);
         let centre = Vec3::new(0.0, TOP, 0.12);
         centre.lerp(edge, cos.max(0.0).powf(0.62)) + Vec3::Y * (0.15 * sin.powf(0.8) - under)
     });
