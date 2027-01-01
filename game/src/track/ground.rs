@@ -111,7 +111,13 @@ fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
                     p.y -= 0.6;
                 }
                 sheet.positions.push(p - at);
-                sheet.uvs.push(Vec2::new(lateral, s));
+                // Before the start line it's counted backwards from there, or its paint would end at 0.
+                let along = if from > lap.length() - 600.0 {
+                    s - lap.length()
+                } else {
+                    s
+                };
+                sheet.uvs.push(Vec2::new(lateral, along));
                 sheet.edges.push(Vec2::new(half, bend));
             }
         }

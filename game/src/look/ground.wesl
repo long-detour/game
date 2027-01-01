@@ -271,14 +271,16 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         pool = smoothstep(0.0, 0.22, deep) * mix(smoothstep(0.55, 0.75, hollows) * 0.6, 1.0, paved);
         // Round each puddle the stones are soaked, further away only damp.
         let damp = smoothstep(-0.9, 0.0, deep);
-        k.c *= mix(1.0, mix(0.80, mix(0.66, 0.48, damp), paved), soaked) * (1.0 - 0.35 * pool);
+        @if(TRACK) let dark = mix(0.80, 0.62, damp);
+        @if(!TRACK) let dark = mix(0.66, 0.48, damp);
+        k.c *= mix(1.0, mix(0.80, dark, paved), soaked) * (1.0 - 0.35 * pool);
         k.r = mix(k.r, mix(k.r * 0.85, mix(k.r * 0.62, 0.30, damp), paved), soaked);
         k.r = mix(k.r, 0.04, pool);
         k.n *= 1.0 - 0.97 * pool;
         // Between the puddles a film of water runs over the whole road. It fills what lies between the
         // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
         sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(1.15, 0.65, k.h + (medium - 0.5) * 0.3);
-        k.r = mix(k.r, FILM.x, sheet * 0.97);
+        k.r = mix(k.r, FILM.x + (k.h - 0.5) * 0.3, sheet * 0.97);
         k.n *= 1.0 - FILM.z * sheet;
         k.c *= 1.0 - 0.3 * sheet;
         // Rings, until they're too far off to see.

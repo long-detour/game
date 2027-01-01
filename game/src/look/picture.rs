@@ -24,6 +24,7 @@ use bevy::{
     },
     shader::load_shader_library,
 };
+use std::sync::OnceLock;
 
 pub struct PicturePlugin;
 
@@ -31,6 +32,7 @@ impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "lens.wesl");
         load_shader_library!(app, "enlarge.wesl");
+        load_shader_library!(app, "film.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(
@@ -80,7 +82,16 @@ struct Picture {
     mist: Vec4,
     /// What part of the picture's width and height the scene is drawn at, and that in pixels.
     scene: Vec4,
+    /// How the picture is developed: how much the shade is lifted, contrast, how bright its middle
+    /// grey becomes, how much it's sharpened.
+    film: Vec4,
 }
+
+/// The evening's: what lies in the shade can be read.
+const FAIR: Vec4 = Vec4::new(0.85, 1.28, 1.34, 0.13);
+/// An even grey day's: under a roof it's black, and a bright cloud is white. Worked out from how bright
+/// the same things are in another game's rain, through the film curve that comes after (Tony McMapface).
+const GREY: Vec4 = Vec4::new(0.0, 1.40, 0.95, 0.18);
 
 /// The shutter stays open so long, whatever the frame rate. Seconds.
 const SHUTTER: f32 = 1.0 / 100.0;
@@ -99,6 +110,13 @@ fn scene(all: UVec2) -> Vec4 {
     let size = (all.as_vec2() * share).round().max(Vec2::ONE);
     let share = size / all.as_vec2().max(Vec2::ONE);
     share.extend(size.x).extend(size.y)
+}
+
+/// `?film=0,1.4,0.95,0.18` tries out other numbers, without building anything.
+fn film(weather: &Weather) -> Vec4 {
+    static ASKED: OnceLock<Option<Vec4>> = OnceLock::new();
+    let asked = ASKED.get_or_init(|| <[f32; 4]>::try_from(page::film()).ok().map(Vec4::from));
+    asked.unwrap_or(FAIR.lerp(GREY, weather.dull))
 }
 
 fn develop(
@@ -185,6 +203,7 @@ fn follow(
         sunward,
         mist,
         scene: scene(camera.physical_viewport_size().unwrap_or(UVec2::ONE)),
+        film: film(&weather),
     };
 }
 
@@ -253,7 +272,8 @@ fn mist(weather: &Weather, eye: &GlobalTransform, high: f32) -> (Vec4, Vec4, Vec
     let thick = if super::leaves_out("nomist") {
         0.0
     } else {
-        0.021 * (0.35 + 0.65 * weather.wet)
+        // An even grey day has rain in the air, no warm ground that steams.
+        0.021 * (0.35 + 0.65 * weather.wet) * (1.0 - 0.95 * weather.dull)
     };
     let left = (Vec3::new(-4.1, -3.5, -2.75) * weather.night).exp();
     let fair = Vec3::new(0.300, 0.285, 0.330);
@@ -273,11 +293,17 @@ mod page {
         /// NaN without `?scene`.
         #[wasm_bindgen(js_name = longDetourScene)]
         pub fn scene() -> f32;
+        #[wasm_bindgen(js_name = longDetourFilm)]
+        pub fn film() -> Vec<f32>;
     }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 mod page {
+    pub fn film() -> Vec<f32> {
+        let asked = std::env::var("LONG_DETOUR_FILM").unwrap_or_default();
+        asked.split(',').filter_map(|n| n.parse().ok()).collect()
+    }
     pub fn scene() -> f32 {
         let asked = std::env::var("LONG_DETOUR_SCENE").ok();
         let usual = if crate::track::asked() { 0.85 } else { 1.0 };
