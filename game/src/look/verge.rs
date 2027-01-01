@@ -163,7 +163,7 @@ fn grow(
     let has = quality.has();
     for plant in grown.0.values_mut().flatten() {
         // A little further for turning light than for turning whole, or one might do both by turns.
-        let whole = WHOLE * has.branches + if plant.light { 0.0 } else { 1.5 };
+        let whole = WHOLE * has.branches.min(1.15) + if plant.light { 0.0 } else { 1.5 };
         let light = plant.at.distance_squared(eye) > whole * whole;
         if light != plant.light {
             plant.light = light;
@@ -183,7 +183,7 @@ fn grow(
             kinds: &kinds.0,
             stretch,
         };
-        let plants = bed.plant(PLACES * has.grass, &mut lie, &mut commands);
+        let plants = bed.plant(PLACES * has.grass.sqrt(), &mut lie, &mut commands);
         grown.0.insert(stretch, plants);
         // All at once before the first picture, then one a frame.
         if !first {
