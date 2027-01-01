@@ -1,0 +1,114 @@
+// Flames from the exhaust. Nothing is kept from frame to frame: each puff follows from its number, the
+// time, and when the last bursts were. By fire.rs.
+// position: which side, and two random numbers. uv: which corner; beyond 2 it's the light on the road.
+import bevy_pbr::render::{forward_io::Vertex, mesh_view_bindings::{view, globals}, view_transformations::position_world_to_clip};
+import long_detour::look::light::{exposed, hash};
+
+struct Flames {
+    /// How the car moves, m/s; the height of the road under it.
+    going: vec4<f32>,
+    /// Where the left and the right pipe end.
+    left: vec4<f32>,
+    right: vec4<f32>,
+    /// Which way the right one points, and how much of that is to the side.
+    out: vec4<f32>,
+    /// Seconds since each burst began, how long it burns, how strong it is.
+    bursts: array<vec4<f32>, 4>,
+}
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<storage, read> flames: Flames;
+
+struct Puff {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) age: f32,
+    @location(2) own: f32,
+    @location(3) strength: f32,
+    @location(4) road: f32,
+}
+
+/// As LIVES in fire.rs; and how soon the air stops a puff.
+const LIVES: f32 = 0.28;
+const DRAG: f32 = 3.2;
+
+/// How strongly the pipes burnt `ago` seconds ago.
+fn burnt(ago: f32) -> f32 {
+    var most = 0.0;
+    for (var i = 0; i < 4; i += 1) {
+        let b = flames.bursts[i];
+        let t = b.x - ago;
+        most = max(most, b.z * step(0.0, t) * smoothstep(b.y, b.y * 0.55, t));
+    }
+    return most;
+}
+
+@vertex
+fn vertex(v: Vertex) -> Puff {
+    var puff: Puff;
+    let side = select(-1.0, 1.0, v.position.x > 0.5);
+    let pipe = select(flames.left.xyz, flames.right.xyz, side > 0.0);
+    let across = normalize(flames.right.xyz - flames.left.xyz);
+    let out = flames.out.xyz + across * flames.out.w * (side - 1.0);
+    puff.road = select(0.0, 1.0, v.uv.x > 2.0);
+    puff.uv = v.uv;
+    if (puff.road > 0.5) {
+        puff.uv.x -= 4.0;
+        puff.strength = burnt(0.03);
+        // It reaches further back than forward, as the flame does.
+        let flat = normalize(vec3<f32>(out.x, 0.0, out.z));
+        let beside = vec3<f32>(-flat.z, 0.0, flat.x);
+        let at = vec3<f32>(pipe.x, flames.going.w + 0.02, pipe.z) + flat * 0.55;
+        puff.position = position_world_to_clip(at + flat * puff.uv.y * 1.5 + beside * puff.uv.x * 0.95);
+    } else {
+        let lives = LIVES * mix(0.55, 1.0, v.position.z);
+        let turn = globals.time / lives + v.position.y;
+        let age = fract(turn);
+        let a = hash(vec2<f32>(floor(turn), v.position.y * 517.0));
+        let b = hash(vec2<f32>(v.position.z * 311.0, floor(turn)));
+        let t = age * lives;
+        // It leaves with the car's own speed and some more; the air stops both.
+        let speed = flames.going.xyz + out * mix(5.0, 8.0, a) + across * (b - 0.5) * 1.1 + vec3<f32>(0.0, (fract(a * 7.0) - 0.4) * 1.0, 0.0);
+        let at = pipe - flames.going.xyz * t + speed * (1.0 - exp(-DRAG * t)) / DRAG + vec3<f32>(0.0, 1.6 * t * t, 0.0);
+        // Seen from the car, which most cameras move along with, it's drawn out along its way.
+        let way = speed * exp(-DRAG * t) - flames.going.xyz;
+        let size = mix(0.045, 0.125, sqrt(age)) * mix(0.8, 1.2, b) * smoothstep(1.0, 0.55, age);
+        let look = normalize(at - view.world_position);
+        let along = way - look * dot(way, look);
+        let up = normalize(along + vec3<f32>(0.0, 0.0001, 0.0));
+        let right = normalize(cross(look, up));
+        let long_ = size + 0.016 * length(along);
+        puff.strength = burnt(t);
+        puff.age = age;
+        puff.own = a;
+        puff.position = position_world_to_clip(at + right * puff.uv.x * size + up * puff.uv.y * long_);
+    }
+    if (puff.strength < 0.01) { puff.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    return puff;
+}
+
+/// Smooth noise, 0 to 1.
+fn clouds(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let t = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p - i);
+    return mix(
+        mix(hash(i), hash(i + vec2<f32>(1.0, 0.0)), t.x),
+        mix(hash(i + vec2<f32>(0.0, 1.0)), hash(i + vec2<f32>(1.0, 1.0)), t.x),
+        t.y,
+    );
+}
+
+@fragment
+fn fragment(in: Puff) -> @location(0) vec4<f32> {
+    let far = length(in.uv);
+    if (in.road > 0.5) {
+        let soft = pow(max(1.0 - far, 0.0), 2.0);
+        return vec4<f32>(exposed(vec3<f32>(1.0, 0.36, 0.09) * soft * in.strength * 0.55), 0.0);
+    }
+    // Noise eats into it, the more the older it is, and runs along it.
+    let q = vec2<f32>(in.uv.x * 2.1, in.uv.y * 1.5 + in.age * 3.0) + in.own * 91.0;
+    let n = 0.65 * clouds(q) + 0.35 * clouds(q * 2.3);
+    let heat = clamp((1.0 - far) * 1.5 - in.age * 0.55 + (n - 0.5) * (0.5 + 1.3 * in.age), 0.0, 1.0);
+    // Blue at the pipe, then white-yellow where it's hottest, orange, and dark red where it ends.
+    let fire = mix(vec3<f32>(0.9, 0.10, 0.015), mix(vec3<f32>(1.6, 0.52, 0.08), vec3<f32>(2.2, 1.5, 0.75), smoothstep(0.55, 1.0, heat)), smoothstep(0.05, 0.5, heat));
+    let colour = mix(vec3<f32>(0.16, 0.34, 1.5), fire, smoothstep(0.02, 0.2, in.age));
+    return vec4<f32>(exposed(colour * heat * in.strength * 1.1), 0.0);
+}

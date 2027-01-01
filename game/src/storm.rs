@@ -216,7 +216,7 @@ fn corners(points: usize) -> Vec<u32> {
     all.collect()
 }
 
-fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
+pub fn mesh(positions: Vec<[f32; 3]>, uvs: Vec<[f32; 2]>) -> Mesh {
     let indices = corners(positions.len());
     Mesh::new(
         PrimitiveTopology::TriangleList,

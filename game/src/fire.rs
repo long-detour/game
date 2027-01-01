@@ -1,0 +1,278 @@
+//! Flames from the exhaust: a short burst when the gearbox changes up or the driver lifts off at high
+//! revs, and a few pops after it. Each puff follows from its number and the time (`fire.wesl`), so
+//! only the last few bursts are sent to the graphics card.
+
+use crate::{
+    car_body::pipes,
+    drive::{Drive, DriveSet},
+    early::{Early, Turn},
+    look::{NOT_MIRRORED, leaves_out},
+    sparks::Sparks,
+    storm::{chance, mesh},
+};
+use bevy::{
+    asset::embedded_asset,
+    camera::visibility::{NoFrustumCulling, RenderLayers},
+    light::{NotShadowCaster, NotShadowReceiver},
+    mesh::MeshVertexBufferLayoutRef,
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::{
+        render_resource::{
+            AsBindGroup, Buffer, BufferDescriptor, BufferUsages, RenderPipelineDescriptor,
+            SpecializedMeshPipelineError,
+        },
+        renderer::{RenderDevice, RenderQueue},
+    },
+    shader::ShaderRef,
+};
+
+pub struct FirePlugin;
+
+impl Plugin for FirePlugin {
+    fn build(&self, app: &mut App) {
+        embedded_asset!(app, "fire.wesl");
+        app.add_plugins(MaterialPlugin::<Fire>::default())
+            .init_resource::<Bursts>()
+            .add_systems(Startup, spawn)
+            .add_systems(Update, (light, burn).chain().after(DriveSet));
+    }
+}
+
+/// Puffs of flame, for both sides together, and how many bursts burn at once at most.
+const PUFFS: u32 = 220;
+const KEPT: usize = 4;
+/// Seconds that a puff lives at most: see `fire.wesl`.
+const LIVES: f32 = 0.28;
+/// Turns a minute, and below that unburnt petrol doesn't catch fire.
+const HOT: f32 = 4200.0;
+/// Seconds from one burst to the next: no more than three flashes a second, with the pops.
+const REST: f32 = 0.9;
+/// So many vectors, as `Flames` in `fire.wesl`.
+const NUMBERS: usize = 4 + KEPT;
+
+#[derive(Clone, Copy, Default)]
+struct Burst {
+    /// Seconds since it began, and how long it burns.
+    age: f32,
+    lasts: f32,
+    strong: f32,
+}
+
+#[derive(Resource, Default)]
+struct Bursts {
+    all: [Burst; KEPT],
+    next: usize,
+    /// Seconds since the last one was lit by the driver, not by another.
+    since: f32,
+    count: u32,
+    /// What the car did a moment ago.
+    shifting: bool,
+    rpm: f32,
+    gas: f32,
+}
+
+impl Bursts {
+    /// It begins `later` seconds from now.
+    fn add(&mut self, later: f32, lasts: f32, strong: f32) {
+        self.all[self.next] = Burst {
+            age: -later,
+            lasts,
+            strong,
+        };
+        self.next = (self.next + 1) % KEPT;
+    }
+
+    fn burns(&self) -> bool {
+        self.all.iter().any(|b| b.age < b.lasts + LIVES)
+    }
+
+    fn step(&mut self, dt: f32, shifting: bool, gas: f32, rpm: f32) -> bool {
+        for burst in &mut self.all {
+            burst.age += dt;
+        }
+        self.since += dt;
+        let changed = shifting && !self.shifting;
+        // The pedal comes up within some frames, so it's compared with where it was lately.
+        let lifted = self.gas > 0.6 && gas < 0.25;
+        let lit = (changed || lifted) && self.rpm > HOT && self.since > REST;
+        if lit {
+            self.count += 1;
+            let some = |k| chance(self.count, k);
+            let (long, two) = (0.16 + 0.12 * some(1), some(2) > 0.4);
+            let strong = 0.75 + 0.35 * some(3);
+            let (gap, pop) = (0.06 + 0.05 * some(4), 0.05 + 0.03 * some(5));
+            self.since = 0.0;
+            self.add(0.0, long, strong);
+            if lifted {
+                self.add(long + gap, pop, strong * 0.8);
+                if two {
+                    self.add(long + 2.2 * gap + pop, pop, strong * 0.6);
+                }
+            }
+        }
+        if lifted || gas > self.gas {
+            self.gas = gas;
+        } else {
+            self.gas -= (self.gas - gas) * (dt * 4.0).min(1.0);
+        }
+        self.shifting = shifting;
+        self.rpm += (rpm - self.rpm) * (dt * 10.0).min(1.0);
+        lit
+    }
+}
+
+#[derive(Asset, TypePath, AsBindGroup, Clone)]
+struct Fire {
+    /// Written in place: a material that changes gets new buffers each time.
+    #[storage(0, read_only, buffer)]
+    now: Buffer,
+}
+
+impl Material for Fire {
+    fn vertex_shader() -> ShaderRef {
+        "embedded://long_detour/fire.wesl".into()
+    }
+    fn fragment_shader() -> ShaderRef {
+        "embedded://long_detour/fire.wesl".into()
+    }
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Add
+    }
+    fn enable_prepass() -> bool {
+        false
+    }
+    fn enable_shadows() -> bool {
+        false
+    }
+    fn specialize(
+        _: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _: &MeshVertexBufferLayoutRef,
+        _: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+#[derive(Component)]
+struct Flames;
+
+fn spawn(
+    mut commands: Commands,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut fires: ResMut<Assets<Fire>>,
+    device: Res<RenderDevice>,
+) {
+    // The first two aren't puffs, but the light on the road, one on each side.
+    let seeds = (0..PUFFS + 2).flat_map(|i| {
+        let side = (i % 2) as f32;
+        [[side, chance(i, 51), chance(i, 52)]; 4]
+    });
+    let corners = (0..PUFFS + 2).flat_map(|i| {
+        let kind = if i < 2 { 4.0 } else { 0.0 };
+        [[-1.0, -1.0], [1.0, -1.0], [-1.0, 1.0], [1.0, 1.0]].map(|[x, y]| [x + kind, y])
+    });
+    let now = device.create_buffer(&BufferDescriptor {
+        label: Some("fire"),
+        size: (NUMBERS * size_of::<Vec4>()) as u64,
+        usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    commands.spawn((
+        Flames,
+        Mesh3d(meshes.add(mesh(seeds.collect(), corners.collect()))),
+        MeshMaterial3d(fires.add(Fire { now })),
+        Visibility::Hidden,
+        RenderLayers::layer(NOT_MIRRORED),
+        (NoFrustumCulling, NotShadowCaster, NotShadowReceiver),
+    ));
+}
+
+fn light(
+    (drive, time): (Res<Drive>, Res<Time>),
+    mut bursts: ResMut<Bursts>,
+    mut sparks: ResMut<Sparks>,
+    mut without: Local<Option<bool>>,
+) {
+    let car = &drive.car;
+    let dt = time.delta_secs().min(0.1);
+    if dt == 0.0 || drive.empty || *without.get_or_insert_with(|| leaves_out("nofire")) {
+        return;
+    }
+    if bursts.step(dt, car.shifting > 0.0, car.throttle, car.rpm) {
+        let pose = drive.pose();
+        let (pipe, out) = pipes();
+        for side in [Vec3::new(-1.0, 1.0, 1.0), Vec3::ONE] {
+            let at = pose.transform_point(pipe * side);
+            let going = car.vel + pose.rotation * (out * side) * 5.0;
+            sparks.throw(at, going, pose.translation.y, 2.5);
+        }
+    }
+}
+
+fn burn(
+    (drive, bursts, early): (Res<Drive>, Res<Bursts>, Early),
+    drawn: Single<(&MeshMaterial3d<Fire>, &mut Visibility), With<Flames>>,
+    (fires, queue): (Res<Assets<Fire>>, Res<RenderQueue>),
+) {
+    let (material, mut visible) = drawn.into_inner();
+    let burns = bursts.burns();
+    visible.set_if_neq(if burns || early.getting_ready(Turn::Fire) {
+        Visibility::Visible
+    } else {
+        Visibility::Hidden
+    });
+    let Some(fire) = fires.get(&material.0) else {
+        return;
+    };
+    if !visible.is_changed() && !burns {
+        return;
+    }
+    let pose = drive.pose();
+    let (pipe, out) = pipes();
+    let mirrored = Vec3::new(-1.0, 1.0, 1.0);
+    let mut now = [Vec4::ZERO; NUMBERS];
+    now[0] = drive.car.vel.extend(pose.translation.y);
+    now[1] = pose.transform_point(pipe * mirrored).extend(0.0);
+    now[2] = pose.transform_point(pipe).extend(0.0);
+    // Which way the right one points. The left one's is turned at the car's middle.
+    now[3] = (pose.rotation * out).extend(out.x);
+    for (to, burst) in now[4..].iter_mut().zip(&bursts.all) {
+        *to = Vec4::new(burst.age, burst.lasts, burst.strong, 0.0);
+    }
+    let numbers = now.iter().flat_map(|v| v.to_array());
+    let bytes: Vec<u8> = numbers.flat_map(f32::to_le_bytes).collect();
+    queue.write_buffer(&fire.now, 0, &bytes);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// How many bursts begin within `seconds` if the gas pedal goes like that.
+    fn lit(seconds: f32, rpm: f32, gas: impl Fn(f32) -> f32) -> usize {
+        let mut bursts = Bursts::default();
+        let frames = (seconds / DT) as usize;
+        (0..frames)
+            .filter(|&i| bursts.step(DT, false, gas(i as f32 * DT), rpm))
+            .count()
+    }
+
+    #[test]
+    fn it_burns_when_the_driver_lifts_off_at_high_revs() {
+        let lifts = |t: f32| if t < 2.0 { 1.0 } else { 0.0 };
+        assert_eq!(lit(4.0, 5500.0, lifts), 1);
+        assert_eq!(lit(4.0, 2500.0, lifts), 0, "not at low ones");
+        assert_eq!(lit(4.0, 5500.0, |_| 1.0), 0, "nor under full gas");
+    }
+
+    #[test]
+    fn dabbing_at_the_pedal_doesnt_make_it_flicker() {
+        let dabs = |t: f32| if (t * 5.0).fract() < 0.5 { 1.0 } else { 0.0 };
+        assert!(lit(10.0, 6000.0, dabs) <= 12);
+    }
+}

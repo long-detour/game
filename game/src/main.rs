@@ -15,6 +15,7 @@ mod dog;
 mod drive;
 mod drivers;
 mod early;
+mod fire;
 mod fireworks;
 #[cfg(not(target_arch = "wasm32"))]
 mod flashes;
@@ -138,6 +139,7 @@ fn game(app: &mut App) {
         rumble::RumblePlugin,
         shaken::ShakenPlugin,
         sparks::SparksPlugin,
+        fire::FirePlugin,
         replay::ReplayPlugin,
         ghost::GhostPlugin,
         birds::BirdsPlugin,

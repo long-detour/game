@@ -103,6 +103,18 @@ pub fn chosen() -> bool {
     which() != Which::Ours
 }
 
+/// Where the right exhaust ends, and which way it points. The left one is its mirror image.
+pub fn pipes() -> (Vec3, Vec3) {
+    let back = Vec3::new(0.0, 0.02, 1.0);
+    match which() {
+        Which::Ours => (Vec3::new(0.48, 0.285, 1.82), back),
+        Which::Concept => (Vec3::new(0.36, 0.275, 1.98), back),
+        Which::Ironvale => (Vec3::new(0.525, 0.17, 2.06), back),
+        // At its sides, behind the doors.
+        Which::Howl => (Vec3::new(0.71, 0.18, 0.56), Vec3::new(0.55, 0.05, 0.83)),
+    }
+}
+
 /// Whether nobody can sit in it yet.
 pub fn empty() -> bool {
     which() == Which::Concept
