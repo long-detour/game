@@ -16,7 +16,7 @@ use bevy::{
         Hdr,
         visibility::{NoFrustumCulling, RenderLayers},
     },
-    core_pipeline::tonemapping::Tonemapping,
+    core_pipeline::{core_3d::OnePass, tonemapping::Tonemapping},
     light::{
         CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
         NotShadowCaster, NotShadowReceiver, ShadowFilteringMethod,
@@ -176,6 +176,10 @@ fn dress_camera(
     ));
     commands.insert_resource(skies);
     let mut camera = commands.entity(camera);
+    if !super::leaves_out("twopasses") {
+        // The picture would go to memory and back between what's solid and what's see-through.
+        camera.insert(OnePass);
+    }
     if super::leaves_out("noshafts") {
         camera.remove::<LightShafts>();
     }

@@ -17,7 +17,10 @@ use crate::{
 };
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
-    core_pipeline::tonemapping::{DebandDither, Tonemapping},
+    core_pipeline::{
+        core_3d::OnePass,
+        tonemapping::{DebandDither, Tonemapping},
+    },
     light::{Cascades, ShadowFilteringMethod, SimulationLightSystems},
     prelude::*,
     render::render_resource::TextureFormat,
@@ -131,7 +134,7 @@ fn spawn(
     let Some(water) = waters.get(&skins.water) else {
         return;
     };
-    commands.spawn((
+    let mut mirror = commands.spawn((
         MirrorCamera,
         RenderLayers::from_layers(&EVERYTHING),
         Camera3d::default(),
@@ -154,6 +157,9 @@ fn spawn(
         EnvironmentMapLight::default(),
         Exposure::default(),
     ));
+    if !super::leaves_out("twopasses") {
+        mirror.insert(OnePass);
+    }
 }
 
 /// The image is as large as the setting says, a part of the window.
