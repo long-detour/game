@@ -43,10 +43,7 @@ fn vertex(packed: Vertex) -> Seen {
     let size = v.normal.x;
     // Paint mirrors nothing but these: see surroundings.rs. No other camera's picture is that small.
     let small = view.viewport.z < 200.0;
-    // Nor does the wet road, which draws everything out up and down: see `trees_of` in mirror.rs. What's
-    // mirrored has its left where its right was.
-    let in_road = weather.mirror.y == 2.0 && determinant(mat3x3<f32>(view.world_from_view[0].xyz, view.world_from_view[1].xyz, view.world_from_view[2].xyz)) < 0.0;
-    let drawn = select(picture_there(faraway(distance(weather.eye.xyz, foot), form.far.y)), 1.0, small || in_road);
+    let drawn = select(picture_there(faraway(distance(weather.eye.xyz, foot), form.far.y)), 1.0, small);
     out.eye = vec2<f32>(max(length(to.xz), 1.0), to.y) / size;
     // What's nearer to us than the trunk looks larger, so there's room for it.
     let room = 1.0 + form.far.x / max(out.eye.x - form.far.x, form.far.x * 3.0);
