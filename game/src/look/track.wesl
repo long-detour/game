@@ -18,7 +18,7 @@ fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
     @if(!MULTIPLE_LIGHT_PROBES_IN_ARRAY)
     let c = textureSampleLevel(specular_environment_map, environment_map_sampler, way, level).rgb;
     // As measured beside Project Endurance: greyer than the sky, and darker.
-    let grey = vec3<f32>(1.14, 1.0, 0.84) * 0.65;
+    let grey = vec3<f32>(1.16, 1.0, 0.80) * 0.65;
     // Looked down into, water shows more of the clouds' light and dark than there is: under an even sky a
     // ring has nothing to bend. Not seen flat, where it would only dazzle.
     let bright = clamp(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) / 1.3, 0.45, 2.0);
@@ -66,17 +66,17 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     let patchy = noise(p * 0.42 + 17.0) * 0.55 + noise(p * 1.15 + 5.0) * 0.3 + medium * 0.15;
-    let dry = smoothstep(0.43, 0.63, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
-    let grass = mix(vec3<f32>(0.009, 0.032, 0.004), vec3<f32>(0.088, 0.086, 0.019), dry);
+    let dry = smoothstep(0.46, 0.74, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
+    let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band);
 }
 
-/// How near the water is to standing on it, 0 to 1: wide, flat hollows, drawn out along the track.
+/// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
 fn standing(t: Track, s: f32) -> f32 {
-    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.62 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.26;
+    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.44 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.40;
     // Most of it where the cars have pressed the road down.
     let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
-    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.12 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
+    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.16 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
 
 /// A band from -`half` to `half`, soft by a pixel.
@@ -121,7 +121,7 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
         let t = fract(along);
         let ends = smoothstep(0.02, 0.10, t) * smoothstep(0.35 + 0.6 * hash(one + 3.0), 0.25, t * 0.9);
         let middle = ideal * 0.8 + (hash(one + 5.0) - 0.5) * 5.0 + (hash(one + 9.0) - 0.5) * 5.0 * t * t;
-        sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.35 + 0.65 * hash(one + 11.0));
+        sum += line(abs(lat - middle) - 0.80, 0.13, soft + 0.03) * ends * (0.55 + 0.45 * hash(one + 11.0));
     }
     return min(sum, 1.0) * (1.0 - jointed(s)) * clamp(0.5 / max(soft, 0.1), 0.0, 1.0);
 }
@@ -145,12 +145,12 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
     a.c *= 1.0 - 0.22 * exp(-pow((t.lat - ideal) / 2.0, 2.0));
     let rubber = skidded(t.lat, s, ideal, soft);
-    a.c *= 1.0 - 0.65 * rubber;
+    a.c *= 1.0 - 0.8 * rubber;
     a.n *= 1.0 - 0.6 * rubber;
 
     // White edges, worn where the stones stand up.
     let worn = smoothstep(0.25, 0.60, noise(vec2<f32>(t.lat * 9.0, s * 2.3)) * 0.5 + noise(vec2<f32>(t.lat * 31.0, s * 27.0)) * 0.3 + a.h * 0.3);
-    var paint = line(past(t) + 0.14, 0.09, soft) * mix(0.95, worn, 0.5);
+    var paint = line(past(t) + 0.14, 0.065, soft) * mix(0.75, worn, 0.7);
     var colour = vec3<f32>(1.15, 1.13, 1.08);
     paint = max(paint, starting_box(t.lat, s, soft, fine.y) * mix(0.9, worn, 0.6));
     // The start line: two rows of squares.
@@ -161,7 +161,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
         colour = mix(vec3<f32>(0.015), vec3<f32>(1.25), step(0.5, white));
     }
     a.c = mix(a.c, colour, paint);
-    a.r = mix(a.r, 0.5, paint);
+    a.r = mix(min(a.r, 1.0) + rubber, 0.5, paint); // Over 1 is rubber: see ground.wesl.
 
     // Kerbs: red and white by turns, three slabs each, sooty from tyres.
     let on = smoothstep(-soft, soft, past(t));

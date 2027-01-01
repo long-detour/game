@@ -1,7 +1,7 @@
 //! What stands along a race track's start and finish straight, a bay at a time.
 
 use super::{
-    shape::{Paint, Shape},
+    shape::{Paint, Shape, unit},
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
@@ -22,11 +22,11 @@ pub const BAY: f32 = 8.0;
 pub const LENGTH: f32 = 5.0;
 
 /// How high a rail's three waves are together, and where they end.
-pub const WAVES: f32 = 1.08;
-pub const TOP: f32 = 1.24;
+pub const WAVES: f32 = 1.16;
+pub const TOP: f32 = 1.18;
 
-/// Three waves of steel on posts.
-pub fn rail() -> Shape {
+/// Three waves of steel on posts, the lowest just above the lawn.
+pub fn rail(number: u32) -> Shape {
     let mut out = Shape::default();
     out.of(Stuff::Rail);
     // From below: a narrow hollow, out to the wide face, and in again, as its picture is shaded.
@@ -61,7 +61,42 @@ pub fn rail() -> Shape {
             STEEL.map(|c| c * 0.6),
         );
     }
+    if unit(number, 71) < 0.3 {
+        tuft(&mut out, number);
+    }
     out
+}
+
+/// Dry grass at the rail's foot, where no mower gets to.
+fn tuft(out: &mut Shape, number: u32) {
+    const STRAW: Paint = [1.0, 0.86, 0.5];
+    let foot = vec3(-0.12, 0.0, 0.4 + 4.0 * unit(number, 72));
+    let size = 0.7 + 0.6 * unit(number, 73);
+    out.small(true);
+    for blade in 0..12 {
+        let any = |what: u32| unit(number * 64 + blade, 80 + what);
+        let root = foot + vec3(-0.16 * any(0), -0.03, (any(1) - 0.5) * 0.5) * size;
+        let high = (0.3 + 0.35 * any(2)) * size;
+        let lean = vec3(-0.12 - 0.1 * any(3), 0.0, (any(4) - 0.5) * 0.5) * size;
+        let middle = root + lean * 0.35 + Vec3::Y * high * 0.65;
+        let tip = root + lean + Vec3::Y * high;
+        let wide = Vec3::Z * 0.014;
+        let paint = STRAW.map(|c| c * (0.5 + 0.7 * any(5)));
+        out.sheet(
+            [root - wide, root + wide, middle + wide, middle - wide],
+            paint,
+        );
+        out.sheet(
+            [
+                middle - wide,
+                middle + wide,
+                tip + wide * 0.2,
+                tip - wide * 0.2,
+            ],
+            paint,
+        );
+    }
+    out.small(false);
 }
 
 /// How high the fence is before it leans over: one looks at the people over it, not through it.
