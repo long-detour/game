@@ -53,6 +53,19 @@ A car's shadow comes from a simple copy of it that only the sun sees (`shadow` i
 
 To see the doors open: `--open 0,1,0,0` (left door, right door, bonnet, boot lid) with the picture command. The kit is by tidy-pepper-76; what comes next is in [#207](https://github.com/long-detour/game/issues/207).
 
+## The cabin
+
+Everything inside your car is in `game/src/car_body/cabin.rs` and the folder beside it, all made in code:
+
+- `seats.rs`: a `Pad` is one cushion. Give it a line to follow, a width, a thickness and a number of pleats, and it sews itself. The seats, their headrests and the bench are ten of them.
+- `dash.rs`: the dashboard, the dials with their figures, the radio, the column, the pedals and the mirror.
+- `card.rs`: what a door has on its inner side.
+- `light.rs`: how much daylight gets where. It comes in only at the windows, so each corner looks for them once, when the car is built, and keeps the answer in its colour.
+
+Its sizes come from whoever sits in it (`Place::coupe` in `game/src/drivers.rs`): the knees are at z = -0.37 and the ankles at z = -0.76. Move the driver, and the pedals and the seat have to follow. The needles and the steering wheel move by themselves in `seat.rs`. The other cars have the same cabin with far fewer corners, as one only sees it through their glass.
+
+To look at it: `--view seat`, or `--open 0,1,0,0 --orbit 75,16,2.6` from beside the car. By mighty-raven-66.
+
 ## What it's made of
 
 A part says its material together with its colour: `s.colour = rubber(0x101011)`. There are `rubber`, `cloth`, `plastic`, `leather`, `carpet` and `steel`, and `hex` for anything smooth and dull. What each looks like is in `game/src/look/stuff.wesl`; for a new one, add a word in `game/src/car_body/shape.rs` and its look there. The patterns have no pictures to load: they're worked out from where a point is on the car, and fade before a thread or a grain gets smaller than a pixel, so nothing flickers from further away.

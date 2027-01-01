@@ -3,6 +3,7 @@
 //! Its origin is on the ground, midway between the axles, and it faces -Z.
 
 mod bays;
+mod cabin;
 mod camper;
 mod coupe;
 mod doors;
@@ -19,6 +20,8 @@ mod set;
 mod shape;
 mod simple;
 mod skin;
+#[cfg(test)]
+mod tests;
 mod under;
 
 pub use coupe::BUMPERS;
