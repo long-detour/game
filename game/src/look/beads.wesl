@@ -31,7 +31,10 @@ fn still(p: vec2<f32>, each: f32, stays: f32, wet: f32, pixel: f32) -> Bead {
     // It grows as more rain falls on it.
     let size = each * (0.12 + 0.21 * own.x) * (0.6 + 0.4 * smoothstep(0.0, 0.5, age)) * (1.0 - smoothstep(0.92, 1.0, age));
     let q = (p / each - cell - 0.35 - 0.3 * vec2<f32>(own.y, more.y)) * each / max(size, 1e-4);
-    return dome(q, clamp(pixel / max(size, 1e-4), 0.05, 1.0));
+    var one = dome(q, clamp(pixel / max(size, 1e-4), 0.05, 1.0));
+    // One that's narrower than two pixels can't be seen as a bead: it would only make the metal look torn.
+    one.there *= smoothstep(0.8, 1.4, size / pixel);
+    return one;
 }
 
 /// Runs down a side, `p.y` upwards, with a thin wet trail over each.
@@ -47,7 +50,7 @@ fn runs(p: vec2<f32>, wet: f32, pixel: f32) -> Bead {
     let wide = mix(0.0045, 0.0018, smoothstep(0.0, 0.03, over));
     let q = vec2<f32>(x, min(over, 0.0) * 0.7) / wide;
     var one = dome(q, clamp(pixel / wide, 0.05, 1.0));
-    one.there *= 1.0 - smoothstep(0.05, 0.20, over);
+    one.there *= (1.0 - smoothstep(0.05, 0.20, over)) * smoothstep(0.5, 1.0, wide / pixel);
     return one;
 }
 
