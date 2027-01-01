@@ -85,7 +85,7 @@ fn chipped(at: vec3<f32>, worn: f32, pixel: f32) -> vec2<f32> {
     let flake = blots(at * 46.0) * 0.5 + blots(at * 150.0) * 0.5;
     // Long thin scratches, where something has run along the side.
     let scratch = smoothstep(0.80, 0.92, blots(at * vec3<f32>(9.0, 260.0, 6.0))) * smoothstep(0.1, 0.5, worn);
-    let level = worn * (0.45 + 0.75 * crease) + (flake - 0.5) * 0.55 + scratch * 0.25;
+    let level = worn * (0.17 + 0.50 * crease * crease) + (flake - 0.5) * 0.50 + scratch * 0.30;
     // As wide as a pixel at least, so that its edge doesn't flicker.
     let edge = 0.025 + min(pixel * 12.0, 0.3);
     let off = smoothstep(vec2<f32>(0.50, 0.66) - edge, vec2<f32>(0.50, 0.66) + edge, vec2<f32>(level));
