@@ -148,7 +148,7 @@ fn clouds(p: vec2<f32>) -> f32 {
 
 /// A cloud of drops: torn, with single ones thrown out of it, and thinner as it grows.
 fn torn(uv: vec2<f32>, ball: f32, own: f32, age: f32) -> f32 {
-    let p = uv * 2.2 + vec2<f32>(own * 97.0, own * 53.0 - age * 1.5);
+    let p = uv * 3.0 + vec2<f32>(own * 97.0, own * 53.0 - age * 1.5);
     let cloud = 0.65 * clouds(p) + 0.35 * clouds(p * 2.7);
     let drops = smoothstep(0.80, 0.95, clouds(uv * 15.0 + own * 31.0));
     return sqrt(ball) * (1.3 * smoothstep(0.38, 0.80, cloud) + 0.7 * drops * (1.0 - age));
