@@ -1,11 +1,13 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, leant, tinted, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> form: Form;
+/// Which way a leaf looks (right, up), and how much light comes through it.
+@group(constants::MATERIAL_BIND_GROUP) @binding(3) var relief: texture_2d<f32>;
 
 /// Light and haze are worked out at the corners: these cover each other many times over, so each
 /// pixel does only what it must.
@@ -20,6 +22,8 @@ struct Lit {
     /// The sun it gets as worked out beforehand, how much that counts, and how much of the plant is
     /// drawn from its far picture.
     @location(5) shade: vec3<f32>,
+    /// Which way the spray looks.
+    @location(6) normal: vec3<f32>,
 }
 
 /// Where a corner of grass or of a bush goes when the car is there: under it, or beside its doors.
@@ -96,11 +100,36 @@ fn vertex(packed: Vertex) -> Lit {
         let reach = form.far.y * weather.eye.w;
         out.shade = vec3<f32>(past * through_crown(arm / form.crown.yzy, form.crown.yz * size), smoothstep(0.35, 0.78, away / reach), model_gone(faraway(away, form.far.y)));
     }
+    out.normal = n;
     out.air = vec4<f32>(exposed(air.rgb), air.a);
     out.world = p;
     out.uv = v.uv;
     out.position = position_world_to_clip(p.xyz);
     if (grass && v.normal.x < smoothstep(35.0, 105.0, dist) * 0.72) { out.position = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    return out;
+}
+
+struct Needle { sun: vec3<f32>, sky: f32 }
+
+/// What each leaf or needle makes of the light its spray gets: how much more or less of it, and a
+/// gleam along the wet or waxy ones. `pw`, `pt`: how far the next pixel is in
+/// the world and in the photograph, so which way the photograph lies.
+fn needle(in: Lit, pw: mat2x3<f32>, pt: mat2x2<f32>, found: vec3<f32>) -> Needle {
+    let n = normalize(in.normal);
+    let V = normalize(view.world_position - in.world.xyz);
+    let turned = sign(pt[0].x * pt[1].y - pt[1].x * pt[0].y);
+    let right = (pw[0] * pt[1].y - pw[1] * pt[0].y) * turned;
+    let down = (pw[1] * pt[0].x - pw[0] * pt[1].x) * turned;
+    let slant = (found.xy * 2.0 - 1.0) * 1.3;
+    let over = normalize(right + vec3<f32>(1e-7, 0.0, 0.0)) * slant.x - normalize(down + vec3<f32>(0.0, 1e-7, 0.0)) * slant.y;
+    let m = normalize(n + over);
+    let passes = form.leaf.x;
+    var out: Needle;
+    // Thick places keep the light, thin ones and the ends glow.
+    out.sun = facing(m, V, passes * found.z * 1.7, 0.0) / max(facing(n, V, passes, 0.0), vec3<f32>(0.08));
+    let gleam = pow(max(dot(m, normalize(SUN + V)), 0.0), 18.0) * (0.5 + 1.2 * weather.wet);
+    out.sun = min(out.sun + gleam, vec3<f32>(3.5));
+    out.sky = (1.0 + 0.45 * (m.y - n.y)) * (0.62 + 0.62 * found.z);
     return out;
 }
 
@@ -110,6 +139,9 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     let at = in.uv * leaf.yz;
     let wide = max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at)));
     let photo_ = textureSample(photo, photo_sampler, in.uv);
+    let found = textureSample(relief, photo_sampler, in.uv).xyz;
+    let pw = mat2x3<f32>(dpdx(in.world.xyz), dpdy(in.world.xyz));
+    let pt = mat2x2<f32>(dpdx(in.uv), dpdy(in.uv));
     var base = vec3<f32>(1.0);
     var alpha = 1.0;
     // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
@@ -128,7 +160,14 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     var sun = in.shade.x;
     if (in.shade.y < 1.0) { sun = mix(sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0), sun, in.shade.y); }
     // At a triangle's edge a light can come out below zero, and that's a black dot.
-    let light = max(in.sunlit, vec3<f32>(0.0)) * sun + max(in.sky, vec3<f32>(0.0));
+    var each = Needle(vec3<f32>(1.0), 1.0);
+    // Up to where the far pictures take over, which know nothing of it.
+    if (in.uv.x > -0.5 && leaf.w < 0.5 && in.shade.y < 1.0) {
+        each = needle(in, pw, pt, found);
+        each.sun = mix(each.sun, vec3<f32>(1.0), in.shade.y);
+        each.sky = mix(each.sky, 1.0, in.shade.y);
+    }
+    let light = max(in.sunlit, vec3<f32>(0.0)) * sun * each.sun + max(in.sky, vec3<f32>(0.0)) * each.sky;
     // A lamp lights the blades' ends; between their feet it's dark.
     var foot = 1.0;
     if (leaf.w > 0.5) { foot = mix(1.0, 0.22 + 0.78 * smoothstep(0.08, 0.62, (0.585 - in.uv.y) / 0.58), smoothstep(0.3, 0.6, weather.night)); }
