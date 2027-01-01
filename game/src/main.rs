@@ -33,6 +33,8 @@ mod lighthouse;
 mod look;
 mod marks;
 mod night;
+#[cfg(target_arch = "wasm32")]
+mod page_words;
 mod person;
 mod photo_mode;
 mod quality;
@@ -96,6 +98,9 @@ fn main() {
             synchronous_pipeline_compilation: taking_picture,
             ..default()
         });
+    // There the page writes the words.
+    #[cfg(target_arch = "wasm32")]
+    let plugins = plugins.disable::<bevy::ui_render::UiRenderPlugin>();
 
     let mut app = App::new();
     if let Some(shot) = shot {
@@ -105,6 +110,8 @@ fn main() {
     } else {
         app.add_plugins(plugins);
     }
+    #[cfg(target_arch = "wasm32")]
+    app.add_plugins(page_words::PageWordsPlugin);
     app.add_plugins(game).run();
 }
 

@@ -29,3 +29,7 @@ Addresses with `?at=`, `?auto`, `?bench`, `?smooth` or `?crash=` go onto the roa
 - **Your name:** in `MADE` in `web/screens.js`. What comes from elsewhere goes into `THEIRS` if its licence asks for a credit, and into [where the pictures come from](sources.md) always.
 
 The name on the title screen is drawn for this game, as lines in `web/index.html`. The road under it shows how much has loaded.
+
+## Words over the picture
+
+In the browser the page writes the game's own words too (the speed, hints, the photo panel): `game/src/page_words.rs` tells `web/words.js` what and where. So they have all the pixels the screen has, while the picture may have fewer. You don't do anything for it: whatever you make of Bevy's `Text` and `BackgroundColor` gets there by itself. Images and borders don't yet. Natively Bevy draws them. tidy-pepper-76 made it.
