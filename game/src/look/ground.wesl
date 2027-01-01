@@ -339,7 +339,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Right behind the car there'd be only the car to mirror, and the road would be a black hole. Yet
         // where a ripple or a ring tilts the water, it mirrors the low sky up ahead past the car. Flat
         // water mustn't: lit all over, the road looks like wet sand.
-        let skin = max(sheet, pool) * (1.0 - smoothstep(6.0, 14.0, dist));
+        // And only there: beside the car the road mirrors trees and sky, and they're better than any wave.
+        let arm = in.world_position.xyz - weather.car.xyz;
+        let ahead = weather.ahead.xyz;
+        let along = dot(arm, ahead);
+        let aside = abs(dot(arm, normalize(vec3<f32>(-ahead.z, 0.0, ahead.x))));
+        let behind = smoothstep(-9.0, -5.0, along) * (1.0 - smoothstep(-2.0, -1.0, along))
+            * (1.0 - smoothstep(0.7, 1.05, aside)) * smoothstep(0.7, 0.95, dot(-V, ahead));
+        let skin = max(sheet, pool) * behind;
         stands *= 1.0 - 0.15 * skin;
         if (skin > 0.0) {
             let up_ahead = normalize(vec3<f32>(-V.x, 0.1 * length(V.xz), -V.z));
