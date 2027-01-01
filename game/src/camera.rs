@@ -206,7 +206,7 @@ impl Rig {
                 let mut place =
                     Transform::from_translation(eye + shake).with_rotation(pose.rotation);
                 // Into the bend, as a driver looks.
-                place.rotate_local_y(-self.lead * 0.7 - self.glance.now);
+                place.rotate_local_y(-self.lead * 0.25 - self.glance.now);
                 (place, fov + 6.0)
             }
             View::Seat => (self.seat(pose, shake), fov + 10.0),
@@ -338,8 +338,9 @@ mod tests {
 
     #[test]
     fn the_seat_is_calm_too() {
-        for view in [View::Bonnet, View::Seat] {
+        for (name, view) in [("bonnet", View::Bonnet), ("seat", View::Seat)] {
             let (most, sudden) = turning(&film(5.0, 60.0, view, robot_drives()));
+            println!("from the {name}:");
             within("fastest turning, degrees/s", most, 10.0, 45.0);
             within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
         }
