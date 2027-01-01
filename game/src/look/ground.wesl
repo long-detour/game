@@ -336,7 +336,17 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             // A rippled film blurs what it mirrors, or the ripples would tear it to scraps.
             stands = mirrored(in.world_position.xyz, V, flat_, max(k.r, 0.55 * sheet), dist, in.position.xy) * up;
         }
-        c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0));
+        // Right behind the car there'd be only the car to mirror, and the road would be a black hole. So
+        // close to us the water has part of its light from the sky in spite of it, brightest where a
+        // ripple or a ring turns it up ahead.
+        let skin = max(sheet, pool) * (1.0 - smoothstep(6.0, 14.0, dist));
+        stands *= 1.0 - 0.6 * skin;
+        if (skin > 0.0) {
+            let up_ahead = normalize(vec3<f32>(-V.x, 0.5 * length(V.xz), -V.z));
+            let turned = reflect(-V, normalize(N + vec3<f32>(ripple.x, 0.0, ripple.y) * 2.0));
+            c += horizon(turned) * strong * skin * (0.4 + 3.0 * pow(max(dot(turned, up_ahead), 0.0), 24.0));
+        }
+        c += horizon(reflect(-V, flat_)) * strong * (1.0 - min(stands.a, 1.0)) * (1.0 - 0.6 * skin);
         // Dark water under it takes some of the red away.
         shown = max(stands.rgb, vec3<f32>(0.0)) * strong * mix(vec3<f32>(1.0), vec3<f32>(0.74, 0.80, 0.86), pool);
     }
