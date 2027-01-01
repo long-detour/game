@@ -4,7 +4,10 @@
 use super::{BUSH, FIR, Garden, Nursery, OAK, YOUNG, grow, leaves::unit};
 use crate::{look::ground::SLAB, world::TheRoad};
 use bevy::{platform::collections::HashMap, prelude::*};
-use road::Road;
+use road::{
+    Road,
+    lap::{Bank, CREST},
+};
 use std::f32::consts::TAU;
 
 /// From one tree to the next, before each goes a little astray; and how far past the lap they go.
@@ -45,6 +48,11 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let lap = road.lap()?;
     let (s, lateral) = road.nearest(p.x, p.y);
     if built_up(s, lap.length(), lateral) {
+        return None;
+    }
+    // A bank to sit on has a stand on top, and nothing in its way.
+    let bare = Bank::at(s, lateral.signum()).is_some_and(|bank| !bank.wooded);
+    if bare && lateral.abs() < CREST + 32.0 {
         return None;
     }
     let bed = lap.edges(s).gravel[usize::from(lateral > 0.0)];
@@ -107,7 +115,7 @@ pub fn plant(
             let plot = plots
                 .entry(plot)
                 .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
-            let tint = ((0.2 + 0.06 * by(9)) * 100.0).floor();
+            let tint = ((0.3 + 0.08 * by(9)) * 100.0).floor();
             // Dark, as wet leaves are against a bright sky. A dull day: as much light for all, and less at their feet.
             // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
             let deep = if species == OAK { DEEPER } else { 0.2 };

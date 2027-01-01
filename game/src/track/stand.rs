@@ -11,12 +11,15 @@ const RISE: f32 = 0.46;
 pub const DEPTH: f32 = 0.82;
 /// How high the first row is, over the wall with the boards.
 pub const FRONT: f32 = 2.5;
-/// Under the roof there's little light.
 /// The panels under the names.
-const TEAL: Paint = [0.05, 0.095, 0.1];
+const TEAL: Paint = [0.12, 0.23, 0.25];
+/// A clipped hedge along the front.
+const HEDGE: Paint = [0.03, 0.12, 0.035];
+/// The gallery's posts and its floor, and railings.
+const GALLERY: Paint = [0.26, 0.27, 0.27];
 /// The roof from below.
 const UNDER: Paint = [0.14, 0.28, 0.33];
-const DIM: Paint = [0.038, 0.05, 0.052];
+const DIM: Paint = [0.1, 0.12, 0.125];
 
 /// Where a row's floor begins, and how high it is.
 pub fn step(row: u32) -> (f32, f32) {
@@ -86,6 +89,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.block(vec3(0.0, 0.0, 0.0), vec3(0.25, FRONT + 0.5, BAY), CONCRETE);
     out.of(Stuff::Ribs)
         .block(vec3(-0.05, 0.2, 0.1), vec3(0.0, 1.35, BAY - 0.1), TEAL);
+    hedge(out, number);
     let dark = [0.006, 0.007, 0.009];
     out.of(Stuff::Sheet)
         .block(vec3(-0.06, 1.4, 0.0), vec3(0.0, FRONT + 0.5, BAY), dark);
@@ -104,6 +108,40 @@ fn boards(out: &mut Shape, number: u32) {
     }
 }
 
+/// Leaves in lumps, a metre high: one sees no more of it through the fence.
+fn hedge(out: &mut Shape, number: u32) {
+    const LUMPS: u32 = 10;
+    let wide = BAY / LUMPS as f32;
+    out.of(Stuff::Concrete);
+    let ridge = |i: u32, k: u32| {
+        let any = unit(number * LUMPS + i, k);
+        (i as f32 * wide, 0.9 + 0.25 * any, -1.5 - 0.25 * any)
+    };
+    for i in 0..LUMPS {
+        // The next bay's first ridge is this one's last.
+        let ((z0, y0, x0), (z1, y1, x1)) = (ridge(i, 61), ridge(i + 1, 61));
+        let paint = HEDGE.map(|c| c * (0.6 + 0.8 * unit(number * LUMPS + i, 62)));
+        out.face(
+            [
+                vec3(x0, 0.0, z0),
+                vec3(x1, 0.0, z1),
+                vec3(x1, y1, z1),
+                vec3(x0, y0, z0),
+            ],
+            paint,
+        );
+        out.face(
+            [
+                vec3(x0, y0, z0),
+                vec3(x1, y1, z1),
+                vec3(-0.5, y1, z1),
+                vec3(-0.5, y0, z0),
+            ],
+            paint.map(|c| c * 1.3),
+        );
+    }
+}
+
 /// What's behind the last row: a wall with doors, a balcony over it, and dark glass.
 fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     const BALCONY: f32 = 2.9;
@@ -119,17 +157,17 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     let ground = high - RISE;
     out.face(
         wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE.map(|c| c * 7.5),
+        SHADE.map(|c| c * 9.0),
     );
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),
         vec3(back + 5.0, high + BALCONY + 0.3, BAY),
-        SHADE,
+        GALLERY,
     );
     out.block(
         vec3(back - 0.1, ground, 0.1),
         vec3(back + 0.5, high + 7.0, 0.7),
-        SHADE,
+        GALLERY,
     );
     out.of(Stuff::Glass);
     out.face(

@@ -10,7 +10,9 @@ use bevy::math::{Vec3, vec3};
 
 const GREY: Paint = [0.24, 0.245, 0.25];
 /// The garages' upper floor: white, and the lamps right over it give it as much light again as the sky.
-const PLASTER: Paint = [1.8, 1.82, 1.84];
+const PLASTER: Paint = [1.3, 1.31, 1.33];
+/// And below it, where one sees it between the screens.
+const WALL: Paint = [1.0, 1.0, 1.0];
 
 /// How deep and how high the garages are; where the light hangs under the roof's edge, and how far that
 /// stands out.
@@ -32,21 +34,37 @@ pub fn garage(number: u32) -> Shape {
     out.of(Stuff::Concrete)
         .block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), GREY);
     let open = unit(number, 3) < 0.3;
-    let door = if open { DARK } else { [0.2, 0.21, 0.22] };
+    let door = if open { DARK } else { [0.7, 0.7, 0.71] };
     out.of(Stuff::Shutter);
     front(&mut out, 0.02, (0.0, 3.3), (1.0, 7.0), door);
     out.of(Stuff::Concrete);
-    front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), GREY);
+    front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), WALL);
+    front(&mut out, 0.01, (0.0, 3.6), (0.0, BAY), WALL);
     // White plaster, lit from under the roof, with a narrow door.
     front(&mut out, 0.03, (FLOOR, LIT), (0.0, BAY), PLASTER);
-    for z in [0.0, 4.0] {
-        front(&mut out, 0.1, (FLOOR, LIT), (z, z + 0.3), PLASTER);
-    }
     front(&mut out, 1.6, (FLOOR - 0.2, FLOOR), (0.0, BAY), CONCRETE);
     out.of(Stuff::Sheet);
-    front(&mut out, 0.5, (3.6, FLOOR - 0.2), (0.0, BAY), DARK);
+    front(&mut out, 0.5, (3.6, 4.3), (0.0, BAY), DARK);
+    front(&mut out, 0.4, (4.3, FLOOR - 0.2), (0.0, BAY), WALL);
     let z = if unit(number, 4) < 0.5 { 1.8 } else { 5.6 };
     front(&mut out, 0.06, (FLOOR, FLOOR + 2.1), (z, z + 1.0), SHADE);
+    // A window in a frame, a little further on.
+    let z = if z < 4.0 { 5.2 } else { 1.6 };
+    front(
+        &mut out,
+        0.07,
+        (FLOOR + 1.2, FLOOR + 2.3),
+        (z, z + 0.9),
+        STEEL,
+    );
+    front(
+        &mut out,
+        0.08,
+        (FLOOR + 1.3, FLOOR + 2.2),
+        (z + 0.1, z + 0.8),
+        DARK,
+    );
+    stored(&mut out, number);
     for y in [0.4, 0.75, 1.1] {
         out.beam(
             vec3(-1.55, FLOOR + y, 0.0),
@@ -63,6 +81,29 @@ pub fn garage(number: u32) -> Shape {
     );
     eaves(&mut out, number);
     out
+}
+
+/// What a crew leaves before its garage: a tool chest, a pile of tyres, a barrel.
+fn stored(out: &mut Shape, number: u32) {
+    const CHESTS: [Paint; 4] = [
+        [0.5, 0.03, 0.025],
+        [0.04, 0.1, 0.4],
+        [0.5, 0.36, 0.03],
+        [0.12, 0.13, 0.14],
+    ];
+    out.small(true);
+    for i in 0..3 {
+        let any = |k: u32| unit(number * 3 + i, 50 + k);
+        let z = 0.4 + i as f32 * 2.6 + 1.2 * any(0);
+        let (wide, high, paint) = match any(1) {
+            x if x < 0.35 => (1.1, 1.0, CHESTS[(any(2) * 3.99) as usize]),
+            x if x < 0.6 => (0.7, 1.15, DARK),
+            x if x < 0.8 => (0.6, 0.9, CHESTS[(any(2) * 3.99) as usize]),
+            _ => continue,
+        };
+        out.block(vec3(-1.4, 0.0, z), vec3(-0.7, high, z + wide), paint);
+    }
+    out.small(false);
 }
 
 /// The edge of the garages' roof: a long lamp, a broad band with names and plain panels, a railing.
@@ -97,7 +138,7 @@ fn eaves(out: &mut Shape, number: u32) {
     front(
         out,
         EAVES + 0.02,
-        (LIT, LIT + 0.28),
+        (LIT, LIT + 0.14),
         (0.15, BAY - 0.15),
         [8.0, 8.0, 7.8],
     );
@@ -181,7 +222,7 @@ fn screen(out: &mut Shape, z0: f32) {
             vec3(0.13, FOOT, 0.0) + z,
             vec3(0.13, HEAD, 0.0) + z,
             0.1,
-            STEEL,
+            SHADE,
         );
     }
 }

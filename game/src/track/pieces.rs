@@ -61,16 +61,20 @@ pub fn rail(number: u32) -> Shape {
             STEEL.map(|c| c * 0.6),
         );
     }
-    if unit(number, 71) < 0.3 {
+    if unit(number, 71) < 0.45 {
         tuft(&mut out, number);
     }
     out
 }
 
-/// Dry grass at the rail's foot, where no mower gets to.
+/// Dry grass at the rail's foot, where no mower gets to, and some that it missed on the lawn.
 fn tuft(out: &mut Shape, number: u32) {
     const STRAW: Paint = [1.0, 0.86, 0.5];
-    let foot = vec3(-0.12, 0.0, 0.4 + 4.0 * unit(number, 72));
+    let foot = vec3(
+        -0.12 - 6.0 * (unit(number, 74) - 0.5).max(0.0),
+        0.0,
+        0.4 + 4.0 * unit(number, 72),
+    );
     let size = 0.7 + 0.6 * unit(number, 73);
     out.small(true);
     for blade in 0..12 {

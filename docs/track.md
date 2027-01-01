@@ -6,6 +6,7 @@ By mighty-raven-66. `?place=track` in the address, or `LONG_DETOUR_PLACE=track` 
 - **The pieces** are built in code, a bay of 8 m or a length of 5 m at a time: `pieces.rs`, `pits.rs`, `stand.rs`. The lorries, motorhomes and masts are models (`models.rs`).
 - **To draw them costs little:** 120 m of track are one mesh with one material (`surface.rs`, `built.wesl`), and the wire nets a second one.
 - **How dark it is under a roof** is worked out once, as they're put up (`light.rs`). Across the track, each thing is a few boxes. From every corner 72 lines go to the sky, and some are stopped. What's left is kept in the corner's colour, and holds at noon as at dusk. A new piece with a roof needs its boxes in `blockers`, or it's too light under it.
+- **The banks** of grass behind the rails are part of the land: `crates/road/src/lap/banks.rs` lists where, how high, and whether trees grow there. They only fit where no other part of the lap is near, and a test says so. The bare one has a small stand on top.
 - **The woods** are in `look/plants/lap.rs`: one kind and nearly one height, as people plant them, 120 m deep behind the fence.
 
 To add something, write a function that gives a `Shape`, name it in `What`, and give it a row. The tests in `place.rs` say whether anything of it stands on the track.
