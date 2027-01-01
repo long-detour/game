@@ -24,6 +24,7 @@ renderer=tesla/scripts/engine-sim
 sed -i 's|(float)ir->getVolume(), i)|getenv("ES_ONLY") \&\& std::atoi(getenv("ES_ONLY")) != i ? 0.0f : (float)ir->getVolume(), i)|' $renderer/render.cpp
 grep -q ES_ONLY $renderer/render.cpp
 # The same script is meant for a Mac; two more changes for Linux.
+sed -i "s/sed -i ''/sed -i/" $renderer/make-tree.sh
 sh $renderer/make-tree.sh sim tree
 sed -i 's/ fpclassify(/ std::fpclassify(/; s/(fpclassify(/(std::fpclassify(/' tree/src/synthesizer.cpp
 mkdir -p shim && cp /usr/include/FlexLexer.h shim/
