@@ -40,7 +40,7 @@ impl Plugin for YardstickPlugin {
         // Before anything looks at the road.
         app.insert_resource(TheRoad(Road::new(vec![miles::yardstick()])))
             .insert_resource(yardstick)
-            .add_systems(Startup, build)
+            .add_systems(Startup, build.run_if(not(crate::track::here)))
             .add_systems(PostStartup, set_off);
     }
 }
