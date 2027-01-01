@@ -94,7 +94,23 @@ pub fn rows(road: &Road) -> Vec<Row> {
             }
         }
     }
-    // On the bare bank a small stand, and a fence along its crest.
+    rows.extend(balloons());
+    rows.extend(on_the_bank());
+    rows
+}
+
+fn balloons() -> impl Iterator<Item = Row> {
+    BALLOONS.into_iter().map(|(at, lateral, up)| Row {
+        what: What::Balloon(up),
+        from: at,
+        to: at,
+        lateral,
+        end: lateral,
+    })
+}
+
+/// On the bare bank a small stand, and a fence along its crest.
+fn on_the_bank() -> [Row; 3] {
     let on_top = |what, past: f32, out: f32| Row {
         what,
         from: BALCONY.0 - past,
@@ -102,21 +118,11 @@ pub fn rows(road: &Road) -> Vec<Row> {
         lateral: -CREST - out,
         end: -CREST - out,
     };
-    for (at, lateral, up) in BALLOONS {
-        rows.push(Row {
-            what: What::Balloon(up),
-            from: at,
-            to: at,
-            lateral,
-            end: lateral,
-        });
-    }
-    rows.extend([
+    [
         on_top(What::Fence, 40.0, 0.0),
         on_top(What::Net, 40.0, 0.0),
         on_top(What::Stand(7), 0.0, 3.0),
-    ]);
-    rows
+    ]
 }
 
 pub fn wall(number: u32) -> Shape {
