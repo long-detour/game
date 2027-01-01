@@ -1,13 +1,18 @@
-//! What the lake mirrors on `high` and `ultra`: a second camera, as far below the water as yours is
-//! above it, draws the shore into an image, and `water.wesl` looks it up. After Bevy's example
-//! `mirror`. Only while there's water in view.
+//! What the lake and the wet road mirror on `high` and `ultra`: a second camera, as far below them as
+//! yours is above, draws what stands there into an image, and `water.wesl` and `ground.wesl` look it
+//! up. After Bevy's example `mirror`. Only while there's water in view or the road is wet.
 
-use super::{Lit, ground::Skins, ground::WaterMaterial};
+use super::{
+    Lit, Weather,
+    ground::{GroundMaterial, Skins, WaterMaterial},
+};
 use crate::{
     camera::MainCamera,
+    drive::Drive,
     early::{Early, Turn},
     quality::Quality,
     shot::Shot,
+    world::TheRoad,
 };
 use bevy::{
     camera::{CameraUpdateSystems, Exposure, Hdr, RenderTarget, visibility::RenderLayers},
@@ -28,7 +33,7 @@ impl Plugin for MirrorPlugin {
         app.init_resource::<Mirror>()
             .add_systems(PostStartup, spawn)
             // Here, as Bevy forgets what was in view early in `PostUpdate`.
-            .add_systems(PreUpdate, look_for_water)
+            .add_systems(PreUpdate, (look_for_water, look_at_the_road).chain())
             .add_systems(
                 PostUpdate,
                 (
@@ -44,10 +49,34 @@ impl Plugin for MirrorPlugin {
     }
 }
 
+/// A flat mirror: all points `p` with `p.dot(up) == height`.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Plane {
+    up: Vec3,
+    height: f32,
+    road: bool,
+}
+
+impl Plane {
+    fn water(level: f32) -> Self {
+        Self {
+            up: Vec3::Y,
+            height: level,
+            road: false,
+        }
+    }
+
+    /// For `mirror` in light.wesl.
+    pub fn numbers(&self) -> [f32; 4] {
+        let kind = if self.road { 2.0 } else { 1.0 };
+        [self.height, kind, self.up.x, self.up.z]
+    }
+}
+
 #[derive(Resource)]
 pub struct Mirror {
-    /// How high the water stands that's mirrored right now, if any is.
-    pub level: Option<f32>,
+    /// What mirrors right now, if anything does.
+    pub plane: Option<Plane>,
     /// So many frames it still has to look at what you see, before it's used for the first time.
     /// Nothing shows that, but then its shaders are ready before the first lake, those for your car,
     /// too.
@@ -59,7 +88,7 @@ impl FromWorld for Mirror {
         // A picture doesn't wait for that.
         let shot = world.contains_resource::<Shot>();
         Self {
-            level: None,
+            plane: None,
             rehearses: if shot { 0 } else { 6 },
         }
     }
@@ -114,6 +143,7 @@ fn fit(
     main: Single<&Camera, With<MainCamera>>,
     skins: Res<Skins>,
     mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
+    mut grounds: ResMut<Assets<Lit<GroundMaterial>>>,
     mut images: ResMut<Assets<Image>>,
     mut last: Local<UVec2>,
 ) {
@@ -127,6 +157,9 @@ fn fit(
     if let Some(water) = waters.get_mut(&skins.water) {
         // `into_inner` marks it as changed, or it would go on looking at the old image.
         let _ = images.insert(&water.into_inner().base.mirror, nothing(size));
+    }
+    if let Some(ground) = grounds.get_mut(&skins.ground) {
+        ground.into_inner();
     }
 }
 
@@ -158,7 +191,7 @@ fn look_for_water(
     >,
     mut mirror: ResMut<Mirror>,
 ) {
-    mirror.level = None;
+    mirror.plane = None;
     if quality.has().mirror == 0.0 {
         return;
     }
@@ -174,7 +207,30 @@ fn look_for_water(
         .filter(|(_, seen)| seen.get())
         .map(|(at, _)| at.translation())
         .min_by(|a, b| (a.z - eye.z).abs().total_cmp(&(b.z - eye.z).abs()));
-    mirror.level = nearest.map(|at| at.y).filter(|level| eye.y > level + 0.05);
+    let level = nearest.map(|at| at.y).filter(|level| eye.y > level + 0.05);
+    mirror.plane = level.map(Plane::water);
+}
+
+/// On a wet road it's the road instead: as flat as it lies for the next metres ahead of the car.
+fn look_at_the_road(
+    (quality, weather): (Res<Quality>, Res<Weather>),
+    (drive, road): (Res<Drive>, Res<TheRoad>),
+    main: Single<&GlobalTransform, With<MainCamera>>,
+    mut mirror: ResMut<Mirror>,
+) {
+    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.rehearses > 0 {
+        return;
+    }
+    let (from, to) = (road.0.at(drive.s - 4.0), road.0.at(drive.s + 18.0));
+    let up = from.right.cross(to.pos - from.pos).normalize();
+    let plane = Plane {
+        up,
+        height: up.dot(from.pos),
+        road: true,
+    };
+    if main.translation().dot(up) > plane.height + 0.05 {
+        mirror.plane = Some(plane);
+    }
 }
 
 fn follow(
@@ -187,14 +243,14 @@ fn follow(
         below.into_inner();
     let rehearses =
         mirror.rehearses > 0 && quality.has().mirror > 0.0 && !early.waits(Turn::Mirror);
-    camera.is_active = rehearses || mirror.level.is_some();
+    camera.is_active = rehearses || mirror.plane.is_some();
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
         return;
     };
     let (mut world, mut lens) = (eye.to_matrix(), lens.clone());
-    if let Some(level) = mirror.level {
-        world = mirrored(&world, level);
-        lens.near_clip_plane = above(world, level);
+    if let Some(plane) = &mirror.plane {
+        world = mirrored(&world, plane);
+        lens.near_clip_plane = above(world, plane);
     }
     *place = Transform::from_matrix(world);
     *place_now = GlobalTransform::from(world);
@@ -204,15 +260,20 @@ fn follow(
 }
 
 /// Where the camera stands and looks in the mirror.
-fn mirrored(eye: &Mat4, level: f32) -> Mat4 {
-    Mat4::from_translation(Vec3::Y * 2.0 * level)
-        * Mat4::from_scale(Vec3::new(1.0, -1.0, 1.0))
-        * *eye
+fn mirrored(eye: &Mat4, Plane { up, height, .. }: &Plane) -> Mat4 {
+    let turned = |v: Vec3| (v - 2.0 * v.dot(*up) * *up).extend(0.0);
+    let over = Mat4::from_cols(
+        turned(Vec3::X),
+        turned(Vec3::Y),
+        turned(Vec3::Z),
+        (2.0 * height * *up).extend(1.0),
+    );
+    over * *eye
 }
 
-/// The plane it sees nothing below, as the camera has it: just over the water.
-fn above(world: Mat4, level: f32) -> Vec4 {
-    world.transpose() * Vec3::Y.extend(-(level + 0.01))
+/// The plane it sees nothing below, as the camera has it: just over the mirror.
+fn above(world: Mat4, Plane { up, height, .. }: &Plane) -> Vec4 {
+    world.transpose() * up.extend(-(height + 0.01))
 }
 
 /// A second shadow map would draw everything near twice. Without it, `sunshine` in light.wesl takes
@@ -234,14 +295,14 @@ mod tests {
         let eye =
             Transform::from_xyz(3.0, 7.0, -20.0).looking_at(Vec3::new(40.0, 1.0, -60.0), Vec3::Y);
         let level = 2.0;
-        let world = mirrored(&eye.to_matrix(), level);
+        let world = mirrored(&eye.to_matrix(), &Plane::water(level));
         // A lantern, and the spot below the water where its image seems to be.
         let lantern = Vec3::new(90.0, 22.0, -110.0);
         let image = lantern.with_y(2.0 * level - lantern.y);
         let real = world.inverse().transform_point3(lantern);
         let seen = eye.to_matrix().inverse().transform_point3(image);
         assert!((real - seen).length() < 1e-3);
-        let plane = above(world, level);
+        let plane = above(world, &Plane::water(level));
         assert!(plane.dot(real.extend(1.0)) > 0.0);
         let sunk = world
             .inverse()

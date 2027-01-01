@@ -200,8 +200,8 @@ fn send(
     numbers[CAR + 8..CAR + 12].copy_from_slice(&lake.ring());
     numbers[CAR + 12..CAR + 16].copy_from_slice(&tree.lean());
     numbers[CAR + 16..CAR + 20].copy_from_slice(&eye.translation().extend(branches.0).to_array());
-    if let Some(level) = mirror.level {
-        numbers[CAR + 20..CAR + 22].copy_from_slice(&[level, 1.0]);
+    if let Some(plane) = &mirror.plane {
+        numbers[CAR + 20..CAR + 24].copy_from_slice(&plane.numbers());
     }
     let bytes: Vec<u8> = numbers.iter().flat_map(|n| n.to_le_bytes()).collect();
     queue.write_buffer(&live.0, 0, &bytes);

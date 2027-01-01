@@ -8,6 +8,8 @@ mod grow;
 mod leaves;
 mod mow;
 
+pub use leaves::unit;
+
 use self::leaves::{boulder, plant_mesh};
 use super::{
     ground::{Built, GroundMaterial, SLAB, Skins},
@@ -259,7 +261,7 @@ fn load(
     commands.insert_resource(Nursery {
         species,
         rocks: (0..3).map(|i| meshes.add(boulder(i))).collect(),
-        rock: skins.ground.clone(),
+        rock: skins.land.clone(),
         grass: leaves.add(live.lit(Leaves {
             photo: images.add(image),
             form: Form {

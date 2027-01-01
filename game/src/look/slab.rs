@@ -1,12 +1,14 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
 use super::{
+    NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
     asset::RenderAssetUsages,
+    camera::visibility::RenderLayers,
     light::NotShadowCaster,
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
@@ -75,7 +77,7 @@ impl Site<'_, '_, '_> {
         self.commands
             .spawn((
                 Mesh3d(self.meshes.add(sheet.mesh())),
-                MeshMaterial3d(self.skins.ground.clone()),
+                MeshMaterial3d(self.skins.land.clone()),
                 Transform::from_translation(at),
                 NotShadowCaster,
             ))
@@ -121,7 +123,13 @@ impl Work {
         let water = road.placed(road.index_of(middle)).water();
         if step == 0 {
             let strip = strip(road, site.lie, water, (z0, z1));
-            self.entities.push(site.spawn(strip, 0.0, z0));
+            let strip = site.spawn(strip, 0.0, z0);
+            // A picture can't be drawn with itself in it.
+            site.commands.entity(strip).insert((
+                MeshMaterial3d(site.skins.ground.clone()),
+                RenderLayers::layer(NOT_MIRRORED),
+            ));
+            self.entities.push(strip);
             return;
         }
         self.grid_column(step, site, water, (z0, z1));
