@@ -8,7 +8,7 @@ use super::{
 };
 use bevy::prelude::*;
 use car::WHEEL_RADIUS;
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 /// Tail lamps, bumpers, plate, exhaust. The nose is in nose.rs.
 pub fn ends(s: &mut Shapes) {
@@ -87,7 +87,8 @@ pub fn coupe_bumpers() -> [Shape; 2] {
         // A bar round the end, and a little way along the flanks.
         let path: Vec<Vec3> = (0..=40)
             .map(|i| {
-                let a = -1.16 + 2.32 * i as f32 / 40.0;
+                // Closer together at its ends, which are round.
+                let a = 1.16 * (i as f32 / 40.0 * PI - PI / 2.0).sin();
                 let p = if front { a } else { 4.0 - a };
                 let at = ring(p, FRONT - 0.045, REAR + 0.045, HALF_WIDTH + 0.028, 6.0);
                 Vec3::new(at.x, middle.y, at.y) - middle
@@ -148,7 +149,7 @@ fn tyre() -> Shape {
             (0.096, 0.235),
             (0.085, 0.205),
         ],
-        48,
+        40,
     );
     // The dark behind the spokes, and the brake's disc before it.
     tyre.colour = hex(0x060606);
@@ -171,7 +172,7 @@ fn rim() -> Shape {
             (0.091, 0.211),
             (0.084, 0.216),
         ],
-        48,
+        40,
     );
     rim.lathe(
         &[

@@ -98,7 +98,7 @@ pub fn build() -> Shapes {
     let zs = stations();
     // The skin from the sill to the middle, in one go so that the light runs over it unbroken.
     const FLANK: usize = 9;
-    const DECK: usize = 32;
+    const DECK: usize = 26;
     let rows = FLANK + DECK + 1;
     let skin = |row: f32, col: f32| {
         let i = (col.max(0.0) as usize).min(zs.len() - 2);
@@ -164,6 +164,10 @@ fn stations() -> Vec<f32> {
     ] {
         let u = round(w, PLAN);
         zs.extend([MID - HALF_LENGTH * u, MID + HALF_LENGTH * u]);
+    }
+    // Between the grille and the lamps, where the skin is narrow.
+    for w in [0.50, 0.53, 0.55, 0.57, 0.59, 0.66, 0.69] {
+        zs.push(MID - HALF_LENGTH * round(w, PLAN));
     }
     zs.extend([MID - HALF_LENGTH * 0.935, MID + HALF_LENGTH * 0.935]);
     zs.sort_by(f32::total_cmp);
@@ -266,8 +270,8 @@ fn walls(s: &mut Shapes, cutout: &Cutout) {
     cutout.seal(&mut seal);
     s.matte.join(&seal);
     s.matte.join(&seal.mirrored());
-    s.paint.grid(13, 97, CABIN, |r, c| {
-        roof(8.0 * c as f32 / 96.0, r as f32 / 12.0)
+    s.paint.grid(11, 73, CABIN, |r, c| {
+        roof(8.0 * c as f32 / 72.0, r as f32 / 10.0)
     });
 }
 
@@ -292,9 +296,9 @@ fn cabin_walls(s: &mut Shapes, cutout: &Cutout) {
 
         // A chrome edge.
         let mut path = Vec::new();
-        for i in 0..80 {
-            let k = i as f32 / 20.0;
-            let (a, b) = match i / 20 {
+        for i in 0..40 {
+            let k = i as f32 / 10.0;
+            let (a, b) = match i / 10 {
                 0 => (k, 0.0),
                 1 => (1.0, k - 1.0),
                 2 => (3.0 - k, 1.0),

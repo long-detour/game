@@ -67,7 +67,7 @@ impl Openings {
 
 /// `under` is the colour of its lower side.
 fn lid(lid: Lid, under: LinearRgba) -> Panel {
-    const SIZE: [usize; 2] = [45, 41];
+    const SIZE: [usize; 2] = [29, 31];
     let outline = lid.outline();
     let [front, rear] = lid.z;
     let at = |r: f32, c: f32| {
@@ -86,7 +86,7 @@ fn lid(lid: Lid, under: LinearRgba) -> Panel {
     // The frame that keeps it stiff: a second sheet with holes in it.
     let holes = holes(lid);
     let frame = cut(
-        [91, 81],
+        [57, 61],
         inside,
         None,
         |r, c| at(r / 2.0, c / 2.0),
@@ -202,7 +202,7 @@ mod tests {
     #[test]
     fn a_lid_has_holes_in_its_frame_only() {
         let panel = bonnet(LinearRgba::WHITE);
-        assert!(panel.paint.positions.len() > 1500);
+        assert!(panel.paint.positions.len() > 700);
         assert!(panel.under.positions.len() > panel.paint.positions.len());
     }
 }

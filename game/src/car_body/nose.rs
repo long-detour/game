@@ -74,7 +74,7 @@ fn middle(paint: &mut Shape, holes: &Holes) {
         let x = 0.30 * (c / 20.0 - 1.0);
         // It leans back at its edges, into the skin.
         let out = 0.002 - 0.006 * (x / 0.30).powi(4);
-        Vec3::new(x, 0.44 + 0.25 * r / 12.0, front(x) - out)
+        Vec3::new(x, 0.44 + 0.234 * r / 12.0, front(x) - out)
     };
     let inside = Vec3::new(0.0, 0.55, 0.0);
     paint.sheet(&cut(SIZE, inside, Some(fold), at, |p| -holes.distance(p)));
@@ -178,8 +178,8 @@ fn lamp(s: &mut Shapes, flip: Vec3) {
     let edge: Vec<Vec3> = (0..=AROUND).map(|c| rim(c) * flip).collect();
     s.chrome.tube(&edge, 0.0055, 8);
     // The well, in the colour of the car.
-    let before = Vec3::new(glass.x, glass.y, glass.z - 1.0) * flip;
-    s.paint.grid(3, AROUND + 1, before, |r, c| {
+    let behind = (glass + Vec3::Z * 10.0) * flip;
+    s.paint.grid(3, AROUND + 1, behind, |r, c| {
         rim(c).lerp(lens(c, LAMP - 0.008, 0.004), r as f32 / 2.0) * flip
     });
     let ring: Vec<Vec3> = (0..=AROUND)

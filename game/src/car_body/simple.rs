@@ -22,8 +22,8 @@ pub fn whole(shapes: &Shapes, wheel: &(Shape, Shape), paint: Color) -> Mesh {
 /// What casts a car's shadow, so that the rest of it is drawn only once a frame. It lies a little
 /// under the skin, or it would throw its corners' shadows on that.
 pub fn shadow(shapes: &Shapes, wheel: &(Shape, Shape)) -> Shape {
-    const COARSE: f32 = 0.05;
-    const UNDER: f32 = 0.02;
+    const COARSE: f32 = 0.08;
+    const UNDER: f32 = 0.03;
     let solid = Shapes {
         paint: shapes.paint.clone(),
         matte: shapes.matte.clone(),

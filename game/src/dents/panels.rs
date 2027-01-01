@@ -36,9 +36,11 @@ const SNAPS: f32 = 4.0;
 /// The bent frame pushes a panel out as its latch springs, radians a second: a door, and a lid, which
 /// is heavier to lift. It never shuts quite again, radians. One that sprang before anybody looked is
 /// open this much of the way.
-const KICK: [f32; 2] = [1.8, 4.5];
-const BENT: f32 = 0.05;
+const KICK: [f32; 2] = [2.6, 4.5];
+const BENT: [f32; 2] = [0.05, 0.13];
 const AJAR: f32 = 0.45;
+/// Joules in the metal that shake every latch as loose as it gets.
+const SHAKES: f32 = 40_000.0;
 /// How hard the wind lifts a loose bonnet, m/s2 for a speed of 1 m/s and as its square. At this
 /// speed it takes an open one away, m/s.
 const LIFTS: f32 = 0.030;
@@ -75,10 +77,12 @@ pub struct Panels {
 impl Held {
     /// What a crash makes of it. Nothing mends by itself.
     fn after(self, hinge: &Hinge, wreck: &Wreck) -> Self {
+        // The harder the car was hit in all, the less it takes: that shakes a latch loose.
+        let shaken = (wreck.taken / SHAKES).min(1.0) * 0.75;
         let strained = hinge.strained(|p| wreck.moved_at(p));
         if self == Held::Gone || strained > hinge.tears {
             Held::Gone
-        } else if self == Held::Swings || strained > hinge.springs {
+        } else if self == Held::Swings || strained > hinge.springs * (1.0 - shaken) {
             Held::Swings
         } else {
             Held::Latched
@@ -97,12 +101,13 @@ fn felt(car: &Car, panel: usize) -> Vec3 {
 }
 
 impl Moving {
-    fn pass(&mut self, hinge: &Hinge, felt: Vec3, dt: f32) {
+    /// `bent` is as far as it still shuts once its latch has sprung, radians.
+    fn pass(&mut self, hinge: &Hinge, (felt, bent): (Vec3, f32), dt: f32) {
         match self.held {
             Held::Gone => {}
             Held::Swings => {
                 hinge.swing(&mut self.swing, felt, dt);
-                self.swing.angle = self.swing.angle.max(BENT);
+                self.swing.angle = self.swing.angle.max(bent);
             }
             Held::Latched => {
                 self.waits = (self.waits - dt).max(0.0);
@@ -186,13 +191,14 @@ pub fn swing(
             continue;
         }
         let door = DOORS.contains(&i);
-        panel.pass(&hinge, felt(&drive.car, i), time.delta_secs());
+        let lid = usize::from(!door);
+        panel.pass(&hinge, (felt(&drive.car, i), BENT[lid]), time.delta_secs());
         if let Some(open) = shot.as_ref().and_then(|shot| shot.open) {
             panel.swing.angle = open[i] * hinge.opens;
         }
         let now = panel.held.after(&hinge, &drive.wreck);
         if panel.held == Held::Latched && now == Held::Swings {
-            panel.swing.speed += KICK[usize::from(!door)];
+            panel.swing.speed += KICK[lid];
         }
         let at = place(&hinge, panel.swing.angle, &drive.wreck);
         let tip = drive.pose() * at * hinge.latch;
@@ -336,7 +342,7 @@ mod tests {
         door.waits = OPEN_FOR;
         let mut most = 0.0f32;
         for _ in 0..180 {
-            door.pass(&hinge, felt(&drive.car, 0), 1.0 / 60.0);
+            door.pass(&hinge, (felt(&drive.car, 0), BENT[0]), 1.0 / 60.0);
             most = most.max(door.swing.angle);
         }
         assert!(most > hinge.opens * 0.9 && !door.apart(), "{most}");
@@ -363,7 +369,7 @@ mod tests {
                 ..default()
             };
             for _ in 0..240 {
-                bonnet.pass(&hinge, felt(&drive.car, BONNET), 1.0 / 60.0);
+                bonnet.pass(&hinge, (felt(&drive.car, BONNET), BENT[1]), 1.0 / 60.0);
             }
             let angle = bonnet.swing.angle;
             assert_eq!(angle > 0.7 * hinge.opens, up, "{speed} m/s: {angle}");
