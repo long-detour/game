@@ -265,9 +265,24 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         k.r = mix(k.r, mix(k.r * 0.85, mix(k.r * 0.62, 0.30, damp), paved), soaked);
         k.r = mix(k.r, 0.04, pool);
         k.n *= 1.0 - 0.97 * pool;
+        // Between the puddles a film of water runs over the whole road. It fills what lies between the
+        // stones and only the tallest stand out of it, so the road shines everywhere, not evenly.
+        let sheet = paved * smoothstep(0.55, 1.0, soaked) * (1.0 - pool) * smoothstep(0.95, 0.45, k.h + (medium - 0.5) * 0.3);
+        k.r = mix(k.r, 0.15, sheet * 0.85);
+        k.n *= 1.0 - 0.55 * sheet;
+        k.c *= 1.0 - 0.12 * sheet;
         // Rings, until they're too far off to see.
         let close = 1.0 - smoothstep(9.0, 30.0, dist);
-        if (close * pool > 0.0) { ripple = rings(p, mix(0.25, 0.9, cloud())) * close * pool * 0.10; }
+        let water = max(pool, 0.7 * sheet);
+        if (close * water > 0.0) { ripple = rings(p, mix(0.25, 0.9, cloud())) * close * water * 0.10; }
+        // The film is uneven, a few centimetres from crest to crest, as it runs off.
+        if (close * sheet > 0.0) {
+            let w = p * 15.0;
+            let here = noise(w) + 0.5 * noise(w * 2.3 + 9.0);
+            let east = noise(w + vec2<f32>(0.35, 0.0)) + 0.5 * noise((w + vec2<f32>(0.35, 0.0)) * 2.3 + 9.0);
+            let south = noise(w + vec2<f32>(0.0, 0.35)) + 0.5 * noise((w + vec2<f32>(0.0, 0.35)) * 2.3 + 9.0);
+            ripple += vec2<f32>(here - east, here - south) * sheet * close * 0.24;
+        }
     }
 
     // Bumps fade before they'd shimmer.
