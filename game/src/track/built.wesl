@@ -98,7 +98,7 @@ fn fragment(in: Out) -> @location(0) vec4<f32> {
     // What sees no sky mirrors none.
     let open = smoothstep(0.05, 0.75, in.open);
     // Level with the ground a wall mirrors what stands across the track, not the sky. Zinc mirrors more than paint.
-    let across = mix(select(0.08, 0.45, in.stuff == RAIL), 1.0, smoothstep(0.2, 0.65, R.y));
+    let across = mix(select(0.08, 0.2, in.stuff == RAIL), 1.0, smoothstep(0.2, 0.65, R.y));
     let front = select(0.04, 0.16, in.stuff == RAIL);
     light += horizon(normalize(vec3<f32>(R.x, max(R.y, 0.03), R.z))) * (front + (max(smooth_, front) - front) * pow(1.0 - nv, 5.0)) * (0.3 + smooth_) * open * across;
     let alpha = select(1.0, c.a, in.stuff == NET);

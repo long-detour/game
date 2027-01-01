@@ -92,7 +92,7 @@ fn boards(out: &mut Shape, number: u32) {
     out.board(
         [at(low, 1.0), at(low, 7.0), at(high, 7.0), at(high, 1.0)],
         name,
-        2.2,
+        1.4,
     );
     for y in [0.25, 0.5] {
         let rail = vec3(0.1, FRONT + 0.5 + y, 0.0);
@@ -115,7 +115,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
     let ground = high - RISE;
     out.face(
         wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE.map(|c| c * 1.8),
+        SHADE.map(|c| c * 4.0),
     );
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),

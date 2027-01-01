@@ -63,7 +63,7 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     let patchy = noise(p * 0.42 + 17.0) * 0.55 + noise(p * 1.15 + 5.0) * 0.3 + medium * 0.15;
     let dry = smoothstep(0.38, 0.72, patchy) * mix(1.0, 0.45, smoothstep(25.0, 90.0, dist));
-    let grass = mix(vec3<f32>(0.018, 0.036, 0.008), vec3<f32>(0.098, 0.086, 0.023), dry);
+    let grass = mix(vec3<f32>(0.013, 0.029, 0.006), vec3<f32>(0.105, 0.092, 0.024), dry);
     return mix(c * 0.54, grass, 0.8) * mix(0.9, 1.1, band);
 }
 
