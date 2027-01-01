@@ -1,6 +1,6 @@
 # Where the pictures come from
 
-The code is under the MIT licence. Everything here is public domain (CC0), except your car and the birches: see below. There are no recordings: every sound is worked out from numbers.
+The code is under the MIT licence. Everything here is public domain (CC0), except what is said to be otherwise below. There are no recordings: every sound is worked out from numbers.
 
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
@@ -49,3 +49,11 @@ Growing them needs something that reads the transparency in AVIF pictures. ffmpe
 Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.
 
 The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm.
+
+## The race track's line and land
+
+These are measurements, not pictures, and lie in `crates/road/lap/`.
+
+The line and the width of the lap are from [TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database), made by the Chair of Automotive Technology of the Technical University of Munich from satellite pictures and [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors. The file is unchanged, under the LGPL-3.0, which lies beside it and covers it alone.
+
+How high the land is there comes from EU-DEM, produced with funding by the European Union (Copernicus programme), read by `tools/lap-heights.py` through [opentopodata.org](https://www.opentopodata.org).
