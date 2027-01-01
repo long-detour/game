@@ -21,7 +21,7 @@ TINT = np.array([0.90, 1.0, 1.13])
 INTENSITY = 0.8
 # Dull things get this much more light than the clouds seem to give: clouds that bright would be white in
 # the picture. Measured beside Project Endurance: grass, rail and walls lacked 1.6 to 2.3 times.
-GIVEN = 1.9
+GIVEN = 1.5
 
 
 def graded(sky):
