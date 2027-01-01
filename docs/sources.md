@@ -1,6 +1,6 @@
 # Where the pictures come from
 
-The code is under the MIT licence. Everything here is public domain (CC0). There are no recordings: every sound is worked out from numbers.
+The code is under the MIT licence. Everything here is public domain (CC0), except your car: see below. There are no recordings: every sound is worked out from numbers.
 
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
