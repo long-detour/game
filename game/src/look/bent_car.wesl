@@ -156,8 +156,8 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.clearcoat *= 1.0 - most;
     }
     let chrome = pbr.material.metallic > 0.9 && pbr.material.clearcoat < 0.5;
-    // From further away than a few metres a bead is smaller than a pixel.
-    let near = (1.0 - smoothstep(0.0022, 0.0045, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
+    // From further away even the largest bead is smaller than a pixel.
+    let near = (1.0 - smoothstep(0.005, 0.010, pixel)) * step(0.5, in.on.w) * step(0.03, bent.glass.y);
 @if(STANDARD_MATERIAL_CLEARCOAT) {
     if (near > 0.0) {
         let world = mesh_functions::get_world_from_local(in.instance);

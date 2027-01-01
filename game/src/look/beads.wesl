@@ -68,6 +68,9 @@ fn beads(at: vec3<f32>, normal: vec3<f32>, pixel: f32) -> vec4<f32> {
     var most = still(p, 0.019, 23.0, wet, pixel);
     let fine = still(p + 0.37, 0.0085, 11.0, wet, pixel);
     if (fine.there > most.there) { most = fine; }
+    // A few have run together. Those one still sees from behind the car.
+    let large = still(p * vec2<f32>(1.0, 0.8) + 0.71, 0.036, 37.0, wet * 0.7, pixel);
+    if (large.there > most.there) { most = large; }
     if (!up) {
         let run = runs(p, wet, pixel);
         if (run.there > most.there) { most = run; }
