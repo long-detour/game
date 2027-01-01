@@ -15,16 +15,23 @@ FOLD=4.0
 _p,_z,_f=ctypes.c_void_p,ctypes.c_size_t,ctypes.c_float
 simplifier.lib.meshopt_simplifyWithAttributes.argtypes=[_p,_p,_z,_p,_z,_z,_p,_z,_p,_z,_p,_z,_f,ctypes.c_uint,_p]
 simplifier.lib.meshopt_simplifyWithAttributes.restype=_z
+def mat(seed):
+    """Instead of one model: many small ones, in a piece of turf."""
+    return seed,('medium','small','seedling','dead')
 # Set: (size of its pictures, [(part of the model's name, triangles)], leaves?)
 SETS={
  'rock_moss_set_01':(1024,[('rock01',1500),('rock02',1500),('rock03',900),('rock04',1500),('rock05',1800),('rock06',1200)],False),
- 'rock_face_02':(1024,[('',6000)],False),
+ 'rock_face_02':(1024,[('',3000)],False),
+ 'dead_tree_trunk_02':(512,[('',1100)],False),
+ 'tree_stump_01':(512,[('',1000)],False),
+ 'dry_branches_medium_01':(512,[('_a',700),('_b',700),('_c',700)],False),
  'fern_02':(512,[('_a',900),('_b',900)],True),
  'shrub_03':(512,[('_a',900),('_b',900),('_c',700),('_d',700)],True),
  'weed_plant_02':(512,[('_a',700),('_b',600),('_c',500)],True),
  'nettle_plant':(512,[('_a_',900),('_b_',900)],True),
  'dandelion_01':(512,[('_c_',500),('_d_',450),('_e_',400)],True),
- 'grass_medium_01':(1024,[('large_a',700),('large_b',700),('mid_a',500),('mid_b',500)],True),
+ 'grass_medium_01':(1024,[('tall_a',290),('tall_b',310),('tall_c',340),('mid_b',500),('large_a',900)],True),
+ 'grass_bermuda_01':(512,[mat(1),mat(2),mat(3)],True),
 }
 def load(folder,name):
     g=json.load(open(f'{folder}/{name}.gltf'));b=np.fromfile(f"{folder}/{g['buffers'][0]['uri']}",'u1')
@@ -72,6 +79,14 @@ def bleed(c,a):
         k=out.shape[0]//c.shape[0];C=np.repeat(np.repeat(c,k,0),k,1);W=np.repeat(np.repeat(w,k,0),k,1);f=(have[...,0]<.5)&(W[...,0]>.05)
         out[f]=C[f]/W[f];have[f]=1
     solid=a>=.5;out[solid]=(out/np.maximum(a,.01)[...,None])[solid];return out
+def turf(seed,kinds,models,wide=.62,many=46):
+    r=np.random.default_rng(seed);small=[m for m in models if any(k in m[0] for k in kinds)];few=[m for m in small if 'seedling' in m[0]];small=[m for m in small if 'seedling' not in m[0]]
+    Ps,Ns,Ts,Is=[],[],[],[];first=0
+    for i in range(many):
+        _,P,N,T,I=(few if i<3 else small)[r.integers(len(few if i<3 else small))];a=r.random()*6.283;c,s=np.cos(a),np.sin(a);R=np.array([[c,0,s],[0,1,0],[-s,0,c]],'f4')
+        d=wide*np.sqrt((i+.5)/many);b=i*2.39996+r.random()*.6;mid=(P.max(0)+P.min(0))/2*np.array([1,0,1])
+        Ps.append((P-mid)@R.T*(1.5+r.random()*.9)*(1.15-.4*d/wide)+np.array([np.cos(b)*d,0,np.sin(b)*d]));Ns.append(N@R.T);Ts.append(T);Is.append(I+first);first+=len(P)
+    return 'turf',np.concatenate(Ps).astype('f4'),np.concatenate(Ns).astype('f4'),np.concatenate(Ts).astype('f4'),np.concatenate(Is)
 def pictures(out,name,size,leaves,folder):
     diff,nor,rough,arm=load.pictures;im=Image.open(diff);small=lambda f:np.asarray(Image.open(f).convert('RGB').resize((size,size),Image.LANCZOS),'f4')/255
     c=small(diff)
@@ -86,7 +101,8 @@ if __name__=='__main__':
         if len(sys.argv)>3 and name not in sys.argv[3:]: continue
         folder=f'{scans}/{name}';models=list(load(folder,name));body=b'';k=0;note=[]
         for part,most in wanted:
-            found=[m for m in models if part in m[0]]
+            if isinstance(part,int): found=[turf(part,most,models)];most=10**6
+            else: found=[m for m in models if part in m[0]]
             if not found: print('  none with',part,[m[0] for m in models]);continue
             _,P,N,T,I=found[0];J=fewer(P,N,T,I,most,leaves);body+=pack(P,N,T,J);k+=1;note.append(f'{len(I)//3}>{len(J)//3}')
         open(f'{out}/{name}.bin','wb').write(np.array([k],'<u4').tobytes()+body);pictures(out,name,size,leaves,folder);print(name,k,len(body)//1000,'kB',*note)

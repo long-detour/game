@@ -131,6 +131,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         land.c *= mix(vec3<f32>(1.0), vec3<f32>(1.24, 1.07, 0.80), smoothstep(5.5, 8.0, side) * (1.0 - 0.5 * beyond));
         land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.80, 0.84, 0.86) * (0.52 + 0.75 * tufts), beyond);
         grassy = 1.0;
+        // Rain makes it green again.
+        land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.92, 0.55), wet() * (1.0 - 0.4 * beyond));
         // Each photograph is read only where it shows.
         let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
         if (leafy > 0.0) {
@@ -147,7 +149,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Bare, damp earth down at the water.
         let shore = smoothstep(0.10, 0.02, in.color.a + (medium - 0.5) * 0.05);
         let ragged = (small - 0.5) * 1.3 + (medium - 0.5) * 1.1;
-        let beside = max(1.0 - smoothstep(4.5, 6.1, side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
+        let beside = max(1.0 - smoothstep(mix(4.5, 3.9, wet()), mix(6.1, 5.4, wet()), side + ragged), smoothstep(0.25, 0.75, -in.color.b + (small - 0.5) * 0.4));
         k = land;
         if (shore + beside > 0.0) {
         let stony = lat > 8.9;
