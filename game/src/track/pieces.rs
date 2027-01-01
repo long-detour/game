@@ -1,6 +1,9 @@
 //! What stands along a race track's start and finish straight, a bay at a time.
 
-use super::shape::{Paint, Shape, unit};
+use super::{
+    shape::{Paint, Shape, unit},
+    surface::Stuff,
+};
 use bevy::math::{Vec3, vec3};
 use std::f32::consts::TAU;
 
@@ -20,6 +23,7 @@ pub const LENGTH: f32 = 5.0;
 /// Three waves of steel on posts.
 pub fn rail() -> Shape {
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     for row in 0..3 {
         // Each wave is pushed in and out like a W lying on its side.
         let foot = 0.16 + row as f32 * 0.36;
@@ -60,17 +64,30 @@ pub fn rail() -> Shape {
 /// The posts and wires that keep a wheel out of the stand. It leans over the track at the top.
 pub fn fence() -> Shape {
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     let (knee, top) = (vec3(0.0, 2.9, 0.0), vec3(-0.55, 3.5, 0.0));
     let post = STEEL.map(|c| c * 0.5);
     for z in [0.0, LENGTH * 0.5] {
         out.beam(Vec3::Z * z, knee + Vec3::Z * z, 0.1, post);
         out.beam(knee + Vec3::Z * z, top + Vec3::Z * z, 0.08, post);
     }
-    for i in 0..9 {
-        let y = 0.35 + i as f32 * 0.32;
+    for i in 0..4 {
+        let y = 0.5 + i as f32 * 0.8;
         out.beam(vec3(0.0, y, 0.0), vec3(0.0, y, LENGTH), 0.022, STEEL);
     }
     out.beam(top, top + Vec3::Z * LENGTH, 0.03, STEEL);
+    out
+}
+
+/// The woven wire between the fence's posts.
+pub fn net() -> Shape {
+    let mut out = Shape::default();
+    let (low, knee, top) = (Vec3::Y * 0.2, vec3(0.0, 2.9, 0.0), vec3(-0.55, 3.5, 0.0));
+    let along = Vec3::Z * LENGTH;
+    out.of(Stuff::Net);
+    for (a, b) in [(low, knee), (knee, top)] {
+        out.face([a, a + along, b + along, b], STEEL);
+    }
     out
 }
 
@@ -79,33 +96,38 @@ pub fn garage(number: u32) -> Shape {
     const DEEP: f32 = 12.0;
     const TALL: f32 = 8.6;
     let mut out = Shape::default();
-    out.block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), PALE);
+    out.of(Stuff::Sheet);
+    out.of(Stuff::Concrete)
+        .block(vec3(0.0, 0.0, 0.0), vec3(DEEP, TALL, BAY), PALE);
     let front = |out: &mut Shape, x: f32, (y0, y1): (f32, f32), (z0, z1): (f32, f32), paint| {
         out.block(vec3(-x, y0, z0), vec3(0.0, y1, z1), paint);
     };
     let open = unit(number, 3) < 0.3;
+    out.of(Stuff::Shutter);
     front(
         &mut out,
         0.02,
         (0.0, 3.3),
         (1.0, 7.0),
-        if open { DARK } else { [0.06, 0.065, 0.07] },
+        if open { DARK } else { [0.2, 0.21, 0.22] },
     );
-    if !open {
-        for i in 1..8 {
-            front(
-                &mut out,
-                0.05,
-                (i as f32 * 0.4, i as f32 * 0.4 + 0.04),
-                (1.0, 7.0),
-                DARK,
-            );
-        }
-    }
+    out.of(Stuff::Concrete);
     front(&mut out, 0.3, (0.0, 3.6), (-0.3, 0.3), PALE);
-    // Over the doors a dark band for names, then glass behind a balcony.
+    // Over the doors a dark band, then glass behind a balcony, and names under the roof.
+    out.of(Stuff::Sheet);
     front(&mut out, 0.5, (3.6, 4.5), (0.0, BAY), DARK);
+    if unit(number, 5) < 0.6 {
+        let at = |y: f32, z: f32| vec3(-0.06, y, z);
+        let name = (unit(number, 6) * 7.99) as u32;
+        out.board(
+            [at(7.3, 1.6), at(7.3, 6.4), at(8.5, 6.4), at(8.5, 1.6)],
+            name,
+            0.9,
+        );
+    }
+    out.of(Stuff::Glass);
     front(&mut out, 0.02, (5.2, 7.2), (0.2, 7.8), [0.02, 0.028, 0.035]);
+    out.of(Stuff::Sheet);
     for z in [2.0, 4.0, 6.0] {
         front(&mut out, 0.05, (5.2, 7.2), (z - 0.04, z + 0.04), STEEL);
     }
@@ -115,6 +137,7 @@ pub fn garage(number: u32) -> Shape {
     }
     out.beam(vec3(-1.55, 4.7, 0.1), vec3(-1.55, 5.8, 0.1), 0.05, STEEL);
     front(&mut out, 2.2, (TALL, TALL + 0.35), (0.0, BAY), PALE);
+    out.of(Stuff::Lamp);
     front(
         &mut out,
         2.25,
@@ -126,10 +149,14 @@ pub fn garage(number: u32) -> Shape {
 }
 
 /// The wall between the pits and the track, and on it the dark screens people stand behind.
-pub fn pit_wall() -> Shape {
+pub fn pit_wall(number: u32) -> Shape {
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     out.block(Vec3::ZERO, vec3(0.35, 1.25, BAY), [0.012, 0.014, 0.02]);
     out.block(vec3(-0.02, 1.25, 0.0), vec3(0.37, 1.31, BAY), SHADE);
+    let at = |y: f32, z: f32| vec3(-0.03, y, z);
+    let low = [at(0.15, 2.0), at(0.15, 6.0), at(1.15, 6.0), at(1.15, 2.0)];
+    out.board(low, number / 2 % 8, 0.8);
     let (z0, z1) = (1.1, 6.9);
     out.block(vec3(0.1, 1.3, z0), vec3(0.16, 4.1, z1), DARK);
     // A net of wires before it, and a brim against the rain.
@@ -179,6 +206,7 @@ pub fn gantry(across: f32) -> Shape {
     const FOOT: f32 = 7.2;
     const HIGH: f32 = 9.2;
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     let navy = [0.012, 0.02, 0.05];
     for x in [0.0, -across] {
         out.block(
@@ -221,6 +249,7 @@ pub fn gantry(across: f32) -> Shape {
         vec3(middle + 3.3, FOOT - 0.1, -0.4),
         DARK,
     );
+    out.of(Stuff::Lamp);
     for i in 0..8 {
         let centre = vec3(middle - 2.8 + i as f32 * 0.8, FOOT - 0.55, -0.62);
         disc(&mut out, centre, 0.29, [5.0, 0.35, 0.25]);
@@ -243,6 +272,7 @@ fn disc(out: &mut Shape, centre: Vec3, radius: f32, paint: Paint) {
 pub fn flags(across: f32) -> Shape {
     const HIGH: f32 = 8.0;
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     for x in [0.0, -across] {
         out.beam(Vec3::X * x, vec3(x, HIGH + 0.4, 0.0), 0.12, STEEL);
     }
@@ -271,8 +301,10 @@ pub fn flags(across: f32) -> Shape {
 pub fn tower() -> Shape {
     const SIDES: u32 = 28;
     let mut out = Shape::default();
+    out.of(Stuff::Sheet);
     let middle = vec3(11.0, 0.0, 11.0);
-    let mut ring = |radius: f32, (low, high): (f32, f32), paint: Paint| {
+    let mut ring = |stuff: Stuff, radius: f32, (low, high): (f32, f32), paint: Paint| {
+        out.of(stuff);
         let rim = |i: u32| {
             let turn = i as f32 / SIDES as f32 * TAU;
             middle + vec3(turn.cos(), 0.0, turn.sin()) * radius
@@ -286,16 +318,22 @@ pub fn tower() -> Shape {
             out.face([middle + low, a + low, b + low, middle + low], SHADE);
         }
     };
-    ring(7.5, (0.0, 15.0), [0.02, 0.028, 0.035]);
+    ring(Stuff::Glass, 7.5, (0.0, 15.0), [0.02, 0.028, 0.035]);
     for floor in 0..4 {
         let y = 3.4 + floor as f32 * 3.6;
-        ring(9.0 + floor as f32 * 0.5, (y, y + 1.1), PALE);
         ring(
+            Stuff::Concrete,
+            9.0 + floor as f32 * 0.5,
+            (y, y + 1.1),
+            PALE,
+        );
+        ring(
+            Stuff::Lamp,
             9.05 + floor as f32 * 0.5,
             (y + 0.45, y + 0.6),
             [2.2, 2.2, 2.1],
         );
     }
-    ring(11.5, (15.2, 15.7), PALE);
+    ring(Stuff::Concrete, 11.5, (15.2, 15.7), PALE);
     out
 }

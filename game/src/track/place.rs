@@ -1,14 +1,16 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
-use super::{pieces, shape::Shape, stand};
+use super::{pieces, shape::Shape, stand, surface::Surfaces};
 use crate::world::TheRoad;
-use bevy::prelude::*;
+use bevy::{light::NotShadowCaster, prelude::*};
 use road::Road;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum What {
     Rail,
     Fence,
+    /// The wire of the fence, which one looks through.
+    Net,
     /// So many rows of seats.
     Stand(u32),
     Garages,
@@ -45,11 +47,13 @@ const fn one(what: What, at: f32, lateral: f32) -> Row {
 pub const STRAIGHT: &[Row] = &[
     row(What::Rail, -440.0, 340.0, -12.0),
     row(What::Fence, -440.0, 340.0, -12.5),
+    row(What::Net, -440.0, 340.0, -12.5),
     row(What::Stand(26), -328.0, 336.0, -19.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
     row(What::Garages, -320.0, 264.0, 23.0),
     row(What::Rail, 264.0, 344.0, 13.0),
     row(What::Fence, 264.0, 344.0, 13.5),
+    row(What::Net, 264.0, 344.0, 13.5),
     one(What::Gantry(21.0), 3.0, 10.6),
     one(What::Flags(21.0), 64.0, 10.6),
     one(What::Flags(21.0), 128.0, 10.6),
@@ -68,20 +72,24 @@ pub fn put_up(
     mut commands: Commands,
     road: Res<TheRoad>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    surfaces: Res<Surfaces>,
 ) {
-    // Each corner has its own paint.
-    let paint = materials.add(StandardMaterial {
-        perceptual_roughness: 0.75,
-        ..default()
-    });
     for stretch in STRETCHES {
-        if let Some((origin, shape)) = build(STRAIGHT, &road.0, stretch) {
-            commands.spawn((
+        for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
+            let list = STRAIGHT
+                .iter()
+                .filter(|row| (row.what == What::Net) == open);
+            let Some((origin, shape)) = build(list, &road.0, stretch) else {
+                continue;
+            };
+            let mut stood = commands.spawn((
                 Mesh3d(meshes.add(shape.mesh())),
-                MeshMaterial3d(paint.clone()),
+                MeshMaterial3d(surface.clone()),
                 Transform::from_translation(origin),
             ));
+            if open {
+                stood.insert(NotShadowCaster);
+            }
         }
     }
 }
@@ -89,7 +97,7 @@ pub fn put_up(
 impl Row {
     fn step(&self) -> f32 {
         match self.what {
-            What::Rail | What::Fence => pieces::LENGTH,
+            What::Rail | What::Fence | What::Net => pieces::LENGTH,
             _ => pieces::BAY,
         }
     }
@@ -98,9 +106,10 @@ impl Row {
         match self.what {
             What::Rail => pieces::rail(),
             What::Fence => pieces::fence(),
+            What::Net => pieces::net(),
             What::Stand(rows) => stand::stand(rows, [0.55, 0.56, 0.56], number),
             What::Garages => pieces::garage(number),
-            What::PitWall => pieces::pit_wall(),
+            What::PitWall => pieces::pit_wall(number),
             What::Gantry(across) => pieces::gantry(across),
             What::Flags(across) => pieces::flags(across),
             What::Tower => pieces::tower(),
@@ -116,7 +125,11 @@ impl Row {
 }
 
 /// Everything of `list` that begins in this stretch, and the place it's counted from.
-pub fn build(list: &[Row], road: &Road, stretch: i32) -> Option<(Vec3, Shape)> {
+pub fn build<'a>(
+    list: impl IntoIterator<Item = &'a Row>,
+    road: &Road,
+    stretch: i32,
+) -> Option<(Vec3, Shape)> {
     let (low, high) = (stretch as f32 * STRETCH, (stretch + 1) as f32 * STRETCH);
     let origin = road.at((low + high) * 0.5).pos;
     let mut all = Shape::default();

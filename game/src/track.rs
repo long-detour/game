@@ -8,6 +8,7 @@ mod pieces;
 mod place;
 mod shape;
 mod stand;
+mod surface;
 
 use crate::{
     drive::Drive,
@@ -38,6 +39,7 @@ impl Plugin for TrackPlugin {
                 },
                 rain: 0.3,
             })
+            .add_plugins(surface::SurfacePlugin)
             .add_systems(PostStartup, (ground::lay, place::put_up, alone));
     }
 }

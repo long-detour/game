@@ -2,6 +2,7 @@
 //!
 //! A piece has its own axes: x away from the road, y up, z the way one drives. All in metres.
 
+use super::surface::Stuff;
 use bevy::{
     asset::RenderAssetUsages, mesh::Indices, prelude::*, render::render_resource::PrimitiveTopology,
 };
@@ -15,11 +16,36 @@ pub struct Shape {
     pub places: Vec<Vec3>,
     pub normals: Vec<Vec3>,
     pub paints: Vec<Paint>,
+    pub stuffs: Vec<Stuff>,
+    /// Where on its board a corner is. What repeats is laid on by the metre, in `put`.
+    pub uvs: Vec<Vec2>,
     /// Counter-clockwise, seen from outside, where x, y and z turn like a right hand's.
     pub corners: Vec<u32>,
+    /// What the next faces are made of.
+    stuff: Stuff,
 }
 
 impl Shape {
+    /// What follows is made of this.
+    pub fn of(&mut self, stuff: Stuff) -> &mut Self {
+        self.stuff = stuff;
+        self
+    }
+
+    /// One of the eight boards, from its lower left corner round: four times as wide as it's high.
+    pub fn board(&mut self, at: [Vec3; 4], number: u32, light: f32) {
+        let before = self.stuff;
+        self.of(Stuff::Board).face(at, [light; 3]);
+        self.stuff = before;
+        let (top, sheet) = ((number % 4) as f32 * 0.25, (number / 4 % 2) as f32);
+        let first = self.uvs.len() - 4;
+        let corners = [(0.0, 0.25), (1.0, 0.25), (1.0, 0.0), (0.0, 0.0)];
+        for (uv, (u, v)) in self.uvs[first..].iter_mut().zip(corners) {
+            // The second four are counted from 2 on: see `mesh`.
+            *uv = Vec2::new(u + sheet * 2.0, top + v);
+        }
+    }
+
     /// Four corners, counter-clockwise from the side one sees.
     pub fn face(&mut self, at: [Vec3; 4], paint: Paint) {
         let first = self.places.len() as u32;
@@ -27,6 +53,8 @@ impl Shape {
         self.places.extend(at);
         self.normals.extend([normal; 4]);
         self.paints.extend([paint; 4]);
+        self.stuffs.extend([self.stuff; 4]);
+        self.uvs.extend([Vec2::ZERO; 4]);
         self.corners.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
     }
 
@@ -89,6 +117,19 @@ impl Shape {
                 .push(out * normal.x + Vec3::Y * normal.y + fwd * normal.z);
         }
         self.paints.extend(&piece.paints);
+        self.stuffs.extend(&piece.stuffs);
+        for (i, uv) in piece.uvs.iter().enumerate() {
+            self.uvs.push(if piece.stuffs[i].repeats() {
+                by_the_metre(piece.places[i] + Vec3::Z * s, piece.normals[i])
+                    / piece.stuffs[i].metres()
+            } else if side > 0.0 {
+                // Right of the road everything is mirrored, and words mustn't be.
+                let sheet = (uv.x / 2.0).floor() * 2.0;
+                Vec2::new(sheet + 1.0 - (uv.x - sheet), uv.y)
+            } else {
+                *uv
+            });
+        }
         // To the right of the road the axes turn like a left hand's.
         for corner in piece.corners.as_chunks::<3>().0 {
             let [a, b, c] = corner.map(|i| first + i);
@@ -102,10 +143,12 @@ impl Shape {
     }
 
     pub fn mesh(self) -> Mesh {
-        let paints: Vec<_> = self
-            .paints
-            .iter()
-            .map(|&[r, g, b]| [r, g, b, 1.0])
+        let corners = self.paints.iter().zip(&self.stuffs).zip(&self.uvs);
+        let paints: Vec<_> = corners
+            .map(|((&[r, g, b], &stuff), uv)| {
+                let second = !stuff.repeats() && uv.x >= 2.0;
+                [r, g, b, stuff as u32 as f32 + f32::from(u8::from(second))]
+            })
             .collect();
         Mesh::new(
             PrimitiveTopology::TriangleList,
@@ -113,8 +156,22 @@ impl Shape {
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.places)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, paints)
         .with_inserted_indices(Indices::U32(self.corners))
+    }
+}
+
+/// Where a picture is laid on a face, in metres, by the way it looks: on a wall upright, on a roof
+/// with its upright lines away from the road.
+fn by_the_metre(p: Vec3, normal: Vec3) -> Vec2 {
+    let n = normal.abs();
+    if n.y > 0.7 {
+        Vec2::new(p.z, p.x)
+    } else if n.x > n.z {
+        Vec2::new(p.z, -p.y)
+    } else {
+        Vec2::new(p.x, -p.y)
     }
 }
 

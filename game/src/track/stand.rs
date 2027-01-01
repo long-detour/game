@@ -1,8 +1,9 @@
 //! The roofed stand with its seats and the people in them.
 
 use super::{
-    pieces::{BAY, CONCRETE, GREEN, PALE, SHADE, STEEL},
+    pieces::{BAY, CONCRETE, DARK, GREEN, PALE, SHADE, STEEL},
     shape::{Paint, Shape, unit},
+    surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
 
@@ -14,8 +15,21 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
     let mut out = Shape::default();
     let front = 2.3;
     out.block(vec3(0.0, 0.0, 0.0), vec3(0.25, front + 0.9, BAY), CONCRETE);
-    // A dark band for the boards, and a pale edge over it.
-    out.block(vec3(-0.06, 1.2, 0.05), vec3(0.0, 2.5, BAY - 0.05), GREEN);
+    // Green sheets below, and a dark band for the boards over them.
+    out.of(Stuff::Ribs)
+        .block(vec3(-0.05, 0.25, 0.1), vec3(0.0, 1.9, BAY - 0.1), GREEN);
+    out.of(Stuff::Sheet)
+        .block(vec3(-0.06, 1.95, 0.0), vec3(0.0, 3.1, BAY), DARK);
+    if number % 2 == 0 {
+        let at = |y: f32, z: f32| vec3(-0.08, y, z);
+        let name = [0, 1, 4, 3, 2, 5, 6, 7][number as usize / 2 % 8];
+        out.board(
+            [at(2.0, 1.8), at(2.0, 6.0), at(3.05, 6.0), at(3.05, 1.8)],
+            name,
+            0.85,
+        );
+    }
+    out.of(Stuff::Concrete);
     for row in 0..rows {
         let (x, y) = (0.6 + row as f32 * DEPTH, front + row as f32 * RISE);
         let tone = CONCRETE.map(|c| c * (0.95 - 0.5 * row as f32 / rows as f32));
@@ -45,6 +59,7 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
     }
     let (back, high) = (0.6 + rows as f32 * DEPTH, front + rows as f32 * RISE);
     let wall = high + 4.6;
+    out.of(Stuff::Ribs);
     out.sheet(
         [
             vec3(back, 0.0, 0.0),
@@ -69,6 +84,7 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
         PALE,
     );
     // A wide girder a bay, deep at the back and thin at the edge, and purlins from one to the next.
+    out.of(Stuff::Sheet);
     let (girder, thick) = ([0.1, 0.135, 0.13], Vec3::Z * 0.34);
     let under = [low - Vec3::Y * 1.5, lip - Vec3::Y * 0.35];
     out.face([under[0], under[1], lip, low], girder);
