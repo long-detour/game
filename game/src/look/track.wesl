@@ -73,10 +73,12 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
 fn standing(t: Track, s: f32) -> f32 {
-    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.44 + noise(vec2<f32>(t.lat * 0.47, s * 0.09) + 40.0) * 0.40;
+    let wide = noise(vec2<f32>(t.lat * 0.22 + 11.0, s * 0.018)) * 0.30 + noise(vec2<f32>(t.lat * 0.60, s * 0.15) + 40.0) * 0.44
+        + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.26;
     // Most of it where the cars have pressed the road down.
     let worn = 0.07 * exp(-pow((t.lat - 1.2 + 3.0 * (noise(vec2<f32>(7.0, s * 0.02)) - 0.5)) / 1.6, 2.0));
-    return wide + worn + noise(vec2<f32>(t.lat * 1.9, s * 0.8) + 20.0) * 0.16 - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
+    // Apart from each other, with the road dark between them.
+    return 0.5 + (wide - 0.5) * 1.5 + worn - 0.06 * smoothstep(0.0, 1.0, past(t) + 1.0) - jointed(s);
 }
 
 /// A band from -`half` to `half`, soft by a pixel.
