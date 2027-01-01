@@ -10,6 +10,7 @@ use crate::{
     car_body::WheelOf,
     drive::Drive,
     quality::Quality,
+    storm::Storm,
 };
 use bevy::{
     asset::embedded_asset,
@@ -21,12 +22,14 @@ use bevy::{
         extract_component::ExtractComponent,
         render_resource::{ShaderType, TextureUsages},
     },
+    shader::load_shader_library,
 };
 
 pub struct PicturePlugin;
 
 impl Plugin for PicturePlugin {
     fn build(&self, app: &mut App) {
+        load_shader_library!(app, "lens.wesl");
         embedded_asset!(app, "picture.wesl");
         app.add_plugins(passes::PassesPlugin)
             .add_systems(
@@ -56,7 +59,8 @@ struct Picture {
     lens: Vec4,
     /// Where the sun is, 0 to 1 from the top left; how bright; how dark the night is.
     sun: Vec4,
-    /// Where the camera is going, 0 to 1 from the top left; how much it looks that way, 0 to 1.
+    /// Where the camera is going, 0 to 1 from the top left; how much it looks that way, 0 to 1;
+    /// how many drops are on the glass, 0 to 1.
     goal: Vec4,
     /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
@@ -64,7 +68,8 @@ struct Picture {
     from_car: Mat4,
     /// Where each of your wheels is on the car, and how far it turns while the shutter is open, radians.
     hubs: [Vec4; 4],
-    /// Which way each one's axle points.
+    /// Which way each one's axle points; beside them what flies by: metres driven, how long its lines
+    /// are in metres, how bright they are.
     axles: [Vec4; 4],
     /// Which way is up, seen from the camera; how high it is above the ground the mist lies on.
     up: Vec4,
@@ -95,7 +100,7 @@ fn develop(
 
 fn follow(
     camera: Single<(&Camera, &GlobalTransform, &mut Picture)>,
-    (drive, weather, time): (Res<Drive>, Res<Weather>, Res<Time>),
+    (drive, weather, storm, time): (Res<Drive>, Res<Weather>, Res<Storm>, Res<Time>),
     wheels: Query<(&WheelOf, &Transform)>,
     mut last: Local<Option<(DMat4, Vec3)>>,
     mut ground: Local<Option<f32>>,
@@ -110,7 +115,8 @@ fn follow(
     let before = last
         .filter(|(_, there)| there.distance(here) < 8.0)
         .map_or(clip_from_world, |(before, _)| before);
-    let goal = goal(clip_from_world, eye, last.map_or(here, |(_, there)| there));
+    let mut goal = goal(clip_from_world, eye, last.map_or(here, |(_, there)| there));
+    goal.w = drops(storm.rain, drive.car.speed());
     *last = Some((clip_from_world, here));
 
     let size = camera.logical_viewport_size().unwrap_or(Vec2::ONE);
@@ -134,7 +140,9 @@ fn follow(
     };
     // With the boost all that goes by is drawn out further, while your car stays sharp.
     let shutter = shutter * (1.0 + 2.5 * drive.car.pushed);
-    let (hubs, axles) = turning(&wheels, &drive, SHUTTER);
+    let (hubs, mut axles) = turning(&wheels, &drive, SHUTTER);
+    let flies = flies(storm.rain, drive.s, drive.car.speed(), drive.car.pushed);
+    axles.iter_mut().zip(flies).for_each(|(axle, w)| axle.w = w);
     let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
@@ -164,6 +172,29 @@ fn goal(clip_from_world: DMat4, eye: &GlobalTransform, there: Vec3) -> Vec4 {
     let along = ((eye.forward().dot(way) - 0.75) / 0.2).clamp(0.0, 1.0);
     let place = at.truncate().truncate() / at.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
     place.extend(along).extend(0.0)
+}
+
+/// How many drops hit the glass: the faster one drives into the rain, the more. None below 30 km/h.
+fn drops(rain: f32, speed: f32) -> f32 {
+    let fast = ((speed.abs() - 8.0) / 18.0).clamp(0.0, 1.0);
+    rain.clamp(0.0, 1.0) * fast
+}
+
+/// What flies by close to the camera: metres driven, how long its lines are, how bright. Dust in the
+/// dry, drops in the rain; none below 60 km/h. With the boost they're most of what says "fast", but in
+/// the rain there are enough lines already.
+fn flies(rain: f32, s: f32, speed: f32, pushed: f32) -> [f32; 3] {
+    /// A whole number of times as far as they're apart in the shader, so that nothing jumps.
+    const ROUND: f32 = 32.0 * 30.0;
+    let fast = ((speed.abs() - 16.0) / 22.0).clamp(0.0, 1.0);
+    let dry = 1.0 - rain.clamp(0.0, 1.0);
+    let long = if fast > 0.0 {
+        speed.abs() * 0.035 * (1.0 + 1.2 * pushed * dry)
+    } else {
+        0.0
+    };
+    let bright = fast * (1.0 - 0.4 * dry) * (1.0 + pushed * (1.0 + 1.5 * dry));
+    [s.rem_euclid(ROUND), long, bright]
 }
 
 /// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the
