@@ -56,6 +56,8 @@ struct Picture {
     lens: Vec4,
     /// Where the sun is, 0 to 1 from the top left; how bright; how dark the night is.
     sun: Vec4,
+    /// Where the camera is going, 0 to 1 from the top left; how much it looks that way, 0 to 1.
+    goal: Vec4,
     /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
     look: Vec4,
     /// From metres on your car to a place in the picture: the other way round than `car`.
@@ -108,6 +110,7 @@ fn follow(
     let before = last
         .filter(|(_, there)| there.distance(here) < 8.0)
         .map_or(clip_from_world, |(before, _)| before);
+    let goal = goal(clip_from_world, eye, last.map_or(here, |(_, there)| there));
     *last = Some((clip_from_world, here));
 
     let size = camera.logical_viewport_size().unwrap_or(Vec2::ONE);
@@ -141,6 +144,7 @@ fn follow(
             size.x / size.y.max(1.0),
         ),
         sun: place.extend(bright).extend(weather.night),
+        goal,
         look: Vec4::new(shutter, 1.0, open, time.elapsed_secs_wrapped()),
         from_car: (clip_from_world * pose).as_mat4(),
         hubs,
@@ -149,6 +153,15 @@ fn follow(
         sunward,
         mist,
     };
+}
+
+/// Where in the picture the way ends that the camera goes: what's there doesn't move. And how much we look that way.
+fn goal(clip_from_world: DMat4, eye: &GlobalTransform, there: Vec3) -> Vec4 {
+    let way = (eye.translation() - there).normalize_or_zero();
+    let at = (clip_from_world * way.as_dvec3().extend(0.0)).as_vec4();
+    let along = ((eye.forward().dot(way) - 0.75) / 0.2).clamp(0.0, 1.0);
+    let place = at.truncate().truncate() / at.w.max(0.01) * Vec2::new(0.5, -0.5) + 0.5;
+    place.extend(along).extend(0.0)
 }
 
 /// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the

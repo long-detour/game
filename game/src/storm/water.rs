@@ -39,8 +39,8 @@ impl Plugin for WaterPlugin {
 }
 
 const BURSTS: u32 = 450;
-/// For each wheel.
-const SPRAY: u32 = 64;
+/// For each rear wheel: those in front throw theirs under the car.
+const SPRAY: u32 = 128;
 /// Points along the road, and metres from one to the next, as in the shader.
 const POINTS: usize = 16;
 const STEP: f32 = 2.0;
@@ -93,7 +93,7 @@ fn spawn(
     mut waters: ResMut<Assets<Lit<Water>>>,
 ) {
     let bursts = if leaves_out("nosplash") { 0 } else { BURSTS };
-    let sprays = if leaves_out("nospray") { 0 } else { SPRAY * 4 };
+    let sprays = if leaves_out("nospray") { 0 } else { SPRAY * 2 };
     let count = bursts + sprays;
     let seeds = (0..count).flat_map(|i| [[21, 22, 23].map(|k| chance(i, k)); 4]);
     let corners = (0..count).flat_map(|i| {
@@ -101,7 +101,7 @@ fn spawn(
         [[-1.0, 0.0], [1.0, 0.0], [-1.0, 1.0], [1.0, 1.0]].map(|[x, y]| [x + kind, y])
     });
     let wheels: Vec<[f32; 3]> = (0..count)
-        .flat_map(|i| [[0.0, (i % 4) as f32, 0.0]; 4])
+        .flat_map(|i| [[0.0, (2 + i % 2) as f32, 0.0]; 4])
         .collect();
     let drawn = mesh(seeds.collect(), corners.collect())
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, wheels);
