@@ -31,7 +31,7 @@ fn through(uv: vec2<f32>, goal: vec2<f32>, wide: f32, many: f32, now: f32) -> ve
     // It lands, holds on for a moment, and is blown away. Small ones are many, large ones few.
     let goes = smoothstep(0.35, 1.0, age);
     let size = mix(0.07, 0.23, d.z * d.z) * smoothstep(0.0, 0.05, age) * (1.0 - goes);
-    let middle = cell + mix(vec2<f32>(0.3), vec2<f32>(0.7), d.xy) + out * 0.13 * goes * many;
+    let middle = cell + mix(vec2<f32>(0.38), vec2<f32>(0.62), d.xy) + out * 0.13 * goes * many;
     let from_middle = at - middle;
     // Drawn out the way it goes, and not quite round.
     let along = dot(from_middle, out);
