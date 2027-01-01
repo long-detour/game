@@ -1,6 +1,8 @@
 //! A plain to test the car on, and ways to drive there.
 
-use car::{Car, Ground, Hit, Input, STEP};
+#![allow(dead_code, reason = "each test uses a part of it")]
+
+use car::{COUPE, Car, Ground, Hit, Input, Make, STEP};
 use glam::Vec3;
 
 /// An endless plain of asphalt, or a slope of it.
@@ -31,14 +33,22 @@ pub const GO: Input = Input {
 pub const STOP: Input = Input { brake: 1.0, ..NONE };
 
 pub fn start() -> Car {
-    let mut car = Car::new(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+    start_in(&COUPE)
+}
+
+pub fn start_in(make: &'static Make) -> Car {
+    let mut car = Car::of(make, Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
     run(&mut car, 0.5, |_, _| NONE);
     car
 }
 
 /// Rolling at this many km/h, by driving up to it.
 pub fn rolling(kmh: f32) -> Car {
-    let mut car = start();
+    rolling_in(&COUPE, kmh)
+}
+
+pub fn rolling_in(make: &'static Make, kmh: f32) -> Car {
+    let mut car = start_in(make);
     for _ in 0..12_000 {
         if car.speed() * 3.6 >= kmh {
             break;

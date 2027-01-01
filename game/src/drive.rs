@@ -3,7 +3,9 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
-use crate::{front::rolls, replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad};
+use crate::{
+    car_body::make, front::rolls, replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad,
+};
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
@@ -68,7 +70,7 @@ impl Drive {
     fn at(road: &TheRoad, s: f32) -> Self {
         let f = road.0.at(s);
         // In the right-hand lane.
-        let car = Car::new(f.pos + f.right * f.half_width * 0.5, f.fwd, f.up);
+        let car = Car::of(make(), f.pos + f.right * f.half_width * 0.5, f.fwd, f.up);
         Self {
             car,
             wreck: Wreck::new(),
@@ -85,7 +87,7 @@ impl Drive {
     }
 
     fn runs_into(&mut self, crash: Crash, road: &TheRoad) {
-        self.car = crash.car(&road.0);
+        self.car = crash.car(&road.0, make());
         self.before = self.car;
         self.s = crash.from;
         self.driver.crash = Some(crash);
