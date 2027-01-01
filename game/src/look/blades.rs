@@ -43,10 +43,10 @@ const TILE: f32 = 2.0;
 const REACH: f32 = 30.0;
 const _: () = assert!(REACH + 1.0 <= soil::WIDE * 0.5);
 /// Blades in a tile right at our feet, times `Has::blades`.
-const BLADES: f32 = 800.0;
+const BLADES: f32 = 1150.0;
 /// From each of these distances on a tile has only so large a share of its blades, which has to be at
 /// least what `standing` in blades.wesl leaves there.
-const LEVELS: [(f32, f32); 3] = [(0.0, 1.0), (8.0, 0.57), (16.0, 0.25)];
+const LEVELS: [(f32, f32); 3] = [(0.0, 1.0), (8.0, 0.44), (16.0, 0.20)];
 /// How high up a blade its corners are, the last one being its tip; and a stalk's.
 const ROWS: [&[f32]; 3] = [&[0.0, 0.38, 0.72], &[0.0, 0.55], &[0.0]];
 const STALK: [&[f32]; 3] = [
@@ -314,7 +314,7 @@ mod tests {
     fn a_tile_further_off_has_all_the_blades_that_still_stand_there() {
         for (from, share) in LEVELS {
             // `standing` in blades.wesl.
-            let standing = (5.0 / from.max(5.0)).powf(1.2);
+            let standing = (4.0 / from.max(4.0)).powf(1.2);
             assert!(share >= standing - 0.01, "{share} of them from {from} m");
         }
     }

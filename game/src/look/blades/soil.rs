@@ -115,7 +115,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     }
     let (dry, clump) = meadow(p.x, p.y);
     // A ragged start at the gravel, and at the other end they leave one by one.
-    let starts = smooth(4.3, 9.0, out + 0.6 * clump);
+    let starts = smooth(4.2, 8.0, out + 0.6 * clump);
     let ends = 1.0 - smooth(THINS, END, out);
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);

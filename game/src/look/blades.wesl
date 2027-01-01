@@ -39,7 +39,7 @@ fn dice(at: vec2<f32>) -> vec3<f32> {
 }
 
 /// Which share of the blades is still there that far off. `LEVELS` in blades.rs goes by it.
-fn standing(away: f32) -> f32 { return pow(5.0 / max(away, 5.0), 1.2); }
+fn standing(away: f32) -> f32 { return pow(4.0 / max(away, 4.0), 1.2); }
 
 /// How far the car presses the grass down here, 0 to 1. Behind it, it takes a while to rise.
 fn pressed(p: vec3<f32>) -> f32 {
@@ -55,7 +55,7 @@ fn pressed(p: vec3<f32>) -> f32 {
 /// Half a blade's width at `up`, 0 to 1, in metres.
 fn half_width(up: f32, stalk: bool, own: f32) -> f32 {
     if (stalk) { return select(0.0009, (0.0055 + 0.0045 * own) * select(1.0, 0.7, up > 0.88), up > 0.77); }
-    return (0.0032 + 0.0022 * own) * (1.0 - 0.55 * up * up);
+    return (0.0024 + 0.0020 * own) * (1.0 - 0.55 * up * up);
 }
 
 struct Bent { middle: vec3<f32>, tip: vec3<f32> }
@@ -105,15 +105,16 @@ fn vertex(packed: Vertex) -> Blade {
     let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
     let share = standing(away);
     // The last ones to stand grow out of the ground, or back into it.
-    let there = share * min(ground.y * 3.0, 1.0);
+    let there = share * min(ground.y * 6.0, 1.0);
     let grown = clamp((there - v.position.y) / (0.12 * share) , 0.0, 1.0) * (1.0 - smoothstep(25.0, 29.5, away));
     // Seed heads come in drifts, where it's dry.
     if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)))) { return out; }
 
     // Low at the gravel, taller out in the meadow; a tuft grows together.
-    let size = mix(0.07, 0.56, smoothstep(0.05, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
+    let size = mix(0.10, 0.56, smoothstep(0.0, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
     let tall = select(size * (0.6 + 0.6 * v.uv_b.x), 0.16 + size * (0.85 + 0.5 * fract(v.uv_b.y * 7.0)), stalk) * mix(0.35, 1.0, grown);
-    var droop = 0.25 + 0.75 * v.uv_b.y;
+    // Short ones stand up, long ones hang over.
+    var droop = (0.25 + 0.75 * v.uv_b.y) * smoothstep(0.0, 0.35, tall + 0.08);
     if (stalk) { droop = 0.16 + 0.44 * v.uv_b.y * v.uv_b.y; }
     // Out from the middle of the tuft, those without one anywhere.
     let round = v.uv_b.y * 6.2831853 + own.x * 6.0;
@@ -143,7 +144,7 @@ fn vertex(packed: Vertex) -> Blade {
     n = normalize(n + across * v.uv.x * 0.45 + vec3<f32>(0.0, 0.35 + 0.05 * min(away, 20.0), 0.0));
     // Down between the blades it's dark, and so low a sun only finds their upper ends.
     let level = clamp((p.y - ground.x) / (size * 0.85), 0.0, 1.0);
-    let open = mix(0.12, 1.0, smoothstep(0.0, 1.0, level));
+    let open = mix(0.10, 1.0, smoothstep(0.0, 1.0, level));
     let passes = select(0.75, 1.15, stalk && up > 0.7);
     let light = lit(p, n, V, open, passes, 0.0);
     let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
