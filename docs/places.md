@@ -39,6 +39,8 @@ In the rain a film of water covers the whole road, and puddles stand in it. The 
 
 Shadow maps leave out what can't shade anything in view: `game/src/look/casters.rs`. At mile 4 that saves 1.3 ms of 12.6 on an M5 on high, and `?try=allcasters` puts it all back. By mighty-raven-66.
 
+The plants' shadows look up their leaves in a picture of their own, with only the leaves' outline (`photo::outline`), made from the photograph while the game loads. A shadow asks nothing but whether there's a leaf, and the photograph with its colours is four times as much to read: the near map took the card 2.05 ms with it instead of 1.14. A smaller copy of the photograph is as quick, but loses the needles at the edges of the light patches. By silver-cocoa-53, after a guess by tidy-puffin-45.
+
 ## The lighthouse
 
 ![At night, from the boat: a white lighthouse with a red band on a small island, its beam reaching up over the water, green northern lights behind](lighthouse.jpg)
