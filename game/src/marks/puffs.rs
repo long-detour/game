@@ -91,13 +91,13 @@ impl Puffs {
         let jitter = Vec3::new(self.random(), self.random() * 0.5, self.random());
         self.all[self.next] = Puff {
             at,
-            going: vel + out * (1.5 + self.random()) + jitter * 0.35 + Vec3::Y * 0.3,
+            going: vel + out * (1.6 + 1.2 * self.random()) + jitter * 0.5 + Vec3::Y * 0.45,
             colour: Vec3::splat(0.80),
             strength,
             age: 0.0,
             life: 1.1 + self.random() * 0.6,
             heavy: 0.0,
-            wide: 0.28,
+            wide: 0.17 + 0.10 * self.random(),
         };
         self.next = (self.next + 1) % PUFFS;
     }

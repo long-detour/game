@@ -61,7 +61,7 @@ fn puff(puffs: &mut Puffs, car: &Car, wreck: &Wreck) {
 
 /// Breaths a second out of both pipes, at this speed in m/s: the wind soon tears them apart.
 fn breaths(speed: f32) -> f32 {
-    26.0 * (1.0 - speed / 14.0).clamp(0.0, 1.0)
+    11.0 * (1.0 - speed / 14.0).clamp(0.0, 1.0)
 }
 
 /// What the exhaust breathes out, seen while the car stands or rolls in wet air.
@@ -81,7 +81,9 @@ pub fn breath(
     if *without.get_or_insert_with(|| leaves_out("nobreath")) {
         return;
     }
-    *due += rate * time.delta_secs().min(0.1);
+    // An idling engine doesn't breathe evenly: with even puffs it would be a veil.
+    let uneven = 1.0 + 0.9 * (time.elapsed_secs() * 7.3).sin() * (time.elapsed_secs() * 2.9).sin();
+    *due += rate * uneven * time.delta_secs().min(0.1);
     let pose = drive.pose();
     let (pipe, out) = pipes();
     while *due >= 1.0 {
@@ -92,7 +94,7 @@ pub fn breath(
             pose.transform_point(pipe * side),
             pose.rotation * (out * side),
             car.vel,
-            0.20 + 0.15 * car.throttle,
+            0.42 + 0.15 * car.throttle,
         );
     }
 }
@@ -103,7 +105,7 @@ mod tests {
 
     #[test]
     fn an_exhaust_is_seen_standing_and_not_at_speed() {
-        assert!(breaths(0.0) > 20.0);
+        assert!(breaths(0.0) > 8.0);
         assert!(breaths(30.0) <= 0.0);
     }
 
