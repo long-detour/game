@@ -110,7 +110,8 @@ fn tell(
     }
     there.retain(|entity, _| {
         let stays = seen.contains(entity);
-        if !stays {
+        // Another may have got its number in this very frame.
+        if !stays && seen.iter().all(|new| new.index() != entity.index()) {
             wipe(entity.index_u32());
         }
         stays
