@@ -28,8 +28,11 @@ unused() {
     "$machete" .
 }
 robot() {
-    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -- --nocapture &&
-        node web/pacer.test.mjs && node web/quality.test.mjs && node web/frames.test.mjs && node web/compare.test.mjs && node web/card.test.mjs && node web/reuse.test.mjs
+    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -p coach -- --nocapture || return 1
+    local each
+    for each in pacer quality frames compare card reuse; do
+        node "web/$each.test.mjs" || return 1
+    done
 }
 # The tests inside the game, in game/src. They draw nothing, but need the engine built.
 game() { cargo test --locked -p long-detour; }
