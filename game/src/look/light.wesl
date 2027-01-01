@@ -142,6 +142,7 @@ fn soft_sunshine(p: vec4<f32>, n: vec3<f32>, frag: vec2<f32>, far: f32, end: f32
     let woods = mix(1.0, far, smoothstep(0.7, 0.97, -z / (50.0 * weather.eye.w)));
     // Further off an edge is finer than a pixel, and one look will do.
     if (-z > 32.0) { return mix(fetch_directional_shadow(0u, p, n, z, frag) * woods, far, t); }
+    @if(ONE_LOOK) { if (view.viewport.z > 0.0) { return mix(fetch_directional_shadow(0u, p, n, z, frag) * woods, far, t); } }
     let along = vec3<f32>(-0.5736, 0.0, -0.8191);
     let across = vec3<f32>(0.8191, 0.0, -0.5736);
     var sum = 0.0;

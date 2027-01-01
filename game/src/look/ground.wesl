@@ -18,12 +18,14 @@ const LITTER: i32 = 5;
 
 /// Soft noise, one blotch per unit, from the last layer.
 fn noise(p: vec2<f32>) -> f32 {
+    @if(NO_NOISE) { if (view.viewport.z > 0.0) { return 0.5; } }
     return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
 }
 
 struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
 
 fn skin(layer: i32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, k: f32) -> Skin {
+    @if(NO_PHOTOS) { if (view.viewport.z > 0.0) { return Skin(vec3<f32>(0.12), 0.5, vec2<f32>(0.0), 0.7); } }
     let c = textureSampleGrad(colours, colours_sampler, uv * k, layer, dx * k, dy * k);
     let b = textureSampleGrad(bumps, bumps_sampler, uv * k, layer, dx * k, dy * k);
     return Skin(c.rgb, c.a, b.xy * 2.0 - 1.0, b.z);
@@ -41,6 +43,7 @@ fn raised(t: f32, a: f32, b: f32) -> f32 {
 /// How the water slopes where drops fall into it: rings that run out and die, each in a square of
 /// its own and a new one every second or so. `many`: in how many of the squares one falls.
 fn rings(p: vec2<f32>, many: f32) -> vec2<f32> {
+    @if(NO_RINGS) { if (view.viewport.z > 0.0) { return vec2<f32>(0.0); } }
     var sum = vec2<f32>(0.0);
     let q = p * 3.2;
     let home = floor(q);
@@ -61,6 +64,7 @@ fn rings(p: vec2<f32>, many: f32) -> vec2<f32> {
 /// What the road at `p` mirrors towards `V`, in the picture's units, and how sure that is. Rough or
 /// far off, it's drawn out up and down, as a wet road does it.
 fn mirrored(p: vec3<f32>, V: vec3<f32>, n: vec3<f32>, r: f32, dist: f32, frag: vec2<f32>) -> vec4<f32> {
+    @if(NO_LOOKS) { if (view.viewport.z > 0.0) { return vec4<f32>(0.0); } }
     let m = weather.mirror;
     let up = vec3<f32>(m.z, sqrt(max(1.0 - m.z * m.z - m.w * m.w, 0.0)), m.w);
     let along = normalize(vec3<f32>(-V.x, 0.0, -V.z));
@@ -93,6 +97,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let V = to_eye / dist;
     let N = normalize(in.world_normal);
     let side = abs(lat);
+    @if(FLAT_GROUND) { if (view.viewport.z > 0.0) { return vec4<f32>(0.05, 0.05, 0.05, 1.0); } }
 
     let road_uv = vec2<f32>(lat, s);
     let rx = dpdx(road_uv);

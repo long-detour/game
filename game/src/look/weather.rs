@@ -115,6 +115,21 @@ impl MaterialExtension for Live {
         _: &MeshVertexBufferLayoutRef,
         key: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        // Only for measuring, not to be merged: what each part of the ground costs.
+        for (word, name) in [
+            ("flatground", "FLAT_GROUND"),
+            ("nonoise", "NO_NOISE"),
+            ("nophotos", "NO_PHOTOS"),
+            ("nolooks", "NO_LOOKS"),
+            ("norings", "NO_RINGS"),
+            ("onelook", "ONE_LOOK"),
+        ] {
+            if super::leaves_out(word)
+                && let Some(fragment) = &mut descriptor.fragment
+            {
+                fragment.shader_defs.push(name.into());
+            }
+        }
         if key.mesh_key.contains(MeshPipelineKey::INVERT_CULLING) {
             let side = &mut descriptor.primitive.cull_mode;
             *side = side.map(|side| match side {

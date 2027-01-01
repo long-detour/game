@@ -89,7 +89,11 @@ fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
 /// that would take minutes, or for ever where a surface has no clear slant.
 fn slanted() -> u16 {
     let without_card = std::env::args().any(|arg| arg == "--screenshot");
-    if without_card { 1 } else { 8 }
+    if without_card || super::leaves_out("noslant") {
+        1
+    } else {
+        8
+    }
 }
 
 /// How bright the blotch at a whole number is, 0 to 1. They repeat after 64.
