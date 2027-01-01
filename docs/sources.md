@@ -42,3 +42,5 @@ Growing them needs something that reads the transparency in AVIF pictures. ffmpe
 **Bush models pack (gameready, LODs)** by LOLIPOP (lolipop_1707), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/), from [Sketchfab](https://sketchfab.com/3d-models/none-f2d9ffd3e6a94cf0b9464ccd66a4c2f8).
 
 Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.
+
+The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm.

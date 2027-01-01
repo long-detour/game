@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 import far
 from bake import bleed
+from fine import boughs
 from scan import fewer
 # NAME: (what the leaves' and the wood's meshes are called, at most so many triangles of each)
 TREES=dict(birch=('grown','',0,0),birch2=('grown','',0,0),
@@ -56,9 +57,11 @@ if name in('fir','fir2'):
         mid=np.median(Q[core][:,[0,2]],0);here=core&(Q[:,1]>=y)&(Q[:,1]<y+.25);Q[np.ix_(here,[0,2])]=mid+(Q[np.ix_(here,[0,2])]-mid)*.58
 # only the part of the photograph its leaves use
 low=np.floor(T.min(0));T=T-low;lo,hi=T[I].min(0),T[I].max(0);im=picture(lm).convert('RGBA');w,h=im.size;box=[int(lo[0]*w),int(lo[1]*h),int(np.ceil(hi[0]*w)),int(np.ceil(hi[1]*h))]
-T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);a=np.asarray(im.crop(box).resize((768,768),Image.LANCZOS),'f4')/255
+T=(T-np.array(box[:2])/[w,h])/(np.array([box[2]-box[0],box[3]-box[1]])/[w,h]);firs=name in('fir','fir2','young')
+a=np.asarray(im.crop(box).resize((1536,1536) if firs else (768,768),Image.LANCZOS),'f4')/255
+if firs: a=boughs(a)
 # an evening's green, not a toy's
-if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.92,1.06,1.0]
+if name in('fir','fir2','young'): a[...,:3]*=[1.14,.97,.74];grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.62)*[.85,.98,.925]
 if name.startswith('birch'): grey=a[...,:3].mean(2,keepdims=True);a[...,:3]=(grey+(a[...,:3]-grey)*.70)*[.86,.91,.89]
 if name.startswith('birch'):
     # no lighter than the woods round it, and some leaves darker than others, or its crown is one flat green
