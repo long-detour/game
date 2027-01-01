@@ -37,6 +37,18 @@ fn wind(p: vec3<f32>) -> f32 {
         + 0.10 * storm * sin(t * 6.1 + p.x * 1.3 - p.z * 0.8);
 }
 
+/// What a branch does by itself: it nods, each in its own time, and its leaves tremble, the more the
+/// more light comes `through` them. `arm` is where on the plant it is, `full` how much it sways.
+fn rustle(p: vec3<f32>, arm: vec3<f32>, full: f32, through: f32) -> vec3<f32> {
+    let t = globals.time;
+    let storm = weather.cloud;
+    let gust = 0.55 + 0.45 * sin(dot(p.xz, vec2<f32>(0.05, 0.03)) - t * 0.8);
+    let nod = full * gust * (0.05 + 0.09 * storm) * (sin(t * 1.7 + dot(arm, vec3<f32>(0.9, 1.3, 1.1))) + 0.5 * sin(t * 2.9 - dot(arm, vec3<f32>(1.7, 0.6, 1.4))));
+    let tremble = gust * (0.008 + 0.012 * storm) * smoothstep(0.25, 0.45, through);
+    let quick = sin(vec3<f32>(7.3, 8.9, 6.7) * t + arm.yzx * vec3<f32>(11.0, 9.0, 13.0));
+    return vec3<f32>(0.3 * nod, nod, -0.2 * nod) + tremble * quick;
+}
+
 /// Where the tree that somebody ran into has gone, `high` metres up: see shaken.rs.
 fn leant(root: vec3<f32>, high: f32) -> vec2<f32> {
     let h = clamp(high / 6.0, 0.0, 1.6);
