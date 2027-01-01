@@ -20,7 +20,7 @@ pub use coupe::BUMPERS;
 pub use doors::hinge;
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{EYE, rim};
-pub use shape::{Shape, cloth, hex, plastic, round, rubber};
+pub use shape::{Shape, hex, round};
 pub use skin::headlight;
 
 use self::paint::Paints;

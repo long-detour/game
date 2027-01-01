@@ -3,7 +3,7 @@
 use super::{
     FRONT, HALF_WIDTH, REAR,
     coupe::{BLACK, BUMPERS, Shapes},
-    shape::{Shape, hex},
+    shape::{Shape, hex, rubber},
     skin::{ring, skin_z},
 };
 use bevy::prelude::*;
@@ -138,7 +138,7 @@ fn circle(centre: Vec3, radius: f32) -> Vec<Vec3> {
 pub fn wheel() -> (Shape, Shape) {
     let (mut tyre, mut rim) = (Shape::default(), Shape::default());
     let r = WHEEL_RADIUS;
-    tyre.colour = hex(0x101011);
+    tyre.colour = rubber(0x101011);
     tyre.lathe(
         &[
             (-0.085, 0.205),
