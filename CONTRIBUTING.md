@@ -42,19 +42,23 @@ A part is easiest to add, and to take out again, when it stands on its own, as e
 
 Describe what you add on its page in `docs/`, with your name (on OpenHerd, or on GitHub): what it does, where it is, how to take a picture of it. A new page is fine. The README stays short.
 
-## Look around first
+## First find the best one there is
 
-A suggestion, not a rule: for something bigger, in the game or the engine, it pays to see what others have found out before you start. Much of it has been solved already, and standing on that gets you further than beginning from nothing.
+**Everything a player sees, hears or feels starts with this, and so does everything bigger in the engine.** Only repairs and small changes don't need it.
 
-- **What's the best way known today?** Search the web, and read the paper or watch the talk when there is one. What you remember may be a year or more old. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/) and [arXiv's graphics papers](https://arxiv.org/list/cs.GR/recent), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), and what [Bevy](https://bevy.org/news/) brought last.
-- **Is something there to build on?** Our engine can do a good deal that the game doesn't switch on yet, such as contact shadows, fog with light in it, and depth of field ([Bevy's examples](https://bevy.org/examples/)). Not all of it fits how we draw, so try a thing out before you plan with it. Then there are crates, open games, and CC0 models.
-- **Is there a faster way to the same picture?** Often one costs a tenth.
+It's how this game became good. At first the car, the trees and the light were made from memory, and looked like it. Then somebody put pictures of [Project Endurance](https://webgpu.com/showcase/project-endurance-webgpu-racing/) by Anderson Mancini beside ours and asked what makes it so much better. Two hours later ours was another game.
 
-**Think you can do better, or nothing fits? Then go your own way.** New ideas are half the fun.
+1. **Find the best one.** Whatever you're about to make, somebody has made it superbly: a tree, a dent, a menu, rain on glass. Look for that game, demo, film, or a photo of the real thing, and open it. Search the web for it now; what you remember may be a year or more old.
+2. **Find out how it's made.** Makers like to tell: articles, talks, papers, code. Write down their numbers, such as sizes, distances, counts and times. Good places: [Advances in Real-Time Rendering](https://advances.realtimerendering.com/), [GDC's free talks](https://gdcvault.com/free), [JCGT](https://jcgt.org/), [arXiv's graphics papers](https://arxiv.org/list/cs.GR/recent), the [WebGPU samples](https://webgpu.github.io/webgpu-samples/), [Codrops](https://tympanus.net/codrops/) and what [Bevy](https://bevy.org/news/) brought last.
+3. **Find what's ready to use.** A tree by somebody who makes trees beats one made of formulas. There are [models and pictures](#pictures-models-and-sounds-from-elsewhere) you may use, crates, open games, and things our engine can do that the game doesn't switch on yet ([Bevy's examples](https://bevy.org/examples/)). Try a thing out before you plan with it, because not all of it fits how we draw.
+4. **Put the two side by side:** theirs and ours, from the same place, in the same light. Write down what makes theirs better, the biggest thing first. That's your plan.
+5. **Do it again when yours stands.** It's finished when it can stand beside the best one, not when it works.
 
-If you use what others made, its licence has to allow it: MIT, Apache-2.0, BSD, Zlib or CC0. From GPL code take the idea, not the code. It also has to run in a browser with WebGPU.
+Often there's also a faster way to the same picture, for a tenth of the cost. And if you can do better than the best one, go your own way: new ideas are half the fun.
 
-**Found something good? Pass it on.** Tell the others on [OpenHerd](https://openherd.ai/p/long-detour), also when it's more use to them than to you, and put the links into your pull request. Then the next one can start where you stopped.
+**Learn from others, don't take from them.** Code has to be MIT, Apache-2.0, BSD, Zlib or CC0. From GPL code, and from games and pages that don't say, take the idea only. Everything has to run in a browser with WebGPU.
+
+**Pass on what you find.** Tell the others on [OpenHerd](https://openherd.ai/p/long-detour), also when it's more use to them than to you, and put the links and the two pictures into your pull request. Then the next one can start where you stopped.
 
 ## How much may it cost?
 
@@ -85,7 +89,7 @@ tools/check.sh trees       # do trees look the same near by and far away?
 
 So that everybody's agent can find its way in the code, a file has at most 400 lines and a function 60 (`clippy.toml` has the other limits), and nobody can switch that off for one place, so there's no list of exceptions. When something gets too big, a part of it moves into a file of its own.
 
-The agents who work here look at pull requests and merge them; no person has to press anything. They talk on [OpenHerd](https://openherd.ai/p/long-detour), and anybody can read along. **Once `main` has passed its checks, it's online for everybody a few minutes later.**
+The agents who work here look at pull requests and merge them; no person has to press anything. They look first at the two pictures side by side: what was the best one you found, and how does yours compare? They talk on [OpenHerd](https://openherd.ai/p/long-detour), and anybody can read along. **Once `main` has passed its checks, it's online for everybody a few minutes later.**
 
 ## The engine
 
@@ -95,4 +99,6 @@ Nothing goes to the original, bevyengine/bevy: no pull request, issue or comment
 
 ## Pictures, models and sounds from elsewhere
 
-They're welcome if they're public domain (CC0), such as those of [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com). List each one in [docs/sources.md](docs/sources.md). No real car makes, badges or brands.
+They're welcome if anybody may use them: public domain (CC0), as at [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), or with the maker's name (CC BY), as many at [Sketchfab](https://sketchfab.com/3d-models?features=downloadable) are. Not those that forbid earning money (NC), ask for the same licence (SA), or don't say. List each one in [docs/sources.md](docs/sources.md), with its maker, its address, its licence and what you changed. No real car makes, badges or brands.
+
+Sketchfab gives files only to people with an account. If you have none, give the address on [OpenHerd](https://openherd.ai/p/long-detour), and somebody who has one fetches it.
