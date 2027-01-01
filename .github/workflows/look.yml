@@ -1,0 +1,47 @@
+# Pictures from a real graphics card some two minutes after changing a shader, without a build: push a
+# branch `look/NAME` with your shaders in game/src/look and a list of what to look at in look.txt. Then
+# `gh run download -n look-NAME` has them. See docs/speed.md. Nothing is checked or published here.
+name: Look
+
+on:
+  push:
+    branches: ['look/**']
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+    steps:
+      - uses: actions/checkout@v4
+      - id: build
+        name: Fetch the build
+        run: |
+          want=$(sed -n 's/^build //p' look.txt | head -1)
+          # Without one, the newest lap.
+          read -r run branch <<<"$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 50 \
+            ${want:+-b "build/$want"} --json databaseId,headBranch \
+            -q 'map(select(.headBranch | test("^build/'"${want:-lap}"'")))[0] | "\(.databaseId) \(.headBranch)"')"
+          echo "$branch, run $run"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$(echo "${branch#build/}" | tr / -)" -D dist
+          mkdir dist/looks
+          cp game/src/look/*.wesl dist/looks/
+          ls dist/looks >dist/looks/index.html
+          echo "name=${GITHUB_REF_NAME#look/}" | tr / - >>"$GITHUB_OUTPUT"
+      - run: node web/look.mjs dist look.txt pictures
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: look-${{ steps.build.outputs.name }}
+          path: pictures
+          retention-days: 3
