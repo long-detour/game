@@ -7,7 +7,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, readFile, readdir, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 import { open, serve, wait } from './browser.mjs';
@@ -93,7 +94,11 @@ const print = place => createHash('sha256').update([counter, asks(place), first(
 /** What a build loads before it starts, by what's in it, and the bytes of each as they're sent. */
 async function filesOf(folder) {
   const wasm = await readFile(join(folder, 'game_bg.wasm'));
-  const names = await readdir(join(folder, 'beside')).catch(() => []);
+  // A player gets one of the cars: see beside.js. Counted is the one everybody starts with.
+  const { FILES = {} } = await import(pathToFileURL(resolve(folder, 'beside-list.js'))).catch(() => ({}));
+  const others = Object.entries(FILES).filter(([name]) => name.startsWith('car/') && name !== 'car/ironvale.bin');
+  const left = new Set(others.map(([, [file]]) => file));
+  const names = (await readdir(join(folder, 'beside')).catch(() => [])).filter(name => !left.has(name));
   const beside = names.map(async name => [name, (await stat(join(folder, 'beside', name))).size]);
   return new Map([[createHash('sha256').update(wasm).digest('hex'), gzipSync(wasm).length], ...await Promise.all(beside)]);
 }

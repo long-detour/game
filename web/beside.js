@@ -3,6 +3,7 @@
 // back loads only what changed since. A server may tell the browser to ask again for every file after
 // some minutes, and a new build online makes all of them look new: so that isn't left to it.
 import { FILES, WHERE } from './beside-list.js';
+import { car } from './quality.js';
 
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
@@ -20,9 +21,12 @@ async function load(what) {
   return response;
 }
 
-const TOTAL = Object.values(FILES).reduce((sum, [, size]) => sum + size, 0);
+// Of the cars only the one you drive. Another one starts the page anew: see cars.js.
+const needed = name => !name.startsWith('car/') || name === `car/${car}.bin`;
+const NEEDED = Object.fromEntries(Object.entries(FILES).filter(([name]) => needed(name)));
+const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 
-/** Loads everything. `progress` hears how much of it is there, from 0 to 1. Returns the game's file. */
+/** Loads everything that's needed. `progress` hears how much of it is there, from 0 to 1. Returns the game's file. */
 export async function fetchGame(progress) {
   let got = 0;
   const count = () => new TransformStream({
@@ -32,7 +36,7 @@ export async function fetchGame(progress) {
       controller.enqueue(chunk);
     },
   });
-  const { 'game_bg.wasm': game, ...others } = FILES;
+  const { 'game_bg.wasm': game, ...others } = NEEDED;
   // They stay: the game asks for them only once it has the graphics card, and may ask again.
   const there = new Map();
   window.longDetourAsset = name => {
