@@ -90,7 +90,7 @@ fn set_up(
         BindGroupLayoutDescriptor::new(
             "picture",
             &BindGroupLayoutEntries::sequential(
-                ShaderStages::FRAGMENT,
+                ShaderStages::VERTEX_FRAGMENT,
                 (
                     picture(),
                     picture(),
@@ -129,7 +129,17 @@ impl SpecializedRenderPipeline for Darkroom {
         RenderPipelineDescriptor {
             label: Some(name.into()),
             layout: vec![self.layouts[usize::from(step.samples)].clone()],
-            vertex: self.corners.to_vertex_state(),
+            // The last one works out there what's the same for every pixel.
+            vertex: if name == "finish" {
+                VertexState {
+                    shader: self.shader.clone(),
+                    shader_defs: shader_defs.clone(),
+                    entry_point: Some("corner".into()),
+                    ..default()
+                }
+            } else {
+                self.corners.to_vertex_state()
+            },
             fragment: Some(FragmentState {
                 shader: self.shader.clone(),
                 shader_defs,
