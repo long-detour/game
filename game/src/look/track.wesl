@@ -17,7 +17,9 @@ fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> {
     let c = textureSampleLevel(specular_environment_maps[max(light_probes.view_cubemap_index, 0)], environment_map_sampler, way, level).rgb;
     @if(!MULTIPLE_LIGHT_PROBES_IN_ARRAY)
     let c = textureSampleLevel(specular_environment_map, environment_map_sampler, way, level).rgb;
-    return c * light_probes.intensity_for_view / 800.0;
+    // As measured beside Project Endurance: greyer than the sky, and seen from above darker than that.
+    let grey = vec3<f32>(1.13, 1.0, 0.86) * mix(1.05, 0.75, smoothstep(0.05, 0.35, d.y));
+    return c * grey * light_probes.intensity_for_view / 800.0;
 }
 @if(!ENVIRONMENT_MAP)
 fn clouds(d: vec3<f32>, rough: f32) -> vec3<f32> { return horizon(d); }
