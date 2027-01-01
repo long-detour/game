@@ -9,8 +9,8 @@ use super::{
     stand,
     surface::Surfaces,
 };
-use crate::world::TheRoad;
-use bevy::{light::NotShadowCaster, prelude::*};
+use crate::{look::NOT_MIRRORED, world::TheRoad};
+use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::Road;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,13 +108,21 @@ pub fn put_up(
             let Some((origin, shape)) = build(list, &models, &road.0, stretch, &mut cuts) else {
                 continue;
             };
-            let mut stood = commands.spawn((
-                Mesh3d(meshes.add(shape.mesh())),
-                MeshMaterial3d(surface.clone()),
-                Transform::from_translation(origin),
-            ));
-            if open {
-                stood.insert(NotShadowCaster);
+            for (small, shape) in [false, true].into_iter().zip(shape.apart()) {
+                if shape.triangles() == 0 {
+                    continue;
+                }
+                let mut stood = commands.spawn((
+                    Mesh3d(meshes.add(shape.mesh())),
+                    MeshMaterial3d(surface.clone()),
+                    Transform::from_translation(origin),
+                ));
+                if open || small {
+                    stood.insert(NotShadowCaster);
+                }
+                if small {
+                    stood.insert(RenderLayers::layer(NOT_MIRRORED));
+                }
             }
         }
     }
@@ -217,12 +225,15 @@ mod tests {
             .collect();
         let models = &Models::load();
         let mut cuts = Cuts::default();
-        let mut found = 0;
+        let (mut found, mut small) = (0, 0);
         for stretch in STRETCHES {
             let Some((origin, shape)) = build(&list, models, &road, stretch, &mut cuts) else {
                 continue;
             };
             found += shape.triangles();
+            let parts = shape.apart().map(|part| part.triangles());
+            small += parts[1];
+            assert_eq!(parts[0] + parts[1], shape.triangles());
             for p in shape.places.iter().map(|p| *p + origin) {
                 let (s, lateral) = road.nearest(p.x, p.z);
                 let frame = road.at(s);
@@ -240,6 +251,6 @@ mod tests {
                 .sum::<usize>()
         };
         assert_eq!(found, list.iter().map(each).sum::<usize>());
-        println!("{found} triangles");
+        println!("{found} triangles, {small} of them small");
     }
 }

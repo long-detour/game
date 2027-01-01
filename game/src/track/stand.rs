@@ -66,7 +66,9 @@ pub fn stand(rows: u32, seats: Paint, number: u32) -> Shape {
             // People come in groups, and most seats are empty.
             let group = unit(number * 53 + (seat + row) / 4, 40 + row / 3);
             let taken = luck(1) < if group < 0.4 { 0.75 } else { 0.08 };
+            out.small(true);
             sit(&mut out, vec3(x + 0.42, y, z), taken, seats, luck);
+            out.small(false);
         }
     }
     let (back, high) = last(rows);

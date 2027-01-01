@@ -23,8 +23,11 @@ pub struct Shape {
     pub opens: Vec<f32>,
     /// Counter-clockwise, seen from outside, where x, y and z turn like a right hand's.
     pub corners: Vec<u32>,
-    /// What the next faces are made of.
+    /// Too small to be made out in the wet road, or to be missed in a shadow: see `apart`.
+    smalls: Vec<bool>,
+    /// What the next faces are made of, and whether they're small.
     stuff: Stuff,
+    small: bool,
 }
 
 impl Shape {
@@ -32,6 +35,11 @@ impl Shape {
     pub fn of(&mut self, stuff: Stuff) -> &mut Self {
         self.stuff = stuff;
         self
+    }
+
+    /// What follows is small, or no longer.
+    pub fn small(&mut self, small: bool) {
+        self.small = small;
     }
 
     /// One of the eight boards, from its lower left corner round: four times as wide as it's high.
@@ -56,6 +64,7 @@ impl Shape {
         self.normals.extend([normal; 4]);
         self.paints.extend([paint; 4]);
         self.stuffs.extend([self.stuff; 4]);
+        self.smalls.extend([self.small; 4]);
         self.uvs.extend([Vec2::ZERO; 4]);
         self.corners.extend([0, 1, 2, 0, 2, 3].map(|i| first + i));
     }
@@ -134,6 +143,13 @@ impl Shape {
         }
         self.paints.extend(&piece.paints);
         self.stuffs.extend(&piece.stuffs);
+        // A model brings none.
+        let smalls = piece.smalls.iter().copied();
+        self.smalls.extend(
+            smalls
+                .chain(std::iter::repeat(false))
+                .take(piece.places.len()),
+        );
         for (i, uv) in piece.uvs.iter().enumerate() {
             self.uvs.push(if piece.stuffs[i] == Stuff::Rail {
                 let p = piece.places[i];
@@ -162,6 +178,30 @@ impl Shape {
 
     pub fn triangles(&self) -> usize {
         self.corners.len() / 3
+    }
+
+    /// What's large, and what's small. No face is in both.
+    pub fn apart(&self) -> [Self; 2] {
+        [false, true].map(|small| {
+            let mut part = Self::default();
+            let mut new = vec![u32::MAX; self.places.len()];
+            for (i, new) in new.iter_mut().enumerate() {
+                if self.smalls[i] != small {
+                    continue;
+                }
+                *new = part.places.len() as u32;
+                part.places.push(self.places[i]);
+                part.normals.push(self.normals[i]);
+                part.paints.push(self.paints[i]);
+                part.stuffs.push(self.stuffs[i]);
+                part.uvs.push(self.uvs[i]);
+                part.opens.push(self.opens[i]);
+                part.smalls.push(small);
+            }
+            let corners = self.corners.iter().map(|&i| new[i as usize]);
+            part.corners = corners.filter(|&i| i != u32::MAX).collect();
+            part
+        })
     }
 
     pub fn mesh(self) -> Mesh {

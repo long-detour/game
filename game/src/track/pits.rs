@@ -144,6 +144,8 @@ fn screen(out: &mut Shape, z0: f32) {
     let (edge, bend) = (vec3(-0.5, HEAD + 0.3, 0.0), vec3(0.16, HEAD, 0.0));
     let [a, b] = [z0, z1].map(|z| Vec3::Z * z);
     out.sheet([edge + a, edge + b, bend + b, bend + a], DARK);
+    // The wires, one by one.
+    out.small(true);
     for i in 0..=12 {
         let z = z0 + WIDE * i as f32 / 12.0;
         out.face(
@@ -173,6 +175,7 @@ fn screen(out: &mut Shape, z0: f32) {
     for at in [edge, edge.midpoint(bend), bend] {
         out.beam(at + a, at + b, 0.05, wire);
     }
+    out.small(false);
     for z in [a, b] {
         out.beam(
             vec3(0.13, FOOT, 0.0) + z,
