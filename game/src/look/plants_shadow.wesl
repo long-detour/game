@@ -6,7 +6,9 @@ import long_detour::look::light::weather;
 @group(constants::MATERIAL_BIND_GROUP) @binding(2) var<uniform> form: Form;
 @fragment
 fn fragment(in: VertexOutput) {
-    // Its shadow comes and goes with it.
-    if (sieve(in.position.xy) < model_gone(faraway(distance(weather.eye.xyz, in.world_position.xyz), form.far.y))) { discard; }
-    if (in.uv.x > -0.5 && textureSampleLevel(photo, photo_sampler, in.uv, 1.0).a < 0.4) { discard; }
+    // Its shadow comes and goes with it: the leaves shrink away, as dots would lie on the road as a net.
+    let gone = model_gone(faraway(distance(weather.eye.xyz, in.world_position.xyz), form.far.y));
+    if (in.uv.x > -0.5) {
+        if (textureSampleLevel(photo, photo_sampler, in.uv, 1.0).a < mix(0.4, 1.01, gone)) { discard; }
+    } else if (sieve(in.position.xy) < gone) { discard; }
 }

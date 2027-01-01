@@ -7,6 +7,7 @@ use super::{
 use crate::{
     camera::MainCamera,
     look::{ground::reaches, leaves_out, lie::Lie},
+    quality::Quality,
     world::TheRoad,
 };
 use bevy::{light::NotShadowCaster, mesh::MeshTag, prelude::*};
@@ -24,12 +25,13 @@ pub const GRASS: f32 = GRAVEL + REACH;
 /// The net under a stretch.
 const ROWS: usize = 8;
 const COLUMNS: usize = 9;
-const TUFTS: u32 = 1500;
+/// Times `Has::grass`.
+const TUFTS: f32 = 1500.0;
 
 pub fn mow(
     mut commands: Commands,
     camera: Single<&Transform, With<MainCamera>>,
-    nursery: Res<Nursery>,
+    (nursery, quality): (Res<Nursery>, Res<Quality>),
     road: Res<TheRoad>,
     mut lie: ResMut<Lie>,
     mut garden: ResMut<Garden>,
@@ -43,6 +45,7 @@ pub fn mow(
         }
         stays
     });
+    let tufts = (TUFTS * quality.has().grass) as u32;
     let first = garden.mown.is_empty();
     for stretch in here - 2..=here + GRASS_AHEAD {
         if garden.mown.contains_key(&stretch) {
@@ -54,7 +57,7 @@ pub fn mow(
                 let verge = Verge::new(&road.0, &mut lie, stretch, side);
                 commands
                     .spawn((
-                        Mesh3d(meshes.add(verge.grass().mesh())),
+                        Mesh3d(meshes.add(verge.grass(tufts).mesh())),
                         MeshMaterial3d(nursery.grass.clone()),
                         MeshTag::new(255 | (100 << 8)),
                         Transform::from_translation(verge.middle),
@@ -120,9 +123,9 @@ impl Verge {
         unit(place, i * 8 + k)
     }
 
-    fn grass(&self) -> Sheet {
+    fn grass(&self, tufts: u32) -> Sheet {
         let mut sheet = Sheet::default();
-        for i in 0..TUFTS {
+        for i in 0..tufts {
             // Thickest just past the gravel.
             let out = self.dice(i, 0).powf(1.9);
             let lateral = GRAVEL + out * REACH;

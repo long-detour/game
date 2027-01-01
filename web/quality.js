@@ -1,24 +1,49 @@
 // Which graphics setting the game has: `?quality=high` in the address, or else what was chosen here
-// the last time, or else normal. What each has is in game/src/quality.rs.
+// the last time, or else normal. Where normal is too much for the computer, `pace.js` notices, and
+// somebody who hasn't chosen gets low. What each has is in game/src/quality.rs.
 
 import { NAMES } from './names.js';
 
 export { NAMES };
 const KEPT = 'long-detour quality';
+// When normal was too much here. After a week it's tried again: browsers and computers change.
+const SLOW = 'long-detour too slow';
+const WEEK = 7 * 24 * 3600 * 1000;
 
-const kept = () => { try { return localStorage.getItem(KEPT); } catch { return null; } };
+const kept = key => { try { return localStorage.getItem(key); } catch { return null; } };
+const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* Not the next time, then. */ } };
 const known = name => (NAMES.includes(name) ? name : null);
-let now = known(new URLSearchParams(location.search).get('quality')) ?? known(kept()) ?? 'normal';
+const asked = new URLSearchParams(location.search);
+const chosen = known(asked.get('quality')) ?? known(kept(KEPT));
+// A measurement keeps the setting it began with.
+let open = !chosen && !['auto', 'bench', 'smooth'].some(word => asked.has(word));
+const slow = open && Date.now() - Number(kept(SLOW)) < WEEK;
+let now = chosen ?? (slow ? 'low' : 'normal');
 
 // The game asks in every frame, so a change shows at once.
 window.longDetourQuality = () => NAMES.indexOf(now);
 
 export const quality = () => now;
 
+/** Whether the game went to low by itself. */
+export const byItself = () => open && now === 'low';
+
+function change(name) {
+  now = name;
+  dispatchEvent(new Event('long-detour-quality'));
+}
+
+/** Goes to low, unless somebody has chosen. */
+export function lower() {
+  if (!open || now === 'low') return;
+  keep(SLOW, Date.now());
+  change('low');
+}
+
 /** Changes it, and keeps it for the next time. */
 export function choose(name) {
   if (!known(name)) throw new Error(`No such setting: ${name}`);
-  now = name;
-  dispatchEvent(new Event('long-detour-quality'));
-  try { localStorage.setItem(KEPT, name); } catch { /* Then it's normal again the next time. */ }
+  open = false;
+  change(name);
+  keep(KEPT, name);
 }
