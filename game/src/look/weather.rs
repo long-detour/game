@@ -145,7 +145,7 @@ impl AsBindGroup for Live {
     }
 }
 
-fn prepare(mut commands: Commands, device: Res<RenderDevice>) {
+pub fn prepare(mut commands: Commands, device: Res<RenderDevice>) {
     commands.insert_resource(Live(device.create_buffer(&BufferDescriptor {
         label: Some("weather"),
         size: (NUMBERS * 4) as u64,

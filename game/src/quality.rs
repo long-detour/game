@@ -30,6 +30,8 @@ pub struct Has {
     pub branches: f32,
     /// So many times as much grass grows.
     pub grass: f32,
+    /// Near us it stands blade by blade: so many times as many as in `High`, or 0 for none.
+    pub blades: f32,
     /// How large the image is that the lake mirrors its shore from, as a part of the window's width
     /// and height. 0: it mirrors only the sky.
     pub mirror: f32,
@@ -47,7 +49,8 @@ impl Quality {
             maps: 1,
             shaded: 80.0,
             branches: 1.0,
-            grass: 1.0,
+            grass: 0.85,
+            blades: 0.55,
             mirror: 0.0,
             round: 2,
         };
@@ -58,6 +61,7 @@ impl Quality {
                 branches: 0.7,
                 grass: 0.6,
                 round: 0,
+                blades: 0.0,
                 ..NORMAL
             },
             Self::Normal => NORMAL,
@@ -65,7 +69,8 @@ impl Quality {
                 maps: 2,
                 shaded: 160.0,
                 branches: 1.7,
-                grass: 2.0,
+                grass: 1.3,
+                blades: 1.0,
                 mirror: 0.35,
                 ..NORMAL
             },
@@ -74,7 +79,8 @@ impl Quality {
                 maps: 3,
                 shaded: 300.0,
                 branches: 2.8,
-                grass: 3.0,
+                grass: 2.2,
+                blades: 1.6,
                 mirror: 1.0,
                 ..NORMAL
             },
