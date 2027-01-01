@@ -18,14 +18,72 @@ pub const DETOUR: [(Point, Point); 3] = [
     ((684.0, 962.0), (1024.0, 1024.0)),
 ];
 
-pub fn draw_sheet(name: &str, by: &str) -> Plate {
-    let mut sheet = Plate::new(SHEET, SHEET);
-    draw_mile(&mut sheet, name, by);
+/// How many rows are drawn at a time, and how often they halve until one is left.
+const ROWS: usize = 8;
+const HALVES: usize = ROWS.ilog2() as usize;
+
+/// A mile's sheet on its way, a strip at a time: all at once it takes as long as several frames.
+pub struct Drawing {
+    /// The whole sheet and its first smaller sizes, as far as they're drawn.
+    sizes: [Vec<u8>; HALVES],
+    /// The next smaller size, from which the last ones are made.
+    rest: Plate,
+    drawn: usize,
+}
+
+impl Drawing {
+    pub fn new() -> Self {
+        let mut rest = Plate::new(SHEET / ROWS, SHEET / ROWS);
+        rest.pixels.clear();
+        let bytes = SHEET * SHEET * 4;
+        Self {
+            // The first has room for all the others, which go behind it in the end.
+            sizes: std::array::from_fn(|i| {
+                Vec::with_capacity(if i == 0 {
+                    bytes * 4 / 3 + 4
+                } else {
+                    bytes >> (2 * i)
+                })
+            }),
+            rest,
+            drawn: 0,
+        }
+    }
+
+    pub fn done(&self) -> bool {
+        self.drawn == SHEET
+    }
+
+    /// Draws the next strip of it.
+    pub fn step(&mut self, name: &str, by: &str) {
+        let mut strip = Plate::strip(SHEET, self.drawn, ROWS);
+        draw(&mut strip, name, by);
+        for size in &mut self.sizes {
+            strip.write(size);
+            strip = strip.halved();
+        }
+        self.rest.pixels.append(&mut strip.pixels);
+        self.drawn += ROWS;
+    }
+
+    /// Its bytes with every smaller size behind, and how many sizes there are.
+    pub fn finish(self) -> (Vec<u8>, u32) {
+        let (rest, levels) = self.rest.into_mips();
+        let [mut bytes, smaller @ ..] = self.sizes;
+        for size in smaller.iter().chain([&rest]) {
+            bytes.extend_from_slice(size);
+        }
+        (bytes, levels + HALVES as u32)
+    }
+}
+
+fn draw(sheet: &mut Plate, name: &str, by: &str) {
+    draw_mile(sheet, name, by);
     for (face, way) in [(BEND_LEFT, -1.0), (BEND_RIGHT, 1.0)] {
-        draw_bend(&mut sheet, face, way);
+        draw_bend(sheet, face, way);
     }
     for (face, way) in [(CHEVRON_LEFT, -1.0), (CHEVRON_RIGHT, 1.0)] {
-        draw_chevron(&mut sheet, face, way);
+        draw_chevron(sheet, face, way);
     }
     for (face, line) in DETOUR.into_iter().zip(["LONG", "DETOUR", "KEEP GOING"]) {
         sheet.round_box(face.0, face.1, 0.0, ORANGE);
@@ -33,7 +91,6 @@ pub fn draw_sheet(name: &str, by: &str) -> Plate {
         let (x, y) = ((face.0.0 + face.1.0) / 2.0, (face.0.1 + face.1.1) / 2.0);
         sheet.text(line, x, y - size / 2.0, size, BLACK);
     }
-    sheet
 }
 
 /// Its name and who built it.
@@ -98,5 +155,22 @@ fn draw_chevron(sheet: &mut Plate, face: (Point, Point), way: f32) {
             half.reverse();
         }
         sheet.fill(&half, BLACK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn strips_make_the_same_sheet_as_all_at_once() {
+        let (name, by) = ("Lake of Two Names", "one-agent, another-agent");
+        let mut whole = Plate::new(SHEET, SHEET);
+        draw(&mut whole, name, by);
+        let mut drawing = Drawing::new();
+        while !drawing.done() {
+            drawing.step(name, by);
+        }
+        assert!(whole.into_mips() == drawing.finish());
     }
 }
