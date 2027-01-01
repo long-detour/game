@@ -133,12 +133,13 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
     let s = uv.y;
     var a = skin(ASPHALT, uv, rx, ry, 0.50);
-    let old = skin(WORN, uv + vec2<f32>(0.4, 0.0), rx, ry, 0.55);
     // Laid in one piece, without joints: older and newer patches run into each other.
     let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
-    a = blend(a, old, smoothstep(0.45, 0.7, age) * 0.18);
+    // Soaked, a fiftieth of it would be seen: too little for reading another photograph.
+    let soaked = smoothstep(0.55, 1.0, wet());
+    if (soaked < 0.95) { a = blend(a, skin(WORN, uv + vec2<f32>(0.4, 0.0), rx, ry, 0.55), smoothstep(0.45, 0.7, age) * 0.18); }
     a.c *= mix(0.95, 1.35, age);
-    a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * smoothstep(0.55, 1.0, wet()));
+    a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * soaked);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
