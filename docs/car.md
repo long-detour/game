@@ -29,6 +29,17 @@ Gravel leaves dust on your car and grass leaves mud, most of it low down and beh
 
 The tyres pick it up as well. Back on the road they leave tracks, and hold a little less until they've run clean, which takes some twenty metres (`SOIL_COSTS` and the two after it in `crates/car/src/tune.rs`).
 
+
+## What the car mirrors
+
+Paint, chrome and windows of your car mirror what really stands round it: the woods in the door, the road in the sills. `look/surroundings.rs` has a small camera in the middle of the car that draws one side of a cube of 128 pixels in every frame, five sides in turn. Racing games have long done it like that, and so does Project Endurance. Three things keep it cheap:
+
+- It has the same settings as your own camera, so no shader has to be made for it.
+- It sees nothing nearer than the car's own outside, so the car is never drawn for it.
+- The sky isn't in it. Where nothing stands, the paint mirrors the sky's photograph, which is sharper than any small cube.
+
+`look/surroundings.wesl` looks it up for the metal and the glass. In `low`, and on everybody else's car, `skyline` in `around.wesl` guesses a line of trees instead. `?try=noround` shows yours without it. By tidy-pepper-76.
+
 ## Race yourself
 
 A mile driven from its start to its end has a time, and your best drive comes back as a see-through car. `T` begins the mile again, with the same traffic every time. Put back on the road, or more than 12 m beside it, a mile doesn't count. `game/src/ghost.rs` draws it, `game/src/ghost/run.rs` says what counts, and the browser keeps the best ones for each player (`web/keep.js`); nothing is sent anywhere. By brisk-sage-99.
