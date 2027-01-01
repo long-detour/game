@@ -36,7 +36,8 @@ fn round_about(turn: f32, r: f32) -> Vec3 {
 }
 
 pub fn dashboard(matte: &mut Shape, paint: &mut Shape) {
-    board(matte, paint);
+    board(matte);
+    strip(matte, paint);
     hood(matte);
     for (x, _) in DIALS {
         dial(matte, Vec3::new(x, DIAL_Y, DIAL_Z), DIAL);
@@ -55,7 +56,7 @@ pub fn dashboard(matte: &mut Shape, paint: &mut Shape) {
 }
 
 /// From the windscreen back, over the edge, and down to the knees.
-fn board(s: &mut Shape, paint: &mut Shape) {
+fn board(s: &mut Shape) {
     /// How far back from the glass, as a share, and how high; then metres along the car.
     const TOP: [(f32, f32); 4] = [(0.0, 0.878), (0.3, 0.902), (0.7, 0.922), (0.9, 0.926)];
     const FRONT: [(f32, f32); 12] = [
@@ -95,16 +96,20 @@ fn board(s: &mut Shape, paint: &mut Shape) {
         };
         Vec3::new(x, y, z)
     });
-    // Painted metal across its face, as it was done in the sixties, with a line of chrome under it.
-    let strip = |x: f32, y: f32| Vec3::new(x, y, FACE + 0.003 + 0.03 * (x / 0.72).powi(4));
+}
+
+/// Painted metal across its face, as it was done in the sixties, with a line of chrome under it,
+/// and the glove box.
+fn strip(s: &mut Shape, paint: &mut Shape) {
+    let on = |x: f32, y: f32| Vec3::new(x, y, FACE + 0.003 + 0.03 * (x / 0.72).powi(4));
     paint.grid(6, 33, Vec3::new(0.0, 0.8, -0.6), |r, c| {
         let y = [0.815, 0.817, 0.822, 0.882, 0.887, 0.889][r];
         let edge = [-0.003, 0.0, 0.002, 0.002, 0.0, -0.003][r];
-        strip(-0.715 + 1.43 * c as f32 / 32.0, y) + Vec3::Z * edge
+        on(-0.715 + 1.43 * c as f32 / 32.0, y) + Vec3::Z * edge
     });
     s.colour = hex(STEEL);
     let line: Vec<Vec3> = (0..=32)
-        .map(|i| strip(-0.715 + 1.43 * i as f32 / 32.0, 0.811))
+        .map(|i| on(-0.715 + 1.43 * i as f32 / 32.0, 0.811))
         .collect();
     s.tube(&line, 0.003, 6);
     // The glove box.
@@ -116,12 +121,12 @@ fn board(s: &mut Shape, paint: &mut Shape) {
         (0.17, 0.757),
         (0.17, 0.800),
     ];
-    let seam = corners.map(|(x, y)| strip(x, y) - Vec3::Z * 0.003);
+    let seam = corners.map(|(x, y)| on(x, y) - Vec3::Z * 0.003);
     for side in seam.windows(2) {
         s.tube(side, 0.0016, 4);
     }
     s.colour = hex(STEEL);
-    ball(s, strip(0.35, 0.788), Vec3::new(0.014, 0.005, 0.007));
+    ball(s, on(0.35, 0.788), Vec3::new(0.014, 0.005, 0.007));
 }
 
 /// Over the dials, against the sun: an arch with a rounded edge, that runs out to the front.

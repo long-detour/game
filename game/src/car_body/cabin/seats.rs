@@ -158,6 +158,11 @@ fn front(s: &mut Shape, x: f32) {
         ..pad
     }
     .sew(s);
+    held(s, x);
+}
+
+/// The headrest's posts, the rails, and the hinge's cover.
+fn held(s: &mut Shape, x: f32) {
     s.colour = hex(STEEL);
     for out in [-0.05, 0.05] {
         let post = [
@@ -166,7 +171,6 @@ fn front(s: &mut Shape, x: f32) {
         ];
         s.tube(&post, 0.005, 6);
     }
-    // Rails, and the hinge's cover.
     for out in [-0.17, 0.17] {
         s.cuboid(
             Vec3::new(x + out, FLOOR + 0.008, 0.0),
