@@ -105,7 +105,7 @@ fn vertex(packed: Vertex) -> Blade {
     let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
     let share = standing(away);
     // The last ones to stand grow out of the ground, or back into it.
-    let there = share * min(ground.y * 6.0, 1.0);
+    let there = share * min(ground.y * 11.0, 1.0);
     let grown = clamp((there - v.position.y) / (0.12 * share) , 0.0, 1.0) * (1.0 - smoothstep(25.0, 29.5, away));
     // Seed heads come in drifts, where it's dry.
     if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)))) { return out; }

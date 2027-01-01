@@ -9,7 +9,7 @@ use bevy::{
         renderer::{RenderDevice, RenderQueue},
     },
 };
-use road::{Road, Surface};
+use road::{Ground, HALF_WIDTH, Road, SHOULDER, Surface};
 
 /// Cells along a side, and metres along a cell's. blades.wesl has them too.
 const CELLS: i32 = 128;
@@ -106,16 +106,46 @@ fn smooth(from: f32, to: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// `noise` in light.wesl.
+fn noise(p: Vec2) -> f32 {
+    let fract = |v: Vec3| v - v.floor();
+    let hash = |p: Vec2| {
+        let q = fract(Vec3::new(p.x, p.y, p.x) * 0.1031);
+        let q = q + q.dot(Vec3::new(q.y, q.z, q.x) + 33.33);
+        let h = (q.x + q.y) * q.z;
+        h - h.floor()
+    };
+    let i = p.floor();
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let low = hash(i).lerp(hash(i + Vec2::X), u.x);
+    let high = hash(i + Vec2::Y).lerp(hash(i + Vec2::ONE), u.x);
+    low.lerp(high, u.y)
+}
+
+/// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
+fn creeps(road: &Road, ground: &Ground) -> bool {
+    let frame = road.at(ground.s);
+    let beyond = frame.pos + frame.right * ground.lateral.signum() * (HALF_WIDTH + SHOULDER + 0.2);
+    road.ground(beyond.x, beyond.z).surface == Surface::Grass
+}
+
 fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     let ground = road.ground(p.x, p.y);
     let out = ground.lateral.abs();
     let bare = Vec4::new(ground.height, 0.0, 0.0, 0.0);
-    if ground.surface != Surface::Grass || ground.normal.y < 0.75 || out > END {
+    // How far it is from the road's middle as far as the gravel goes: its edge in ground.wesl.
+    let ragged = (noise(p * 0.63 + 3.0) - 0.5) * 2.1 + (noise(p * 0.11 + 7.0) - 0.5) * 1.5;
+    let edge = out + ragged;
+    if out < HALF_WIDTH + 0.3 || out > END || edge < 4.4 || ground.normal.y < 0.75 {
+        return bare;
+    }
+    if ground.surface != Surface::Grass && !creeps(road, &ground) {
         return bare;
     }
     let (dry, clump) = meadow(p.x, p.y);
-    // A ragged start at the gravel, and at the other end they leave one by one.
-    let starts = smooth(4.2, 8.0, out + 0.6 * clump);
+    // At the gravel it's short, and at the other end they leave one by one.
+    let starts = smooth(4.3, 8.4, edge + 0.4 * clump).max(0.06);
     let ends = 1.0 - smooth(THINS, END, out);
     let drawn = lie.drawn(p.x, p.y).filter(|_| out > 19.0);
     let height = drawn.map_or(ground.height, |(height, _)| height);
