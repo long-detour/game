@@ -68,11 +68,12 @@ def needles(a,seed=3):
     rough=cv2.GaussianBlur(R.random(leaf.shape).astype('f4'),(0,0),6);rough=(rough-rough.mean())/rough.std()
     stays=wood|(leaf&(inside>14+6*rough));out=np.dstack([c*stays[...,None],stays]).astype('f4')
     soft=cv2.GaussianBlur(leaf.astype('f4'),(0,0),12);gy,gx=np.gradient(soft);y,x=np.nonzero(leaf&(inside>12)&(inside<40))
-    some=R.permutation(len(y))[:int(len(y)*.034)]
+    # those further in lie below, in the tuft's own shade; the outer ones catch the light
+    some=R.permutation(len(y))[:int(len(y)*.034)];some=some[np.argsort(-inside[y[some],x[some]])]
     for j,i in zip(y[some],x[some]):
         way=-np.array([gx[j,i],gy[j,i]])
         if np.hypot(*way)<1e-4: continue
-        turn=np.arctan2(way[1],way[0])+R.normal(0,.45);long=inside[j,i]+R.uniform(-8,20);tone=np.clip(c[j,i]*R.uniform(.62,1.44),0,1)
+        turn=np.arctan2(way[1],way[0])+R.normal(0,.45);long=inside[j,i]+R.uniform(-8,20);out_there=np.clip((long-inside[j,i]+8)/28,0,1);tone=np.clip(c[j,i]*(.5+.85*out_there+.25*(40-inside[j,i])/28)*R.uniform(.8,1.2),0,1)
         v,u=max(j-64,0),max(i-64,0)
         cv2.line(out[v:j+64,u:i+64],(int(i-u),int(j-v)),(int(i-u+np.cos(turn)*long),int(j-v+np.sin(turn)*long)),(*map(float,tone),1.),2 if R.random()<.6 else 3)
     out*=room[...,None];k=4;o=out.reshape(n//k,k,n//k,k,4).mean((1,3));o[...,:3]/=np.maximum(o[...,3:],1e-4);return np.clip(o,0,1)
