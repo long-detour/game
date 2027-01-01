@@ -173,6 +173,18 @@ pub fn right(cutout: &Cutout, window: Piece) -> Panel {
         door.matte.colour = hex(BLACK);
         door.matte.sheet(&back.inner(0.02));
     }
+    // The sill between the skin and the frame.
+    let [from, to] = FRAME.0;
+    door.matte.colour = hex(BLACK);
+    door.matte.grid(2, 13, inside, |r, c| {
+        let glass = cabin(from + (to - from) * c as f32 / 12.0, 0.09);
+        if r == 0 {
+            glass - Vec3::X * 0.012
+        } else {
+            let z = glass.z.clamp(FRONT_EDGE + 0.01, REAR_EDGE - 0.01);
+            super::skin::deck_at(z, UNDER_GLASS + 0.01) - Vec3::Y * 0.01
+        }
+    });
     trim(&mut door);
     door
 }
