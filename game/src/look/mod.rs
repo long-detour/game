@@ -48,39 +48,60 @@ impl Plugin for LookPlugin {
             (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
             picture::PicturePlugin,
         ));
-        #[cfg(not(target_arch = "wasm32"))]
-        from_disk(app);
+        from_folder(app);
     }
 }
 
-/// With `LONG_DETOUR_SHADERS=game/src/look` the shaders come from there, so that trying a change to
-/// one needs no build.
-#[cfg(not(target_arch = "wasm32"))]
-fn from_disk(app: &mut App) {
+/// With `LONG_DETOUR_SHADERS=game/src/look`, or `?looks=looks/` in the page's address, the shaders
+/// come from that folder, so that trying a change to one needs no build.
+fn from_folder(app: &App) {
     use bevy::asset::io::embedded::EmbeddedAssetRegistry;
+    let world = app.world();
+    for (name, text) in given() {
+        let place = format!("long_detour/look/{name}");
+        world.resource::<EmbeddedAssetRegistry>().insert_asset(
+            place.clone().into(),
+            place.as_ref(),
+            text.into_bytes(),
+        );
+        // One of them may have been read already.
+        world
+            .resource::<AssetServer>()
+            .reload(format!("embedded://{place}"));
+    }
+}
+
+/// The names and texts of the shaders in that folder.
+#[cfg(not(target_arch = "wasm32"))]
+fn given() -> Vec<(String, String)> {
     let Ok(folder) = std::env::var("LONG_DETOUR_SHADERS") else {
-        return;
+        return Vec::new();
     };
     let files = std::fs::read_dir(&folder).expect("LONG_DETOUR_SHADERS is a folder");
-    for path in files.flatten().map(|file| file.path()) {
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.ends_with(".wesl") {
-            let text = std::fs::read(&path).expect("a shader can be read");
-            let place = format!("long_detour/look/{name}");
-            let world = app.world();
-            world.resource::<EmbeddedAssetRegistry>().insert_asset(
-                path.clone(),
-                place.as_ref(),
-                text,
-            );
-            // One of them may have been read already.
-            world
-                .resource::<AssetServer>()
-                .reload(format!("embedded://{place}"));
-        }
+    files
+        .flatten()
+        .filter_map(|file| {
+            let name = file.file_name().into_string().ok()?;
+            let shader = name.ends_with(".wesl");
+            shader.then(|| {
+                let text = std::fs::read_to_string(file.path());
+                (name, text.expect("a shader can be read"))
+            })
+        })
+        .collect()
+}
+
+/// The page has read them before the game starts: web/looks.js.
+#[cfg(target_arch = "wasm32")]
+fn given() -> Vec<(String, String)> {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourLooks)]
+        fn long_detour_looks() -> Vec<String>;
     }
+    let mut both = long_detour_looks().into_iter();
+    std::iter::from_fn(|| Some((both.next()?, both.next()?))).collect()
 }
 
 /// Whether `?try=` in the page's address (or `LONG_DETOUR_TRY`, without a page) has this word, for

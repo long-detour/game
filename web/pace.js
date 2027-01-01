@@ -71,6 +71,8 @@ window.longDetourCam = () => new Float32Array((new URLSearchParams(location.sear
 window.longDetourScene = () => parseFloat(new URLSearchParams(location.search).get('scene') ?? 0.85);
 // `?film=0,1.4,0.95,0.18`: how much the shade is lifted, contrast, middle grey, sharpness: the same file.
 window.longDetourFilm = () => new Float32Array((new URLSearchParams(location.search).get('film') ?? '').split(',').filter(Boolean).map(Number));
+// `?looks=looks/`: shaders from a folder, which looks.js has read by now.
+window.longDetourLooks = () => window.looks ?? [];
 // `?still=8`: even steps, and after eight seconds none, for pictures that are to be compared.
 window.longDetourStill = () => parseFloat(new URLSearchParams(location.search).get('still'));
 // `?yardstick=83`: a bare straight in the rain, driven at so many km/h: game/src/yardstick.rs.
