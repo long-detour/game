@@ -3,7 +3,11 @@
 //!
 //! `LONG_DETOUR_CAR=ironvale`, or `?car=ironvale` in the browser, says which one: see [`Which`].
 
-use super::{coupe::Shapes, shape::Shape};
+use super::{
+    coupe::Shapes,
+    panels::{PANELS, Panel},
+    shape::Shape,
+};
 use crate::beside::asset;
 use bevy::prelude::*;
 
@@ -123,6 +127,17 @@ impl Packed {
             ..default()
         }
     }
+
+    fn panel(&mut self) -> Panel {
+        let [paint, matte, chrome, glass, under] = std::array::from_fn(|_| self.shape());
+        Panel {
+            paint,
+            matte,
+            chrome,
+            glass,
+            under,
+        }
+    }
 }
 
 /// `None` for the one that's made in code.
@@ -136,9 +151,16 @@ pub fn model() -> Option<Model> {
 
 fn unpack(file: &'static [u8], stance: Stance) -> Model {
     let mut packed = Packed(file);
-    // The order is that of MESHES in tools/car.py.
+    // The order is that of the meshes in tools/car.py and tools/ironvale.py.
     let [paint, chrome, matte, glass, lens, bulbs, amber, tyre, rim] =
         std::array::from_fn(|_| packed.shape());
+    // Only where it opens.
+    let (panels, bays) = if packed.0.is_empty() {
+        default()
+    } else {
+        let panels: [Panel; PANELS] = std::array::from_fn(|_| packed.panel());
+        (panels, [packed.shape(), packed.shape()])
+    };
     Model {
         shapes: Shapes {
             paint,
@@ -148,6 +170,8 @@ fn unpack(file: &'static [u8], stance: Stance) -> Model {
             lens,
             bulbs,
             amber,
+            panels,
+            bays,
             ..default()
         },
         wheel: (tyre, rim),

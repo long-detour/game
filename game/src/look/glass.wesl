@@ -234,7 +234,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         let drop = drops(on, since, pixel);
         pbr.material.base_color = mix(pbr.material.base_color, vec4<f32>(vec3<f32>(0.25 + 2.0 * drop.y), 0.55), drop.x);
     }
-    let out_there = skyline(in.world_position.xyz, reflect(-pbr.V, pbr.N));
+    let out_there = skyline(in.world_position.xyz, reflect(-pbr.V, pbr.N), 1.0);
     pbr.specular_occlusion = out_there;
     if (is_front) {
         // Seen from the side it's a mirror, and what's behind it fades.

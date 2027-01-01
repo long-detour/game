@@ -58,8 +58,8 @@ impl Paints {
                 .to_vec(),
             cream: add(lacquer(CREAM, 0.0)),
             chrome: add(StandardMaterial {
-                base_color: Color::srgb(0.80, 0.80, 0.81),
-                perceptual_roughness: 0.18,
+                base_color: Color::srgb(0.90, 0.90, 0.91),
+                perceptual_roughness: 0.05,
                 metallic: 1.0,
                 ..default()
             }),

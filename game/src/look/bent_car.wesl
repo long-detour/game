@@ -69,6 +69,23 @@ fn soiled(at: vec3<f32>) -> vec2<f32> {
     return clamp(vec2<f32>(dust, smoothstep(0.98, 0.80, spots + 0.75 - reach * 0.85)), vec2<f32>(0.0), vec2<f32>(0.95, 0.97));
 }
 
+/// How light a tyre is here, round its own middle: grooves where it rolls, and rings on its side.
+fn tread(at: vec3<f32>, pixel: f32) -> f32 {
+    let out = length(at.yz);
+    // Anything else of rubber is further from the middle of what it belongs to.
+    if (out > 0.40 || out < 0.17 || abs(at.x) > 0.16) { return 1.0; }
+    let sharp = 1.0 - smoothstep(0.004, 0.014, pixel);
+    let side = abs(at.x);
+    let round = atan2(at.y, at.z) * 11.4592;
+    // Three grooves all the way round, and short ones across its shoulders.
+    let along = 1.0 - smoothstep(0.0028, 0.0045, abs(abs(side - 0.028) - 0.028));
+    let across = smoothstep(0.066, 0.072, side) * (1.0 - smoothstep(0.10, 0.25, abs(fract(round) - 0.5)));
+    let rolls = smoothstep(0.276, 0.284, out);
+    let rings = 1.0 - smoothstep(0.002, 0.004, abs(abs(out - 0.245) - 0.012));
+    let worn = mix(1.0 + 0.9 * rings, 1.35 - 1.2 * max(along, across * 0.8), rolls);
+    return mix(1.0, worn, sharp);
+}
+
 @fragment
 fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var v: VertexOutput;
@@ -96,6 +113,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     } else if (made.kind == 1u) {
         pbr.material.perceptual_roughness = 0.72;
         pbr.material.reflectance = vec3<f32>(0.32);
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * tread(in.on.xyz, pixel), pbr.material.base_color.a);
     } else if (made.kind == 2u) {
         let thread = weave(in.on.xyz, in.world_normal, pixel);
         pbr.N = normalize(pbr.N + thread.xyz);
@@ -136,10 +154,11 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.metallic *= 1.0 - most;
         pbr.material.clearcoat *= 1.0 - most;
     }
-    pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns);
-    pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns);
+    let chrome = pbr.material.metallic > 0.9 && pbr.material.clearcoat < 0.5;
+    pbr.material.perceptual_roughness = smoother(pbr.material.perceptual_roughness, turns, select(0.3, 0.03, chrome));
+    pbr.material.clearcoat_perceptual_roughness = smoother(pbr.material.clearcoat_perceptual_roughness, turns, 0.3);
     if (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.5) {
-        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)));
+        pbr.specular_occlusion = skyline(in.world_position.xyz, reflect(-pbr.V, normalize(in.world_normal)), select(0.0, 1.0, chrome));
     }
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
