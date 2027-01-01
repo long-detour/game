@@ -271,7 +271,7 @@ fn column(s: &mut Shape) {
 
 /// The middle of the steering wheel, and which way its column goes from there.
 fn stalk() -> (Vec3, Vec3) {
-    let wheel = crate::car_body::rim(0.0, 1.0);
+    let wheel = crate::car_body::OURS.rim(0.0, 1.0);
     (wheel.translation, wheel.rotation * Vec3::NEG_Z)
 }
 
