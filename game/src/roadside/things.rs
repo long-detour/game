@@ -15,67 +15,16 @@ pub const YELLOW: [f32; 3] = [0.80, 0.45, 0.02];
 pub const ORANGE: [f32; 3] = [0.88, 0.19, 0.008];
 pub const BLACK: [f32; 3] = [0.012, 0.012, 0.012];
 
-/// A W-shaped steel beam along a line, on posts, its ends turned down into the ground.
-pub fn rail(parts: &mut Parts, line: &[Vec3], outward: f32) {
-    // The beam's section: (away from the road, up).
-    const SECTION: [(f32, f32); 9] = [
-        (0.085, 0.42),
-        (0.05, 0.445),
-        (0.0, 0.475),
-        (0.0, 0.525),
-        (0.08, 0.575),
-        (0.0, 0.625),
-        (0.0, 0.675),
-        (0.05, 0.705),
-        (0.085, 0.73),
-    ];
-    if line.len() < 2 {
-        return;
-    }
-    let first = parts.positions.len() as u32;
-    let count = line.len();
-    let way = |i: usize| (line[(i + 1).min(count - 1)] - line[i.max(1) - 1]).normalize();
-    for (i, &at) in line.iter().enumerate() {
-        let along = way(i);
-        let away = Vec3::new(-along.z, 0.0, along.x).normalize() * outward;
-        let to_end = i.min(count - 1 - i) as f32;
-        let sunk = 0.75 * (1.0 - (to_end / 5.0).min(1.0)).powi(2);
-        for (k, &(out, up)) in SECTION.iter().enumerate() {
-            let before = SECTION[k.max(1) - 1];
-            let after = SECTION[(k + 1).min(SECTION.len() - 1)];
-            let (wider, higher) = (after.0 - before.0, after.1 - before.1);
-            let normal = (Vec3::Y * wider - away * higher).normalize();
-            parts
-                .positions
-                .push((at + away * out + Vec3::Y * (up - sunk)).into());
-            parts.normals.push(normal.into());
-            parts.uvs.push([0.0; 2]);
-            parts.colours.push([STEEL[0], STEEL[1], STEEL[2], 1.0]);
-        }
-    }
-    let n = SECTION.len() as u32;
-    for i in 0..count as u32 - 1 {
-        for k in 0..n - 1 {
-            let (a, b) = (first + i * n + k, first + (i + 1) * n + k);
-            let quad = if outward > 0.0 {
-                [a, a + 1, b, b, a + 1, b + 1]
-            } else {
-                [a, b, a + 1, b, b + 1, a + 1]
-            };
-            parts.indices.extend(quad);
-        }
-    }
-    for i in (4..count - 4).step_by(3) {
-        let along = way(i);
+/// Small amber reflectors on a guard rail, whose steel is in look/made.rs.
+pub fn reflectors(parts: &mut Parts, line: &[Vec3], outward: f32) {
+    const AMBER: [f32; 3] = [0.9, 0.42, 0.05];
+    for i in (6..line.len().saturating_sub(6)).step_by(12) {
+        let along = (line[i + 1] - line[i]).with_y(0.0).normalize();
         let away = Vec3::new(-along.z, 0.0, along.x) * outward;
-        let place = Transform::from_translation(line[i] + away * 0.17)
-            .looking_to(along.with_y(0.0), Vec3::Y);
-        parts.block(
-            place,
-            Vec3::new(-0.07, -0.5, -0.09),
-            Vec3::new(0.07, 0.76, 0.09),
-            WOOD,
-        );
+        let place = Transform::from_translation(line[i] + away * 0.04 + Vec3::Y * 0.77)
+            .looking_to(along, Vec3::Y);
+        let half = Vec3::new(0.045, 0.045, 0.012);
+        parts.block(place, -half, half, AMBER);
     }
 }
 
