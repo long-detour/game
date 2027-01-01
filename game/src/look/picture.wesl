@@ -84,7 +84,9 @@ fn spot(uv: vec2<f32>) -> vec3<f32> {
     let at = vec2<i32>(clamp(uv, vec2<f32>(0.0), vec2<f32>(0.9999)) * size);
     let one = textureLoad(shades, at, 0);
     let far = one.g + one.a;
-    let middle = (vec2<f32>(at) + 0.5) / size;
+    // Where `halve` took it from: the scene's nearest pixel, whose middle lies elsewhere than this one's.
+    // Taken for the same, a flat road becomes a staircase, and is shaded in stripes.
+    let middle = (floor((vec2<f32>(at) + 0.5) / size * u.scene.zw) + 0.5) / u.scene.zw;
     return vec3<f32>((middle.x * 2.0 - 1.0) * u.lens.x * far, (1.0 - middle.y * 2.0) * u.lens.y * far, -far);
 }
 

@@ -33,3 +33,8 @@ fn blend(a: Skin, b: Skin, t: f32) -> Skin {
 fn raised(t: f32, a: f32, b: f32) -> f32 {
     return smoothstep(0.32, 0.68, t + (b - a) * 0.45 * (1.0 - abs(t * 2.0 - 1.0)));
 }
+
+/// How much the noise falls from `p` to `step` further on, each way.
+fn slope(p: vec2<f32>, step: f32) -> vec2<f32> {
+    return noise(p) - vec2<f32>(noise(p + vec2<f32>(step, 0.0)), noise(p + vec2<f32>(0.0, step)));
+}
