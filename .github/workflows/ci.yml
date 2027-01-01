@@ -89,8 +89,15 @@ jobs:
           if-no-files-found: ignore
 
   # Beside the pictures rather than after them, with the engine that job has built on main.
+  # Every drive of tools/flashes.sh, shared between three computers.
   flashes:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      PART: ${{ matrix.part }}/3
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev mesa-vulkan-drivers
@@ -99,7 +106,7 @@ jobs:
         with:
           shared-key: native
           save-if: false
-      - run: tools/check.sh flashes laps
+      - run: tools/check.sh flashes ${{ matrix.part == 1 && 'laps' || '' }}
 
   web:
     runs-on: ubuntu-latest
