@@ -1,6 +1,6 @@
 //! What stands round your car, for its paint, chrome and glass to mirror: a cube of small pictures
-//! with the car in the middle. One camera draws one side of it in every frame, so all five are never
-//! older than five frames, and each costs a fraction of a picture. There's no sixth, below: what the
+//! with the car in the middle. One camera draws one side of it in every second frame (in every one in the
+//! ultra setting), so none is older than a sixth of a second, and it costs a fraction of a picture. There's no sixth, below: what the
 //! sills mirror is the road beside the car. Only what stands there is in it. Where a side is empty,
 //! the paint mirrors the sky's photograph, which is sharper: see `surroundings.wesl`.
 //!
@@ -154,13 +154,13 @@ fn look_round(
     (bends, queue): (Res<Bends>, Res<RenderQueue>),
     main: Single<Main, (With<MainCamera>, Without<Round>)>,
     round: Single<Ours, With<Round>>,
-    (mut turn, mut told): (Local<usize>, Local<Option<Vec2>>),
+    (mut turn, mut told, mut rest): (Local<usize>, Local<Option<Vec2>>, Local<u32>),
 ) {
     let (seen, msaa, fog, sky) = main.into_inner();
     let (mut camera, mut target, mut place, mut place_now, mut lens, mut smooth, mut haze, mut lit) =
         round.into_inner();
-    let on = quality.has().round && seen.is_active && !super::leaves_out("noround");
-    camera.set_if_neq_active(on);
+    let every = quality.has().round;
+    let on = every > 0 && seen.is_active && !super::leaves_out("noround");
     let (at, rot) = drive.car.model();
     let ahead = (rot * Vec3::NEG_Z).with_y(0.0).normalize_or(Vec3::NEG_Z);
     // Every side has to have been drawn once.
@@ -174,10 +174,15 @@ fn look_round(
         *told = Some(heading);
         bends.head(&queue, heading);
     }
-    if !on {
-        *turn = 0;
+    // The first five at once, and then one every so many frames.
+    let draws = on && (!ready || *rest + 1 >= every);
+    camera.set_if_neq_active(draws);
+    if !draws {
+        *rest += 1;
+        *turn = if on { *turn } else { 0 };
         return;
     }
+    *rest = 0;
     let side = SIDES[*turn % SIDES.len()];
     *turn += 1;
     *target = RenderTarget::TextureView(ManualTextureViewHandle(VIEWS + side as u32));

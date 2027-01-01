@@ -32,7 +32,7 @@ The tyres pick it up as well. Back on the road they leave tracks, and hold a lit
 
 ## What the car mirrors
 
-Paint, chrome and windows of your car mirror what really stands round it: the woods in the door, the road in the sills. `look/surroundings.rs` has a small camera in the middle of the car that draws one side of a cube of 128 pixels in every frame, five sides in turn. Racing games have long done it like that, and so does Project Endurance. Four things keep it cheap:
+Paint, chrome and windows of your car mirror what really stands round it: the woods in the door, the road in the sills. `look/surroundings.rs` has a small camera in the middle of the car that draws one side of a cube of 128 pixels in every second frame (in `ultra` in every one), five sides in turn. Racing games have long done it like that, and so does Project Endurance. Four things keep it cheap:
 
 - It has the same settings as your own camera, so no shader has to be made for it.
 - Your own car isn't in it (that was 117,000 triangles for every side), nor what's further off than 300 m.

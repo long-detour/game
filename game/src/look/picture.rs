@@ -129,7 +129,7 @@ fn follow(
     } else {
         0.0
     };
-    let (hubs, axles) = turning(&wheels, &drive, shutter * dt);
+    let (hubs, axles) = turning(&wheels, &drive, SHUTTER);
     let pose = drive.pose().to_matrix().as_dmat4();
     *picture = Picture {
         before: (before * world_from_clip).as_mat4(),
@@ -151,7 +151,8 @@ fn follow(
     };
 }
 
-/// Where each wheel is, how far it turns in `open` seconds, and its axle.
+/// Where each wheel is, how far it turns in `open` seconds, and its axle. When photo mode stops the
+/// time, a wheel keeps its speed, and so its blur.
 fn turning(
     wheels: &Query<(&WheelOf, &Transform)>,
     drive: &Drive,
