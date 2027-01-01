@@ -20,6 +20,7 @@ use crate::{
 };
 use bevy::prelude::*;
 use road::Road;
+use std::sync::OnceLock;
 
 pub struct TrackPlugin;
 
@@ -55,18 +56,24 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
     }
 }
 
+/// Whether it's the race track that's played. It stays so until the page starts anew.
+pub fn asked() -> bool {
+    static ASKED: OnceLock<bool> = OnceLock::new();
+    *ASKED.get_or_init(|| place() == "track")
+}
+
 #[cfg(target_arch = "wasm32")]
-fn asked() -> bool {
+fn place() -> String {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_name = longDetourPlace)]
         fn long_detour_place() -> String;
     }
-    long_detour_place() == "track"
+    long_detour_place()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn asked() -> bool {
-    std::env::var("LONG_DETOUR_PLACE").is_ok_and(|place| place == "track")
+fn place() -> String {
+    std::env::var("LONG_DETOUR_PLACE").unwrap_or_default()
 }

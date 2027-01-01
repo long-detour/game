@@ -109,9 +109,26 @@ fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
     return c;
 }
 
+/// An overcast day from its photograph, which tools/grey_sky.py made as bright as it's to be. Low down
+/// it's lost in the rain.
+fn overcast(d: vec3<f32>) -> vec3<f32> {
+    let elev = asin(clamp(d.y, -1.0, 1.0));
+    let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
+    let v = min(textureSampleLevel(photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.985));
+    return mix(v / (1.0 - v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = normalize(in.world_position.xyz - view.world_position);
+    @if(OVERCAST)
+    return vec4<f32>(exposed(overcast(d)), 1.0);
+    @if(!OVERCAST)
+    return vec4<f32>(exposed(evening(d)), 1.0);
+}
+
+/// The long road's sky in direction `d`: a fair evening, a storm, or something between them.
+fn evening(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
     let az = atan2(d.x, -d.z);
     let n = night();
@@ -142,5 +159,5 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let window = windows(az);
         c += mix(vec3<f32>(1.5, 0.72, 0.22), vec3<f32>(1.3, 1.0, 0.62), window.z) * window.x * smoothstep(0.0013, 0.0006, abs(elev - window.y));
     }
-    return vec4<f32>(exposed(c), 1.0);
+    return c;
 }
