@@ -4,7 +4,7 @@
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside, mown},
+    along::{Eye, STRETCH, beside, holds, mown},
     ground::Built,
     lie::Lie,
     photo,
@@ -81,6 +81,10 @@ struct Kind {
     models: Vec<Handle<Mesh>>,
     look: Handle<Lit<Scan>>,
     home: Home,
+    /// How large it is, metres: between its height and its width.
+    large: f32,
+    /// How far off it's there.
+    reach: f32,
 }
 
 #[derive(Resource)]
@@ -121,23 +125,50 @@ fn load(
         "heather" woods([8.0, 14.0, 30.0], 8.0, 0.30, (0.9, 1.5)),
         "fireweed" home([7.5, 13.0, 24.0], 22.0, 0.48, (0.85, 1.3)),
     ];
-    let kinds = all.map(|(bin, webp, bumps, home)| Kind {
-        models: models(bin).into_iter().map(|m| meshes.add(m)).collect(),
-        look: scans.add(live.lit(Scan {
-            photo: images.add(photo::leafy(webp, 0.45)),
-            bumps: images.add(photo::layers(&[bumps], false, false)),
-            form: Vec4::new(0.55, 0.22, REACH, 0.95),
-        })),
-        home,
+    let kinds = all.map(|(bin, webp, bumps, home)| {
+        let models = models(bin);
+        let large = large(&models[0]);
+        let reach = REACH * seen(large * home.size.1).max(LEAST_REACH);
+        Kind {
+            models: models.into_iter().map(|m| meshes.add(m)).collect(),
+            look: scans.add(live.lit(Scan {
+                photo: images.add(photo::leafy(webp, 0.45)),
+                bumps: images.add(photo::layers(&[bumps], false, false)),
+                form: Vec4::new(0.55, 0.22, reach, 0.95),
+            })),
+            home,
+            large,
+            reach,
+        }
     });
     commands.insert_resource(Kinds(kinds.into()));
+}
+
+fn large(mesh: &Mesh) -> f32 {
+    let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION);
+    let places = places.and_then(|places| places.as_float3()).unwrap_or(&[]);
+    let (low, high) = places
+        .iter()
+        .fold((Vec3::MAX, Vec3::MIN), |(low, high), &p| {
+            (low.min(p.into()), high.max(p.into()))
+        });
+    let size = (high - low).max(Vec3::ZERO);
+    (size.y * size.x.max(size.z)).sqrt()
+}
+
+/// A daisy is as small in the picture at 10 m as a fern at 25: so many times as far as a plant of a
+/// metre something `large` keeps its leaves.
+fn seen(large: f32) -> f32 {
+    large.clamp(0.4, 1.0)
 }
 
 /// How far off they're there, and up to where they have all their leaves.
 const REACH: f32 = 85.0;
 const WHOLE: f32 = 15.0;
 /// From there on a few leaves do.
-const FEW: f32 = 36.0;
+const FEW: f32 = 32.0;
+/// Even the smallest is there so many times as far as `REACH`: its flowers are bright.
+const LEAST_REACH: f32 = 0.65;
 /// Places tried on each side of a stretch, in the normal setting, and how far out they go.
 const PLACES: f32 = 75.0;
 const WIDE: (f32, f32) = (4.9, 24.0);
@@ -150,8 +181,10 @@ struct Plant {
     at: Vec3,
     kind: usize,
     model: usize,
-    /// 0 with all its leaves, 1 light, 2 with a few.
+    /// 0 with all its leaves, 1 light, 2 with a few, 3 too far off to be seen.
     level: usize,
+    /// So many times as far as a large one it keeps its leaves.
+    seen: f32,
 }
 
 #[derive(Resource, Default)]
@@ -186,11 +219,16 @@ fn grow(
     });
     let has = quality.has();
     for plant in grown.0.values_mut().flatten() {
-        let level = level(plant.at.distance(eye), plant.level, has.branches);
+        let level = level(plant, kinds.0[plant.kind].reach, eye, has.branches);
         if level != plant.level {
+            let mut entity = commands.entity(plant.entity);
+            if level == GONE {
+                entity.insert(Visibility::Hidden);
+            } else {
+                let mesh = kinds.0[plant.kind].model(plant.model, level);
+                entity.insert((Mesh3d(mesh), Visibility::Inherited));
+            }
             plant.level = level;
-            let mesh = kinds.0[plant.kind].model(plant.model, level);
-            commands.entity(plant.entity).insert(Mesh3d(mesh));
         }
     }
     let first = grown.0.is_empty();
@@ -213,21 +251,31 @@ fn grow(
     }
 }
 
-/// How many leaves a plant has so far away. A little further for losing some than for getting them
-/// back, or one might do both by turns.
-fn level(away: f32, now: usize, branches: f32) -> usize {
-    let from = [WHOLE * branches.min(1.15), FEW * branches.clamp(0.7, 1.33)];
-    let beyond = |(i, &from): (usize, &f32)| away > from + if now > i { 0.0 } else { 1.5 };
+const GONE: usize = 3;
+
+/// How many leaves a plant has, seen from `eye`, if its kind is there up to `reach`. A little further
+/// for losing some than for getting them back, or one might do both by turns.
+fn level(plant: &Plant, reach: f32, eye: Vec3, branches: f32) -> usize {
+    let away = plant.at.distance(eye);
+    let from = [
+        WHOLE * branches.min(1.15) * plant.seen,
+        FEW * branches.clamp(0.7, 1.33) * plant.seen,
+        // By then its leaves have shrunk to nothing, in scans.wesl.
+        reach,
+    ];
+    let beyond = |(i, &from): (usize, &f32)| away > from + if plant.level > i { 0.0 } else { 1.5 };
     from.iter().enumerate().filter(|&step| beyond(step)).count()
 }
 
 impl Kind {
     fn model(&self, which: usize, level: usize) -> Handle<Mesh> {
         let different = self.models.len() / 2;
-        let i = if level == 2 {
-            2 * different
-        } else {
-            which + level * different
+        // Only right before us does one see that two aren't the same plant turned round: one drawing less
+        // for each kind.
+        let i = match level {
+            0 => which,
+            1 => different,
+            _ => 2 * different,
         };
         self.models[i].clone()
     }
@@ -285,6 +333,7 @@ impl Bed<'_> {
         let here = lie.wooded(p.x, p.z) > if shade { 0.35 } else { 0.55 };
         if mown(self.road, self.stretch, STRETCH)
             || ground.surface != Surface::Grass
+            || !holds(self.road, p, &ground)
             || here != shade
             || self.taken(p)
         {
@@ -320,6 +369,7 @@ impl Bed<'_> {
             kind: k,
             model,
             level: 2,
+            seen: seen(kind.large * size),
         })
     }
 

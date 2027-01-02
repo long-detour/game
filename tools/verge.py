@@ -2,7 +2,7 @@
 
 GLBS has NAME_SEED_LEVEL.glb, as its `plantGlb(species, {seed, day}).file(level)` gives them; `docs/sources.md` says
 which day. In OUT/NAME.bin come all plants of a kind as they look nearby, as many light ones for further off, and
-a single very light one for where nobody can tell them apart."""
+a single very light one for where nobody can tell them apart. `tools/single.py` then takes the backs of the leaves out."""
 import io,json,struct,sys
 import numpy as np
 from PIL import Image
