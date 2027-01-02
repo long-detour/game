@@ -1,0 +1,5 @@
+build stand4
+start place=track&car=racer&at=0
+stand place=track&car=racer&cam=16.88,3.00,-2.62,-164.5,7.7
+far place=track&car=racer&at=110
+pits place=track&car=racer&at=165
