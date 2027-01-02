@@ -351,7 +351,9 @@ impl Plot<'_> {
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
         let models = kind.models.len() / 2;
-        let model = ((dice(5) * models as f32) as usize).min(models - 1);
+        // Turned and sized as they are, nobody misses the rest, and each is a drawing of its own.
+        let different = models.min(if stone { 4 } else { 2 });
+        let model = ((dice(5) * different as f32) as usize).min(different - 1);
         let (whole, half) = kind.models[model].clone();
         let light = kind.models[model + models].0.clone();
         // Under the trees it's shady as it is.
