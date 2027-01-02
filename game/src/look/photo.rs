@@ -1,5 +1,7 @@
 //! Photographs from `assets/`, unpacked, with the smaller copies (mips) that keep them calm far away.
 
+mod mips;
+
 use bevy::{
     asset::RenderAssetUsages,
     image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
@@ -35,48 +37,6 @@ fn given(name: &str) -> (u32, u32, Vec<u8>) {
     let sizes = data.split_off(data.len() - 8);
     let size = |i: usize| u32::from_le_bytes([sizes[i], sizes[i + 1], sizes[i + 2], sizes[i + 3]]);
     (size(0), size(4), data)
-}
-
-/// The picture at half the size, again and again, all behind each other.
-fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> {
-    // Averages are taken of light, not of its square root.
-    let to: Vec<u32> = (0..256u32)
-        .map(|v| if srgb { v * v } else { v * 255 })
-        .collect();
-    // Back from light to what's stored, in steps fine enough for the darkest.
-    let back: Vec<u8> = (0..4096u32)
-        .map(|v| {
-            let mean = (v as f32 + 0.5) / 4096.0 * 65025.0;
-            if srgb {
-                mean.sqrt() as u8
-            } else {
-                (mean / 255.0) as u8
-            }
-        })
-        .collect();
-    let mut all = data;
-    all.reserve_exact(all.len() / 3 + 64);
-    let (mut from, mut w, mut h) = (0, w as usize, h as usize);
-    for _ in 1..levels {
-        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
-        let start = all.len();
-        for y in 0..nh {
-            for x in 0..nw {
-                let at = |dx: usize, dy: usize| {
-                    from + (((y * 2 + dy).min(h - 1)) * w + (x * 2 + dx).min(w - 1)) * 4
-                };
-                let four = [at(0, 0), at(1, 0), at(0, 1), at(1, 1)];
-                for c in 0..3 {
-                    let sum: u32 = four.iter().map(|&i| to[all[i + c] as usize]).sum();
-                    all.push(back[((sum / 4) >> 4).min(4095) as usize]);
-                }
-                let alpha: u32 = four.iter().map(|&i| all[i + 3] as u32).sum();
-                all.push((alpha / 4) as u8);
-            }
-        }
-        (from, w, h) = (start, nw, nh);
-    }
-    all
 }
 
 pub(super) fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
@@ -150,7 +110,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         let (iw, ih, pixels) = unpack(webp);
         (w, h) = (iw, ih);
         levels = w.max(h).ilog2() + 1;
-        let pixels = with_mips(w, h, pixels, srgb, levels);
+        let pixels = mips::with_mips(w, h, pixels, srgb, levels);
         if data.is_empty() {
             data = pixels;
             data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
@@ -159,7 +119,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         }
     }
     if noise {
-        data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
+        data.extend(mips::with_mips(w, h, soft_noise(w), srgb, levels));
     }
     let count = webps.len() as u32 + u32::from(noise);
     let mut image = image(w, h, count, data, srgb, levels);
@@ -264,7 +224,7 @@ fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
 pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     let (w, h, data) = unpack(webp);
     let levels = tiles.levels(w, h);
-    let mut data = with_mips(w, h, data, true, levels);
+    let mut data = mips::with_mips(w, h, data, true, levels);
     if tiles.cut > 0.0 {
         tiles.keep_leaves(w, h, levels, &mut data);
     }
@@ -291,7 +251,14 @@ pub fn outline(atlas: &Image) -> Image {
 pub fn repeating(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);
     let levels = w.max(h).ilog2() + 1;
-    let mut image = image(w, h, 1, with_mips(w, h, data, true, levels), true, levels);
+    let mut image = image(
+        w,
+        h,
+        1,
+        mips::with_mips(w, h, data, true, levels),
+        true,
+        levels,
+    );
     image.sampler = sampler(true, 2);
     image
 }
@@ -300,7 +267,14 @@ pub fn repeating(webp: &[u8]) -> Image {
 pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
     let (w, h, data) = unpack(webp);
     let levels = tiles.levels(w, h);
-    let mut image = image(w, h, 1, with_mips(w, h, data, false, levels), false, levels);
+    let mut image = image(
+        w,
+        h,
+        1,
+        mips::with_mips(w, h, data, false, levels),
+        false,
+        levels,
+    );
     image.sampler = sampler(false, 1);
     image
 }
@@ -310,7 +284,7 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
 pub fn sheet(webp: &[u8], srgb: bool) -> Image {
     let (w, h, data) = unpack(webp);
     let levels = w.min(h).ilog2() - 4;
-    let data = with_mips(w, h, data, srgb, levels);
+    let data = mips::with_mips(w, h, data, srgb, levels);
     let mut image = image(w, h, 1, data, srgb, levels);
     image.sampler = sampler(false, slanted());
     image
