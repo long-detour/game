@@ -6,9 +6,25 @@ use car::Wheel;
 use road::Surface;
 
 pub const PUFFS: usize = 160;
+/// What exhausts breathe out has its own few: each frame that shows one puff sends the card all there's
+/// room for, and a car in the rain always breathes.
+pub const BREATHS: usize = 20;
 
-#[derive(Component)]
-pub struct PuffMesh;
+/// Draws the one or the other.
+#[derive(Component, Clone, Copy, PartialEq)]
+pub enum PuffMesh {
+    Dirt,
+    Breath,
+}
+
+#[derive(Resource)]
+pub struct Breath(pub Puffs);
+
+impl Default for Breath {
+    fn default() -> Self {
+        Self(Puffs::holding(BREATHS))
+    }
+}
 
 #[derive(Clone, Copy, Default)]
 struct Puff {
@@ -21,11 +37,13 @@ struct Puff {
     life: f32,
     /// 0 for dust that hangs in the air, 1 for mud that falls in small pieces.
     heavy: f32,
+    /// How large, beside dust from a wheel.
+    wide: f32,
 }
 
 #[derive(Resource)]
 pub struct Puffs {
-    all: [Puff; PUFFS],
+    all: Vec<Puff>,
     next: usize,
     due: [f32; 4],
     seed: u32,
@@ -33,20 +51,25 @@ pub struct Puffs {
 
 impl Default for Puffs {
     fn default() -> Self {
+        Self::holding(PUFFS)
+    }
+}
+
+impl Puffs {
+    fn holding(most: usize) -> Self {
+        let gone = Puff {
+            age: 1.0,
+            life: 1.0,
+            ..default()
+        };
         Self {
-            all: [Puff {
-                age: 1.0,
-                life: 1.0,
-                ..default()
-            }; PUFFS],
+            all: vec![gone; most],
             next: 0,
             due: [0.0; 4],
             seed: 7,
         }
     }
-}
 
-impl Puffs {
     pub fn any(&self) -> bool {
         self.all.iter().any(|puff| puff.age < 1.0)
     }
@@ -63,8 +86,9 @@ impl Puffs {
             heavy: dirt.heavy,
             age: 0.0,
             life: dirt.life * (1.0 + self.random() * 0.5),
+            wide: 1.0,
         };
-        self.next = (self.next + 1) % PUFFS;
+        self.next = (self.next + 1) % self.all.len();
     }
 
     /// Steam from something hot here, that goes this fast.
@@ -78,8 +102,25 @@ impl Puffs {
             age: 0.0,
             life: 2.0 + self.random(),
             heavy: 0.0,
+            wide: 1.0,
         };
-        self.next = (self.next + 1) % PUFFS;
+        self.next = (self.next + 1) % self.all.len();
+    }
+
+    /// A breath out of an exhaust that points this way: in cold, wet air one sees it.
+    pub fn breathe(&mut self, at: Vec3, out: Vec3, vel: Vec3, strength: f32) {
+        let jitter = Vec3::new(self.random(), self.random() * 0.5, self.random());
+        self.all[self.next] = Puff {
+            at,
+            going: vel + out * (1.6 + 1.2 * self.random()) + jitter * 0.5 + Vec3::Y * 0.45,
+            colour: Vec3::splat(0.80),
+            strength,
+            age: 0.0,
+            life: 1.1 + self.random() * 0.6,
+            heavy: 0.0,
+            wide: 0.24 + 0.10 * self.random(),
+        };
+        self.next = (self.next + 1) % self.all.len();
     }
 
     /// Fine spray over a lake.
@@ -94,9 +135,56 @@ impl Puffs {
                 age: 0.0,
                 life: 0.8 + self.random() * 0.4,
                 heavy: 0.0,
+                wide: 1.0,
             };
-            self.next = (self.next + 1) % PUFFS;
+            self.next = (self.next + 1) % self.all.len();
         }
+    }
+
+    /// Where their corners are after this time and how they look, if there are any.
+    fn step(&mut self, dt: f32, camera: &Transform) -> Option<(Vec<[f32; 3]>, Vec<[f32; 4]>)> {
+        let (mut positions, mut colours) = (
+            vec![[0.0; 3]; self.all.len() * 4],
+            vec![[0.0; 4]; self.all.len() * 4],
+        );
+        let mut any = false;
+        for (i, puff) in self.all.iter_mut().enumerate() {
+            puff.age += dt / puff.life;
+            if puff.age >= 1.0 {
+                continue;
+            }
+            any = true;
+            puff.at += puff.going * dt;
+            puff.going *= 1.0 - (1.8 * (1.0 - 0.7 * puff.heavy) * dt).min(1.0);
+            puff.going.y -= 9.8 * puff.heavy * dt;
+            let size = puff.wide * (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
+            // Each turned its own way, and slowly on: a round one doesn't show it, a torn one does.
+            let way = i as f32 * 2.4 + puff.age * 0.9;
+            let (right, up) = (
+                (camera.right() * way.cos() + camera.up() * way.sin()) * size,
+                (camera.up() * way.cos() - camera.right() * way.sin()) * size,
+            );
+            // It rests on the ground, not in it.
+            let at = puff.at + Vec3::Y * size * 0.75;
+            // Not in the driver's eyes.
+            let clear = ((at.distance(camera.translation) - 1.2) / 1.5).clamp(0.0, 1.0);
+            let fade =
+                puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
+            // Too faint to see is still drawn, unless it's left out.
+            if fade < 0.006 {
+                continue;
+            }
+            let nearer = in_front(at.distance(camera.translation), size);
+            for (j, corner) in [-right + up, right + up, -right - up, right - up]
+                .into_iter()
+                .enumerate()
+            {
+                positions[i * 4 + j] =
+                    (camera.translation + (at + corner - camera.translation) * nearer).to_array();
+                colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
+            }
+        }
+        any.then_some((positions, colours))
     }
 
     /// -0.5 to 0.5.
@@ -163,9 +251,10 @@ impl Dirt {
 }
 
 /// When a crash is watched again, its smoke and steam aren't there yet.
-pub fn rewind(tape: Res<Tape>, mut puffs: ResMut<Puffs>) {
+pub fn rewind(tape: Res<Tape>, mut puffs: ResMut<Puffs>, mut breath: ResMut<Breath>) {
     if tape.rewound {
         *puffs = Puffs::default();
+        *breath = Breath::default();
     }
 }
 
@@ -203,58 +292,34 @@ fn in_front(far: f32, radius: f32) -> f32 {
 pub fn show(
     time: Res<Time>,
     camera: Single<&Transform, With<MainCamera>>,
-    mut puffs: ResMut<Puffs>,
-    drawn: Single<(&Mesh3d, &mut Visibility), With<PuffMesh>>,
+    (mut dirt, mut breath): (ResMut<Puffs>, ResMut<Breath>),
+    mut drawn: Query<(&PuffMesh, &Mesh3d, &mut Visibility)>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut shown: Local<bool>,
+    mut shown: Local<[bool; 2]>,
 ) {
     let dt = time.delta_secs().min(0.1);
-    let (mesh, mut visible) = drawn.into_inner();
-    let (mut positions, mut colours) = (vec![[0.0; 3]; PUFFS * 4], vec![[0.0; 4]; PUFFS * 4]);
-    let mut any = false;
-    for (i, puff) in puffs.all.iter_mut().enumerate() {
-        puff.age += dt / puff.life;
-        if puff.age >= 1.0 {
-            continue;
-        }
-        any = true;
-        puff.at += puff.going * dt;
-        puff.going *= 1.0 - (1.8 * (1.0 - 0.7 * puff.heavy) * dt).min(1.0);
-        puff.going.y -= 9.8 * puff.heavy * dt;
-        let size = (0.25 + 1.5 * puff.age.sqrt()).lerp(0.07, puff.heavy);
-        let (right, up) = (camera.right() * size, camera.up() * size);
-        // It rests on the ground, not in it.
-        let at = puff.at + Vec3::Y * size * 0.75;
-        // Not in the driver's eyes.
-        let clear = ((at.distance(camera.translation) - 1.2) / 1.5).clamp(0.0, 1.0);
-        let fade = puff.strength * (1.0 - puff.age).powi(2) * (puff.age * 12.0).min(1.0) * clear;
-        // Too faint to see is still drawn, unless it's left out.
-        if fade < 0.006 {
-            continue;
-        }
-        let nearer = in_front(at.distance(camera.translation), size);
-        for (j, corner) in [-right + up, right + up, -right - up, right - up]
-            .into_iter()
-            .enumerate()
-        {
-            positions[i * 4 + j] =
-                (camera.translation + (at + corner - camera.translation) * nearer).to_array();
-            colours[i * 4 + j] = [puff.colour.x, puff.colour.y, puff.colour.z, fade];
-        }
-    }
-    // Nothing to see costs nothing.
-    if any != *shown {
-        *visible = if any {
-            Visibility::Visible
-        } else {
-            Visibility::Hidden
+    for (which, mesh, mut visible) in &mut drawn {
+        let (puffs, shown) = match which {
+            PuffMesh::Dirt => (&mut *dirt, &mut shown[0]),
+            PuffMesh::Breath => (&mut breath.0, &mut shown[1]),
         };
+        let now = puffs.step(dt, &camera);
+        // Nothing to see costs nothing.
+        if now.is_some() != *shown {
+            *shown = now.is_some();
+            *visible = if *shown {
+                Visibility::Visible
+            } else {
+                Visibility::Hidden
+            };
+        }
+        if let Some((positions, colours)) = now
+            && let Some(mut mesh) = meshes.get_mut(&mesh.0)
+        {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
+        }
     }
-    if any && let Some(mut mesh) = meshes.get_mut(&mesh.0) {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colours);
-    }
-    *shown = any;
 }
 
 #[cfg(test)]
@@ -267,6 +332,19 @@ mod tests {
         assert!(thrown(Surface::Asphalt, 0.0).rate > 0.0, "rubber smokes");
         assert!(thrown(Surface::Asphalt, 1.0).rate <= 0.0);
         assert!(thrown(Surface::Grass, 1.0).heavy > thrown(Surface::Grass, 0.0).heavy);
+    }
+
+    #[test]
+    fn breath_sends_the_card_little_and_goes_away() {
+        let mut breath = Breath::default().0;
+        for _ in 0..3 * BREATHS {
+            breath.breathe(Vec3::ZERO, Vec3::Z, Vec3::ZERO, 0.4);
+        }
+        let camera = Transform::from_xyz(0.0, 1.0, 5.0);
+        let (positions, _) = breath.step(0.016, &camera).expect("one sees it");
+        assert!(positions.len() <= 80);
+        let gone = (0..60).any(|_| breath.step(0.1, &camera).is_none());
+        assert!(gone && !breath.any());
     }
 
     #[test]

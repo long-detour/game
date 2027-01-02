@@ -1,13 +1,14 @@
 # Where the pictures come from
 
-The code is under the MIT licence. Everything here is public domain (CC0), except your car and the birches: see below. There are no recordings: every sound is worked out from numbers.
+The code is under the MIT licence. Everything here is public domain (CC0), except what is said to be otherwise below. There are no recordings: every sound is worked out from numbers.
 
 The engines' loops (`crates/sound/revs`) were written by [engine-sim](https://github.com/ange-yaghi/engine-sim) by AngeTheGreat (Ange Yaghi), MIT: two of the engines that come with it, and the echo of an exhaust from its sound library. It runs without its window thanks to the renderer in [tesla-pi](https://github.com/elwinchia/tesla-pi) by elwinchia, BSD 3-Clause. Neither program is in this repository; `tools/revs` fetches them.
 
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
 - Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
-- Road and land: [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Withered Grass](https://polyhaven.com/a/withered_grass), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01). Trunks: [Pine Bark](https://polyhaven.com/a/pine_bark).
+- The race track's sky, and its light: [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky), by `tools/grey_sky.py`.
+- Road and land: [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Withered Grass](https://polyhaven.com/a/withered_grass), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01), on the race track [Asphalt Track](https://polyhaven.com/a/asphalt_track). Trunks: [Pine Bark](https://polyhaven.com/a/pine_bark).
 - What people have built: [Rough Wood](https://polyhaven.com/a/rough_wood), [Rock Wall 10](https://polyhaven.com/a/rock_wall_10), [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02), [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet), [Barrel 03](https://polyhaven.com/a/barrel_03), [Old Tyre](https://polyhaven.com/a/old_tyre).
 - Plants: [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) and [02](https://polyhaven.com/a/grass_medium_02), [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium).
 - Beside the road where the trip begins: [Rock Moss Set 01](https://polyhaven.com/a/rock_moss_set_01), [Rock 09](https://polyhaven.com/a/rock_09), [Namaqualand Boulder 04](https://polyhaven.com/a/namaqualand_boulder_04), [Dead Tree Trunk 02](https://polyhaven.com/a/dead_tree_trunk_02), [Dead Tree Trunk](https://polyhaven.com/a/dead_tree_trunk), [Tree Stump 01](https://polyhaven.com/a/tree_stump_01), [Dry Branches Medium 01](https://polyhaven.com/a/dry_branches_medium_01), [Fern 02](https://polyhaven.com/a/fern_02), [Shrub 03](https://polyhaven.com/a/shrub_03).
@@ -31,6 +32,10 @@ Changed: `tools/ironvale.py` made it smaller (to 2.55 m between the axles), left
 
 Changed: `tools/painted.py` scaled it (to 2.55 m between the axles), left out what nobody sees, gave it fewer triangles, and put its pictures, smaller, on two sheets. Its normal maps are left out.
 
+**Race Car 01** by [toddeppe](https://sketchfab.com/3d-models/race-car-01-7243b4952d4341ff96d2c5a9ff431238), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Changed: `tools/racer.py` scaled it (to 2.55 m between the axles), left out what nobody sees, gave it fewer triangles, and put its pictures on two sheets. The names of a real race and a tyre maker are painted over, and its green paint is our dark blue. Its normal maps are left out.
+
 ## The pines and the birches
 
 Grown with [webgpu-trees](https://github.com/jakobholmelund/webgpu-biome) by Jakob Holmelund (MIT). The Scots pine is 21 m tall, its crown 3.6 m to each side and starting at 12 m; the silver birches are 14 and 15 m tall, their crowns 2.6 and 2.9 m to each side, starting at 4 and 5 m. Their pictures are CC0. **Those of the needles, the leaves, the pine's upper bark and the birches' bark are AI-generated**, as their author says in [SOURCES.md](https://github.com/jakobholmelund/webgpu-biome/blob/main/packages/trees/assets/SOURCES.md); the pine's lower bark is [Pine Bark](https://polyhaven.com/a/pine_bark) by Dimitrios Savva. `tools/ready.py` took each tree's lightest model but one. Their boughs were baked at 2048 pixels (`export-glb.mjs PACK --shape N --texture 4096 --triangles 12000,3200,1750` for the pine, `12000,4500,2800` for the birches); at the usual 512 a birch leaf is three pixels wide. The single needles at the edge of the pine's tufts are drawn by `tools/fine.py`, in the tufts' own colours.
@@ -46,3 +51,19 @@ Growing them needs something that reads the transparency in AVIF pictures. ffmpe
 Changed: `tools/ready.py` took three of the firs and one of the bushes, with fewer triangles, made the leaves' pictures smaller, kept the bark's colour in the corners, and took pictures of them for far away.
 
 The firs' boughs are made anew from small copies of the pack's own twigs (`tools/fine.py`), as on trees this tall its twigs were as thick as an arm.
+
+## What stands round the race track
+
+**Realistic Race Track - Rowan Park** by [RCC Design](https://sketchfab.com/3d-models/realistic-race-track-rowan-park-434c19500bb5463bb87a67d4986ecaa3), licensed [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): the lorries, motorhomes, tent, marshals' towers and light masts, and the picture of the guard rail.
+
+Changed: `tools/paddock.py` took seven of its models, made their pictures smaller and painted over a maker's sign on the motorhomes. `tools/built.py` cut the rail's picture down to its more worn half and took its colour out.
+
+The stand, the pits, the fences, the start's gantry and the walls are built in code (`game/src/track/`). Their surfaces are photographs from Poly Haven, CC0, with the colour taken out by `tools/built.py`: [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008), [Blue Metal Plate](https://polyhaven.com/a/blue_metal_plate), [Box Profile Metal Sheet](https://polyhaven.com/a/box_profile_metal_sheet), [Painted Metal Shutter](https://polyhaven.com/a/painted_metal_shutter). The names on the boards are made up, and drawn by the same script.
+
+## The race track's line and land
+
+These are measurements, not pictures, and lie in `crates/road/lap/`.
+
+The line and the width of the lap are from [TUMFTM/racetrack-database](https://github.com/TUMFTM/racetrack-database), made by the Chair of Automotive Technology of the Technical University of Munich from satellite pictures and [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap contributors. The file is unchanged, under the LGPL-3.0, which lies beside it and covers it alone.
+
+How high the land is there comes from EU-DEM, produced with funding by the European Union (Copernicus programme), read by `tools/lap-heights.py` through [opentopodata.org](https://www.opentopodata.org).

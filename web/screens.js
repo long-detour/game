@@ -1,6 +1,7 @@
 // What's behind each entry of the menu: a name, and a function that fills its page when somebody first
 // goes there. `front.js` shows them. A new entry is one more line in SCREENS.
 import { CARS, car, take } from './cars.js';
+import { onTrack } from './quality.js';
 import { settings } from './menu.js';
 import { make, row } from './parts.js';
 
@@ -130,6 +131,8 @@ const THEIRS = [
     'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept'],
   ['Iron Howl V8', 'IRON HOWL V8 by dark_igorek, CC BY 4.0. Changed for this game.',
     'https://sketchfab.com/3d-models/iron-howl-v8-47a361137a3749858d21b2ce8bcbe21e'],
+  ['The race car', 'Race Car 01 by toddeppe, CC BY 4.0. Changed for this game.',
+    'https://sketchfab.com/3d-models/race-car-01-7243b4952d4341ff96d2c5a9ff431238'],
   ['Sky, ground and plants', 'From Poly Haven, given to everybody (CC0).', 'https://polyhaven.com'],
   ['The engine', 'Bevy, and the people who make it.', 'https://bevy.org'],
 ];
@@ -163,7 +166,8 @@ function made(page) {
 /** In the order of the menu, under Drive. */
 export const SCREENS = [
   ...(car ? [{ id: 'car', name: 'Choose a car', fill: show }] : []),
-  { id: 'light', name: 'Light', fill: light },
+  // The race track has its own rainy day.
+  ...(onTrack ? [] : [{ id: 'light', name: 'Light', fill: light }]),
   { id: 'settings', name: 'Settings', fill: settings },
   { id: 'keys', name: 'Keys', fill: keys },
   { id: 'made', name: 'Who made this', fill: made },

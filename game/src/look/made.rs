@@ -13,7 +13,11 @@ use super::{
     photo,
     scans::{Scan, models},
 };
-use crate::{beside::asset, drive::Drive, world::TheRoad};
+use crate::{
+    beside::asset,
+    drive::Drive,
+    world::{TheRoad, on_the_long_road},
+};
 use bevy::{mesh::MeshTag, platform::collections::HashMap, prelude::*};
 use road::{Along, Row};
 
@@ -22,7 +26,7 @@ pub struct MadePlugin;
 impl Plugin for MadePlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, load)
-            .add_systems(Update, put_up.after(Built));
+            .add_systems(Update, put_up.after(Built).run_if(on_the_long_road));
     }
 }
 

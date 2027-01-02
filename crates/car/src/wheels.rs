@@ -1,10 +1,10 @@
 //! What the springs, the tyres and the air do to the car.
 
 use crate::{
-    BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CG_HEIGHT, CLEAN_IN, Car, DIFF_LOCK,
-    DOWNFORCE, DRIVELINE, GRASS_DRAG, HANDBRAKE_TORQUE, Hit, Input, LOAD_SENSITIVITY,
-    PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS,
-    SOILED_IN, STEER_G, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
+    BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CLEAN_IN, Car, DIFF_LOCK, DRIVELINE,
+    GRASS_DRAG, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP,
+    ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS,
+    WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -43,13 +43,21 @@ impl Car {
         // Air.
         let v = self.vel.length();
         force -= self.vel * v * self.make.air_drag;
-        force -= up * v * v * DOWNFORCE;
+        force -= up * v * v * self.make.downforce;
         force += self.forward() * self.make.mass * self.boosted();
 
-        if self.speed() > 5.0 && !input.handbrake {
+        if self.speed() > 5.0 {
             let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;
-            torque -= up * self.catch() * self.make.inertia[1] * grounded;
-            torque += self.calm(up) * grounded;
+            // A slide one asked for is left alone, or held a little where the tyres let go at once.
+            let help = if input.handbrake {
+                self.make.handbrake[2]
+            } else {
+                1.0
+            };
+            torque -= up * self.catch() * self.make.inertia[1] * grounded * help;
+            if !input.handbrake {
+                torque += self.calm(up) * grounded;
+            }
         }
 
         self.moved_by(force, torque, dt);
@@ -79,7 +87,7 @@ impl Car {
             let n = hits[i].normal;
             let p = Vec3::new(top.x, hits[i].height, top.z);
             let away = (top - p).dot(n) / up.dot(n).max(0.3);
-            compression[i] = (self.make.sag() + CG_HEIGHT - away).max(0.0);
+            compression[i] = (self.make.sag() + self.make.high - away).max(0.0);
             rate[i] = -(self.vel + self.ang.cross(arm)).dot(n);
         }
         for i in 0..4 {
@@ -124,17 +132,18 @@ impl Car {
             nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_FRONT,
         };
+        let [held, left, _] = if input.handbrake {
+            self.make.handbrake
+        } else {
+            [0.0, 1.0, 0.0]
+        };
         let rear = End {
             // A limited-slip differential: the faster wheel gives to the slower one.
             drive: engine * 0.5,
             brake: self.brake * self.make.brake_torque * (1.0 - BRAKE_FRONT),
-            handbrake: if input.handbrake {
-                HANDBRAKE_TORQUE
-            } else {
-                0.0
-            },
+            handbrake: held,
             inertia: WHEEL_INERTIA + self.engine_inertia(),
-            grip: self.make.grip_rear,
+            grip: self.make.grip_rear * left,
             nominal: self.make.mass * 9.81 / 4.0,
             peak: PEAK_ANGLE_REAR,
         };
@@ -152,7 +161,7 @@ impl Car {
         let along = (heading - n * heading.dot(n)).normalize();
         let across = along.cross(n);
         let top = self.rot * (hub(i) + self.bent.shift[i]);
-        let contact = top - up * (self.make.sag() + CG_HEIGHT - wheel.compression);
+        let contact = top - up * (self.make.sag() + self.make.high - wheel.compression);
         wheel.contact = self.pos + contact;
         let v = self.vel + self.ang.cross(contact);
         let (vx, vy) = (v.dot(along), v.dot(across));
@@ -176,7 +185,7 @@ impl Car {
     fn calm(&self, up: Vec3) -> Vec3 {
         let v = self.speed();
         let asked = (self.wheels[0].steer + self.wheels[1].steer) * 0.5;
-        let most = STEER_G * 9.81 / v;
+        let most = self.steer_g() * 9.81 / v;
         let wanted = (v * asked.tan() / WHEELBASE).clamp(-most, most);
         let yaw = self.yaw_rate();
         let over = if yaw * (yaw - wanted) > 0.0 {

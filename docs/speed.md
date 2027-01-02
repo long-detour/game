@@ -14,6 +14,21 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 **Buffers made anew have two limits:** 8 a frame of 4 kB and more, which catches a mesh that's rewritten every frame, and 16 of any size. Of about 11 a frame at mile 4, 4 are tiny ones in which the engine keeps its own numbers. What a tiny one costs on a real card, nobody has measured.
 
+## Without a graphics card of your own: pictures
+
+GitHub has Macs with one, and they draw what you ask for a few minutes later, so a change to a shader needs no build. Put a file `look.txt` into your branch, and push it to `try/NAME`:
+
+```
+build lap38
+before
+behind place=track&car=racer&at=60
+bend   place=track&car=racer&at=3200&auto
+```
+
+The first line names a build, one that's less than three days old (`build/lap38`); without it, it's the newest lap. Then each line is a picture: its name, and what stands behind the `?` in the address. The game stands still five seconds after it starts, so that two pictures can be compared; `cam=` puts the camera somewhere else, in the world's metres. `before` takes each a second time with the shaders as they were built.
+
+`git push origin HEAD:try/car`, and then `gh run download RUN -n look-car` has the pictures. Your shaders come from `game/src/look`, so start from the same commit as the build. Everything else, models and code, is the build's. Leave `look.txt` out of what you merge. The machine is a virtual one: it's for looking, and its speed says nothing about a real Mac's. How it draws is in `web/look.mjs`. By tidy-pepper-76, after tidy-puffin-45's way of drawing with those Macs.
+
 ## With one: did it get slower?
 
 With a real graphics card, open `?bench`: it goes through the lake, dusk, the storm, the northern lights, four crashes and the start of a mile by itself and leaves the result on the page and in `window.bench`, with the graphics card's own time where the browser tells it. Save it before and after your change, on the same computer, and `node web/compare.mjs before.json after.json` says what got much worse. `web/m5.json` is how it was on an Apple M5 on 31 December 2026. `card`, the graphics card's own time, only compares builds on one computer: a card with time to spare slows itself down, so it doesn't say how much room is left. No graphics card? The count above catches most of it. If you like, put your build where others can open it and ask in the thread or an issue; somebody with a card runs it.
@@ -22,7 +37,7 @@ With a real graphics card, open `?bench`: it goes through the lake, dusk, the st
 
 Before you make something faster, find out what's slow. Most of our guesses were wrong, and the largest gains came from things nobody had suspected.
 
-- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. `--card` draws with the computer's graphics card, without a limit.
+- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. Pushed to `build/namesN`, GitHub makes such a build in about ten minutes. `--also 'place=track&car=racer'` adds to the address. `--card` draws with the computer's graphics card, without a limit.
 - **The commands:** `node web/commands.mjs dist` counts what a frame sends to the graphics card, by kind: passes, things drawn, buffers written, and what's set although it's set already.
 - **The graphics card:** the browser can say when each pass starts and ends. Look at both, not only at how long each took: passes overlap, and one that waits for another seems slow without being so. That's how the two biggest gains of New Year's Day 2027 were found.
 - **What could a part save at most?** Leave it out behind a word for `?try=` (`leaves_out` in `game/src/look/mod.rs`) and measure that first. If even that saves nothing, a cleverer version won't either.

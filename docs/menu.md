@@ -4,8 +4,9 @@ The game opens on the car in the low sun, with the camera going slowly to and fr
 
 | | |
 | --- | --- |
-| Car | which one you drive, with four numbers; drag to look at it from all sides |
-| Light | morning, after rain, dusk or night for the whole drive, or as it comes |
+| Race track | a lap in the rain with the race car; there the entry leads back to the long road |
+| Choose a car | which one you drive, with four numbers; drag to look at it from all sides |
+| Light | morning, after rain, dusk or night for the whole drive, or as it comes; not on the race track, which has its own day |
 | Settings | the picture, the sound, the full screen. `O` goes there at once |
 | Keys | for a keyboard, a gamepad and thumbs |
 | Who made this | with links to where it's made |
@@ -18,13 +19,13 @@ The menu is page, not game: `web/front.js` has the states and what each key does
 
 The game asks the page in every frame where the player is and does its part in `game/src/front.rs`: the car waits, time stops, the light becomes what was chosen. `game/src/front/glide.rs` is the camera beside the car, and lights the side it sees. Afterwards the driving camera is back where it would have been, and nothing of it is left.
 
-Addresses with `?at=`, `?auto`, `?bench`, `?smooth` or `?crash=` go onto the road at once, without the title. `?menu=light` opens that page of the menu, which helps with pictures.
+Addresses with `?at=`, `?auto`, `?bench`, `?smooth`, `?crash=` or `?place=track` go onto the road at once, without the title. `?menu=light` opens that page of the menu, which helps with pictures.
 
 ## Add to it
 
 - **An entry:** a line in `SCREENS` in `web/screens.js`, with a function that fills its page. Anything with `data-stop` can be reached with the arrow keys. `row` in `web/parts.js` makes a line with a few things to choose from.
 - **A light:** a line in `LIGHTS` in `web/screens.js`: a name, and how far night, cloud and wet are, from 0 to 1.
-- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. Whoever takes another one has it the next time too; the game starts again for it.
+- **A car:** an entry in `CARS` in `web/cars.js`, by the name it has in `?car=`. The first is the one everybody starts with. Whoever takes another one has it the next time too, on the long road and on the race track each its own; the game starts again for it.
 - **A key:** in `KEYS` in `web/screens.js`, and in [all the keys](keys.md).
 - **Your name:** in `MADE` in `web/screens.js`. What comes from elsewhere goes into `THEIRS` if its licence asks for a credit, and into [where the pictures come from](sources.md) always.
 

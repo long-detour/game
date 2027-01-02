@@ -80,3 +80,11 @@ r = await visit({ cost: fast, busy: time => (time > 10 && time < 20 ? 12 : 0) })
 assert.deepEqual([r.ended, r.share], ['normal', 1], 'nor do ten busy seconds');
 
 console.log(`ok   the graphics setting somebody new gets: ${visits} visits`);
+
+for (const [search, store, car] of [
+  ['', {}, 'howl'], ['?place=track', {}, 'racer'],
+  ['?place=track', { 'long-detour car': 'concept' }, 'racer'], ['?place=track&car=howl', {}, 'howl'],
+  ['?place=track', { 'long-detour car on the track': 'ironvale' }, 'ironvale'],
+]) {
+  await visit({ cost: fast, search, store, then: quality => assert.equal(quality.car, car, `${search} ${JSON.stringify(store)}`) });
+}

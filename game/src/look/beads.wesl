@@ -1,7 +1,9 @@
 // Rain on paint: beads that sit still on what faces up, and runs on what's steep, drawn back by the
 // wind. Only their shape is made here; the clear coat mirrors the sky in them by itself.
 // The idea of splitting it by the way a face looks is from "Dripping Rain", see docs/car.md.
-import bevy_pbr::render::mesh_view_bindings::globals;
+import bevy_pbr::render::mesh_view_bindings::{globals, view, light_probes, environment_map_sampler};
+@if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
+@if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
 import long_detour::look::bent::bent;
 
 /// `lean`: how far the water's surface is tilted, along the two directions of the sheet of metal.
@@ -83,3 +85,20 @@ fn beads(at: vec3<f32>, normal: vec3<f32>, pixel: f32) -> vec4<f32> {
     let whole = smoothstep(0.02, 0.18, abs(steep - 0.8));
     return vec4<f32>(across * most.lean.x + along * most.lean.y, most.there * whole);
 }
+
+/// How much of the sky overhead the bright spot in a drop shows.
+const GATHERS: f32 = 0.8;
+
+/// The light of that spot.
+@if(ENVIRONMENT_MAP)
+fn gathered() -> vec3<f32> {
+    let blurred = 0.6 * f32(light_probes.smallest_specular_mip_level_for_view);
+    let up = vec3<f32>(0.0, 1.0, 0.0);
+    @if(MULTIPLE_LIGHT_PROBES_IN_ARRAY)
+    let sky = textureSampleLevel(specular_environment_maps[max(light_probes.view_cubemap_index, 0)], environment_map_sampler, up, blurred).rgb;
+    @if(!MULTIPLE_LIGHT_PROBES_IN_ARRAY)
+    let sky = textureSampleLevel(specular_environment_map, environment_map_sampler, up, blurred).rgb;
+    return sky * GATHERS * light_probes.intensity_for_view * view.exposure;
+}
+@if(!ENVIRONMENT_MAP)
+fn gathered() -> vec3<f32> { return vec3<f32>(0.0); }

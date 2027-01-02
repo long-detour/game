@@ -1,6 +1,7 @@
 # A game to look at, without waiting for a computer of your own: push any branch to `build/NAME`, as in
 # `git push origin HEAD:build/car`, and some minutes later `gh run download -n dist-car -D dist-car`
 # has what web/build.sh makes. Nothing is checked here, and nothing is published.
+# `build/namesN` keeps the functions' names, for `node web/profile.mjs`.
 name: Build
 
 on:
@@ -29,7 +30,7 @@ jobs:
           # What the job `web` in ci.yml has left from main: the same name, so the same cache.
           key: ${{ hashFiles('Cargo.toml') }}
           save-if: false
-      - run: web/build.sh
+      - run: ${{ startsWith(github.ref_name, 'build/names') && 'NAMES=1' || '' }} web/build.sh
       - id: name
         run: echo "name=${GITHUB_REF_NAME#build/}" | tr / - >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4

@@ -11,7 +11,7 @@ import bevy_pbr::render::{
 import bevy_pbr::render::mesh_view_bindings::view;
 import long_detour::look::bent::{bend, bent};
 import long_detour::look::around::{blots, skyline, smoother};
-import long_detour::look::beads::beads;
+import long_detour::look::beads::{beads, gathered};
 import long_detour::look::surroundings::{is_seen, seen};
 import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
@@ -238,12 +238,16 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         dot(in.world_normal, mesh_functions::get_world_from_local(in.instance)[2].xyz));
     if (!is_front || (all(abs(from_middle) < vec3<f32>(0.66, 0.42, 0.85)) && dot(from_middle, way) < 0.0)) { near = 0.0; }
 }
+    var glint = vec3<f32>(0.0);
 @if(STANDARD_MATERIAL_CLEARCOAT) {
     if (near > 0.0) {
         let world = mesh_functions::get_world_from_local(in.instance);
         let axes = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz);
         let water = beads(in.on.xyz, normalize(in.world_normal) * axes, pixel);
         let there = water.w * near;
+        // And it's a lens: one spot at its rim gathers the sky. On dark paint that's all one sees of a drop.
+        let brim = dot(water.xyz, normalize(vec3<f32>(0.25, 1.0, -0.35)));
+        glint = gathered() * there * smoothstep(0.22, 0.55, brim);
         pbr.clearcoat_N = normalize(pbr.clearcoat_N + axes * water.xyz * there);
         // The far side of a drop is where the light comes out.
         let lit = dot(water.xyz, vec3<f32>(0.0, -1.0, 0.0)) * 0.5;
@@ -272,7 +276,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var out: FragmentOutput;
     if ((pbr.material.flags & STANDARD_MATERIAL_FLAGS_UNLIT_BIT) == 0u) {
         out.color = apply_pbr_lighting(pbr);
-        out.color = vec4<f32>(out.color.rgb + mirrors, out.color.a);
+        out.color = vec4<f32>(out.color.rgb + mirrors + glint, out.color.a);
         if (max(glow.r, glow.g) == 0.0) {
             // The card averages a pixel's four samples before the light is brought down to what a
             // screen can show. So one dazzling sample would take the whole pixel, and edges got steps.

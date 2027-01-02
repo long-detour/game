@@ -42,3 +42,20 @@ pub(in crate::look) fn models(bin: &[u8]) -> Vec<Mesh> {
         })
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::beside::asset;
+
+    #[test]
+    fn a_scan_has_its_models() {
+        let all = models(asset!("scans/rock_moss_set_01.bin"));
+        assert_eq!(all.len(), 12);
+        for mesh in all {
+            let corners = mesh.count_vertices();
+            let most = mesh.indices().unwrap().iter().max().unwrap();
+            assert_eq!(most + 1, corners);
+        }
+    }
+}

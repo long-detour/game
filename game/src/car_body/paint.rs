@@ -1,6 +1,9 @@
 //! What cars are made of.
 
-use super::parts::Material;
+use super::{
+    model::{Which, which},
+    parts::Material,
+};
 use crate::look::{Bends, CarMaterial, Cracks, GlassMaterial};
 use bevy::prelude::*;
 
@@ -66,7 +69,11 @@ impl Paints {
         });
         let yours = sheets.map_or_else(
             || [all[0].clone(), matte.clone()],
-            |sheets| [0.6, 0.0].map(|coat| add(painted(&sheets, coat))),
+            |sheets| {
+                // A race car is fresh from its makers, a pickup has seen better days.
+                let coat = if which() == Which::Racer { 1.0 } else { 0.6 };
+                [coat, 0.0].map(|coat| add(painted(&sheets, coat)))
+            },
         );
         Self {
             all: all.to_vec(),
@@ -114,7 +121,7 @@ fn painted([colour, rest]: &[Handle<Image>; 2], coat: f32) -> StandardMaterial {
         metallic: 1.0,
         perceptual_roughness: 1.0,
         clearcoat: coat,
-        clearcoat_perceptual_roughness: 0.12,
+        clearcoat_perceptual_roughness: if coat == 1.0 { 0.05 } else { 0.12 },
         double_sided: true,
         cull_mode: None,
         ..default()

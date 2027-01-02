@@ -5,6 +5,7 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import long_detour::look::lens::{through, lines};
 import long_detour::look::enlarge::{as_drawn, enlarged};
+import long_detour::look::film::developed;
 
 struct Picture {
     before: mat4x4<f32>,
@@ -21,6 +22,8 @@ struct Picture {
     mist: vec4<f32>,
     /// What part of the picture's width and height the scene is drawn at, and that in pixels.
     scene: vec4<f32>,
+    /// How much the shade is lifted, contrast, how bright its middle grey becomes, how much it's sharpened.
+    film: vec4<f32>,
 }
 
 @group(0) @binding(0) var picture: texture_2d<f32>;
@@ -199,14 +202,15 @@ fn open_at(uv: vec2<f32>, far: f32) -> f32 {
         sum += one.r * w;
         all_ += w;
     }
-    // At arm's length the half-size picture shows as stairs, and as night behind the wheel.
+    // At arm's length, from the driver's seat, the half-size picture shows as stairs round everything, and as
+    // night behind the wheel.
     return mix(1.0, sum / all_, smoothstep(0.9, 2.2, far));
 }
 
 /// Only the sky's light is missing in the shade. What the sun or a lamp shines on stays bright.
 fn shaded(c: vec3<f32>, open: f32) -> vec3<f32> {
     let light = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-    return c * mix(1.0, mix(open, 1.0, smoothstep(0.35, 1.6, light)), u.look.y);
+    return c * mix(open, 1.0, smoothstep(0.35, 1.6, light));
 }
 
 fn scene_at(uv: vec2<f32>) -> vec3<f32> { return as_drawn(picture, smoothly, uv, u.scene); }
@@ -224,7 +228,7 @@ fn sharpened(uv: vec2<f32>) -> vec3<f32> {
     let low = min(c, min(min(n, s), min(e, w)));
     let high = max(c, max(max(n, s), max(e, w)));
     let even = sqrt(clamp(low / max(high, vec3<f32>(0.0001)), vec3<f32>(0.0), vec3<f32>(1.0)));
-    let k = -0.13 * even;
+    let k = -u.film.w * even;
     return clamp((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), low * 0.9, high * 1.1);
 }
 
@@ -271,16 +275,17 @@ fn spun(at: vec4<f32>, pixel: vec2<f32>, sharp: vec3<f32>) -> vec3<f32> {
     return sum / all_;
 }
 
-/// Looks along a streak: as many as it's long, between these.
+/// Looks along a streak: as many as it's long, between these; with the boost it's longer.
 const FEWEST: f32 = 4.0;
-const MOST: f32 = 10.0;
+const MOST: f32 = 14.0;
+const BOOSTED: f32 = 16.0;
 
 /// How much of the blur there is at `uv`. We follow with our eyes what we drive towards, so it's sharp round
 /// there, and so are the road before the car and behind it: below, what's to the side counts for less.
 fn beside(uv: vec2<f32>) -> f32 {
     var off = (uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0);
     off *= mix(vec2<f32>(1.0), vec2<f32>(0.5, 0.45), smoothstep(0.0, 0.12, off.y));
-    return mix(1.0, smoothstep(0.14, 0.75, length(off)), u.goal.z);
+    return mix(1.0, smoothstep(0.12, 0.60, length(off)), u.goal.z);
 }
 
 /// The picture at `uv` as a shutter sees it that's open for a while: the world goes by, your car
@@ -290,9 +295,11 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
     var open = 1.0;
     if (d > 0.0) { open = open_at(uv, u.lens.z / d); }
     let was = u.before * clip(uv, d);
-    var way = vec2<f32>(0.0);
+    let boost = u.axles[3].w; var way = vec2<f32>(0.0);
     if (was.w > 0.0 && on_car(uv, d) < 0.5) {
         way = (uv - (was.xy / was.w * vec2<f32>(0.5, -0.5) + 0.5)) * u.look.x * beside(uv);
+        // The boost draws everything out of where we go, the sky as well, and more towards the edges.
+        way += (uv - u.goal.xy) * 0.14 * boost * smoothstep(0.05, 0.6, length((uv - u.goal.xy) * vec2<f32>(u.lens.w, 1.0))) * u.goal.z;
     }
     let long = length(way * vec2<f32>(u.lens.w, 1.0));
     if (long < 0.0015) {
@@ -302,21 +309,22 @@ fn streaked(uv: vec2<f32>, pixel: vec2<f32>) -> vec3<f32> {
         if (wheel.w < 0.0) { return sharp; }
         return spun(wheel, pixel, sharp);
     }
-    way *= min(long, 0.09) / long;
-    let taps = ceil(clamp(long * 130.0, FEWEST, MOST));
+    way *= min(long, mix(0.13, 0.17, boost)) / long;
+    let taps = ceil(clamp(long * 130.0, FEWEST, mix(MOST, BOOSTED, boost)));
     var sum = shaded(pixel_at(uv), open);
-    var all_ = 1.0;
+    var all_ = vec3<f32>(1.0);
     let dice = grain(pixel);
-    for (var n = 0; n < i32(MOST); n++) {
+    for (var n = 0; n < i32(BOOSTED); n++) {
         let i = f32(n);
         if (i >= taps) { break; }
-        let at = uv + way * ((i + dice) / taps - 0.5);
+        let along = (i + dice) / taps - 0.5; let at = uv + way * along;
         if (any(at < vec2<f32>(0.0)) || any(at > vec2<f32>(1.0))) { continue; }
         // Your car doesn't smear into what goes by behind it.
         let there = textureSampleLevel(shades, smoothly, at, 0.0);
         if (there.b > 0.01) { continue; }
-        sum += shaded(min(scene_at(at), vec3<f32>(20.0)), there.r);
-        all_ += 1.0;
+        let part = vec3<f32>(1.0 + 1.2 * along * boost, 1.0, 1.0 - 1.2 * along * boost); // Red lies further out.
+        sum += shaded(min(scene_at(at), vec3<f32>(20.0)), there.r) * part;
+        all_ += part;
     }
     return sum / all_;
 }
@@ -377,17 +385,7 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(picture));
     let flies = lines(in.uv, u.goal.xy, u.lens.w, u.lens.y, u.axles[0].w, u.axles[1].w, size.y) * u.goal.z;
     if (flies > 0.0 && on_car(in.uv, depth_at(in.uv)) < 0.5) { c += (c * 0.6 + u.mist.rgb * 0.9) * flies * u.axles[2].w; }
-    // Dark a little darker, bright brighter, round a middle grey; by night less, or nothing would be
-    // left. Measured against what it should look like: most of it is neither black nor white.
-    let light = max(dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0001);
-    let strong = mix(1.28, 1.08, smoothstep(0.3, 0.8, u.sun.w));
-    let wanted = 0.20 * pow(light / 0.20, strong) * 1.34
-        // What's in the shade can still be read: a car's gaps, its wheels.
-        * (1.0 + 0.85 * (1.0 - smoothstep(0.0, 0.14, light)));
-    c = mix(vec3<f32>(light), c, 1.06) * (wanted / light);
-    // Shadows are the sky's, a little blue; what's bright is a little warm.
-    let bright = smoothstep(0.05, 1.2, light);
-    c *= mix(vec3<f32>(0.90, 0.98, 1.10), vec3<f32>(1.05, 1.0, 0.94), bright);
+    c = developed(c, u.film, u.sun.w, u.look.y);
     // Towards the corners a lens gets less light.
     let out = (in.uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);

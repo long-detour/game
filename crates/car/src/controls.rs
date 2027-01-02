@@ -1,9 +1,8 @@
 //! From keys to pedals and front wheels.
 
 use crate::{
-    BRAKE_DOWN, BRAKE_UP, CASTER, CASTER_FROM, Car, FOLLOW, Input, KEY_BUILD, KEY_FIRST, MAX_LOCK,
-    STEER_G, STEER_SLIP, STEER_TIME, STEER_TIME_ANALOG, STEER_TIME_BACK, STEER_TIME_SPEED, STEP,
-    THROTTLE_DOWN, THROTTLE_UP, TRACK, WHEELBASE,
+    BRAKE_DOWN, BRAKE_UP, CASTER, CASTER_FROM, Car, FOLLOW, Input, KEY_BUILD, MAX_LOCK, STEER_SLIP,
+    STEER_TIME_ANALOG, STEER_TIME_BACK, STEP, THROTTLE_DOWN, THROTTLE_UP, TRACK, WHEELBASE,
 };
 
 impl Car {
@@ -35,13 +34,14 @@ impl Car {
     /// A spring pulls the steering to where the keys want it: quick, no jerk, no overshoot.
     fn steering(&mut self, input: &Input) {
         let speed = self.speed();
+        let [at_once, steady, more] = self.make.answers;
         let time = if input.analog {
             STEER_TIME_ANALOG
         } else if input.steer * self.steer <= 0.0 {
             // Letting go, or changing sides.
             STEER_TIME_BACK
         } else {
-            STEER_TIME + STEER_TIME_SPEED * (speed.abs() / 50.0).min(1.0)
+            steady + more * (speed.abs() / 50.0).min(1.0)
         };
         // A key is all or nothing, so a tap steers a little and holding it steers more.
         let mut wanted = input.steer.clamp(-1.0, 1.0);
@@ -52,7 +52,7 @@ impl Car {
         };
         if !input.analog {
             let fast = (speed.abs() / 20.0).min(1.0);
-            let first = 1.0 + (KEY_FIRST - 1.0) * fast;
+            let first = 1.0 + (at_once - 1.0) * fast;
             wanted *= (first + (1.0 - first) * self.held / KEY_BUILD).min(1.0);
         }
         let w = 1.0 / time;
@@ -89,10 +89,17 @@ impl Car {
         }
     }
 
+    /// As many g as full steering asks for at this speed.
+    pub(crate) fn steer_g(&self) -> f32 {
+        let [still, air] = self.make.steer_g;
+        still + air * self.speed().powi(2)
+    }
+
     /// The front wheels' angle when the steering is all the way over, at this speed.
     pub fn full_lock(&self) -> f32 {
         let v2 = self.speed().powi(2).max(1.0);
-        ((WHEELBASE * STEER_G * 9.81 / v2).atan() + STEER_SLIP * (1.0 - self.speed().abs() / 120.0))
+        ((WHEELBASE * self.steer_g() * 9.81 / v2).atan()
+            + STEER_SLIP * (1.0 - self.speed().abs() / 120.0))
             .min(MAX_LOCK)
     }
 }

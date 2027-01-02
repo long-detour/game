@@ -50,6 +50,7 @@ mod sparks;
 mod stand;
 mod storm;
 mod touch;
+mod track;
 mod traffic;
 mod train;
 mod tumble;
@@ -156,6 +157,7 @@ fn game(app: &mut App) {
         hitch::HitchPlugin,
         stand::StandPlugin,
         yardstick::YardstickPlugin,
+        track::TrackPlugin,
     ))
     .add_plugins((
         walk::WalkPlugin,

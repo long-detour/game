@@ -16,3 +16,7 @@ python3 tools/gettex.py 2k asphalt_pit_lane asphalt_02 withered_grass grass_path
 - `sky.py SKY.hdr OUT`: raises the sun to 9 degrees, turns it to where the game has it, and works out the light the sky gives.
 
 They need Python with numpy, scipy, opencv-python-headless, pillow and fast-simplification.
+
+# Checking the shaders
+
+`python3 tools/shaders.py` finds wrong names, types and imports in the ground's shaders in a few seconds, without building the game: for the long road, and for the race track as a browser and as a computer of one's own draw it.

@@ -59,7 +59,7 @@ pub fn grow(
             let sheets = (row * ROW..(row + 1) * ROW).map(|i| &slabs[&i].1);
             far.insert(
                 row,
-                pictures(row, sheets, &nursery, &mut meshes, &mut commands),
+                pictures(middle(row), sheets, &nursery, &mut meshes, &mut commands),
             );
         }
     }
@@ -70,9 +70,10 @@ fn middle(row: i32) -> Vec3 {
     Vec3::new(0.0, 0.0, -(row as f32 + 0.5) * ROW as f32 * SLAB)
 }
 
-/// The far pictures of a row: of each species one mesh, from the `sheets` of its slabs.
-fn pictures<'a>(
-    row: i32,
+/// The far pictures of a row, measured from its `middle`: of each species one mesh, from the
+/// `sheets` of its slabs.
+pub fn pictures<'a>(
+    middle: Vec3,
     sheets: impl Iterator<Item = &'a Vec<Sheet>>,
     nursery: &Nursery,
     meshes: &mut Assets<Mesh>,
@@ -92,7 +93,7 @@ fn pictures<'a>(
                 .spawn((
                     Mesh3d(meshes.add(sheet.mesh())),
                     MeshMaterial3d(kind.far.clone()),
-                    Transform::from_translation(middle(row)),
+                    Transform::from_translation(middle),
                     around,
                     VisibilityRange::abrupt(0.0, seen_from(species)),
                     NotShadowCaster,
@@ -131,7 +132,7 @@ fn in_the_light(side: f32, wooded: f32) -> f32 {
 }
 
 /// The plants of one slab on their way.
-struct Plot<'a> {
+pub struct Plot<'a> {
     nursery: &'a Nursery,
     /// From this `z` to that one, which is less.
     reach: (f32, f32),
@@ -145,12 +146,25 @@ impl<'a> Plot<'a> {
     fn new(index: i32, nursery: &'a Nursery) -> Self {
         let (z0, z1) = (-index as f32 * SLAB, -(index + 1) as f32 * SLAB);
         Self {
-            nursery,
             reach: (z0, z1),
-            middle: middle(index.div_euclid(ROW)),
+            ..Self::at(middle(index.div_euclid(ROW)), nursery)
+        }
+    }
+
+    /// One without a reach of its own.
+    pub fn at(middle: Vec3, nursery: &'a Nursery) -> Self {
+        Self {
+            nursery,
+            reach: (0.0, 0.0),
+            middle,
             plants: vec![],
             sheets: nursery.species.iter().map(|_| default()).collect(),
         }
+    }
+
+    /// Its middle, its plants, and their far pictures by species.
+    pub fn grown(self) -> (Vec3, Vec<Plant>, Vec<Sheet>) {
+        (self.middle, self.plants, self.sheets)
     }
 
     fn plant(&mut self, road: &Road, lie: &mut Lie) {
@@ -278,10 +292,24 @@ impl<'a> Plot<'a> {
         // Where the ground is drawn, which may be coarser than the land.
         let ground = lie.drawn(p.x, p.z).map_or(p.y, |(height, _)| height);
         let p = p.with_y(ground - 0.05 - stem);
+        self.stand(species, p, (prop.scale, prop.yaw), (tint, [sun, foot, top]));
+    }
+
+    /// Puts it there just so: its size and which way it's turned, its tint in hundredths, and how much
+    /// sun gets past the hills, and past other trees to its foot and its top.
+    pub fn stand(
+        &mut self,
+        species: usize,
+        p: Vec3,
+        (scale, yaw): (f32, f32),
+        (tint, [sun, foot, top]): (f32, [f32; 3]),
+    ) {
+        let kind = &self.nursery.species[species];
+        let scale = scale * kind.size;
         self.plants.push(Plant {
             species,
             at: Transform::from_translation(p)
-                .with_rotation(Quat::from_rotation_y(prop.yaw))
+                .with_rotation(Quat::from_rotation_y(yaw))
                 .with_scale(Vec3::splat(scale)),
             reach: kind.reach,
             tag: u32::from_le_bytes(
@@ -291,7 +319,7 @@ impl<'a> Plot<'a> {
         let sheet = &mut self.sheets[species];
         for uv in CARD {
             sheet.positions.push((p - self.middle).to_array());
-            sheet.normals.push([scale, prop.yaw / TAU, 0.0]);
+            sheet.normals.push([scale, yaw / TAU, 0.0]);
             sheet.uvs.push(uv);
             sheet.more.push([foot, top]);
             sheet.colours.push([tint / 100.0, 0.0, 0.0, sun]);

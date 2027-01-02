@@ -7,6 +7,7 @@
 
 pub mod built;
 pub mod cafe;
+pub mod lap;
 mod mile;
 pub mod miles;
 pub mod noise;
@@ -15,6 +16,7 @@ pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
 use built::Built;
 use glam::{Vec2, Vec3};
+use lap::Lap;
 use std::sync::OnceLock;
 
 /// A mile, in metres.
@@ -63,6 +65,8 @@ pub struct Road {
     /// Where each mile starts within one lap; one longer than `miles`.
     starts: Vec<Vec3>,
     finds: Vec<Finds>,
+    /// The race track, if it's that instead. Then the only mile is a bare one that nobody sees.
+    lap: Option<Lap>,
 }
 
 /// What the game has looked for in a mile. Each takes some milliseconds, too long while one drives,
@@ -104,7 +108,21 @@ impl Road {
             miles,
             starts,
             finds,
+            lap: None,
         }
+    }
+
+    /// The race track. Whatever goes by places works as on the long road, and `s` wraps round.
+    /// Whatever goes by miles (`placed`, `index_at`) finds nothing there.
+    pub fn track() -> Self {
+        Self {
+            lap: Some(Lap::new()),
+            ..Self::new(vec![miles::yardstick()])
+        }
+    }
+
+    pub fn lap(&self) -> Option<&Lap> {
+        self.lap.as_ref()
     }
 
     /// How many different miles there are.
@@ -154,6 +172,12 @@ impl Road {
 
     /// A place for people to read: "Mile 2, 255 m from its start".
     pub fn name_of(&self, s: f32) -> String {
+        if let Some(lap) = &self.lap {
+            return format!(
+                "The race track, {:.0} m from the start line",
+                s.rem_euclid(lap.length())
+            );
+        }
         let index = self.index_at(s);
         let name = &self.placed(index).mile.name;
         format!("{name}, {:.0} m from its start", s - index as f32 * MILE)
@@ -171,6 +195,9 @@ impl Road {
     }
 
     pub fn at(&self, s: f32) -> Frame {
+        if let Some(lap) = &self.lap {
+            return lap.at(s);
+        }
         let placed = self.placed(self.index_at(s));
         let mut frame = placed.built.at(s - placed.index as f32 * MILE);
         frame.pos += placed.origin;
@@ -187,6 +214,9 @@ impl Road {
 
     /// Distance along the road, and metres to the right of its middle.
     pub fn nearest(&self, x: f32, z: f32) -> (f32, f32) {
+        if let Some(lap) = &self.lap {
+            return lap.nearest(x, z);
+        }
         let placed = self.placed(self.index_of(z));
         let (s, lateral) = placed
             .built
@@ -195,6 +225,9 @@ impl Road {
     }
 
     pub fn ground(&self, x: f32, z: f32) -> Ground {
+        if let Some(lap) = &self.lap {
+            return lap.ground(x, z);
+        }
         let placed = self.placed(self.index_of(z));
         let mut ground = placed
             .built
@@ -206,6 +239,9 @@ impl Road {
 
     /// Only the height: about a third of the work of `ground`.
     pub fn height(&self, x: f32, z: f32) -> f32 {
+        if let Some(lap) = &self.lap {
+            return lap.height(x, z);
+        }
         let placed = self.placed(self.index_of(z));
         placed.origin.y
             + placed
@@ -216,6 +252,10 @@ impl Road {
     /// The solid things whose surface is within `reach` of a place, seen from above.
     pub fn solids_near(&self, x: f32, z: f32, reach: f32, out: &mut Vec<Solid>) {
         out.clear();
+        // A lap has none of a mile's posts and trees, but rails of its own.
+        if let Some(lap) = self.lap() {
+            return lap.solids_near(x, z, reach, out);
+        }
         for index in self.index_of(z + reach)..=self.index_of(z - reach) {
             let placed = self.placed(index);
             let local = Vec2::new(x - placed.origin.x, z - placed.origin.z);

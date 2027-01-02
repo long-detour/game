@@ -5,6 +5,8 @@
 #[derive(Debug, PartialEq)]
 pub struct Make {
     pub mass: f32,
+    /// How high its weight sits, metres: the lower, the harder it can turn without falling over.
+    pub(crate) high: f32,
     /// Against pitching, yawing and rolling.
     pub(crate) inertia: [f32; 3],
 
@@ -17,7 +19,18 @@ pub struct Make {
     pub(crate) grip_rear: f32,
     /// On each side, shared between the front wheel and the rear one.
     pub(crate) brake_torque: f32,
+    /// On each rear wheel, the share of its grip that's left to a tyre held by it, and how much the
+    /// car is kept from spinning meanwhile.
+    pub(crate) handbrake: [f32; 3],
     pub(crate) air_drag: f32,
+    /// How hard the air presses it onto the road: newtons at 1 m/s, and with the square of that.
+    pub(crate) downforce: f32,
+    /// How many g of turning full steering asks for, and how many more at 1 m/s for what the air
+    /// gives, which goes with the square of that.
+    pub(crate) steer_g: [f32; 2],
+    /// How soon it answers a key: the share of full steering it gives at once, the seconds the
+    /// steering takes, and how many more at 180 km/h.
+    pub(crate) answers: [f32; 3],
 
     /// Turns a minute: standing still, and the most there are.
     pub idle: f32,
@@ -38,6 +51,7 @@ pub struct Make {
 /// Light, and happiest when it revs.
 pub static COUPE: Make = Make {
     mass: 1150.0,
+    high: 0.50,
     inertia: [1300.0, 1500.0, 380.0],
     // About 1.5 Hz, soft enough to see the car lean and dive.
     spring: 25_000.0,
@@ -48,7 +62,11 @@ pub static COUPE: Make = Make {
     grip_front: 1.16,
     grip_rear: 1.16,
     brake_torque: 2_300.0,
+    handbrake: [1_600.0, 1.0, 0.0],
     air_drag: 0.42,
+    downforce: 0.15,
+    steer_g: [1.07, 0.0],
+    answers: [0.50, 0.05, 0.16],
     idle: 900.0,
     redline: 6_800.0,
     launch: 3_200.0,
@@ -72,6 +90,7 @@ pub static COUPE: Make = Make {
 /// Heavy and soft, with a big V8 that pushes from far down and seldom changes gear.
 pub static PICKUP: Make = Make {
     mass: 1450.0,
+    high: 0.50,
     inertia: [1950.0, 2250.0, 520.0],
     // About 1.35 Hz.
     spring: 26_000.0,
@@ -83,7 +102,11 @@ pub static PICKUP: Make = Make {
     // More than in front: so much push would turn a newcomer round.
     grip_rear: 1.20,
     brake_torque: 2_850.0,
+    handbrake: [1_600.0, 1.0, 0.0],
     air_drag: 0.60,
+    downforce: 0.15,
+    steer_g: [1.07, 0.0],
+    answers: [0.50, 0.05, 0.16],
     idle: 700.0,
     redline: 6_000.0,
     launch: 2_600.0,
@@ -103,6 +126,46 @@ pub static PICKUP: Make = Make {
         (5500.0, 350.0),
         (6000.0, 300.0),
         (6600.0, 150.0),
+    ],
+};
+
+/// A closed race car on rain tyres: stiff, low and pressed onto the road by its wing.
+pub static RACER: Make = Make {
+    mass: 1300.0,
+    high: 0.27,
+    inertia: [1500.0, 1750.0, 420.0],
+    // About 2.4 Hz: it hardly leans.
+    spring: 74_000.0,
+    damp_bump: 4200.0,
+    damp_rebound: 6000.0,
+    bar_front: 30_000.0,
+    bar_rear: 20_000.0,
+    grip_front: 3.0,
+    grip_rear: 3.3,
+    brake_torque: 4_500.0,
+    // It slides without losing speed.
+    handbrake: [300.0, 0.15, 1.6],
+    air_drag: 0.55,
+    downforce: 1.6,
+    steer_g: [2.25, 0.000_16],
+    answers: [0.80, 0.045, 0.02],
+    idle: 1_100.0,
+    redline: 8_000.0,
+    launch: 4_200.0,
+    up: [7_700.0, 4_000.0],
+    down: [4_800.0, 2_000.0],
+    gears: [2.9, 2.05, 1.55, 1.20, 0.92],
+    final_drive: 3.7,
+    engine_inertia: 0.10,
+    engine_brake: 260.0,
+    curve: &[
+        (0.0, 300.0),
+        (1500.0, 380.0),
+        (3000.0, 470.0),
+        (5000.0, 560.0),
+        (6500.0, 580.0),
+        (7500.0, 550.0),
+        (8300.0, 300.0),
     ],
 };
 

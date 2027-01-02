@@ -2,9 +2,10 @@
 
 mod puffs;
 mod steam;
+mod wisp;
 
 pub use self::puffs::Puffs;
-use self::puffs::{PUFFS, PuffMesh, rewind, show, throw};
+use self::puffs::{BREATHS, Breath, PUFFS, PuffMesh, rewind, show, throw};
 use crate::{
     drive::{Drive, DriveSet},
     early::{Early, Turn},
@@ -27,10 +28,16 @@ impl Plugin for MarksPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Marks>()
             .init_resource::<Puffs>()
+            .init_resource::<Breath>()
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
-                (mark, (rewind, throw, steam::steam, show).chain(), rest).after(DriveSet),
+                (
+                    mark,
+                    (rewind, throw, steam::steam, steam::breath, show).chain(),
+                    rest,
+                )
+                    .after(DriveSet),
             );
     }
 }
@@ -127,18 +134,18 @@ fn soft_ball() -> Image {
             let p = Vec2::new((i % SIZE) as f32 + 0.5, (i / SIZE) as f32 + 0.5) / SIZE as f32 * 2.0
                 - 1.0;
             let soft = (1.0 - p.length()).clamp(0.0, 1.0);
-            [
-                255,
-                255,
-                255,
-                (soft * soft * (3.0 - 2.0 * soft) * 255.0) as u8,
-            ]
+            let alpha = soft * soft * (3.0 - 2.0 * soft) * 255.0;
+            [255, 255, 255, alpha as u8]
         })
         .collect();
+    square(SIZE, pixels)
+}
+
+fn square(size: u32, pixels: Vec<u8>) -> Image {
     Image::new(
         Extent3d {
-            width: SIZE,
-            height: SIZE,
+            width: size,
+            height: size,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
@@ -172,20 +179,27 @@ fn spawn(
         })),
         bare.clone(),
     ));
-    commands.spawn((
-        PuffMesh,
-        Mesh3d(meshes.add(quads(PUFFS))),
-        MeshMaterial3d(materials.add(StandardMaterial {
-            base_color_texture: Some(images.add(soft_ball())),
-            perceptual_roughness: 1.0,
-            reflectance: 0.0,
-            alpha_mode: AlphaMode::Blend,
-            cull_mode: None,
-            ..default()
-        })),
-        NotShadowReceiver,
-        bare,
-    ));
+    let mut soft = |shape: Image| StandardMaterial {
+        base_color_texture: Some(images.add(shape)),
+        perceptual_roughness: 1.0,
+        reflectance: 0.0,
+        alpha_mode: AlphaMode::Blend,
+        cull_mode: None,
+        ..default()
+    };
+    let wisps = square(wisp::SIZE, wisp::pixels());
+    for (which, most, shape) in [
+        (PuffMesh::Dirt, PUFFS, soft_ball()),
+        (PuffMesh::Breath, BREATHS, wisps),
+    ] {
+        commands.spawn((
+            which,
+            Mesh3d(meshes.add(quads(most))),
+            MeshMaterial3d(materials.add(soft(shape))),
+            NotShadowReceiver,
+            bare.clone(),
+        ));
+    }
 }
 
 /// Both are drawn early, empty, so that their shaders are ready before the first slide. Then they cost
@@ -193,8 +207,8 @@ fn spawn(
 fn rest(
     early: Early,
     marks: Res<Marks>,
-    puffs: Res<Puffs>,
-    mut drawn: Query<(&mut Visibility, Has<MarkMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
+    (puffs, breath): (Res<Puffs>, Res<Breath>),
+    mut drawn: Query<(&mut Visibility, Option<&PuffMesh>), Or<(With<MarkMesh>, With<PuffMesh>)>>,
 ) {
     if early.begins(Turn::Marks) {
         for (mut visible, _) in &mut drawn {
@@ -204,11 +218,11 @@ fn rest(
     if !early.ends(Turn::Marks) {
         return;
     }
-    for (mut visible, is_marks) in &mut drawn {
-        let used = if is_marks {
-            marks.colours.iter().any(|c| c[3] > 0.0)
-        } else {
-            puffs.any()
+    for (mut visible, which) in &mut drawn {
+        let used = match which {
+            None => marks.colours.iter().any(|c| c[3] > 0.0),
+            Some(PuffMesh::Dirt) => puffs.any(),
+            Some(PuffMesh::Breath) => breath.0.any(),
         };
         if !used {
             *visible = Visibility::Hidden;

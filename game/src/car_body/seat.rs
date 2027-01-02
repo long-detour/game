@@ -92,10 +92,25 @@ const HOWL: Seat = Seat {
     knees: 0.05,
 };
 
+/// Its maker's display shows nothing yet.
+const RACER: Seat = Seat {
+    eye: Vec3::new(-0.35, 0.87, 0.25),
+    feet: Vec3::new(-0.35, -0.72, 0.1),
+    wheel: Vec3::new(-0.35, 0.625, -0.27),
+    lean: -0.3,
+    rim: 0.15,
+    dials: HOWL.dials,
+    needle: 0.0,
+    sweeps: None,
+    tilt: 0.0,
+    knees: 0.05,
+};
+
 pub fn seat() -> &'static Seat {
     match which() {
         Which::Ironvale => &IRONVALE,
         Which::Howl => &HOWL,
+        Which::Racer => &RACER,
         Which::Ours | Which::Concept => &OURS,
     }
 }

@@ -37,7 +37,11 @@ impl Plugin for ScansPlugin {
             .add_systems(Startup, load)
             .add_systems(
                 Update,
-                (anew.run_if(resource_changed::<Quality>), lay, near::turn)
+                (
+                    anew.run_if(resource_changed::<Quality>),
+                    lay.run_if(crate::world::on_the_long_road),
+                    near::turn,
+                )
                     .chain()
                     .after(Built),
             );
@@ -374,21 +378,5 @@ impl Plot<'_> {
             thing.insert(NotShadowCaster);
         }
         Some(thing.id())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_scan_has_its_models() {
-        let all = models(asset!("scans/rock_moss_set_01.bin"));
-        assert_eq!(all.len(), 12);
-        for mesh in all {
-            let corners = mesh.count_vertices();
-            let most = mesh.indices().unwrap().iter().max().unwrap();
-            assert_eq!(most + 1, corners);
-        }
     }
 }
