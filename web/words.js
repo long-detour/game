@@ -17,6 +17,14 @@ const colour = ([r, g, b, a]) => `rgba(${[r, g, b].map(c => Math.round(c * 255))
 
 const there = new Map();
 
+// Only what's new: the speed changes in nearly every frame, and the browser reads each of these anew.
+const were = new WeakMap();
+function put(element, styles) {
+  let was = were.get(element);
+  if (!was) were.set(element, was = {});
+  for (const [name, value] of Object.entries(styles)) if (was[name] !== value) element.style[name] = was[name] = value;
+}
+
 window.longDetourLetters = font => {
   // A copy: the game's own memory may move.
   const face = new FontFace('Long Detour', font.slice().buffer);
@@ -36,14 +44,14 @@ window.longDetourWrite = (which, words, place) => {
   const [left, top, wide, high, round, size, shadow, above, centred] = place;
   const aside = place[21];
   const text = box.firstChild;
-  Object.assign(box.style, {
+  put(box, {
     left: of(left), top: of(top), width: of(wide), height: of(high), borderRadius: of(round), zIndex: above,
     padding: `0 ${of(aside)}`, justifyContent: centred ? 'center' : 'flex-start',
     background: colour(place.slice(17, 21)),
   });
   if (text.textContent !== words) text.textContent = words;
   if (!size) return;
-  Object.assign(text.style, {
+  put(text, {
     fontSize: of(size), textAlign: centred ? 'center' : 'left', color: colour(place.slice(9, 13)),
     // As wide as the box at most, but for that hair.
     maxWidth: of(wide - 2 * aside + size * 0.3), textShadow: shadow ? `${of(shadow)} ${of(shadow)} 0 ${colour(place.slice(13, 17))}` : 'none',
