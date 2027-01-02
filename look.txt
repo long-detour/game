@@ -1,0 +1,4 @@
+build ready1
+a place=track&car=racer&at=60&still=5
+b at=60&still=5
+c menu=car
