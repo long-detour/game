@@ -1,0 +1,10 @@
+build side7
+in700 light=rain&try=world&at=2780&cam=-687.9,28.0,-2669.6,117,-8
+in1300 try=world&at=2780&cam=-1081.2,34.9,-2232.1,152,-8
+s700 light=rain&try=world&at=2780&cam=-675.2,29.5,-2644.1,116.6,0
+long60 at=60
+long60r light=rain&at=60
+long850 at=850
+long1400 at=1400
+longin at=60&cam=20,2,-30,0,-8
+long2200 light=rain&at=2200
