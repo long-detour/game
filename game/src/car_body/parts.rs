@@ -6,6 +6,7 @@ use super::{
     ends,
     hazard::blinker,
     model::{self, Stance},
+    outside::Empty,
     paint::{self, BULBS, GLASS, LENS_GLOW, PAINTS, Paints, TAIL_GLOW},
     panels::{PANELS, Panel},
     set::{Look, Set},
@@ -53,6 +54,8 @@ pub struct Parts {
     ghost: (Handle<Mesh>, Flat),
     /// The whole car as one mesh for each paint, and its lamps: for far away.
     far: [Vec<Handle<Mesh>>; 2],
+    /// The same two without anybody in them, for those that are parked.
+    pub empty: [Empty; 2],
     far_material: Material,
     far_lens: Handle<Mesh>,
     far_bulbs: Handle<Mesh>,
@@ -173,6 +176,7 @@ impl Parts {
         let places = [Place::coupe(0.0), Place::camper()];
         let drivers = places.each_ref().map(|place| seated(place, meshes));
         let theirs = [&coupe, &camper].map(|shapes| close_by(shapes, &wheel, &paints, meshes));
+        let empty = [&coupe, &camper].map(|shapes| Empty::new(shapes, &wheel));
         // From far away they are a part of the car.
         coupe.matte.join(&places[0].taken(&DRIVERS[0]));
         camper.matte.join(&places[1].taken(&DRIVERS[3]));
@@ -192,6 +196,7 @@ impl Parts {
                 .filter(|wheel| !wheel.positions.is_empty() && model::chosen()),
             theirs,
             far: kinds.map(|shapes| from_far(shapes, &wheel, meshes)),
+            empty,
             far_material: materials.add(bends.on(StandardMaterial {
                 perceptual_roughness: 0.4,
                 ..default()
