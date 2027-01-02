@@ -1,0 +1,8 @@
+build side3
+mouth light=rain&try=world&at=2680
+mouth2 light=rain&try=world&at=2780&cam=-10.8,7.7,-2659.6,25.0,-3
+s300 light=rain&try=world&at=2780&cam=-320,24,-2784,70,-2
+s700 light=rain&try=world&at=2780&cam=-675.2,29.5,-2644.1,116.6,0
+s1850 light=rain&try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+pine light=rain&at=2900
+track place=track&try=world&car=racer&at=0
