@@ -119,6 +119,14 @@ def brakes(picture):
     return Image.fromarray(np.where(bronze[..., None], yellow, of).astype(np.uint8))
 
 
+def lacquered(rest, colour):
+    """The calipers are painted, not metal, and stand where one sees them through the wheel."""
+    of, paint = np.asarray(rest).copy(), np.asarray(colour.convert("RGB")).astype(int)
+    bronze = (paint[..., 0] - paint[..., 2] > 14) & (paint[..., 0] > 60)
+    of[bronze] = (255, 90, 0)
+    return Image.fromarray(of)
+
+
 def carbon(picture, at, rest):
     """What's under its tail is nearly black, and lies in the dark: lighter and smoother, so that its edges catch light."""
     of, tail = np.asarray(picture).astype(float), livery.larger(at, picture.size[0])[..., 2] > 1.0
@@ -142,6 +150,8 @@ def sheets(model, name):
                 picture = carbon(picture, at["CHASSIS"], ending)
             if which == "WHEEL" and not ending:
                 picture = brakes(picture)
+            if which == "WHEEL" and ending:
+                picture = lacquered(picture, model.picture(materials[which]["baseColorTexture"]["index"]))
             picture = picture if ending else written(picture, which)
             sheet.paste(picture.resize([side // share] * 2, Image.LANCZOS), (left // share, top // share))
         sheet.save(f"{name}{ending}.webp", quality=84, method=6)
