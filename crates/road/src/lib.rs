@@ -7,6 +7,7 @@
 
 pub mod built;
 pub mod cafe;
+mod joined;
 pub mod lap;
 mod mile;
 pub mod miles;
@@ -16,6 +17,7 @@ pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
 use built::Built;
 use glam::{Vec2, Vec3};
+use joined::Joined;
 use lap::Lap;
 use std::sync::OnceLock;
 
@@ -49,12 +51,21 @@ pub enum Surface {
     Grass,
 }
 
+/// The roads of this world. How far along one is only says something together with which it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Long,
+    Lap,
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Ground {
     pub height: f32,
     pub normal: Vec3,
     pub surface: Surface,
-    /// Distance along the road, and to the right of its middle.
+    /// The road it belongs to.
+    pub way: Way,
+    /// Distance along that road, and to the right of its middle.
     pub s: f32,
     pub lateral: f32,
 }
@@ -67,6 +78,8 @@ pub struct Road {
     finds: Vec<Finds>,
     /// The race track, if it's that instead. Then the only mile is a bare one that nobody sees.
     lap: Option<Lap>,
+    /// The race track where it lies beside the miles.
+    joined: Option<Joined>,
 }
 
 /// What the game has looked for in a mile. Each takes some milliseconds, too long while one drives,
@@ -109,6 +122,7 @@ impl Road {
             starts,
             finds,
             lap: None,
+            joined: None,
         }
     }
 
@@ -118,6 +132,31 @@ impl Road {
         Self {
             lap: Some(Lap::new()),
             ..Self::new(vec![miles::yardstick()])
+        }
+    }
+
+    /// The long road with the race track beside it, in one land. The game doesn't use it yet.
+    pub fn world() -> Self {
+        Self {
+            joined: Some(Joined::new()),
+            ..Self::default()
+        }
+    }
+
+    /// Where a place on one of the roads is. The lap's are those of the first round of the miles.
+    pub fn on(&self, way: Way, s: f32) -> Frame {
+        match (way, &self.joined) {
+            (Way::Lap, Some(joined)) => {
+                let frame = joined.lap.at(s);
+                Frame {
+                    pos: joined.place(frame.pos, Vec3::ZERO),
+                    fwd: joined.turned(frame.fwd),
+                    right: joined.turned(frame.right),
+                    up: joined.turned(frame.up),
+                    ..frame
+                }
+            }
+            _ => self.at(s),
         }
     }
 
@@ -229,6 +268,22 @@ impl Road {
             return lap.ground(x, z);
         }
         let placed = self.placed(self.index_of(z));
+        if let Some(joined) = &self.joined {
+            let other = || self.mile_ground(&placed, x, z);
+            if let Some(ground) = joined.ground(x, z, self.round(&placed), other) {
+                return ground;
+            }
+        }
+        self.mile_ground(&placed, x, z)
+    }
+
+    /// Where the miles began again, for one of them.
+    fn round(&self, placed: &Placed) -> Vec3 {
+        let n = self.miles.len() as i64;
+        self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    fn mile_ground(&self, placed: &Placed, x: f32, z: f32) -> Ground {
         let mut ground = placed
             .built
             .ground(x - placed.origin.x, z - placed.origin.z);
@@ -243,10 +298,14 @@ impl Road {
             return lap.height(x, z);
         }
         let placed = self.placed(self.index_of(z));
-        placed.origin.y
-            + placed
-                .built
-                .height(x - placed.origin.x, z - placed.origin.z)
+        let other = || {
+            let origin = placed.origin;
+            origin.y + placed.built.height(x - origin.x, z - origin.z)
+        };
+        let joined = self.joined.as_ref();
+        joined
+            .and_then(|joined| joined.height(x, z, self.round(&placed), other))
+            .unwrap_or_else(other)
     }
 
     /// The solid things whose surface is within `reach` of a place, seen from above.

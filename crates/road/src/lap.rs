@@ -221,6 +221,7 @@ impl Lap {
             height,
             normal,
             surface: surface(&p, lateral),
+            way: crate::Way::Lap,
             s,
             lateral,
         }
