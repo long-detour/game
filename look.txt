@@ -1,0 +1,7 @@
+build lap83
+s1 try=world&at=2850
+s2 try=world&at=2850
+s3 try=world&at=2850
+s4 try=world&at=2850
+n1 at=2850
+n2 at=60
