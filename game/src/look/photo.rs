@@ -1,5 +1,7 @@
 //! Photographs from `assets/`, unpacked, with the smaller copies (mips) that keep them calm far away.
 
+pub mod later;
+
 use bevy::{
     asset::RenderAssetUsages,
     image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor},
@@ -162,7 +164,22 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
     }
     let count = webps.len() as u32 + u32::from(noise);
-    let mut image = image(w, h, count, data, srgb, levels);
+    stacked(image(w, h, count, data, srgb, levels))
+}
+
+/// So many of one colour behind each other, where `layers` belong that aren't there yet.
+pub fn blank(colour: [u8; 4], many: u32, srgb: bool) -> Image {
+    stacked(image(1, 1, many, colour.repeat(many as usize), srgb, 1))
+}
+
+/// Room for `layers` that come one by one: see `later`.
+fn empty(size: u32, many: u32, srgb: bool) -> Image {
+    let mut image = image(size, size, many, Vec::new(), srgb, size.ilog2() + 1);
+    image.data = None;
+    stacked(image)
+}
+
+fn stacked(mut image: Image) -> Image {
     image.sampler = sampler(true, slanted());
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),

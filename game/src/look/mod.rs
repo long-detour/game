@@ -56,7 +56,7 @@ impl Plugin for LookPlugin {
             bend::BendPlugin,
             glass::GlassPlugin,
             (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
-            picture::PicturePlugin,
+            (picture::PicturePlugin, photo::later::LaterPlugin),
         ));
         from_folder(app);
     }

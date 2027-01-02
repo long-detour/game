@@ -1,9 +1,17 @@
 //! What the race track's buildings are made of: photographs of concrete and metal, painted in any
 //! colour, and boards, wire and lamps. One material for all, so a stretch of them is one draw.
 
+use super::starts_on;
 use crate::{
     beside::asset,
-    look::{Lit, Live, photo},
+    look::{
+        Lit, Live,
+        photo::{
+            self,
+            later::{Picture, Stack},
+        },
+    },
+    shot::Shot,
 };
 use bevy::{
     asset::embedded_asset,
@@ -15,6 +23,7 @@ use bevy::{
     },
     shader::ShaderRef,
 };
+use road::Way;
 
 /// In the order of the pictures, as built.wesl has them too.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -116,7 +125,8 @@ impl Plugin for SurfacePlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "built.wesl");
         app.add_plugins(MaterialPlugin::<Lit<Built>>::default())
-            .add_systems(Startup, load);
+            .add_systems(Startup, load)
+            .add_systems(Update, come.run_if(resource_exists::<Waiting>));
     }
 }
 
@@ -129,22 +139,105 @@ pub struct Surfaces {
 
 macro_rules! pictures {
     ($end:literal: $($name:literal)*) => {
-        [$(asset!(concat!("track/", $name, $end))),*]
+        vec![$(Picture {
+            name: concat!("track/", $name, $end),
+            file: || asset!(concat!("track/", $name, $end)),
+        }),*]
     };
 }
 
+fn photos() -> Vec<Picture> {
+    pictures!(".webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "truck" "motorhome" "props" "wood")
+}
+
+fn bumps() -> Vec<Picture> {
+    pictures!("_n.webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "smooth" "smooth" "smooth" "smooth")
+}
+
+/// How wide they are.
+const PHOTOS: u32 = 1024;
+const BUMPS: u32 = 512;
+/// Instead of them until they're there: grey, and smooth.
+const GREY: [u8; 4] = [128, 128, 128, 255];
+const SMOOTH: [u8; 4] = [128, 128, 255, 255];
+
+/// Whoever begins at the track, or takes a picture, has them from the start. On the long road they come
+/// one by one: `come`.
 fn load(
     mut commands: Commands,
     mut images: ResMut<Assets<Image>>,
     mut surfaces: ResMut<Assets<Lit<Built>>>,
-    live: Res<Live>,
+    (live, shot): (Res<Live>, Option<Res<Shot>>),
 ) {
-    let photo = images.add(photo::layers(&pictures!(".webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "truck" "motorhome" "props" "wood"), true, false));
-    let bumps = images.add(photo::layers(&pictures!("_n.webp": "concrete" "sheet" "ribs" "shutter" "boards0" "boards1" "net" "rail" "smooth" "smooth" "smooth" "smooth"), false, false));
+    let now = starts_on() != Way::Long || shot.is_some();
+    let [photo, bumps] =
+        [(photos(), true, GREY), (bumps(), false, SMOOTH)].map(|(pictures, srgb, blank)| {
+            images.add(if now {
+                let files: Vec<_> = pictures.iter().map(|picture| (picture.file)()).collect();
+                photo::layers(&files, srgb, false)
+            } else {
+                photo::blank(blank, pictures.len() as u32, srgb)
+            })
+        });
     let mut surface = |open| {
         let (photo, bumps) = (photo.clone(), bumps.clone());
         surfaces.add(live.lit(Built { photo, bumps, open }))
     };
     let (solid, open) = (surface(false), surface(true));
     commands.insert_resource(Surfaces { solid, open });
+    if !now {
+        commands.insert_resource(Waiting::default());
+    }
+}
+
+/// Until all photographs are there: the stacks they come in, once they're asked for.
+#[derive(Resource, Default)]
+struct Waiting(Option<[Entity; 2]>);
+
+/// Asks for the photographs as soon as somebody drives, and shows them once all are there.
+fn come(
+    mut commands: Commands,
+    mut waiting: ResMut<Waiting>,
+    stacks: Query<&Stack>,
+    kept: Res<Surfaces>,
+    mut images: ResMut<Assets<Image>>,
+    mut surfaces: ResMut<Assets<Lit<Built>>>,
+) {
+    let Some(asked) = waiting.0 else {
+        let photo = Stack::new(&mut images, photos(), PHOTOS, true);
+        let bumps = Stack::new(&mut images, bumps(), BUMPS, false);
+        waiting.0 = Some([commands.spawn(photo).id(), commands.spawn(bumps).id()]);
+        return;
+    };
+    let Ok([photo, bumps]) = stacks.get_many(asked) else {
+        return;
+    };
+    if !photo.whole() || !bumps.whole() {
+        return;
+    }
+    for surface in [&kept.solid, &kept.open] {
+        if let Some(mut surface) = surfaces.get_mut(surface) {
+            surface.base.photo = photo.image.clone();
+            surface.base.bumps = bumps.image.clone();
+        }
+    }
+    for stack in asked {
+        commands.entity(stack).despawn();
+    }
+    commands.remove_resource::<Waiting>();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_photograph_is_as_wide_as_its_stack() {
+        for (pictures, size) in [(photos(), PHOTOS), (bumps(), BUMPS)] {
+            for picture in pictures {
+                let (w, h, _) = photo::unpack((picture.file)());
+                assert_eq!((w, h), (size, size), "{}", picture.name);
+            }
+        }
+    }
 }
