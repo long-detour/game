@@ -1,0 +1,5 @@
+build clear1
+g crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+h crash=corner&at=300&still=5&car=ironvale&cam=1.5,0.95,-2.9,140,-14&try=beside
+c at=1750&still=5
+k place=side&at=700&still=5&try=world
