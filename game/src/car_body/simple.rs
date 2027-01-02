@@ -49,7 +49,12 @@ pub fn ghost_mesh(shapes: &Shapes, wheel: &(Shape, Shape)) -> Mesh {
     shape.mesh()
 }
 
-fn joined(shapes: &Shapes, (tyre, rim): &(Shape, Shape), paint: Color, coarse: f32) -> Shape {
+pub(super) fn joined(
+    shapes: &Shapes,
+    (tyre, rim): &(Shape, Shape),
+    paint: Color,
+    coarse: f32,
+) -> Shape {
     let mut all = Shape::default();
     let grey = |g: f32| LinearRgba::rgb(g, g, g);
     let mut join = |shape: &Shape, tint: LinearRgba, at: Transform| {

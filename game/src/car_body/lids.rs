@@ -65,8 +65,9 @@ impl Openings {
     }
 }
 
-/// `under` is the colour of its lower side.
-fn lid(lid: Lid, under: LinearRgba) -> Panel {
+/// `under` is the colour of its lower side; without one it has none, as nobody opens it. That's most of the
+/// work.
+fn lid(lid: Lid, under: Option<LinearRgba>) -> Panel {
     const SIZE: [usize; 2] = [29, 31];
     let outline = lid.outline();
     let [front, rear] = lid.z;
@@ -79,6 +80,9 @@ fn lid(lid: Lid, under: LinearRgba) -> Panel {
     let inside = Vec3::new(0.0, 0.3, (front + rear) / 2.0);
     let mut panel = Panel::default();
     panel.paint.sheet(&cut(SIZE, inside, Some(FOLD), at, off));
+    let Some(under) = under else {
+        return panel;
+    };
     // Darker between the ribs.
     panel.under.colour = LinearRgba::rgb(under.red * 0.3, under.green * 0.3, under.blue * 0.3);
     let skin = cut(SIZE, inside, None, at, |p| off(p) - FOLD.radius);
@@ -126,8 +130,8 @@ fn holes(lid: Lid) -> Vec<Outline> {
     holes
 }
 
-pub fn bonnet(paint: LinearRgba) -> Panel {
-    let mut panel = lid(BONNET, paint);
+pub fn bonnet(under: Option<LinearRgba>) -> Panel {
+    let mut panel = lid(BONNET, under);
     // The hook that its latch catches.
     let at = deck_at(BONNET.z[0] + 0.05, 0.0) - Vec3::Y * (FRAME + 0.004);
     let hook: Vec<Vec3> = (0..=8)
@@ -139,8 +143,8 @@ pub fn bonnet(paint: LinearRgba) -> Panel {
     panel
 }
 
-pub fn boot(paint: LinearRgba) -> Panel {
-    let mut panel = lid(BOOT, paint);
+pub fn boot(under: Option<LinearRgba>) -> Panel {
+    let mut panel = lid(BOOT, under);
     // A handle to lift it by.
     let handle: Vec<Vec3> = (0..=8)
         .map(|i| i as f32 / 4.0 - 1.0)
@@ -201,7 +205,7 @@ mod tests {
 
     #[test]
     fn a_lid_has_holes_in_its_frame_only() {
-        let panel = bonnet(LinearRgba::WHITE);
+        let panel = bonnet(Some(LinearRgba::WHITE));
         assert!(panel.paint.positions.len() > 700);
         assert!(panel.under.positions.len() > panel.paint.positions.len());
     }

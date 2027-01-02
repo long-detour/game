@@ -4,7 +4,8 @@
 // some minutes, and a new build online makes all of them look new: so that isn't left to it.
 import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
-import { car, hasTrack } from './quality.js';
+import { car, hasTrack, startsAtTrack } from './quality.js';
+import { later } from './later.js';
 import { helpers } from './unpack.js';
 
 const STORE = 'long-detour';
@@ -25,6 +26,8 @@ async function load(what, signal, again) {
 
 // Of the cars only the one you drive, and the race track's own only where there is one. Another car or place starts the page anew.
 const needed = name => name.startsWith('track/') ? hasTrack : !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
+/** The race track's buildings are unpacked once the road is under way, unless the game begins there. Its asphalt is in the road's own pictures. */
+const canWait = name => name.startsWith('track/') && !name.startsWith('track/asphalt') && !startsAtTrack;
 const NEEDED = Object.fromEntries(Object.entries(FILES).filter(([name]) => needed(name)));
 const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 
@@ -48,15 +51,19 @@ export async function fetchGame(progress) {
   window.longDetourPicture = name => {
     const picture = pictures.get(name);
     pictures.delete(name);
-    return picture ?? there.get(name);
+    return picture ?? onRoad.take(name) ?? there.get(name);
   };
-  const { unpack, end } = helpers(WebAssembly.compileStreaming(fetch(new URL('unpack.wasm', import.meta.url))));
+  const program = WebAssembly.compileStreaming(fetch(new URL('unpack.wasm', import.meta.url)));
+  const { unpack, end } = helpers(program);
+  // One helper is enough while somebody drives.
+  const onRoad = later(name => there.get(name), () => helpers(program, 1));
+  window.longDetourReady = onRoad.ready;
   const body = stream(game);
   await Promise.all(Object.entries(others).map(async ([name, what]) => {
     let body = stream(what);
     if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
     there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
-    const picture = name.endsWith('.webp') && await unpack(there.get(name));
+    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name));
     if (picture) pictures.set(name, picture);
   })).finally(end);
   return {
