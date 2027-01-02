@@ -1,11 +1,15 @@
 // The race track: its asphalt, paint, kerbs and gravel. ground.wesl does the rest with them, the water above all.
 // The widths and where bends have kerbs and gravel are those in crates/road/src/lap.rs, or cars would drive on
 // something else than one sees.
-import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
+import long_detour::look::skins::{WORN, Skin, skin, blend, noise};
 import long_detour::look::light::{hash, horizon, wet};
 import bevy_pbr::render::mesh_view_bindings::{light_probes, environment_map_sampler};
 @if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
 @if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
+
+/// Its asphalt, among the pictures: the long road's place, or after the others where that one is there too.
+@if(BESIDE) const PAVED: i32 = 6;
+@if(!BESIDE) const PAVED: i32 = 0;
 
 /// The clouds as a film of water so rough mirrors them in direction `d`, in the picture's units: the same
 /// picture of them that the cars mirror.
@@ -62,16 +66,23 @@ fn gravel_bed(t: Track, small: f32, medium: f32) -> f32 {
 }
 
 /// Short, in soft patches from deep green to dry yellow a step or two wide, with the broad bands a mower
-/// leaves. From afar paler.
-fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
+/// leaves. From afar paler. `wide`: metres of ground in a pixel, the way it has most of them. On a bank that
+/// faces us that's little even far off, and one sees its tufts; flat land runs together.
+fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f32> {
     let band = smoothstep(0.35, 0.65, noise(vec2<f32>(p.x * 0.33 + p.y * 0.05, p.y * 0.02) + 3.0));
     // Single bunches of blades, until they'd be finer than a pixel.
-    let near = 1.0 - smoothstep(15.0, 45.0, dist);
-    let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + noise(p * 4.1 + 29.0) * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
-    let dry = smoothstep(0.46, 0.74, patchy);
+    let near = 1.0 - smoothstep(0.07, 0.20, wide);
+    let bunch = noise(p * 4.1 + 29.0);
+    // Their dark feet and bright tips, and finer ones between them. Blades near us have their own.
+    let fine = 1.0 - smoothstep(0.15, 0.40, wide);
+    let tufts = ((bunch - 0.5) * 0.8 * near + (noise(p * 2.1 + 3.0) - 0.5) * 0.7 * fine) * smoothstep(14.0, 28.0, dist);
+    let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + bunch * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
+    // From afar the patches run together, or a bank looks like a cow's hide: what's left are broad, soft ones.
+    let broad = 0.22 + 0.55 * (noise(p * 0.06 + 51.0) - 0.5);
+    let dry = mix(smoothstep(0.46, 0.74, patchy), broad, 0.75 * smoothstep(20.0, 55.0, dist));
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     // Seen flat, one looks at the blades' pale tips.
-    return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
+    return mix(c * 0.54, grass, 0.9) * (1.0 + tufts) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
 }
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
@@ -133,7 +144,7 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
 
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
     let s = uv.y;
-    var a = skin(ASPHALT, uv, rx, ry, 0.50);
+    var a = skin(PAVED, uv, rx, ry, 0.50);
     // Laid in one piece, without joints: older and newer patches run into each other.
     let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
     // Soaked, a fiftieth of it would be seen: too little for reading another photograph.
@@ -142,7 +153,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     a.c *= mix(0.95, 1.35, age);
     a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * soaked);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
-    let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
+    let clumps = skin(PAVED, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
     a.c *= mix(0.92, 1.08, clumps.h) * mix(0.93, 1.07, dirt);
     a.r += (clumps.h - 0.5) * 0.05;

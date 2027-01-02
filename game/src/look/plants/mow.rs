@@ -32,6 +32,8 @@ pub const GRASS: f32 = GRAVEL + REACH;
 const WOODS: f32 = 46.0;
 /// For each tuft in the meadow so many out there.
 const STRAY: f32 = 0.22;
+/// From here on they stay out of the thick of a wood: on its brown floor one sees that they're flat.
+const FLOOR: f32 = 15.0;
 /// The net under a stretch.
 const ROWS: usize = 8;
 const COLUMNS: usize = 13;
@@ -114,8 +116,9 @@ struct Verge {
     side: f32,
     middle: Vec3,
     sun: f32,
-    /// The ground on a coarse net, whether grass grows there, and how much sun gets past the woods.
-    net: Vec<[(Vec3, bool, f32); COLUMNS]>,
+    /// The ground on a coarse net, whether grass grows there, how much sun gets past the woods, and how
+    /// thick they stand.
+    net: Vec<[(Vec3, bool, Vec2); COLUMNS]>,
 }
 
 impl Verge {
@@ -135,7 +138,8 @@ impl Verge {
                     // Further out the land is drawn more coarsely than it is.
                     let drawn = lie.drawn(p.x, p.z).filter(|_| out > REACH * 0.8);
                     let height = drawn.map_or(g.height, |(height, _)| height);
-                    (p.with_y(height), grows && g.normal.y > 0.75, woods)
+                    let trees = Vec2::new(woods, lie.wooded(p.x, p.z));
+                    (p.with_y(height), grows && g.normal.y > 0.75, trees)
                 })
             })
             .collect();
@@ -164,9 +168,13 @@ impl Verge {
                 REACH * 0.75 + (WOODS - REACH * 0.75) * self.dice(i, 0).powf(1.5)
             };
             let lateral = GRAVEL + out;
-            let Some((p, woods)) = self.ground(out / WOODS, self.dice(i, 1)) else {
+            let Some((p, trees)) = self.ground(out / WOODS, self.dice(i, 1)) else {
                 continue;
             };
+            let woods = trees.x;
+            if lateral > FLOOR && unit(i, self.stretch as u32 ^ 0x77) < trees.y * 1.15 {
+                continue;
+            }
             // Patches where it's thin, and a ragged start.
             let patch =
                 0.5 + 0.5 * (p.x * 0.19 + (p.z * 0.13).sin() * 2.0).sin() * (p.z * 0.17).cos();
@@ -179,9 +187,9 @@ impl Verge {
         sheet
     }
 
-    /// The point between the knots of the net, `out` across and `along`, both 0 to 1, and the sun
-    /// it gets past the woods. `None` where nothing grows.
-    fn ground(&self, out: f32, along: f32) -> Option<(Vec3, f32)> {
+    /// The point between the knots of the net, `out` across and `along`, both 0 to 1, with the sun it
+    /// gets past the woods and how thick they are. `None` where nothing grows.
+    fn ground(&self, out: f32, along: f32) -> Option<(Vec3, Vec2)> {
         let across = out.powf(1.0 / 1.5) * (COLUMNS - 1) as f32;
         let along = along * ROWS as f32;
         let (row, column) = (
@@ -190,11 +198,12 @@ impl Verge {
         );
         let (u, v) = (across - column as f32, along - row as f32);
         let knots = [(0, 0), (0, 1), (1, 0), (1, 1)].map(|(r, c)| self.net[row + r][column + c]);
-        let [a, b, c, d] = knots.map(|knot| knot.0.extend(knot.2));
         let grows = knots.iter().all(|knot| knot.1);
         grows.then(|| {
+            let [a, b, c, d] = knots.map(|knot| knot.0);
             let at = a.lerp(b, u).lerp(c.lerp(d, u), v);
-            (at.truncate(), at.w)
+            let [a, b, c, d] = knots.map(|knot| knot.2);
+            (at, a.lerp(b, u).lerp(c.lerp(d, u), v))
         })
     }
 
