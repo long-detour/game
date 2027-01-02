@@ -1,0 +1,4 @@
+build menu1
+show menu=car&car=racer
+title car=racer
+night menu=light&car=racer
