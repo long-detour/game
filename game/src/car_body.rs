@@ -20,7 +20,7 @@ mod panels;
 mod parts;
 pub mod seat;
 mod set;
-mod shape;
+pub mod shape;
 mod simple;
 mod skin;
 #[cfg(test)]

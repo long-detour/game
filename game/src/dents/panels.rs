@@ -79,7 +79,7 @@ impl Held {
     fn after(self, hinge: &Hinge, wreck: &Wreck) -> Self {
         // The harder the car was hit in all, the less it takes: that shakes a latch loose.
         let shaken = (wreck.taken / SHAKES).min(1.0) * 0.75;
-        let strained = hinge.strained(|p| wreck.moved_at(p));
+        let strained = hinge.strained(|p| wreck.folded_at(p));
         if self == Held::Gone || strained > hinge.tears {
             Held::Gone
         } else if self == Held::Swings || strained > hinge.springs * (1.0 - shaken) {
@@ -128,7 +128,7 @@ impl Moving {
 /// Where a door is drawn, in its car. The graphics card has bent it already (`look/bend.rs`), so it
 /// turns about where its hinge is now.
 fn place(hinge: &Hinge, angle: f32, wreck: &Wreck) -> Transform {
-    let at = hinge.at + wreck.moved_at(hinge.at);
+    let at = hinge.at + wreck.folded_at(hinge.at);
     let turn = hinge.rotation(angle);
     Transform::from_translation(at + hinge.carried(angle) - turn * at).with_rotation(turn)
 }
@@ -313,7 +313,7 @@ mod tests {
             let hinge = hinge(i);
             println!(
                 "{kind:?} x{faster} {i}: {:.3} m",
-                hinge.strained(|p| drive.wreck.moved_at(p))
+                hinge.strained(|p| drive.wreck.folded_at(p))
             );
             Held::Latched.after(&hinge, &drive.wreck)
         });
@@ -354,7 +354,7 @@ mod tests {
     fn it_turns_about_its_hinge_even_when_thats_bent() {
         let (drive, _) = after(Kind::Tree, 1.0);
         let hinge = hinge(1);
-        let bent = hinge.at + drive.wreck.moved_at(hinge.at);
+        let bent = hinge.at + drive.wreck.folded_at(hinge.at);
         let at = place(&hinge, 0.8, &drive.wreck).transform_point(bent);
         assert!(at.distance(bent + hinge.carried(0.8)) < 1e-4);
     }

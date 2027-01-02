@@ -12,6 +12,8 @@ pub struct Shape<'a> {
     pub inertia: f32,
     /// How much of its speed the air takes, for each metre.
     pub air: f32,
+    /// How fast it may turn, rad/s.
+    pub spins: f32,
 }
 
 /// How a loose thing moves.
@@ -56,10 +58,14 @@ impl Body {
         if touches {
             self.ang *= 1.0 - 1.5 * dt;
         }
-        self.ang = self.ang.clamp_length_max(25.0);
+        self.ang = self.ang.clamp_length_max(shape.spins);
         at.translation += self.vel * dt;
         at.rotation = (Quat::from_scaled_axis(self.ang * dt) * at.rotation).normalize();
-        if touches && self.vel.length_squared() < 0.09 && self.ang.length_squared() < 0.25 {
+        // Something round rocks: for a moment it touches nothing, and lies still all the same.
+        if (touches || self.still > 0.0)
+            && self.vel.length_squared() < 0.09
+            && self.ang.length_squared() < 0.25
+        {
             self.still += dt;
         } else {
             self.still = 0.0;
