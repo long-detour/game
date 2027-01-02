@@ -139,3 +139,65 @@ pub fn leaves_out(word: &str) -> bool {
 pub fn leaves_out(word: &str) -> bool {
     std::env::var("LONG_DETOUR_TRY").is_ok_and(|words| words.split(',').any(|w| w == word))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    /// Names in `text` that the shaders' language keeps for itself. A browser then draws nothing with that
+    /// shader, and a picture's log doesn't say why.
+    fn reserved(text: &str) -> Vec<String> {
+        let code: String = text
+            .lines()
+            .map(|line| line.split("//").next().unwrap_or("").to_owned() + "\n")
+            .collect();
+        let words: Vec<&str> = code
+            .split(|c: char| !c.is_alphanumeric() && c != '_' && c != ':')
+            .flat_map(|word| word.split_inclusive(':'))
+            .filter(|word| !word.is_empty())
+            .collect();
+        words
+            .windows(2)
+            .filter_map(|pair| {
+                let named = ["let", "var", "const", "fn", "struct"].contains(&pair[0]);
+                let name = if named {
+                    pair[1]
+                } else {
+                    pair[0].strip_suffix(':')?
+                };
+                let name = name.trim_end_matches(':');
+                naga::keywords::wgsl::RESERVED
+                    .contains(&name)
+                    .then(|| name.to_owned())
+            })
+            .collect()
+    }
+
+    fn search(folder: &Path, wrong: &mut Vec<String>) {
+        for entry in std::fs::read_dir(folder).expect("a folder") {
+            let path = entry.expect("a file").path();
+            if path.is_dir() {
+                search(&path, wrong);
+            } else if path.extension().is_some_and(|end| end == "wesl") {
+                let text = std::fs::read_to_string(&path).expect("a text");
+                wrong.extend(
+                    reserved(&text)
+                        .iter()
+                        .map(|name| format!("{}: {name}", path.display())),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn no_shader_uses_a_name_the_language_keeps() {
+        assert_eq!(reserved("let from = 1.0; // let get"), ["from"]);
+        assert_eq!(reserved("fn a(from: f32, b: f32) {}"), ["from"]);
+        let mut wrong = Vec::new();
+        search(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut wrong,
+        );
+        assert!(wrong.is_empty(), "call these something else: {wrong:#?}");
+    }
+}

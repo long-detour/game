@@ -152,13 +152,13 @@ fn wing_off(tag: u32, at: vec3<f32>) -> bool {
 fn behind_wing(at: vec3<f32>) -> vec3<f32> {
     const DEEP: f32 = 0.16;
     const RIM: f32 = 0.10;
-    let from = vec2<f32>(at.y - 0.33, at.z + 1.275);
-    let away = max(length(from), 0.01);
+    let hub = vec2<f32>(at.y - 0.33, at.z + 1.275);
+    let away = max(length(hub), 0.01);
     let t = clamp((0.47 - away) / RIM, 0.0, 1.0);
     // Pressed ribs, as such sheet has.
     let rib = at.z * 26.0;
     let steep = -DEEP * 6.0 * t * (1.0 - t) / RIM;
-    return vec3<f32>(DEEP * t * t * (3.0 - 2.0 * t), from / away * steep + vec2<f32>(0.0, 0.35 * cos(rib) * (1.0 - t)));
+    return vec3<f32>(DEEP * t * t * (3.0 - 2.0 * t), hub / away * steep + vec2<f32>(0.0, 0.35 * cos(rib) * (1.0 - t)));
 }
 
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
