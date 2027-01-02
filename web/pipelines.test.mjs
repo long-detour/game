@@ -14,6 +14,7 @@ const compile = function (what) { return new Promise(done => given.push({ name: 
 globalThis.GPUDevice = class {};
 GPUDevice.prototype.createRenderPipelineAsync = compile;
 GPUDevice.prototype.createComputePipelineAsync = compile;
+GPUDevice.prototype.createComputePipeline = what => ({ whole: what.label });
 globalThis.window = globalThis;
 const heard = new EventTarget();
 globalThis.addEventListener = heard.addEventListener.bind(heard);
@@ -39,4 +40,9 @@ test('compute shaders wait until something uses them, and the others are made re
   given[1].done();
   await soon();
   assert.ok(used.ready && !unused.ready);
+});
+
+test('what sends each change only once is there at once, so none is lost', () => {
+  const sparse = device.createComputePipeline({ label: 'sparse buffer update pipeline' });
+  assert.deepEqual(sparse, { whole: 'sparse buffer update pipeline' });
 });
