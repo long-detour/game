@@ -1,36 +1,42 @@
-// On my own branch only: what's missing from the picture after another graphics setting.
+// On my own branch only: long stops after the start, in this build and in the one that's online, in turns on one Mac.
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { open, serve, wait } from './browser.mjs';
 import { FLAGS, source } from './virtual-mac.mjs';
 const [dist, , out] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
-// How many draws each frame leaves out, as their shader isn't ready: counted around pipelines.js.
-const count = `(() => { const log = window.left_ = []; let now = 0, all = 0; const P = GPURenderPassEncoder.prototype; const set = P.setPipeline;
-  const real = new WeakMap();
-  addEventListener('long-detour-quality', () => log.push([performance.now(), 'switch', 0]), true);
-  window.countLeft_ = () => { const outer = P.setPipeline; P.setPipeline = function (x) { all++; if (x && !(x instanceof GPURenderPipeline) && !x.ready) now++; return outer.call(this, x); }; };
-  const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = f => raf(t => { now = all = 0; f(t); if (all) log.push([performance.now(), now, all]); }); })();`;
-const sites = {};
-for (const [who, file] of [['lap87', null], ['old355', 'few-old.js'], ['new355', 'few.js']]) {
-  const dir = resolve(`dist-${who}`); await cp(resolve(dist), dir, { recursive: true });
-  if (file) await writeFile(join(dir, 'pipelines.js'), await readFile(file, 'utf8'));
-  sites[who] = await serve(dir);
+const used = await readFile('used.js', 'utf8'); const both = await readFile('both.js', 'utf8');
+const ours = {}; const sites = [];
+for (const [who, text] of [['lap87', null], ['used', used], ['both', both]]) {
+  const dir = resolve(`dist-${who}`);
+  await cp(resolve(dist), dir, { recursive: true });
+  await readFile(join(dir, 'pipelines.js'));
+  if (text) await writeFile(join(dir, 'pipelines.js'), text);
+  const site = await serve(dir); sites.push(site); ours[who] = site.address;
 }
-for (const round of [1, 2]) for (const who of round === 1 ? ['lap87', 'old355', 'new355'] : ['new355', 'old355', 'lap87']) {
+const rec = `(() => { const frames = window.frames_ = []; const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = f => raf(t => { const a = performance.now(); f(t); frames.push([a, performance.now() - a]); }); })();`;
+const all = []; const began0 = Date.now();
+// The first two only warm the Mac's own store of shaders.
+const turns = ['lap87', 'used', 'both'].map(who => [who, 'track', 0]);
+const orders = [['lap87', 'used', 'both'], ['both', 'lap87', 'used'], ['used', 'both', 'lap87']];
+for (let r = 1; r <= 3; r++) for (const place of ['track', 'road']) for (const who of orders[r - 1]) turns.push([who, place, r]);
+for (const [who, place, round] of turns) {
+  if (Date.now() - began0 > 10 * 60e3) break;
   const browser = await open(1280, 720, { card: true, more: FLAGS });
-  for (const text of [count, source]) await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: text });
-  await browser.call('Page.navigate', { url: `${sites[who].address}?scale=1&quality=normal&auto&place=track&car=racer` });
+  for (const text of [rec, source]) await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: text });
+  await browser.call('Page.navigate', { url: `${ours[who]}?scale=1&quality=normal&auto${place === 'track' ? '&place=track&car=racer' : ''}` });
   await wait(1);
   await Promise.race([browser.started(), wait(70)]);
-  await wait(13);
-  await browser.evaluate('countLeft_()');
-  for (const to of ['low', 'normal']) {
-    await browser.evaluate(`import('./quality.js').then(q => { q.choose('${to}'); })`);
-    for (let i = 0; i < 10; i++) { const page = await browser.page(); if (round === 1) await writeFile(join(out, `${who}-${to}-${i}.png`), page); await wait(0.15); }
-    await wait(5);
-  }
-  await writeFile(join(out, `${who}-${round}.json`), await browser.evaluate('JSON.stringify(left_)'));
+  const began = await browser.evaluate('performance.now()');
+  await wait(11);
+  if (round === 1) await writeFile(join(out, `${who}-${place}.png`), await browser.page());
+  const frames = JSON.parse(await browser.evaluate('JSON.stringify(frames_)'));
+  const f = frames.filter(f => f[0] > began);
+  const stops = f.slice(1).map((x, i) => [+((f[i][0] - began) / 1000).toFixed(1), Math.round(x[0] - f[i][0])]).filter(g => g[1] > 200);
+  all.push({ who, place, round, began: Math.round(began), frames: f.length, stops });
+  console.log(JSON.stringify(all.at(-1)));
+  await writeFile(join(out, 'stops.json'), JSON.stringify(all));
   await browser.close();
 }
-for (const site of Object.values(sites)) site.stop(); process.exit(0);
+for (const site of sites) site.stop(); process.exit(0);
