@@ -1,6 +1,6 @@
 //! Photographs from `assets/`, unpacked, with the smaller copies (mips) that keep them calm far away.
 
-mod mips;
+pub mod later;
 
 use bevy::{
     asset::RenderAssetUsages,
@@ -110,7 +110,7 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         let (iw, ih, pixels) = unpack(webp);
         (w, h) = (iw, ih);
         levels = w.max(h).ilog2() + 1;
-        let pixels = mips::with_mips(w, h, pixels, srgb, levels);
+        let pixels = unpack::with_mips(w, h, pixels, srgb, levels);
         if data.is_empty() {
             data = pixels;
             data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
@@ -119,10 +119,25 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         }
     }
     if noise {
-        data.extend(mips::with_mips(w, h, soft_noise(w), srgb, levels));
+        data.extend(unpack::with_mips(w, h, soft_noise(w), srgb, levels));
     }
     let count = webps.len() as u32 + u32::from(noise);
-    let mut image = image(w, h, count, data, srgb, levels);
+    stacked(image(w, h, count, data, srgb, levels))
+}
+
+/// Only a colour each, behind each other, where `layers` belong that aren't there yet.
+pub fn blank(colours: &[[u8; 4]], srgb: bool) -> Image {
+    stacked(image(1, 1, colours.len() as u32, colours.concat(), srgb, 1))
+}
+
+/// Room for `layers` that come one by one: see `later`.
+fn empty(size: u32, many: u32, srgb: bool) -> Image {
+    let mut image = image(size, size, many, Vec::new(), srgb, size.ilog2() + 1);
+    image.data = None;
+    stacked(image)
+}
+
+fn stacked(mut image: Image) -> Image {
     image.sampler = sampler(true, slanted());
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
@@ -224,7 +239,7 @@ fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
 pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
     let (w, h, data) = unpack(webp);
     let levels = tiles.levels(w, h);
-    let mut data = mips::with_mips(w, h, data, true, levels);
+    let mut data = unpack::with_mips(w, h, data, true, levels);
     if tiles.cut > 0.0 {
         tiles.keep_leaves(w, h, levels, &mut data);
     }
@@ -255,7 +270,7 @@ pub fn repeating(webp: &[u8]) -> Image {
         w,
         h,
         1,
-        mips::with_mips(w, h, data, true, levels),
+        unpack::with_mips(w, h, data, true, levels),
         true,
         levels,
     );
@@ -271,7 +286,7 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
         w,
         h,
         1,
-        mips::with_mips(w, h, data, false, levels),
+        unpack::with_mips(w, h, data, false, levels),
         false,
         levels,
     );
@@ -284,7 +299,7 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
 pub fn sheet(webp: &[u8], srgb: bool) -> Image {
     let (w, h, data) = unpack(webp);
     let levels = w.min(h).ilog2() - 4;
-    let data = mips::with_mips(w, h, data, srgb, levels);
+    let data = unpack::with_mips(w, h, data, srgb, levels);
     let mut image = image(w, h, 1, data, srgb, levels);
     image.sampler = sampler(false, slanted());
     image
