@@ -20,7 +20,7 @@ fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     let f = g - vec3<f32>(i);
     let first = car * POINTS + i.x + GRID.x * (i.y + GRID.y * i.z);
     // Each cell is six pieces that stay flat, with hard folds between them, as sheet metal has. From the
-    // cell's first corner to its last, along the longest way first. The same as `moved_at` in crates/wreck.
+    // cell's first corner to its last, along the longest way first. The same as `folded_at` in crates/wreck.
     let more = step(f.yzx, f.xyz);
     let less = 1.0 - more;
     let one = vec3<u32>(min(more, less.zxy));

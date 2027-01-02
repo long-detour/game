@@ -101,15 +101,29 @@ impl Wreck {
         self.calm < CALM
     }
 
-    /// How far the metal at a place in the car's frame has moved. Each cell of the cage is six pieces
-    /// that stay flat, with hard folds between them, as sheet metal has: no curves. The same as
-    /// `moved` in `game/src/look/bent.wesl`.
-    pub fn moved_at(&self, p: Vec3) -> Vec3 {
+    /// The first point of the cell that `p` is in, and where in it.
+    fn cell(p: Vec3) -> (usize, Vec3) {
         let last = Vec3::new(ACROSS as f32, UP as f32, ALONG as f32) - 1.0;
         let grid = ((p - Self::LOW) / (Self::HIGH - Self::LOW) * last).clamp(Vec3::ZERO, last);
         let cell = grid.floor().min(last - 1.0);
-        let t = grid - cell;
         let first = cell.x as usize + ACROSS * (cell.y as usize + UP * cell.z as usize);
+        (first, grid - cell)
+    }
+
+    /// How far the metal at a place in the car's frame has moved.
+    pub fn moved_at(&self, p: Vec3) -> Vec3 {
+        let (first, t) = Self::cell(p);
+        let row = |i: usize| self.moved[i].lerp(self.moved[i + 1], t.x);
+        let face = |i: usize| row(i).lerp(row(i + ACROSS), t.y);
+        face(first).lerp(face(first + ACROSS * UP), t.z)
+    }
+
+    /// The same as it's drawn: each cell of the cage is six pieces that stay flat, with hard folds
+    /// between them, as sheet metal has. For all that sits on the metal one sees, and the same as `moved`
+    /// in `game/src/look/bent.wesl`. What the car hits is worked out with the smooth one above, which
+    /// comes to rest against a tree.
+    pub fn folded_at(&self, p: Vec3) -> Vec3 {
+        let (first, t) = Self::cell(p);
         // From the cell's first corner to its last, along the longest way first.
         let mut ways = [(t.x, 1), (t.y, ACROSS), (t.z, ACROSS * UP)];
         ways.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -248,5 +262,28 @@ fn total(contacts: &[Contact], moved: &[Vec3; POINTS], dt2: f32) -> Push {
     Push {
         force,
         at: if sum > 0.0 { middle / sum } else { Vec3::ZERO },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flat_pieces_and_curves_agree_at_every_point_and_where_all_move_alike() {
+        let mut wreck = Wreck::new();
+        for point in 0..POINTS {
+            // Any numbers that differ from point to point.
+            let i = point as f32;
+            wreck.moved[point] = Vec3::new((i * 1.7).sin(), (i * 0.9).cos(), (i * 2.3).sin()) * 0.2;
+        }
+        for point in 0..POINTS {
+            let at = place(point);
+            assert!(wreck.folded_at(at).distance(wreck.moved[point]) < 1e-3);
+            assert!(wreck.moved_at(at).distance(wreck.moved[point]) < 1e-3);
+        }
+        wreck.moved = [Vec3::new(0.1, 0.0, 0.3); POINTS];
+        let between = Vec3::new(0.11, 0.5, -1.33);
+        assert!(wreck.folded_at(between).distance(wreck.moved_at(between)) < 1e-5);
     }
 }

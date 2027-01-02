@@ -214,7 +214,7 @@ fn knocks(
 /// How far this end of a car is folded, in metres: the most at its corners and its middle.
 fn folded(wreck: &Wreck, z: f32) -> f32 {
     [-0.7, 0.0, 0.7]
-        .map(|x| wreck.moved_at(Vec3::new(x, 0.45, z)).length())
+        .map(|x| wreck.folded_at(Vec3::new(x, 0.45, z)).length())
         .into_iter()
         .fold(0.0, f32::max)
 }
