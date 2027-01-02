@@ -15,6 +15,8 @@ globalThis.GPUDevice = class {};
 GPUDevice.prototype.createRenderPipelineAsync = compile;
 GPUDevice.prototype.createComputePipelineAsync = compile;
 globalThis.window = globalThis;
+const heard = new EventTarget();
+globalThis.addEventListener = heard.addEventListener.bind(heard);
 globalThis.requestAnimationFrame = turn => setTimeout(() => turn(performance.now()), 0);
 globalThis.cancelAnimationFrame = clearTimeout;
 const { settled } = await import('./pipelines.js');
@@ -41,4 +43,19 @@ test('all at once behind the loading page, then one at a time, the needed ones f
     await soon();
   }
   assert.deepEqual(names(), ['later 1', 'mirror 1', 'mirror 2', 'later 2']);
+});
+
+test('another graphics setting has all its shaders begin at once, and then it is one at a time again', async () => {
+  for (const one of given.splice(0)) one.done();
+  await soon();
+  for (const one of ask('waits 1', 'waits 2')) pass.setPipeline(one);
+  assert.deepEqual(names(), ['waits 1']);
+  heard.dispatchEvent(new Event('long-detour-quality'));
+  assert.deepEqual(names(), ['waits 1', 'waits 2']);
+  for (const one of ask('road', 'car', 'trees')) pass.setPipeline(one);
+  assert.deepEqual(names().slice(2), ['road', 'car', 'trees']);
+  for (const one of given.splice(0)) one.done();
+  await new Promise(done => setTimeout(done, 400));
+  for (const one of ask('mirror 1', 'mirror 2')) pass.setPipeline(one);
+  assert.deepEqual(names(), ['mirror 1']);
 });
