@@ -156,6 +156,11 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
             (Tree::Young, 0.6 + 0.7 * by(5))
         });
     }
+    Some(grown_up(p, out, by))
+}
+
+/// One of the wood's tall trees, `out` metres from where it begins.
+fn grown_up(p: Vec2, out: f32, by: impl Fn(u32) -> f32) -> (Tree, f32) {
     // One kind, as a planted wood has it: a dark wall. Birches of two shapes, and a few firs, in patches.
     let firs = patches(p + 400.0, 90.0);
     let species = match by(6) {
@@ -178,7 +183,7 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
     } else {
         0.92
     };
-    Some((species, tall + 0.15 * by(8)))
+    (species, tall + 0.15 * by(8))
 }
 
 /// Whether the side road, or its own wood, is where a tree of the lap's would stand in the world.
