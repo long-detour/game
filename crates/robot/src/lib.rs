@@ -117,12 +117,18 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
     let sight = 10.0 + v * v / 10.0;
     let mut d = 0.0;
     while d < sight {
-        let bend = (style.bends / road.on(style.way, s + d).curvature.abs().max(1e-5)).sqrt();
+        let bend = (style.bends
+            / road
+                .on_near(style.way, s + d, car.pos.z)
+                .curvature
+                .abs()
+                .max(1e-5))
+        .sqrt();
         target = target.min((bend * bend + 10.0 * d).sqrt());
         d += 4.0;
     }
 
-    let ahead = road.on(style.way, s + 3.0 + v * 0.4);
+    let ahead = road.on_near(style.way, s + 3.0 + v * 0.4, car.pos.z);
     let to = ahead.pos + ahead.right * style.lane - car.pos;
     let forward = car.forward();
     let off = Vec2::new(forward.x, forward.z).angle_to(Vec2::new(to.x, to.z));
@@ -144,7 +150,7 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
 pub fn bend(car: &Car, road: &Road) -> f32 {
     let way = road.way_at(car.pos.x, car.pos.z);
     let (s, lateral) = road.nearest_on(way, car.pos.x, car.pos.z);
-    let here = road.on(way, s + car.speed() * 0.1);
+    let here = road.on_near(way, s + car.speed() * 0.1, car.pos.z);
     let along = car.forward().dot(here.fwd) > 0.8;
     if along && lateral.abs() < here.half_width {
         here.curvature

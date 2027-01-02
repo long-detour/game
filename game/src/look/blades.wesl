@@ -104,6 +104,12 @@ fn coloured(dry: f32, tuft: f32, own: f32, up: f32, stalk: bool) -> vec3<f32> {
     return mix(green, straw, old * (1.0 - 0.25 * weather.wet));
 }
 
+/// The race track's lawn, the colours of `mown` in track.wesl: dark at the root, pale where it was cut.
+fn lawn(dry: f32, own: f32, up: f32) -> vec3<f32> {
+    let ground = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
+    return ground * mix(0.8, 2.2, up) * mix(0.7, 1.35, own) + vec3<f32>(0.006, 0.008, 0.002) * up;
+}
+
 @vertex
 fn vertex(packed: Vertex) -> Blade {
     var out: Blade;
@@ -117,7 +123,10 @@ fn vertex(packed: Vertex) -> Blade {
     let turn = vec2<f32>(cos(own.z * 6.2831853), sin(own.z * 6.2831853));
     let arm = vec2<f32>(v.color.x * turn.x - v.color.y * turn.y, v.color.x * turn.y + v.color.y * turn.x);
     let at = corner.xz + fract(v.position.xz + own.xy) * TILE + arm;
-    let ground = soil_at(at);
+    var ground = soil_at(at);
+    // Below zero it's the race track's lawn: how dry that is begins at -1.
+    let cut = ground.w < -0.5;
+    if (cut) { ground.w = -1.0 - ground.w; }
     let away = distance(vec3<f32>(at.x, ground.x, at.y), view.world_position);
     let share = standing(away);
     // The last ones to stand grow out of the ground, or back into it.
@@ -127,7 +136,9 @@ fn vertex(packed: Vertex) -> Blade {
     if (grown <= 0.0 || (stalk && v.uv_b.x > mix(0.12, 1.0, smoothstep(0.35, 1.0, ground.w)) * smoothstep(0.12, 0.45, ground.y))) { return out; }
 
     // Low at the gravel, taller out in the meadow; a tuft grows together.
-    let size = mix(0.10, 0.56, smoothstep(0.0, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
+    var size = mix(0.10, 0.56, smoothstep(0.0, 0.95, ground.y)) * (0.5 + 0.85 * tuft * tuft + 0.15 * ground.w);
+    // A mower leaves all of them nearly the same.
+    if (cut) { size = 0.075 + 0.03 * tuft; }
     let tall = select(size * (0.6 + 0.6 * v.uv_b.x), 0.16 + size * (0.85 + 0.5 * fract(v.uv_b.y * 7.0)), stalk) * mix(0.35, 1.0, grown);
     // Short ones stand up, long ones hang over.
     var droop = (0.25 + 0.75 * v.uv_b.y) * smoothstep(0.0, 0.35, tall + 0.08);
@@ -151,7 +162,7 @@ fn vertex(packed: Vertex) -> Blade {
     let across = normalize(mix(flat, facing_us, 0.55));
     // Those that stay make up for those that went, and none gets thinner than a pixel.
     let pixel = 2.0 * away / (view.clip_from_view[1][1] * view.main_pass_viewport.w);
-    let wide = max(half_width(up, stalk, v.uv_b.x) * clamp(tall * 3.3, 0.35, 1.0) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
+    let wide = max(half_width(up, stalk, v.uv_b.x) * select(1.0, 1.7, cut) * clamp(tall * 3.3, 0.35, 1.0) * pow(share, -0.6), pixel * select(0.42, 0.26, stalk && up < 0.77));
     let world = vec4<f32>(p + across * v.uv.x * wide, 1.0);
 
     // A blade is a shallow gutter; further off what counts is the meadow as a whole.
@@ -165,7 +176,8 @@ fn vertex(packed: Vertex) -> Blade {
     let light = lit(p, n, V, open, passes, 0.0);
     let gleam = pow(max(dot(n, normalize(SUN + V)), 0.0), 24.0) * (0.25 + 0.5 * weather.wet);
     var finds = mix(0.05, 1.0, smoothstep(0.15, 1.0, level));
-    let tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
+    var tint = coloured(ground.w, tuft, v.uv_b.x, up, stalk);
+    if (cut) { tint = lawn(ground.w, v.uv_b.x, up); }
     // Each ear is darker where it grows from the stalk.
     if (stalk && up > 0.7 && away < 9.0) { finds *= mix(0.45, 1.0, min(abs(v.uv.x) * 0.6, 1.0)); }
     let air = haze(p);
