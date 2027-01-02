@@ -1,0 +1,8 @@
+build wheeloff2
+a crash=corner&at=300&still=3.4&cam=3.4,0.9,-3.9,135,-10&try=beside
+b crash=corner&at=300&still=5&cam=3.4,0.9,-3.9,135,-10&try=beside
+c crash=corner&at=300&still=5&cam=-3.4,0.9,-3.9,-135,-10&try=beside
+d crash=corner&at=300&still=5&car=racer&cam=3.4,0.9,-3.9,135,-10&try=beside
+e crash=corner&at=300&still=5&car=racer&cam=-3.4,0.9,-3.9,-135,-10&try=beside
+f crash=corner&at=300&still=5&car=ironvale&cam=3.4,0.9,-3.9,135,-10&try=beside
+g crash=corner&at=300&still=5&car=ironvale&cam=-3.4,0.9,-3.9,-135,-10&try=beside
