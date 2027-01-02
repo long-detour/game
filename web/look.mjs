@@ -1,18 +1,27 @@
 // On my own branch only: long stops after the start, in this build and in the one that's online, in turns on one Mac.
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { open, serve, wait } from './browser.mjs';
 import { FLAGS, source } from './virtual-mac.mjs';
 const [dist, , out] = process.argv.slice(2);
 await mkdir(out, { recursive: true });
-const site = await serve(resolve(dist));
-const ours = { lap86: site.address, online: 'https://long-detour.github.io/game/' };
+const few = await readFile('few.js', 'utf8');
+if (!few.includes('const BESIDE = 2;')) throw new Error('few.js');
+const ours = {}; const sites = [];
+for (const [who, text] of [['before', null], ['two', few], ['one', few.replace('const BESIDE = 2;', 'const BESIDE = 1;')]]) {
+  const dir = resolve(`dist-${who}`);
+  await cp(resolve(dist), dir, { recursive: true });
+  await readFile(join(dir, 'pipelines.js'));
+  if (text) await writeFile(join(dir, 'pipelines.js'), text);
+  const site = await serve(dir); sites.push(site); ours[who] = site.address;
+}
 const rec = `(() => { const frames = window.frames_ = []; const raf = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = f => raf(t => { const a = performance.now(); f(t); frames.push([a, performance.now() - a]); }); })();`;
 const all = []; const began0 = Date.now();
 // The first two only warm the Mac's own store of shaders.
-const turns = [['lap86', 'track', 0], ['online', 'track', 0], ['lap86', 'road', 0], ['online', 'road', 0]];
-for (let r = 1; r <= 4; r++) for (const place of ['track', 'road']) for (const who of r % 2 ? ['lap86', 'online'] : ['online', 'lap86']) turns.push([who, place, r]);
+const turns = ['before', 'two', 'one'].map(who => [who, 'track', 0]);
+const orders = [['before', 'two', 'one'], ['one', 'before', 'two'], ['two', 'one', 'before']];
+for (let r = 1; r <= 3; r++) for (const place of ['track', 'road']) for (const who of orders[r - 1]) turns.push([who, place, r]);
 for (const [who, place, round] of turns) {
   if (Date.now() - began0 > 10 * 60e3) break;
   const browser = await open(1280, 720, { card: true, more: FLAGS });
@@ -31,4 +40,4 @@ for (const [who, place, round] of turns) {
   await writeFile(join(out, 'stops.json'), JSON.stringify(all));
   await browser.close();
 }
-site.stop(); process.exit(0);
+for (const site of sites) site.stop(); process.exit(0);
