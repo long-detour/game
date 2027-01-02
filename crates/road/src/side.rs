@@ -193,15 +193,21 @@ impl SideRoad {
             return other;
         };
         let y = lerp(other.height, here.made, here.share);
-        const E: f32 = 0.3;
-        let dx = height(place + Vec2::X * E) - y;
-        let dz = height(place + Vec2::Y * E) - y;
+        let out = here.lateral.abs();
+        // On the road itself the slope is known. Beside it, it takes two more heights.
+        let normal = if here.share == 1.0 && out < HALF + SHOULDER - 0.3 {
+            self.at(here.s).up
+        } else {
+            const E: f32 = 0.3;
+            let dx = height(place + Vec2::X * E) - y;
+            let dz = height(place + Vec2::Y * E) - y;
+            Vec3::new(-dx, E, -dz).normalize()
+        };
         let ground = Ground {
             height: y,
-            normal: Vec3::new(-dx, E, -dz).normalize(),
+            normal,
             ..other
         };
-        let out = here.lateral.abs();
         // Between the long road's edge and its own first metres there's asphalt too.
         if out > HALF + SHOULDER || other.surface == Surface::Asphalt {
             return ground;
