@@ -1,0 +1,11 @@
+build sideroad2
+all500 place=side&try=world&at=500
+all800 place=side&try=world&at=800
+all1000 place=side&try=world&at=1000
+all1200 place=side&try=world&at=1200
+all1400 place=side&try=world&at=1400
+all1600 place=side&try=world&at=1600
+all1800 place=side&try=world&at=1800
+storm3395 at=3395
+storm3415 at=3415
+storm3435 at=3435
