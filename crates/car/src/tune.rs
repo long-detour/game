@@ -9,9 +9,8 @@ pub(crate) const BUMP_TRAVEL: f32 = 0.09;
 
 // Tyres.
 pub(crate) const PEAK_SLIP: f32 = 0.10;
-/// As tangents: about 7 and 5.5 degrees. The rear answers sooner, which keeps it calm.
-pub(crate) const PEAK_ANGLE_FRONT: f32 = 0.123;
-pub(crate) const PEAK_ANGLE_REAR: f32 = 0.095;
+/// Front and rear, as tangents: about 7 and 5.5 degrees. The rear answers sooner, which keeps it calm.
+pub(crate) const PEAKS: [f32; 2] = [0.123, 0.095];
 pub(crate) const SLIDING_GRIP: f32 = 0.80;
 /// The share of its grip on the road that a tyre full of soil has lost.
 pub(crate) const SOIL_COSTS: f32 = 0.18;
@@ -46,6 +45,8 @@ pub(crate) const BRAKE_DOWN: f32 = 0.08;
 pub(crate) const MAX_LOCK: f32 = 0.58;
 /// Full keyboard lock asks for this much slip of the front tyres, over what `Make::steer_g` takes.
 pub(crate) const STEER_SLIP: f32 = 0.045;
+/// The seconds the steering takes at most while the drift key throws the tail out.
+pub(crate) const DRIFT_STEER: f32 = 0.01;
 /// The seconds a key is held until it gives full steering: at first it's `Make::answers`.
 pub(crate) const KEY_BUILD: f32 = 0.25;
 /// The share of the road's own bend the wheel takes by itself, with keys.
