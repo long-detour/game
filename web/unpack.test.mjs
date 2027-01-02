@@ -21,10 +21,10 @@ test('the largest picture goes first, and each helper gets the next when it is d
   const [small, large] = [unpack(file(1)), unpack(file(9))];
   await soon();
   const [one] = made;
-  assert.deepEqual(one.got.map(x => x.length ?? x), ['program'.length, 9]);
+  assert.deepEqual(one.got.map(x => x.webp?.length ?? x.length), ['program'.length, 9]);
   one.onmessage({ data: 'the large one' });
   assert.equal(await large, 'the large one');
-  assert.equal(one.got.at(-1).length, 1);
+  assert.equal(one.got.at(-1).webp.length, 1);
   one.onmessage({ data: 'the small one' });
   assert.equal(await small, 'the small one');
   end();

@@ -5,6 +5,7 @@ use crate::{
     camera::Rig,
     drive::{Drive, DriveSet},
     replay::Tape,
+    track::Waiting,
     traffic::Others,
     walk::{Boat, Walk},
     world::TheRoad,
@@ -30,10 +31,16 @@ fn jump(
     road: Res<TheRoad>,
     (mut drive, mut others, mut tape): (ResMut<Drive>, ResMut<Others>, ResMut<Tape>),
     (mut walk, mut boat, mut rig): (ResMut<Walk>, ResMut<Boat>, ResMut<Rig>),
+    mut photos: Option<ResMut<Waiting>>,
 ) {
-    let Some((way, along)) = understood(asked()) else {
+    let loading = photos.as_ref().is_some_and(|photos| photos.hurries);
+    let Some((way, along)) = understood(asked(loading)) else {
         return;
     };
+    // The track's photographs come while it's dark, and the page waits for them.
+    if let Some(photos) = photos.as_mut().filter(|_| way != Way::Long) {
+        photos.hurries = true;
+    }
     drive.jump_to(way, along, &road);
     walk.back_in();
     boat.aboard = false;
@@ -57,19 +64,20 @@ fn understood(asked: f64) -> Option<(Way, f32)> {
     Some((way, (asked % APART) as f32))
 }
 
+/// What the page wants; it stays dark as long as something is `loading`.
 #[cfg(target_arch = "wasm32")]
-fn asked() -> f64 {
+fn asked(loading: bool) -> f64 {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
         #[wasm_bindgen(js_name = longDetourJump)]
-        fn long_detour_jump() -> f64;
+        fn long_detour_jump(loading: bool) -> f64;
     }
-    long_detour_jump()
+    long_detour_jump(loading)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn asked() -> f64 {
+fn asked(_loading: bool) -> f64 {
     -1.0
 }
 

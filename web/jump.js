@@ -7,8 +7,10 @@ import { WAYS } from './been.js';
 const APART = 1e6;
 /** Seconds in which it goes dark, and frames the new place has before it shows. */
 const [FADES, FRAMES] = [0.2, 3];
+/** Milliseconds it waits at most for what the new place still loads. */
+const PATIENCE = 8000;
 
-let [wanted, left, dark] = [-1, 0, null];
+let [wanted, left, dark, latest] = [-1, 0, null, 0];
 
 export function jump(way, along) {
   if (!dark) {
@@ -26,11 +28,12 @@ export function jump(way, along) {
 const [to, metres] = (new URLSearchParams(globalThis.location?.search).get('jump') ?? '').split(',');
 let waits = WAYS.includes(to) ? 60 : 0;
 
-/** The game asks in every frame. Below nothing is nowhere. */
-window.longDetourJump = () => {
+/** The game asks in every frame, and says whether the new place is still `loading`. Below nothing is nowhere. */
+window.longDetourJump = loading => {
   if (waits > 0 && --waits === 0) jump(WAYS.indexOf(to), Number(metres) || 0);
-  if (left > 0 && --left === 0) dark.classList.remove('there');
+  const holds = loading && performance.now() < latest;
+  if (left > 0 && !holds && --left === 0) dark.classList.remove('there');
   const now = wanted;
-  if (now >= 0) [wanted, left] = [-1, FRAMES];
+  if (now >= 0) [wanted, left, latest] = [-1, FRAMES, performance.now() + PATIENCE];
   return now;
 };

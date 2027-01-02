@@ -29,6 +29,8 @@ export const onTrack = asked.get('place') === 'track';
 /** The long road, the side road and the race track, all in one land. */
 export const oneWorld = (asked.get('try') ?? '').split(',').includes('world');
 export const hasTrack = onTrack || oneWorld;
+/** Whether its buildings are there from the first picture on, as at the end of the side road too. */
+export const startsAtTrack = ['track', 'side'].includes(asked.get('place'));
 // Everybody starts with the pickup, and on the race track with the race car. What's taken in one place stays there.
 const [first, taken] = onTrack ? ['racer', `${TAKEN} on the track`] : ['howl', TAKEN];
 export const car = [asked.get('car'), kept(taken)].find(name => CARS.includes(name)) ?? first;
