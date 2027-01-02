@@ -80,7 +80,7 @@ fn place(i: usize, children: &Children, wheels: &Query<Wheels, Without<Bare>>) -
 /// Looks right, as a rim does.
 fn hub() -> Shape {
     let mut hub = Shape {
-        colour: steel(0x77736e),
+        colour: steel(0xc4c0b8),
         ..default()
     };
     // The disc, both faces and its edge.
@@ -93,7 +93,7 @@ fn hub() -> Shape {
         ],
         40,
     );
-    hub.colour = steel(0x3a3633);
+    hub.colour = steel(0x6a645e);
     hub.lathe(
         &[
             (0.008, 0.082),
@@ -129,8 +129,13 @@ fn hub() -> Shape {
         let path = [Vec3::new(0.030, y, z), Vec3::new(long, y, z)];
         hub.tube(&path, 0.006, 8);
     }
+    arm(&mut hub);
+    hub
+}
+
+fn arm(hub: &mut Shape) {
     // The lower arm, broken and bent down, and the brake's hose that hangs.
-    hub.colour = steel(0x2f2c2a);
+    hub.colour = steel(0x5c5650);
     let arm = [
         Vec3::new(-0.34, -0.02, 0.05),
         Vec3::new(-0.20, -0.07, 0.03),
@@ -146,5 +151,4 @@ fn hub() -> Shape {
         Vec3::new(-0.05, -0.19, 0.13),
     ];
     hub.tube(&hose, 0.006, 6);
-    hub
 }

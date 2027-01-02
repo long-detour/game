@@ -219,10 +219,10 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 @if(STANDARD_MATERIAL_CLEARCOAT)
         pbr.clearcoat_N = normalize(pbr.clearcoat_N + leans);
         let dull = max(metal.bare, metal.primer) * painted;
-        let under = mix(vec3<f32>(0.20, 0.19, 0.18), vec3<f32>(0.46, 0.45, 0.43), metal.bare);
+        let under = mix(vec3<f32>(0.24, 0.23, 0.22), vec3<f32>(0.50, 0.49, 0.47), metal.bare);
         pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, under, dull), pbr.material.base_color.a);
-        pbr.material.metallic = mix(pbr.material.metallic, metal.bare, dull);
-        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.75, 0.42, metal.bare), dull);
+        pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare, dull);
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.78, 0.55, metal.bare), dull);
         pbr.material.clearcoat *= 1.0 - dull;
     }
     pbr.diffuse_occlusion *= in.more;

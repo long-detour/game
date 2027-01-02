@@ -28,20 +28,23 @@ fn torn(at: vec3<f32>, strain: f32, pixel: f32) -> Torn {
     let a = folds(bowed, ONE, pixel);
     let b = folds(bowed, TWO, pixel);
     let c = folds(bowed, SMALL, pixel);
-    // The small ones only where it's worst.
-    let worst = smoothstep(0.35, 0.9, strain);
-    let much = smoothstep(0.04, 0.5, strain);
+    // The small ones only where it's worst, and not everywhere there.
+    let lumpy = blots(at.zyx * 3.3);
+    let worst = smoothstep(0.45, 1.0, strain) * smoothstep(0.35, 0.65, lumpy);
+    let much = smoothstep(0.06, 0.6, strain);
     var out: Torn;
-    out.tilt = (normalize(ONE) * a.x * 0.20 + normalize(TWO) * b.x * 0.16) * much + normalize(SMALL) * c.x * 0.15 * worst;
+    out.tilt = (normalize(ONE) * a.x * 0.20 + normalize(TWO) * b.x * 0.16 * (0.4 + lumpy)) * much + normalize(SMALL) * c.x * 0.13 * worst;
     let fold = max(max(a.y, b.y) * much, c.y * worst);
-    // Long scratches along the car, in patches, and rougher ones where it's worst.
-    let patchy = blots(at * 4.7);
-    let fine = blots(at * vec3<f32>(95.0, 120.0, 3.0));
-    let rough = blots(at * vec3<f32>(34.0, 41.0, 5.0));
-    let scratched = smoothstep(0.66, 0.74, fine * 0.55 + rough * 0.25 + strain * patchy * 0.55);
-    let chipped = fold * smoothstep(0.38, 0.55, blots(at * 27.0) * 0.6 + strain * 0.5);
-    let far = 1.0 - smoothstep(0.006, 0.02, pixel);
-    out.bare = clamp(max(chipped, scratched * much) * mix(0.35, 1.0, far), 0.0, 1.0);
-    out.primer = clamp(smoothstep(0.58, 0.68, fine * 0.35 + rough * 0.35 + strain * patchy * 0.55) * much, 0.0, 1.0);
+    // It slid along something here and there, not everywhere: long scratches in the middle of such a
+    // patch, and none a hand's breadth beside it.
+    let rubbed = smoothstep(0.50, 0.78, blots(at * vec3<f32>(3.1, 4.3, 1.7) + 7.0) + 0.22 * strain) * much;
+    let fine = blots(at * vec3<f32>(130.0, 170.0, 1.6));
+    let rough = blots(at * vec3<f32>(37.0, 52.0, 1.1));
+    let scratched = smoothstep(0.70, 0.80, (fine * 0.6 + rough * 0.4) * (0.72 + 0.42 * rubbed)) * smoothstep(0.0, 0.3, rubbed);
+    // Paint holds on to most of a fold, and flakes off in places.
+    let flaked = smoothstep(0.60, 0.70, blots(at * 9.0) * 0.55 + blots(at * 41.0) * 0.30 + 0.22 * strain);
+    let far = mix(0.35, 1.0, 1.0 - smoothstep(0.006, 0.02, pixel));
+    out.bare = clamp(max(fold * flaked, scratched) * far, 0.0, 1.0);
+    out.primer = clamp(max(flaked * smoothstep(0.55, 0.9, strain) * 0.8, smoothstep(0.62, 0.72, (fine * 0.35 + rough * 0.65) * (0.72 + 0.42 * rubbed)) * smoothstep(0.0, 0.3, rubbed)) * far, 0.0, 1.0);
     return out;
 }
