@@ -79,7 +79,10 @@ impl Eye {
         };
         let side = self.side.zip(road.side_length());
         let side = side.map(|(here, long)| cells(here, MOUTH, long - GATE));
-        cells(self.long, 0.0, f32::MAX).chain(side.into_iter().flatten().map(|i| i + SIDE))
+        let own = (!self.left).then(|| cells(self.long, 0.0, f32::MAX));
+        own.into_iter()
+            .flatten()
+            .chain(side.into_iter().flatten().map(|i| i + SIDE))
     }
 }
 
