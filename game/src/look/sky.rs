@@ -56,6 +56,7 @@ impl Plugin for SkyPlugin {
             // Everything that isn't the sun's comes from the sky's cube maps.
             .insert_resource(GlobalAmbientLight::NONE)
             .add_systems(Startup, (spawn_sun, spawn_dome, dress_camera))
+            .add_systems(Update, smooth_edges.run_if(resource_changed::<Quality>))
             .add_systems(Update, sharpen.run_if(resource_changed::<Quality>))
             .add_systems(Update, open_eyes.run_if(|early: Early| early.second()))
             .add_systems(
@@ -143,6 +144,7 @@ fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
     mut images: ResMut<Assets<Image>>,
+    quality: Res<Quality>,
 ) {
     let (camera, mut eye) = camera.into_inner();
     eye.is_active = false;
@@ -203,7 +205,26 @@ fn dress_camera(
         },
     ));
     commands.insert_resource(skies);
+    if !quality.has().four_samples {
+        commands.entity(camera).insert((Msaa::Off, Fxaa::default()));
+    }
     leave_out(commands.entity(camera));
+}
+
+/// Going down to one sample waits for the next start: every shader is made anew for it, and what's
+/// drawn with them would be missing for a moment, just where the computer is too slow already.
+fn smooth_edges(
+    mut commands: Commands,
+    quality: Res<Quality>,
+    camera: Single<(Entity, &Msaa), With<MainCamera>>,
+) {
+    let (camera, now) = *camera;
+    if quality.has().four_samples && *now == Msaa::Off && !super::leaves_out("nomsaa") {
+        commands
+            .entity(camera)
+            .insert(Msaa::Sample4)
+            .remove::<Fxaa>();
+    }
 }
 
 /// What `?try=` takes from the picture, to see what it costs.
