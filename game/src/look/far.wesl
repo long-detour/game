@@ -5,7 +5,7 @@
 // A picture knows how far each of its points is towards us. So between two sides it can be turned
 // for real, and one side becomes the next without a jump.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, partly, wind, leant, tinted, through_crown, lit}};
+import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, partly, wind, leant, tinted, soaked, through_crown, lit}};
 import long_detour::look::light::weather;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
@@ -59,7 +59,7 @@ fn vertex(packed: Vertex) -> Seen {
     out.foot = foot;
     out.how = vec3<f32>(size, fract(atan2(to.x, to.z) / TURN - v.normal.y) * SIDES, drawn);
     out.sun = vec3<f32>(v.uv_b, v.color.a);
-    out.tint = tinted(v.color.r);
+    out.tint = tinted(v.color.r) * soaked();
     return out;
 }
 

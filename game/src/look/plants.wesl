@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, rustle, gives_way, leant, tinted, through_crown, lit, facing}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, rustle, gives_way, leant, tinted, soaked, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -54,6 +54,7 @@ fn vertex(packed: Vertex) -> Lit {
     let tag = mesh_functions::get_tag(packed.instance_index);
     let sun = v.uv_b.y * f32(tag & 255u) / 255.0;
     var tint = v.color.rgb * tinted(f32((tag >> 8u) & 255u) / 100.0);
+    if (!grass) { tint *= soaked(); }
     let open = v.color.a;
     // Rain makes the grass green again.
     if (grass) { tint *= mix(vec3<f32>(1.0), vec3<f32>(0.76, 0.95, 0.60), weather.wet); }

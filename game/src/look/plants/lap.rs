@@ -161,8 +161,8 @@ pub fn plant(
             let plot = plots
                 .entry(plot)
                 .or_insert_with(|| grow::Plot::at(Vec3::new(middle.x, 0.0, middle.y), &nursery));
-            let tint = ((0.3 + 0.08 * by(9)) * 100.0).floor();
-            // Dark, as wet leaves are against a bright sky. A dull day: as much light for all, and less at their feet.
+            let tint = ((0.71 + 0.19 * by(9)) * 100.0).floor();
+            // A dull day: as much light for all, and less at their feet.
             // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
             let deep = if species == OAK { DEEPER } else { 0.2 };
             let foot = Vec3::new(p.x, y - deep, p.y);
