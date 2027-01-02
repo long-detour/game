@@ -18,12 +18,7 @@ mod signs;
 mod stand;
 mod surface;
 
-use crate::{
-    drive::Drive,
-    look::{Always, Weather},
-    traffic::Others,
-    world::TheRoad,
-};
+use crate::{drive::Drive, look::Always, traffic::Others, world::TheRoad};
 use bevy::prelude::*;
 use road::Road;
 use std::sync::OnceLock;
@@ -37,17 +32,7 @@ impl Plugin for TrackPlugin {
         }
         // Before anything looks at the road.
         app.insert_resource(TheRoad(Road::track()))
-            .insert_resource(Always {
-                // A dull day without a sun, and the track soaked.
-                weather: Weather {
-                    night: 0.0,
-                    cloud: 1.0,
-                    wet: 1.0,
-                    flash: 0.0,
-                    dull: 1.0,
-                },
-                rain: 0.3,
-            })
+            .insert_resource(Always::grey(1.0))
             .add_plugins(surface::SurfacePlugin)
             .add_systems(PostStartup, (ground::lay, place::put_up, alone));
     }
