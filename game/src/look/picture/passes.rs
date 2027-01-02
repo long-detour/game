@@ -217,15 +217,20 @@ fn lay_out(
     }
 }
 
+/// Only with a `Picture`. When somebody goes to `Low` it's taken away, but what's made from it here stays
+/// on the view, and the engine fills its numbers with zeros: everything would be black.
 fn draw(
-    view: ViewQuery<(
-        &ViewTarget,
-        &ViewDepthStencilTexture,
-        &Shades,
-        &Steps,
-        &DynamicUniformIndex<Picture>,
-        &Msaa,
-    )>,
+    view: ViewQuery<
+        (
+            &ViewTarget,
+            &ViewDepthStencilTexture,
+            &Shades,
+            &Steps,
+            &DynamicUniformIndex<Picture>,
+            &Msaa,
+        ),
+        With<Picture>,
+    >,
     (darkroom, cache): (Res<Darkroom>, Res<PipelineCache>),
     uniforms: Res<ComponentUniforms<Picture>>,
     mut ctx: RenderContext,
