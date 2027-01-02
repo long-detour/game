@@ -139,10 +139,12 @@ fn snapped_at(tag: u32, at: vec3<f32>) -> f32 {
 
 /// How far from the middle a wing begins: `WING` in dents/brittle.rs.
 const WING: f32 = 0.62;
+/// It ends below the windows.
+const WING_TOP: f32 = 0.82;
 
 /// Whether `at` is on a front wing that has been torn off. The same as `inside` in dents/brittle.rs.
 fn wing_off(tag: u32, at: vec3<f32>) -> bool {
-    if (((tag >> select(20u, 21u, at.x > 0.0)) & 1u) == 0u || abs(at.x) < WING) { return false; }
+    if (((tag >> select(20u, 21u, at.x > 0.0)) & 1u) == 0u || abs(at.x) < WING || at.y > WING_TOP) { return false; }
     let torn = 0.07 * zigzag(at.y * 4.3) + 0.03 * zigzag(at.y * 11.0);
     return at.z > -1.66 + torn && at.z < -0.70 + torn;
 }

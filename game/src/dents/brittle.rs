@@ -30,6 +30,8 @@ const CLEAR: f32 = 2.5;
 /// Where a wing begins, metres from the middle, and its front and its rear edge.
 const WING: f32 = 0.62;
 const WING_Z: [f32; 2] = [-1.66, -0.70];
+/// It ends below the windows.
+const WING_TOP: f32 = 0.82;
 
 /// How many pieces a car can lose: left, middle and right of a nose, the left wing and the right one.
 pub const PIECES: usize = 5;
@@ -57,7 +59,7 @@ fn inside(at: Vec3, which: usize) -> [f32; 3] {
     if which >= NOSE {
         let torn = 0.07 * zigzag(at.y * 4.3) + 0.03 * zigzag(at.y * 11.0);
         return [
-            at.x * side(which) - WING,
+            (at.x * side(which) - WING).min(WING_TOP - at.y),
             at.z - WING_Z[0] - torn,
             WING_Z[1] + torn - at.z,
         ];
