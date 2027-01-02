@@ -21,9 +21,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [sideroad2]
+        build: [oneland1]
         at: [1300]
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       GH_TOKEN: ${{ github.token }}
       CHROMIUM: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
@@ -34,4 +34,5 @@ jobs:
           if [ $b = online ]; then d=https://long-detour.github.io/game/; else
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/$b" --json databaseId -q '.[0].databaseId')
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d; d=d; fi
-          node web/shares.mjs "$PWD" $d "place=side&try=world&at=500" "place=side&try=world&at=800" "place=side&try=world&at=1000" "place=side&try=world&at=1150"
+          node web/shares.mjs "$PWD" $d "at=60" "at=60&try=world" "at=1200" "at=1200&try=world" "at=1750" "at=1750&try=world" "at=2550" "at=2550&try=world" "place=track&car=racer&at=10" "place=track&car=racer&at=10&try=world" "place=track&car=racer&at=2550" "place=track&car=racer&at=2550&try=world"
+          node web/memory.mjs "$PWD" $d "at=60" "at=60&try=world" "place=track&car=racer&at=10" "place=track&car=racer&at=10&try=world"
