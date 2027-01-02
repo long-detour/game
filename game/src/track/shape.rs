@@ -134,18 +134,26 @@ impl Shape {
         lateral: impl Fn(f32) -> f32,
         origin: Vec3,
     ) {
-        let first = self.places.len() as u32;
         let side = if lateral(0.0) < 0.0 { -1.0 } else { 1.0 };
+        self.stand(piece, s, side, |z| {
+            let frame = road.at(s + z);
+            let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+            let fwd = Vec3::new(frame.fwd.x, 0.0, frame.fwd.z).normalize();
+            let mut foot = frame.pos + right * lateral(z);
+            foot.y = road.height(foot.x, foot.z);
+            [foot - origin, right * side, fwd]
+        });
+    }
+
+    /// Puts `piece` where `foot` says for each of its z: the place of its x = 0, and which way its x and its
+    /// z point. `side` is 1 where those two and up turn like a left hand's. What repeats goes on from `s`.
+    pub fn stand(&mut self, piece: &Self, s: f32, side: f32, foot: impl Fn(f32) -> [Vec3; 3]) {
+        let first = self.places.len() as u32;
         // Most corners have their z in common with the one before.
         let mut known = (f32::NAN, [Vec3::ZERO; 3]);
         for (at, normal) in piece.places.iter().zip(&piece.normals) {
             if known.0 != at.z {
-                let frame = road.at(s + at.z);
-                let right = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
-                let fwd = Vec3::new(frame.fwd.x, 0.0, frame.fwd.z).normalize();
-                let mut foot = frame.pos + right * lateral(at.z);
-                foot.y = road.height(foot.x, foot.z);
-                known = (at.z, [foot - origin, right * side, fwd]);
+                known = (at.z, foot(at.z));
             }
             let [foot, out, fwd] = known.1;
             self.places.push(foot + out * at.x + Vec3::Y * at.y);

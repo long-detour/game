@@ -2,6 +2,7 @@
 //! where a car comes off, boards and light masts.
 
 use super::{
+    across,
     models::Model,
     pieces::{CONCRETE, DARK, LENGTH, STEEL},
     place::{Row, What},
@@ -74,7 +75,7 @@ pub fn rows(road: &Road) -> Vec<Row> {
                 put(What::Hoarding, 1.6);
             }
             // Camps behind the fence, before the trees begin, and every so often a marshal.
-            let level = Bank::at(s, side).is_none();
+            let level = Bank::at(s, side).is_none() && !across::takes(s, side);
             let seats = level && group >= 0.16 && seats(i, side, bend);
             if seats {
                 put(What::Terrace, 3.0);

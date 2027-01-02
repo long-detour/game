@@ -33,7 +33,7 @@ pub fn arm() -> Shape {
     out.of(Stuff::Lamp);
     for i in 0..5 {
         let x = from + 0.14 + i as f32 * 0.58;
-        for (y, paint) in [(0.1, [0.05, 0.5, 0.12]), (-0.55, [4.0, 0.25, 0.18])] {
+        for (y, paint) in [(0.1, [0.01, 0.1, 0.025]), (-0.55, [4.0, 0.25, 0.18])] {
             let low = vec3(x, HIGH + y, -0.31);
             let (right, up) = (Vec3::X * 0.42, Vec3::Y * 0.5);
             out.face([low, low + up, low + up + right, low + right], paint);

@@ -144,8 +144,8 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
     let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
-    a.c *= mix(0.85, 1.15, clumps.h) * mix(0.88, 1.12, dirt);
-    a.r += (clumps.h - 0.5) * 0.1;
+    a.c *= mix(0.92, 1.08, clumps.h) * mix(0.93, 1.07, dirt);
+    a.r += (clumps.h - 0.5) * 0.05;
     let soft = fine.x * 0.7 + 0.004;
     // Rubber where everybody drives: across to the inside of each bend.
     let ideal = clamp(t.bend * 90.0, -1.0, 1.0) * (t.half - 2.2);
