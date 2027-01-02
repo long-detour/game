@@ -1,0 +1,5 @@
+build fore1
+top try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+topr try=world&light=rain&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+start place=track&car=racer&at=20
+last place=track&car=racer&at=4700
