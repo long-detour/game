@@ -73,6 +73,23 @@ pub struct Always {
     pub rain: f32,
 }
 
+impl Always {
+    /// A dull day without a sun, and everything soaked: all of it at 1, a fair evening at 0. Enough
+    /// rain for rings in the puddles, and too little for thunder.
+    pub fn grey(much: f32) -> Self {
+        Self {
+            weather: Weather {
+                night: 0.0,
+                cloud: much,
+                wet: much,
+                flash: 0.0,
+                dull: much,
+            },
+            rain: 0.3 * much,
+        }
+    }
+}
+
 impl Weather {
     /// From one value of `night` to another, softly.
     fn ease(&self, from: f32, to: f32) -> f32 {
