@@ -1,0 +1,10 @@
+build side4
+mouth light=rain&try=world&at=2640
+sign light=rain&try=world&at=2661
+pointer light=rain&try=world&at=2858
+s300 light=rain&try=world&at=2780&cam=-320,24,-2784,70,-2
+s700 light=rain&try=world&at=2780&cam=-675.2,29.5,-2644.1,116.6,0
+s1850 light=rain&try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+parked place=track&car=racer&at=0&cam=-62,7,10,90,-10
+pine light=rain&at=2900
+track place=track&try=world&car=racer&at=0
