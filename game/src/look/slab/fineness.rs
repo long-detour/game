@@ -15,7 +15,7 @@ impl Fineness<'_> {
     pub fn of(&mut self, i: i32, j: i32) -> i32 {
         let side = *self.sides.entry((i, j)).or_insert_with(|| {
             let (x, z) = ((i as f32 + 0.5) * TILE, (j as f32 + 0.5) * TILE);
-            self.road.nearest(x, z).1.abs()
+            super::side::off_road(self.road, x, z)
         });
         if side < 75.0 {
             4

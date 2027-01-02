@@ -169,7 +169,7 @@ impl Built {
 /// How tall a tree is, 1 for most: three in ten are young, and one in eight is old and stands above
 /// the others, so the woods have no even top.
 /// Bushes and rocks are of any size. `dice` is 0 to 1.
-fn aged(kind: Kind, dice: f32) -> f32 {
+pub(crate) fn aged(kind: Kind, dice: f32) -> f32 {
     if !matches!(kind, Kind::Pine | Kind::Broadleaf) {
         0.7 + 0.65 * dice
     } else if dice < 0.3 {

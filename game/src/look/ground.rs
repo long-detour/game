@@ -15,7 +15,7 @@ use super::{
 use crate::{
     beside::asset,
     camera::{CameraSet, MainCamera},
-    world::{TheRoad, on_the_long_road},
+    world::{TheRoad, TheTrack, on_the_long_road},
 };
 use bevy::platform::collections::HashMap;
 use bevy::{
@@ -39,6 +39,8 @@ pub const TILE: f32 = 16.0;
 pub const WIDE: f32 = 1200.0;
 const AHEAD: f32 = 1500.0;
 const BEHIND: f32 = 300.0;
+/// At the race track one goes to and fro, so there the land stays on both sides of you.
+const ROUND: f32 = 1500.0;
 
 pub struct GroundPlugin;
 
@@ -143,6 +145,9 @@ pub struct Skins {
     pub ground: Handle<Lit<GroundMaterial>>,
     /// The same as your car's paint mirrors it: under the sky alone, as the mirror is made for your eyes.
     pub beside: Handle<Lit<GroundMaterial>>,
+    /// Both again for the race track, which is painted by `track.wesl`.
+    pub lap: Handle<Lit<GroundMaterial>>,
+    pub lap_beside: Handle<Lit<GroundMaterial>>,
     /// The same for what the mirror itself shows: the land further off, and rocks.
     pub land: Handle<Lit<GroundMaterial>>,
     pub water: Handle<Lit<WaterMaterial>>,
@@ -176,38 +181,47 @@ pub fn load(
     mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
     sky: Res<SkyPhoto>,
     live: Res<Live>,
-    road: Res<TheRoad>,
+    track: Option<Res<TheTrack>>,
 ) {
-    let mut colours =
+    let colours =
         ground_photos!(".webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
-    let mut bumps =
+    let bumps =
         ground_photos!("_n.webp": "asphalt" "asphalt_worn" "grass" "gravel" "rock" "litter");
-    if road.0.lap().is_some() {
-        colours[0] = asset!("track/asphalt.webp");
-        bumps[0] = asset!("track/asphalt_n.webp");
-    }
     let mirror = images.add(super::mirror::nothing(UVec2::ONE));
-    let ground = GroundMaterial {
-        colours: images.add(photo::layers(&colours, true, true)),
-        bumps: images.add(photo::layers(&bumps, false, false)),
-        mirror: mirror.clone(),
-        track: false,
+    let mut made = |track: bool| {
+        let (mut colours, mut bumps) = (colours, bumps);
+        if track {
+            colours[0] = asset!("track/asphalt.webp");
+            bumps[0] = asset!("track/asphalt_n.webp");
+        }
+        GroundMaterial {
+            colours: images.add(photo::layers(&colours, true, true)),
+            bumps: images.add(photo::layers(&bumps, false, false)),
+            mirror: mirror.clone(),
+            track,
+        }
     };
-    let road = GroundMaterial {
-        track: road.0.lap().is_some(),
-        ..ground.clone()
+    // Each only where there's such a road.
+    let lap = track.as_ref().map(|_| made(true));
+    let road = match &lap {
+        Some(lap) if track.is_some_and(|track| track.is_alone()) => lap.clone(),
+        _ => made(false),
     };
+    let lap = lap.unwrap_or_else(|| road.clone());
     let without_mirror = images.add(super::mirror::nothing(UVec2::ONE));
-    let [land, beside] = [ground, road.clone()].map(|ground| {
+    let mut dry = |ground: &GroundMaterial, track| {
         grounds.add(live.lit(GroundMaterial {
             mirror: without_mirror.clone(),
-            ..ground
+            track,
+            ..ground.clone()
         }))
-    });
+    };
     commands.insert_resource(Skins {
-        land,
-        beside,
+        land: dry(&road, false),
+        beside: dry(&road, road.track),
+        lap_beside: dry(&lap, lap.track),
         ground: grounds.add(live.lit(road)),
+        lap: grounds.add(live.lit(lap)),
         water: waters.add(live.lit(WaterMaterial {
             photo: sky.0.clone(),
             mirror,
@@ -222,9 +236,9 @@ pub struct Slabs {
 }
 
 /// The slabs that should be there, the nearest first.
-pub fn wanted(z: f32) -> impl Iterator<Item = i32> {
+pub fn wanted(z: f32, behind: f32) -> impl Iterator<Item = i32> {
     let here = (-z / SLAB).floor() as i32;
-    let (ahead, behind) = ((AHEAD / SLAB) as i32, (BEHIND / SLAB) as i32);
+    let (ahead, behind) = ((AHEAD / SLAB) as i32, (behind / SLAB) as i32);
     (0..=ahead)
         .flat_map(move |d| [here + d, here - d])
         .filter(move |&i| i >= here - behind && i <= here + ahead)
@@ -241,6 +255,8 @@ fn build(
 ) {
     let z = camera.translation.z;
     let here = (-z / SLAB).floor() as i32;
+    let track = road.0.off_strip(camera.translation.x, z).is_some();
+    let behind = if track { ROUND } else { BEHIND };
     if !slabs.built.contains_key(&here) {
         // The start, or a jump to where the road isn't any more: all of it anew.
         let old = std::mem::take(&mut *slabs);
@@ -254,7 +270,7 @@ fn build(
     loop {
         let mut work = match slabs.work.take() {
             Some(work) => work,
-            None => match wanted(z).find(|index| !slabs.built.contains_key(index)) {
+            None => match wanted(z, behind).find(|index| !slabs.built.contains_key(index)) {
                 Some(index) => Work::new(index),
                 None => break,
             },
@@ -276,7 +292,7 @@ fn build(
             break;
         }
     }
-    let last = (-(z + BEHIND + SLAB * 2.0) / SLAB).floor() as i32;
+    let last = (-(z + behind + SLAB * 2.0) / SLAB).floor() as i32;
     if slabs.built.keys().any(|&i| i < last) {
         slabs.built.retain(|&i, entities| {
             if i < last {

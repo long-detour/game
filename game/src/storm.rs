@@ -106,7 +106,10 @@ fn storm(
     let storm = &mut *storm;
     let dt = time.delta_secs().min(0.1);
     storm.rain = always.map_or_else(
-        || road.0.storm(drive.s).max(Always::grey(light.dull()).rain),
+        || {
+            let grey = light.dull().max(drive.grey());
+            road.0.storm(drive.s).max(Always::grey(grey).rain)
+        },
         |always| always.rain,
     );
     storm.thunder = None;
@@ -168,8 +171,11 @@ fn darken(
     // Where the trip begins it has just rained, and the sun is back.
     let fresh = 1.0 - ((drive.s - DRY_FROM) / 400.0).clamp(0.0, 1.0);
     let (cloud, wet) = light.day(0.22 * fresh, fresh);
+    // By the race track it's a grey day.
+    let grey = drive.grey();
+    let (cloud, wet) = (cloud.max(grey), wet.max(grey));
     // A storm is darker than any dull day, and takes its place.
-    weather.dull = light.dull() * (1.0 - weather.cloud);
+    weather.dull = light.dull().max(grey) * (1.0 - weather.cloud);
     weather.cloud = weather.cloud.max(cloud);
     weather.wet = (storm.rain * 1.6).min(1.0).max(wet);
     weather.flash = storm.flash;

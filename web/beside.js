@@ -4,7 +4,7 @@
 // some minutes, and a new build online makes all of them look new: so that isn't left to it.
 import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
-import { car, onTrack } from './quality.js';
+import { car, hasTrack } from './quality.js';
 
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
@@ -22,8 +22,8 @@ async function load(what, signal, again) {
   return response;
 }
 
-// Of the cars only the one you drive, and the race track's own only there. Another car or place starts the page anew.
-const needed = name => name.startsWith('track/') ? onTrack : !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
+// Of the cars only the one you drive, and the race track's own only where there is one. Another car or place starts the page anew.
+const needed = name => name.startsWith('track/') ? hasTrack : !name.startsWith('car/') || name.startsWith(`car/${car}.`) || name.startsWith(`car/${car}_`);
 const NEEDED = Object.fromEntries(Object.entries(FILES).filter(([name]) => needed(name)));
 const TOTAL = Object.values(NEEDED).reduce((sum, [, size]) => sum + size, 0);
 

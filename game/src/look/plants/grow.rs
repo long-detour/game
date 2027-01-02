@@ -1,5 +1,6 @@
 //! What stands in each new slab, and its far pictures.
 
+use super::lap::LAPS;
 use super::{
     BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet, unit},
@@ -36,7 +37,9 @@ pub fn grow(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let garden = &mut *garden;
-    garden.slabs.retain(|i, _| slabs.built.contains_key(i));
+    garden
+        .slabs
+        .retain(|i, _| *i > LAPS / 2 || slabs.built.contains_key(i));
     for &index in slabs.built.keys() {
         garden.slabs.entry(index).or_insert_with(|| {
             let mut plot = Plot::new(index, &nursery);
@@ -54,7 +57,8 @@ pub fn grow(
         }
         stays
     });
-    for row in slabs.keys().map(|i| i.div_euclid(ROW)) {
+    let own = slabs.keys().filter(|i| **i < LAPS / 2);
+    for row in own.map(|i| i.div_euclid(ROW)) {
         if whole(row) && !far.contains_key(&row) {
             let sheets = (row * ROW..(row + 1) * ROW).map(|i| &slabs[&i].1);
             far.insert(

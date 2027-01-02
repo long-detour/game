@@ -7,6 +7,37 @@ use road::Road;
 #[derive(Resource, Default)]
 pub struct TheRoad(pub Road);
 
+/// The race track by itself, in its own places, and where it lies in the world: what's laid and put up
+/// along it is worked out there, and then moved.
+#[derive(Resource)]
+pub struct TheTrack {
+    pub road: Road,
+    pub lies: Transform,
+}
+
+impl TheTrack {
+    /// It's all there is.
+    pub fn alone() -> Self {
+        Self {
+            road: Road::track(),
+            lies: Transform::IDENTITY,
+        }
+    }
+
+    /// Where this world has it, if it does.
+    pub fn beside(road: &Road) -> Option<Self> {
+        let (at, turned) = road.lap_lies()?;
+        Some(Self {
+            road: Road::track(),
+            lies: Transform::from_translation(at).with_rotation(Quat::from_rotation_y(turned)),
+        })
+    }
+
+    pub fn is_alone(&self) -> bool {
+        self.lies == Transform::IDENTITY
+    }
+}
+
 /// Not on the race track, which has its own ground and nothing of what grows by the long road.
 pub fn on_the_long_road(road: Res<TheRoad>) -> bool {
     road.0.lap().is_none()
@@ -16,7 +47,13 @@ pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TheRoad>();
+        // Until the race track is there for everybody: with the side road up to it.
+        let road = if crate::look::leaves_out("world") {
+            Road::world()
+        } else {
+            Road::default()
+        };
+        app.insert_resource(TheRoad(road));
     }
 }
 
