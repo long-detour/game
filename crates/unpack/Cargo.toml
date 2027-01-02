@@ -1,0 +1,15 @@
+[package]
+name = "unpack"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unpacks the game's pictures, in the game and in the browser's helpers beside it"
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+image-webp = "0.2"
+
+[lints]
+workspace = true

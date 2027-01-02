@@ -193,8 +193,11 @@ impl Crash {
                 ..Input::default()
             };
         }
-        if matches!(self.kind, Kind::Cones | Kind::Bush | Kind::Lake) {
-            // The ground slopes away: keeps to the line.
+        if matches!(
+            self.kind,
+            Kind::Cones | Kind::Bush | Kind::Lake | Kind::Tree
+        ) {
+            // The ground slopes away: keeps to the line. So any car meets the tree with its middle.
             return car::follow(car, self.start + way * (done + 10.0), self.speed);
         }
         // Aims past it, so that the wheel stays still when it's near.

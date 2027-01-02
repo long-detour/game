@@ -29,7 +29,7 @@ impl TheTrack {
     pub fn beside(road: &Road) -> Option<Self> {
         let (at, turned) = road.lap_lies()?;
         Some(Self {
-            road: Road::track(),
+            road: road.track_beside()?,
             lies: Transform::from_translation(at).with_rotation(Quat::from_rotation_y(turned)),
         })
     }
