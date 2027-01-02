@@ -31,6 +31,10 @@ const DEEPER: f32 = 2.4;
 /// Where nothing grows: the stand and the pits, from and to along the lap, and how far to each side.
 fn built_up(s: f32, length: f32, lateral: f32) -> bool {
     let s = if s > length * 0.5 { s - length } else { s };
+    // One drives in there.
+    if s.abs() < 18.0 && (-170.0..0.0).contains(&lateral) {
+        return true;
+    }
     // Where the straight ends on its left there's a stand across it.
     let to = if lateral < 0.0 { 425.0 } else { 400.0 };
     let deep = match lateral {

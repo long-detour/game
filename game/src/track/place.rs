@@ -28,6 +28,7 @@ pub enum What {
     /// Its other side, and the yard before that.
     Back,
     Yard,
+    YardEnd,
     PitWall,
     /// The ground from there to the garages.
     PitLane,
@@ -175,6 +176,7 @@ impl Row {
             What::Garages => pits::garage(number),
             What::Back => behind::back(number),
             What::Yard => behind::yard(number),
+            What::YardEnd => behind::yard_end(),
             What::PitWall => pits::pit_wall(number),
             What::PitLane => pits::pit_lane(),
             What::Gantry(across) => pieces::gantry(across),

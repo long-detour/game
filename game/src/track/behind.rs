@@ -43,7 +43,10 @@ pub fn rows() -> Vec<Row> {
         row(What::Back, WALL.0, WALL.1, 0.0),
         row(What::Yard, YARD.0, YARD.1, 0.0),
     ];
-    // A fence round it, open where one drives in.
+    for end in [YARD.0, YARD.1] {
+        rows.push(row(What::YardEnd, end, end, 0.0));
+    }
+    // A fence along it, open where one drives in.
     for (from, to) in [(YARD.0, GATE - OPEN), (GATE + OPEN, YARD.1)] {
         rows.push(row(What::Fence, from, to, WIDE));
         rows.push(row(What::Net, from, to, WIDE));
@@ -110,6 +113,21 @@ pub fn back(number: u32) -> Shape {
     }
     if number % 8 == 6 {
         stairs(&mut out, high - 2.0);
+    }
+    out
+}
+
+/// Low concrete blocks across the yard's end, from the pavement to the fence.
+pub fn yard_end() -> Shape {
+    const LONG: f32 = 3.0;
+    let mut out = Shape::default();
+    for i in 0..14 {
+        let x = 5.0 + i as f32 * LONG;
+        let tone = 1.5 + 0.5 * unit(i, 84);
+        let (from, to) = (vec3(x, -0.2, 0.0), vec3(x + LONG - 0.06, 0.25, 0.6));
+        out.block(from, to, CONCRETE.map(|c| c * tone));
+        let (from, to) = (vec3(x, 0.25, 0.18), vec3(x + LONG - 0.06, 0.85, 0.42));
+        out.block(from, to, CONCRETE.map(|c| c * tone));
     }
     out
 }
