@@ -179,6 +179,22 @@ fn till(
 #[derive(Component)]
 struct Tile;
 
+/// Which of `LEVELS` a tile has, seen from there; none if it's too far off.
+fn level(cell: IVec2, eye: Vec2) -> Option<usize> {
+    let low = cell.as_vec2() * TILE;
+    // The eye can go a step before they're laid again.
+    let away = (eye.clamp(low, low + TILE).distance(eye) - 1.0).max(0.0);
+    (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
+}
+
+/// The room a tile's blades take, on ground that rises by so much.
+fn around(rises: f32) -> Aabb {
+    Aabb::from_min_max(
+        Vec3::new(-0.8, -0.1, -0.8),
+        Vec3::new(TILE + 0.8, rises + 1.3, TILE + 0.8),
+    )
+}
+
 /// Lays the tiles round the eye, each with the mesh for its distance. Those left behind are laid anew in
 /// front: to make some thirty and take as many away, metre after metre, costs the processor more.
 fn lay(
@@ -200,12 +216,7 @@ fn lay(
         laid,
     } = &mut *lawn;
     *laid = Some(here);
-    let level = |cell: IVec2| {
-        let low = cell.as_vec2() * TILE;
-        // The eye can go a step before they're laid again.
-        let away = (eye.xz().clamp(low, low + TILE).distance(eye.xz()) - 1.0).max(0.0);
-        (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
-    };
+    let level = |cell| level(cell, eye.xz());
     let mut behind = Vec::new();
     tiles.retain(|&cell, (entity, _)| {
         let stays = level(cell).is_some();
@@ -232,10 +243,7 @@ fn lay(
         let Some((low, high)) = soil.grows(corner, TILE) else {
             continue;
         };
-        let around = Aabb::from_min_max(
-            Vec3::new(-0.8, -0.1, -0.8),
-            Vec3::new(TILE + 0.8, high - low + 1.3, TILE + 0.8),
-        );
+        let around = around(high - low);
         let place = Transform::from_xyz(corner.x, low, corner.y);
         if let Some(entity) = behind.pop()
             && let Ok((mut at, mut room, mut mesh)) = laid_ones.get_mut(entity)
