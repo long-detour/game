@@ -1,0 +1,5 @@
+build lap79
+corner crash=corner&at=300&still=5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
+track place=track&at=60
+plain at=60
+rain at=850&light=rain
