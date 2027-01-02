@@ -6,7 +6,9 @@
 
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
-// The others follow a few at a time while you drive, or at once when a picture needs one.
+// The others follow a few at a time while you drive, first those that a picture needs. Never all at once:
+// the mirror alone asks for some twenty in one frame, and the browser then took nothing more from the
+// game until they were done, so that everything stood still.
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
@@ -15,10 +17,12 @@ class Later {
   start = null;
   needed = false;
 }
-/** So many compile behind the game's back at once. More would be sooner done, but get in its way. */
+/** So many compile at once while you drive. More would be sooner done, but get in the game's way. */
 const BESIDE = 2;
+/** Asked for, but not yet begun: those a picture needs, and those nobody waits for. */
+const urgent = new Set();
 const queue = new Set();
-let beside = 0;
+let running = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
 let loading = true;
@@ -26,23 +30,29 @@ let loading = true;
 const go = later => {
   const { start } = later;
   later.start = null;
+  urgent.delete(later);
   queue.delete(later);
-  return start();
+  running += 1;
+  start().finally(() => { running -= 1; fill(); });
 };
-/** The next ones nobody waits for, while nothing more urgent is compiling. */
+/** The next ones. Behind the loading page nobody drives, and `need` begins all at once. */
 const fill = () => {
-  for (const later of queue) {
-    if (loading || missing || beside >= BESIDE) return;
-    beside += 1;
-    go(later).finally(() => { beside -= 1; fill(); });
+  while (!loading && running < BESIDE) {
+    const [next] = urgent.size ? urgent : queue;
+    if (!next) return;
+    go(next);
   }
 };
 const need = later => {
   if (later.needed) return;
   later.needed = true;
   missing += 1;
-  later.done.finally(() => { missing -= 1; fill(); });
-  if (later.start) go(later);
+  later.done.finally(() => { missing -= 1; });
+  if (!later.start) return;
+  if (loading) return void go(later);
+  queue.delete(later);
+  urgent.add(later);
+  fill();
 };
 
 for (const kind of ['Render', 'Compute']) {
