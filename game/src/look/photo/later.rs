@@ -1,7 +1,7 @@
 //! Pictures that only some place needs, such as the race track's: on the road they're unpacked beside the
 //! game once they're asked for, and go to the graphics card one in a frame, so that none is late for it.
 
-use super::empty;
+use super::{Opened, empty, small};
 use bevy::{
     prelude::*,
     render::{
@@ -46,11 +46,11 @@ impl Picture {
         }
     }
 
-    fn take(self) -> (u32, u32, Vec<u8>) {
+    fn take(self) -> Opened {
         #[cfg(target_arch = "wasm32")]
         return super::given(self.name);
         #[cfg(not(target_arch = "wasm32"))]
-        super::unpack((self.file)())
+        super::open((self.file)())
     }
 }
 
@@ -92,12 +92,10 @@ impl Stack {
         let hurries = self.hurries;
         let next = self.pictures.get(self.sent);
         let picture = next.filter(|next| hurries || next.ready(self.srgb))?;
-        let (w, h, mut data) = picture.take();
+        // A helper has made the small copies too, unless the game had to unpack it itself.
+        let Opened { w, h, data, copies } = picture.take();
         assert_eq!((w, h), (self.size, self.size), "{}", picture.name);
-        // A helper has made the small copies too. What comes without them wasn't unpacked by one.
-        if data.len() == (w * h * 4) as usize {
-            data = unpack::with_mips(w, h, data, self.srgb, self.size.ilog2() + 1);
-        }
+        let data = small(w, h, data, copies, self.srgb, self.size.ilog2() + 1);
         let layer = Layer {
             image: self.image.id(),
             at: self.sent as u32,
