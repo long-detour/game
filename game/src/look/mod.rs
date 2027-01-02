@@ -23,7 +23,7 @@ mod surroundings;
 mod verge;
 mod weather;
 
-pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
+pub use bend::{Bends, CarMaterial, Part, tag as bent_tag, without};
 pub use glass::{Cracks, GlassMaterial};
 pub use ground::Skins;
 pub use mirror::NOT_MIRRORED;
