@@ -233,6 +233,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && !ME
 export function ready() {
   arrive(state);
   const first = asked.get('menu') ?? cameBack();
-  if (state === 'driving') return canvas.focus();
+  if (state === 'driving') {
+    canvas.focus();
+    // A page of the menu at some place on the way, such as `?at=2800&menu=map`: once the loading page is gone.
+    const soon = entries.has(asked.get('menu')) && setInterval(() => {
+      stop(asked.get('menu'));
+      if (state !== 'driving') clearInterval(soon);
+    }, 200);
+    return;
+  }
   show(entries.has(first) ? first : '');
 }
