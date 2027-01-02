@@ -13,9 +13,12 @@ const GRAVEL: i32 = 3;
 const ROCK: i32 = 4;
 const LITTER: i32 = 5;
 
+/// Further than any goes: a layer past the end is the last one. How many there are depends on the roads.
+const LAST: i32 = 15;
+
 /// Soft noise, one blotch per unit, from the last layer.
 fn noise(p: vec2<f32>) -> f32 {
-    return textureSampleLevel(colours, colours_sampler, p / 64.0, 6, 0.0).a;
+    return textureSampleLevel(colours, colours_sampler, p / 64.0, LAST, 0.0).a;
 }
 
 struct Skin { c: vec3<f32>, h: f32, n: vec2<f32>, r: f32 }
