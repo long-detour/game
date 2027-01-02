@@ -7,7 +7,7 @@ The engines' loops (`crates/sound/revs`) were written by [engine-sim](https://gi
 From Poly Haven (CC0), reworked with the scripts in `tools/` into `game/assets/`:
 
 - Sky, and the light it gives: [Rocky Ridge (Pure Sky)](https://polyhaven.com/a/rocky_ridge_puresky).
-- The race track's sky, and its light: [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky), by `tools/grey_sky.py`.
+- An overcast day's sky, the race track's, and its light: [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky), by `tools/grey_sky.py`.
 - Road and land: [Asphalt Pit Lane](https://polyhaven.com/a/asphalt_pit_lane), [Asphalt 02](https://polyhaven.com/a/asphalt_02), [Withered Grass](https://polyhaven.com/a/withered_grass), [Grass Path 2](https://polyhaven.com/a/grass_path_2), [Rock Face 03](https://polyhaven.com/a/rock_face_03), [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01), on the race track [Asphalt Track](https://polyhaven.com/a/asphalt_track). Trunks: [Pine Bark](https://polyhaven.com/a/pine_bark).
 - What people have built: [Rough Wood](https://polyhaven.com/a/rough_wood), [Rock Wall 10](https://polyhaven.com/a/rock_wall_10), [Rusty Metal 02](https://polyhaven.com/a/rusty_metal_02), [Rusty Metal Sheet](https://polyhaven.com/a/rusty_metal_sheet), [Barrel 03](https://polyhaven.com/a/barrel_03), [Old Tyre](https://polyhaven.com/a/old_tyre).
 - Plants: [Pine Tree 01](https://polyhaven.com/a/pine_tree_01), [Searsia Lucida](https://polyhaven.com/a/searsia_lucida), [Wild Rooibos Bush](https://polyhaven.com/a/wild_rooibos_bush), [Grass Medium 01](https://polyhaven.com/a/grass_medium_01) and [02](https://polyhaven.com/a/grass_medium_02), [Fir Sapling Medium](https://polyhaven.com/a/fir_sapling_medium).

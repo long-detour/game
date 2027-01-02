@@ -133,8 +133,8 @@ fn skies(images: &mut Assets<Image>) -> Skies {
         fair: pair(diffuse, specular),
         grey: pair(&photo::grey(diffuse), &photo::grey(specular)),
         dull: pair(
-            asset!("track/sky_diffuse.bin"),
-            asset!("track/sky_specular.bin"),
+            asset!("grey_sky_diffuse.bin"),
+            asset!("grey_sky_specular.bin"),
         ),
     }
 }
@@ -288,7 +288,7 @@ fn spawn_dome(
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
         MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),
-            dull: images.add(photo::plain(asset!("track/sky.webp"))),
+            dull: images.add(photo::plain(asset!("grey_sky.webp"))),
         }))),
         NoFrustumCulling,
         NotShadowCaster,
