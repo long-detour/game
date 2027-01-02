@@ -72,6 +72,7 @@ pub fn show(
 fn place(i: usize, children: &Children, wheels: &Query<Wheels, Without<Bare>>) -> Option<Vec3> {
     wheels
         .iter_many(children)
+        .flatten()
         .find(|(yours, theirs, _)| yours.map(|w| w.0).or(theirs.map(|w| w.0)) == Some(i))
         .map(|(_, _, at)| at.translation)
 }
