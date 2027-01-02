@@ -22,7 +22,7 @@ class Later {
   /** Whether it's for the mirror. That has one sample in a pixel, and what you see has four, on every setting with a mirror. */
   mirrored = false;
 }
-/** Whether what you see has four. If not, nothing tells the mirror's apart. */
+/** Whether what you see has four. If not, nothing tells the mirror's apart. It never goes back to one in a visit: `sky.rs`. */
 let fine = false;
 /** So many compile at once while you drive. More would be sooner done, but get in the game's way: see docs/speed.md. */
 const BESIDE = 1;

@@ -109,7 +109,7 @@ test('while you drive, the graphics card meets one of the mirror\'s shaders, and
     return painted;
   };
   const names = ['opaque_mesh_pipeline', 'pbr_opaque_mesh_pipeline', 'alpha_blend_mesh_pipeline'];
-  // On `low` nothing has four samples, and so nobody can tell which are the mirror's.
+  // On `low` the long road has one sample everywhere, and no mirror: nothing waits.
   assert.equal(frame(await shaders(1, ...names)), 3);
   const seen = await shaders(4, ...names);
   const mirror = await shaders(1, ...names);
