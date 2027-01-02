@@ -4,6 +4,7 @@
 mod along;
 mod bend;
 mod blades;
+mod bloom;
 mod casters;
 mod cubes;
 mod far_map;
