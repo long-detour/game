@@ -202,6 +202,11 @@ fn drops(p: vec2<f32>, since: f32, pixel: f32) -> vec2<f32> {
     return found;
 }
 
+fn odd(v: vec3<f32>) -> bool {
+    let b = bitcast<vec3<u32>>(v) & vec3<u32>(0x7f800000u);
+    return b.x == 0x7f800000u || b.y == 0x7f800000u || b.z == 0x7f800000u;
+}
+
 @fragment
 fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var in = drawn;
@@ -262,5 +267,10 @@ fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragm
         out.color = vec4<f32>(out.color.rgb + there.rgb * mirrors / max(out.color.a, 0.1), out.color.a);
     }
     out.color = main_pass_post_lighting_processing(pbr, out.color);
+    if (odd(out.color.rgb)) {
+        var c = vec3<f32>(0.0, 1.0, 1.0);
+        if (odd(drawn.world_normal)) { c = vec3<f32>(1.0, 0.0, 1.0); }
+        out.color = vec4<f32>(c * 3.0, 1.0);
+    }
     return out;
 }
