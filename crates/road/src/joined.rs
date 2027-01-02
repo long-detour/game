@@ -2,7 +2,7 @@
 //! passes into the land of the miles round it.
 
 use crate::{
-    Frame, Ground, Placed, Road, Way,
+    Frame, Ground, Placed, Road, Solid, Way,
     lap::Lap,
     noise::lerp,
     noise::smoothstep,
@@ -223,6 +223,22 @@ impl Road {
     pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
         let n = self.miles.len() as i64;
         self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    /// What's solid beside the lap where it lies in the world, added to the rest.
+    pub(crate) fn lap_solids(&self, x: f32, z: f32, reach: f32, out: &mut Vec<Solid>) {
+        let Some(joined) = &self.joined else { return };
+        let round = self.round(&self.placed(self.index_of(z)));
+        let own = joined.own(Vec3::new(x, 0.0, z), round);
+        if (own - joined.middle).abs().cmpgt(joined.reach).any() {
+            return;
+        }
+        let from = out.len();
+        joined.lap.solids_near(own.x, own.y, reach, out);
+        for solid in &mut out[from..] {
+            solid.a = joined.place(solid.a, round);
+            solid.b = joined.place(solid.b, round);
+        }
     }
 
     /// The road a place belongs to.

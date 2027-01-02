@@ -166,3 +166,34 @@ fn the_woods_make_room() {
     println!("{gone} things made room");
     assert!(off < 0.01, "{off}");
 }
+
+/// Behind the stand one drives in at the gate, and nowhere else, and not through to the track.
+#[test]
+fn the_yard_has_one_way_in() {
+    let (world, track) = (Road::world(), Road::track());
+    for (road, way) in [(&world, Way::Lap), (&track, Way::Long)] {
+        let mut near = vec![];
+        let mut within = |s: f32, left: f32, reach: f32| {
+            let f = road.on(way, s);
+            let p = f.pos - f.right * left;
+            road.solids_near(p.x, p.z, reach, &mut near);
+            !near.is_empty()
+        };
+        for left in 32..100 {
+            assert!(
+                !within(0.0, left as f32, 1.5),
+                "in the way from the gate, {left} m left"
+            );
+        }
+        for s in -327..=335i32 {
+            assert!(within(s as f32, 30.3, 0.1), "a hole in the stand at {s}");
+            let fence = (-128..=128).contains(&s) && s.abs() >= 10;
+            assert_eq!(within(s as f32, 77.3, 0.1), fence, "the fence at {s}");
+        }
+        for left in 31..78 {
+            assert!(within(-128.0, left as f32, 0.1) && within(128.0, left as f32, 0.1));
+        }
+        // The rails are where they were.
+        assert!(within(0.0, 12.0, 0.1) && !within(0.0, 8.0, 1.0));
+    }
+}

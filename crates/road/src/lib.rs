@@ -318,6 +318,7 @@ impl Road {
                 });
             });
         }
+        self.lap_solids(x, z, reach, out);
     }
 }
 
