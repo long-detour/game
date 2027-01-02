@@ -1,0 +1,125 @@
+//! Which of the roads the car is on, and where.
+
+use super::Drive;
+use crate::world::TheRoad;
+use car::{Input as CarInput, Make};
+use road::{Frame, Way};
+use robot::Style;
+
+/// So far past the edge of another road's asphalt counts as being on it.
+const ON: f32 = 1.0;
+/// Over these metres of the side road the weather turns into the race track's.
+const TURNS: (f32, f32) = (300.0, 1500.0);
+
+impl Drive {
+    /// Keeps to the road it's on, even far out in the woods, until it's on another one's asphalt.
+    pub fn locate(&mut self, road: &TheRoad) {
+        let (x, z) = (self.car.pos.x, self.car.pos.z);
+        let here = road.0.way_at(x, z);
+        if here != self.way {
+            let (s, lateral) = road.0.nearest_on(here, x, z);
+            if lateral.abs() < road.0.on(here, s).half_width + ON {
+                self.way = here;
+            }
+        }
+        self.along = road.0.nearest_on(self.way, x, z).0;
+        self.s = on_the_long_road(road, self.way, self.along);
+    }
+
+    /// The road it's on, so many metres on from here.
+    pub fn ahead(&self, road: &TheRoad, metres: f32) -> Frame {
+        road.0.on(self.way, self.along + metres)
+    }
+
+    /// How much of the race track's grey day is here, 0 to 1.
+    pub fn grey(&self) -> f32 {
+        match self.way {
+            Way::Long => 0.0,
+            Way::Side => {
+                let t = ((self.along - TURNS.0) / (TURNS.1 - TURNS.0)).clamp(0.0, 1.0);
+                t * t * (3.0 - 2.0 * t)
+            }
+            Way::Lap => 1.0,
+        }
+    }
+
+    /// The robot on the side road or the race track.
+    pub(super) fn follow(&self, road: &TheRoad, make: &'static Make) -> CarInput {
+        let lane = match self.way {
+            Way::Lap => 0.0,
+            _ => self.ahead(road, 0.0).half_width * 0.5,
+        };
+        let style = Style {
+            make,
+            way: self.way,
+            lane,
+            top: 24.0,
+            ..Style::default()
+        };
+        robot::keys(&self.car, &road.0, &style)
+    }
+}
+
+/// How far along the long road that is: away from it, where one left it.
+pub(super) fn on_the_long_road(road: &TheRoad, way: Way, along: f32) -> f32 {
+    match way {
+        Way::Long => along,
+        _ => road.0.leaves_at().unwrap_or(along),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::traffic::Traffic;
+    use car::STEP;
+    use road::Road;
+
+    /// By itself from `along` for so many seconds.
+    fn driven(road: &TheRoad, way: Way, along: f32, seconds: f32) -> Drive {
+        let mut drive = Drive::at(road, way, along);
+        let mut others = Traffic::new(&road.0, drive.s, 900.0, 11);
+        drive.driver.autopilot = true;
+        drive.alone = true;
+        for _ in 0..(seconds / STEP) as u32 {
+            drive.decide(&others, road);
+            drive.step(&mut others, road);
+        }
+        drive
+    }
+
+    #[test]
+    fn it_knows_the_road_it_is_on() {
+        let road = TheRoad(Road::world());
+        let fork = road.0.leaves_at().expect("a side road");
+
+        let up = driven(&road, Way::Side, 900.0, 8.0);
+        assert!(up.way == Way::Side && up.along > 960.0, "{}", up.along);
+        assert_eq!(up.s, fork);
+        assert!((0.1..0.9).contains(&up.grey()));
+
+        let lap = driven(&road, Way::Lap, 20.0, 8.0);
+        assert!(lap.way == Way::Lap && lap.along > 80.0, "{}", lap.along);
+        assert_eq!((lap.s, lap.grey()), (fork, 1.0));
+
+        let past = driven(&road, Way::Long, fork - 60.0, 8.0);
+        assert!(past.way == Way::Long && past.s > fork, "{}", past.s);
+        assert_eq!(past.grey(), 0.0);
+    }
+
+    #[test]
+    fn it_changes_roads_on_their_asphalt_only() {
+        let road = TheRoad(Road::world());
+        let mut drive = Drive::at(&road, Way::Long, 2800.0);
+        let mut go = |way: Way, s: f32, right: f32| {
+            let f = road.0.on(way, s);
+            drive.car.pos = f.pos + f.right * right;
+            drive.locate(&road);
+            drive.way
+        };
+        assert!(go(Way::Side, 300.0, 1.0) == Way::Side);
+        assert!(go(Way::Side, 320.0, 60.0) == Way::Side, "out in the woods");
+        assert!(go(Way::Lap, 2600.0, 0.0) == Way::Lap);
+        assert!(go(Way::Long, 400.0, -1.5) == Way::Long);
+    }
+}

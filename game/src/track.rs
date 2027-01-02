@@ -34,18 +34,17 @@ pub struct TrackPlugin;
 
 impl Plugin for TrackPlugin {
     fn build(&self, app: &mut App) {
-        let track = if asked() {
+        let world = app.world().get_resource::<TheRoad>();
+        let track = if let Some(track) = world.and_then(|road| TheTrack::beside(&road.0)) {
+            track
+        } else if asked() {
             // Before anything looks at the road.
             app.insert_resource(TheRoad(Road::track()))
                 .insert_resource(Always::grey(1.0))
                 .add_systems(PostStartup, alone);
             TheTrack::alone()
         } else {
-            let world = app.world().get_resource::<TheRoad>();
-            let Some(track) = world.and_then(|road| TheTrack::beside(&road.0)) else {
-                return;
-            };
-            track
+            return;
         };
         app.insert_resource(track)
             .add_plugins(surface::SurfacePlugin)

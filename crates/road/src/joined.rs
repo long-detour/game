@@ -219,6 +219,17 @@ impl Road {
         Some(side.length())
     }
 
+    /// Where on the long road that one turns off.
+    pub fn leaves_at(&self) -> Option<f32> {
+        self.side_length().map(|_| side::LEAVES)
+    }
+
+    /// Once round the race track, whether it's all there is or beside the miles.
+    pub fn lap_length(&self) -> Option<f32> {
+        let beside = self.joined.as_ref().map(|joined| joined.lap.length());
+        self.lap().map(|lap| lap.length()).or(beside)
+    }
+
     /// Where the miles began again, for one of them.
     pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
         let n = self.miles.len() as i64;
