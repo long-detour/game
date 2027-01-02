@@ -2,7 +2,7 @@
 
 mod fineness;
 mod sheet;
-mod side;
+pub mod side;
 
 use self::{fineness::Fineness, sheet::Sheet};
 use super::{

@@ -1,7 +1,13 @@
 //! What lies and grows close to the road where it begins: scanned rocks, ferns, shrubs and weeds
 //! from Poly Haven, packed by `tools/scan.py`. They're laid out a stretch at a time.
 
-use super::{Lit, Live, NOT_MIRRORED, lie::Lie, photo, plants::unit};
+use super::{
+    Lit, Live, NOT_MIRRORED,
+    along::{Eye, STRETCH, beside},
+    lie::Lie,
+    photo,
+    plants::unit,
+};
 use crate::{
     beside::asset, camera::MainCamera, look::ground::Built, quality::Quality, world::TheRoad,
 };
@@ -153,10 +159,6 @@ struct Kind {
 #[derive(Resource)]
 struct Kinds(Vec<Kind>);
 
-/// Metres of road in a stretch.
-const STRETCH: f32 = 8.0;
-/// Only where the trip begins, for now.
-const UNTIL: f32 = 800.0;
 /// The furthest any of them is there.
 const FURTHEST: f32 = 120.0;
 /// Metres from the road's middle, where the woods have undergrowth.
@@ -225,11 +227,8 @@ fn lay(
     mut laid: ResMut<Laid>,
 ) {
     let eye = camera.translation;
-    let s = road.0.nearest(eye.x, eye.z).0;
-    let near = |stretch: i32, kind: usize| {
-        let middle = (stretch as f32 + 0.5) * STRETCH;
-        (middle - s).abs() < kinds.0[kind].strewn.reach + STRETCH
-    };
+    let here = Eye::new(&road.0, eye);
+    let near = |stretch: i32, kind: usize| here.off(stretch) < kinds.0[kind].strewn.reach + STRETCH;
     laid.0.retain(|&(stretch, kind), things| {
         let stays = near(stretch, kind);
         if !stays {
@@ -238,10 +237,8 @@ fn lay(
         stays
     });
     let first = laid.0.is_empty();
-    let here = (s / STRETCH).floor() as i32;
-    let far = (FURTHEST / STRETCH) as i32 + 1;
     let mut left = 6;
-    for stretch in (here - far).max(0)..=(here + far).min((UNTIL / STRETCH) as i32) {
+    for stretch in here.around(&road.0, FURTHEST + STRETCH) {
         for (kind, all) in kinds.0.iter().enumerate() {
             if !near(stretch, kind) || laid.0.contains_key(&(stretch, kind)) {
                 continue;
@@ -249,6 +246,7 @@ fn lay(
             let plot = Plot {
                 road: &road.0,
                 stretch,
+                near: eye.z,
                 kind,
                 more: quality.has().grass,
             };
@@ -266,6 +264,7 @@ fn lay(
 struct Plot<'a> {
     road: &'a Road,
     stretch: i32,
+    near: f32,
     kind: usize,
     more: f32,
 }
@@ -324,8 +323,7 @@ impl Plot<'_> {
         } else {
             strewn.from + (strewn.to - strewn.from) * dice(1).powf(strewn.crowd)
         };
-        let s = (self.stretch as f32 + dice(2)) * STRETCH;
-        let p = self.road.beside(s, side * out);
+        let p = beside(self.road, self.stretch, dice(2), side * out, self.near);
         let ground = self.road.ground(p.x, p.z);
         // Nothing stands in a lay-by.
         let paved = ground.surface != Surface::Grass && out > 5.2;
