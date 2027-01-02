@@ -150,7 +150,7 @@ fn fragment(in: Lit) -> Leaf {
     let edge = max(fwidth(a), 0.0001);
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
-        alpha = leafy(a, 0.42, 1.0 / edge, select(lod, 0.0, leaf.w > 0.5));
+        alpha = leafy(a, 0.42, 1.0 / edge, select(lod, 0.0, leaf.w > 0.5), 1.6);
     } else {
         base = barked(in.normal, in.world.y, bx, by);
     }

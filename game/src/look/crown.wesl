@@ -33,21 +33,23 @@ fn partly(alpha: f32, there: f32, at: vec2<f32>) -> f32 {
 /// hide in the very samples of the one before it, and the sky come through both.
 fn samples(alpha: f32, at: vec2<f32>, own: f32) -> u32 {
     let noise = sieve(at + floor(own * 7.0) * vec2<f32>(5.0, 3.0));
-    let many = u32(clamp(alpha, 0.0, 1.0) * 4.0 + noise * 0.999);
+    // To the nearest quarter, give or take a little: with more noise it's seen as dots.
+    let many = u32(clamp(alpha * 4.0 + 0.5 + (noise - 0.5) * 0.3, 0.0, 4.0));
     let first = u32(fract(own + sieve(at.yx)) * 3.999);
     let some = (1u << many) - 1u;
     return ((some << first) | (some >> (4u - first))) & 15u;
 }
 
-/// `alpha` with a hard edge at `cut` where the picture is as large as it's drawn or larger, and as it
-/// is where it's smaller by `lod` halvings. With one sample a pixel there are no parts: then it's cut
+/// `alpha` with a hard edge at `cut` where the picture is as large as it's drawn or larger, and nearly
+/// as it is where it's smaller by `lod` halvings: `soft` times as steep. Where many sprays cover each
+/// other that's more, or each of them has a veil around it. With one sample a pixel there are no parts: then it's cut
 /// wherever, and lower, or what's thin would be gone.
-fn leafy(alpha: f32, cut: f32, sharp: f32, lod: f32) -> f32 {
+fn leafy(alpha: f32, cut: f32, sharp: f32, lod: f32, soft: f32) -> f32 {
     let small = smoothstep(0.0, 1.2, lod);
     var hard = cut;
-    @if(!MULTISAMPLED) { hard = cut * (1.0 - 0.25 * small); }
+    @if(!FOUR_SAMPLES) { hard = cut * (1.0 - 0.25 * small); }
     let edge = clamp((alpha - hard) * sharp + 0.5, 0.0, 1.0);
-    @if(MULTISAMPLED) { return mix(edge, alpha, small); }
+    @if(FOUR_SAMPLES) { return mix(edge, clamp((alpha - cut) * soft + 0.5, 0.0, 1.0), small); }
     @else { return edge; }
 }
 

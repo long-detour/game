@@ -126,7 +126,7 @@ fn fragment(in: Seen) -> Leaf {
     }
     // An edge is as wide as a pixel, never more: some cards draw what's half there as a net of dots.
     let sharp = clamp(1.0 / max(fwidth(it.colour.a), 0.001), 3.0, 40.0);
-    let alpha = partly(leafy(it.colour.a, 0.5, sharp, lod), in.how.z, in.position.xy);
+    let alpha = partly(leafy(it.colour.a, 0.5, sharp, lod, 1.15), in.how.z, in.position.xy);
     let covers = samples(alpha, in.position.xy, fract(dot(in.foot.xz, vec2<f32>(0.37, 0.73))));
     if (alpha < 0.02 || covers == 0u) { discard; }
 

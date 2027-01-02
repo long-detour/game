@@ -78,6 +78,12 @@ struct Form {
 fn as_leaves(descriptor: &mut RenderPipelineDescriptor) {
     descriptor.primitive.cull_mode = None;
     descriptor.multisample.alpha_to_coverage_enabled = false;
+    // Bevy's own word for this, MULTISAMPLED, only comes with a prepass.
+    if descriptor.multisample.count > 1
+        && let Some(fragment) = &mut descriptor.fragment
+    {
+        fragment.shader_defs.push("FOUR_SAMPLES".into());
+    }
 }
 
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
