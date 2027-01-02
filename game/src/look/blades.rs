@@ -179,6 +179,16 @@ fn till(
 #[derive(Component)]
 struct Tile;
 
+/// What stays the same of a tile, wherever it's laid.
+fn always(material: &Handle<Lit<Blades>>) -> impl Bundle {
+    (
+        Tile,
+        MeshMaterial3d(material.clone()),
+        (NoAutoAabb, NotShadowCaster),
+        RenderLayers::layer(NOT_MIRRORED),
+    )
+}
+
 /// Which of `LEVELS` a tile has, seen from there; none if it's too far off.
 fn level(cell: IVec2, eye: Vec2) -> Option<usize> {
     let low = cell.as_vec2() * TILE;
@@ -217,14 +227,8 @@ fn lay(
     } = &mut *lawn;
     *laid = Some(here);
     let level = |cell| level(cell, eye.xz());
-    let mut behind = Vec::new();
-    tiles.retain(|&cell, (entity, _)| {
-        let stays = level(cell).is_some();
-        if !stays {
-            behind.push(*entity);
-        }
-        stays
-    });
+    let gone = tiles.extract_if(|&cell, _| level(cell).is_none());
+    let mut behind: Vec<Entity> = gone.map(|(_, (entity, _))| entity).collect();
     let middle = (eye.xz() / TILE).floor().as_ivec2();
     let wide = (REACH / TILE) as i32 + 1;
     for cell in (-wide..=wide).flat_map(|i| (-wide..=wide).map(move |j| middle + IVec2::new(i, j)))
@@ -253,14 +257,8 @@ fn lay(
             tiles.insert(cell, (entity, level));
             continue;
         }
-        let tile = commands.spawn((
-            Tile,
-            Mesh3d(meshes[level].clone()),
-            MeshMaterial3d(material.clone()),
-            place,
-            (around, NoAutoAabb, NotShadowCaster),
-            RenderLayers::layer(NOT_MIRRORED),
-        ));
+        let mesh = Mesh3d(meshes[level].clone());
+        let tile = commands.spawn((place, around, mesh, always(material)));
         tiles.insert(cell, (tile.id(), level));
     }
     for entity in behind {
