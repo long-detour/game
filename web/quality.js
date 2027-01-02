@@ -25,6 +25,8 @@ const CARS = ['ours', 'concept', 'ironvale', 'howl', 'racer'];
 const TAKEN = 'long-detour car';
 /** Whether the race track is played, and not the long road. */
 export const onTrack = asked.get('place') === 'track';
+// Until it's so for everybody, `?try=world` has the track at the end of a side road of the long one.
+export const hasTrack = onTrack || (asked.get('try') ?? '').split(',').includes('world');
 // Everybody starts with the pickup, and on the race track with the race car. What's taken in one place stays there.
 const [first, taken] = onTrack ? ['racer', `${TAKEN} on the track`] : ['howl', TAKEN];
 export const car = [asked.get('car'), kept(taken)].find(name => CARS.includes(name)) ?? first;

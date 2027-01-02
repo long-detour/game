@@ -2,7 +2,8 @@
 // up. The canvas is laid out smaller and stretched back over the page, so the game only sees a
 // smaller window; `pacer.js` decides how much. `?scale=0.7` sets it by hand and leaves it there.
 import { pacer, LEAST } from './pacer.js';
-import { canLower, lower } from './quality.js';
+import { canLower, lower, quality } from './quality.js';
+import { lastShare, keepShare } from './share.js';
 
 const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
@@ -18,7 +19,9 @@ window.requestAnimationFrame = callback => ask(time => {
   began = time;
   callback(time);
 });
-let wanted = 1;
+// What was right the last time, so that the hitch of finding out doesn't come on every visit.
+const here = () => [quality(), innerWidth * devicePixelRatio, innerHeight * devicePixelRatio].join(' ');
+let wanted = fixed ? 1 : lastShare(here());
 let scale = 1;
 // Where on the road the car is, and since when.
 let where = 0;
@@ -38,7 +41,7 @@ addEventListener('resize', fit);
 // Called once the first pictures are up: shaders still compile in the first seconds.
 export function watch() {
   if (fixed) return;
-  let next = pacer({ lower: canLower() });
+  let next = pacer({ lower: canLower(), begin: wanted });
   let settled = performance.now() + 4000;
   // Another graphics setting: all of the picture again, and see how that goes.
   addEventListener('long-detour-quality', () => {
@@ -54,6 +57,7 @@ export function watch() {
       if (share !== wanted) {
         wanted = share;
         fit();
+        keepShare(here(), share);
       }
       // Starts anew in the lower setting, by the event above.
       if (next.tooMuch) lower();
@@ -84,7 +88,7 @@ window.longDetourPlace = () => new URLSearchParams(location.search).get('place')
 window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
 window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
-// `?crash=tree`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the
+// `?crash=tree`, `corner`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the
 // first place for it after `at`.
 window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 

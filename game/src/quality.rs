@@ -18,7 +18,7 @@ pub enum Quality {
 /// What a setting has. To add something demanding: a line here, one for each setting in
 /// `Quality::has`, and a system that looks at it. Never anything one needs for playing: the same
 /// road, cars and people are there in every setting.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Has {
     /// Pixels along each side of the sun's shadow map, how many maps there are, one behind the
     /// other, and how far the last one goes, metres.
@@ -40,6 +40,8 @@ pub struct Has {
     /// Your car mirrors what stands round it, and one side of that is drawn anew every so many frames:
     /// `look/surroundings.rs`. 0: never, and it mirrors the sky over a guessed line of trees.
     pub round: u32,
+    /// Four samples a pixel, or one and edges softened afterwards: `smooth_edges` in `look/sky.rs`.
+    pub four_samples: bool,
 }
 
 impl Quality {
@@ -56,6 +58,7 @@ impl Quality {
             blades: 0.55,
             mirror: 0.0,
             round: 2,
+            four_samples: true,
         };
         let has = match self {
             Self::Low => Has {
@@ -65,6 +68,7 @@ impl Quality {
                 grass: 0.6,
                 round: 0,
                 blades: 0.0,
+                four_samples: false,
                 ..NORMAL
             },
             Self::Normal => NORMAL,
@@ -89,15 +93,27 @@ impl Quality {
                 ..NORMAL
             },
         };
-        if !crate::track::asked() {
-            return has;
-        }
-        // The race track is measured against another game on a track like it, and draws what that one
-        // does: one map of the sun's shadow, and always a mirror in the wet road, half as wide as the
-        // picture.
+        // The pit fence's fine grids would fall to pieces with one sample a pixel. Who drives there from
+        // the long road keeps what the trip began with, as all shaders would be made anew.
         Has {
-            maps: 1,
-            mirror: if self == Self::Low { 0.0 } else { 0.5 },
+            four_samples: has.four_samples || crate::track::asked(),
+            ..has
+        }
+    }
+
+    /// Where so much of the race track's `grey` day is, 0 to 1. The track is measured against another
+    /// game on a track like it, and draws what that one does: one map of the sun's shadow, and always a
+    /// mirror in the wet road, half as wide as the picture. The mirror comes before the road is wet
+    /// enough to show it, and the maps go when hardly any sun is left.
+    pub fn at(self, grey: f32) -> Has {
+        let has = self.has();
+        Has {
+            maps: if grey > 0.9 { 1 } else { has.maps },
+            mirror: if grey > 0.0 && self != Self::Low {
+                0.5
+            } else {
+                has.mirror
+            },
             ..has
         }
     }
@@ -168,12 +184,23 @@ mod tests {
     }
 
     #[test]
+    fn on_the_race_track_all_but_low_have_the_same_mirror() {
+        for one in Quality::ALL {
+            assert_eq!(one.at(0.0), one.has());
+            let track = one.at(1.0);
+            assert_eq!(track.maps, 1);
+            assert_eq!(track.mirror > 0.0, one != Quality::Low);
+        }
+    }
+
+    #[test]
     fn a_higher_one_never_has_less() {
         for pair in Quality::ALL.windows(2) {
             let [less, more] = [pair[0].has(), pair[1].has()];
             assert!(less.shadows <= more.shadows && less.maps <= more.maps);
             assert!(less.shaded <= more.shaded && less.branches <= more.branches);
             assert!(less.grass <= more.grass && less.mirror <= more.mirror);
+            assert!(less.four_samples <= more.four_samples);
             // A tree with branches casts a shadow, so it has to stand within the map.
             assert!(less.branches * 53.0 < less.shaded && more.branches * 53.0 < more.shaded);
         }

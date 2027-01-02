@@ -8,6 +8,7 @@ mod lighthouse;
 mod parts;
 mod sheet;
 mod things;
+mod turnoff;
 
 use self::{
     knocked::{KnockedPlugin, Looks},
@@ -67,21 +68,12 @@ fn build(mile: &Placed) -> (Mesh, Mesh) {
     (solid.mesh(), faces.mesh())
 }
 
-/// Spawns one mile's roadside, as children of the returned entity.
-fn spawn(
-    commands: &mut Commands,
-    mile: &Placed,
-    (bytes, levels): (Vec<u8>, u32),
-    meshes: &mut Assets<Mesh>,
-    images: &mut Assets<Image>,
-    materials: &mut Assets<StandardMaterial>,
-    looks: &mut Option<Looks>,
-) -> Entity {
-    let (solid, faces) = build(mile);
+/// A square picture of signs, `size` pixels wide, with every smaller size behind it.
+fn picture(bytes: Vec<u8>, levels: u32, size: usize) -> Image {
     let mut sheet = Image::new_uninit(
         Extent3d {
-            width: SHEET as u32,
-            height: SHEET as u32,
+            width: size as u32,
+            height: size as u32,
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
@@ -99,16 +91,44 @@ fn spawn(
         anisotropy_clamp: 8,
         ..default()
     });
-    let sheet = images.add(sheet);
-    let sheet = materials.add(StandardMaterial {
+    sheet
+}
+
+/// Reflective sheeting: the low sun is ahead, so faces are in shade, and it sends the bright sky
+/// behind the driver back.
+fn sheeting(sheet: Handle<Image>) -> StandardMaterial {
+    StandardMaterial {
         base_color_texture: Some(sheet.clone()),
-        // Reflective sheeting: the low sun is ahead, so faces are in shade, and it sends the bright
-        // sky behind the driver back.
         emissive: LinearRgba::gray(0.12),
         emissive_texture: Some(sheet),
         perceptual_roughness: 0.5,
         ..default()
-    });
+    }
+}
+
+/// Posts, boards and whatever else is painted or bare.
+fn solid_look() -> StandardMaterial {
+    StandardMaterial {
+        perceptual_roughness: 0.62,
+        reflectance: 0.4,
+        cull_mode: None,
+        double_sided: true,
+        ..default()
+    }
+}
+
+/// Spawns one mile's roadside, as children of the returned entity.
+fn spawn(
+    commands: &mut Commands,
+    mile: &Placed,
+    (bytes, levels): (Vec<u8>, u32),
+    meshes: &mut Assets<Mesh>,
+    images: &mut Assets<Image>,
+    materials: &mut Assets<StandardMaterial>,
+    looks: &mut Option<Looks>,
+) -> Entity {
+    let (solid, faces) = build(mile);
+    let sheet = materials.add(sheeting(images.add(picture(bytes, levels, SHEET))));
     let looks = looks.get_or_insert_with(|| Looks::new(meshes, materials));
     commands
         .spawn((
@@ -119,13 +139,7 @@ fn spawn(
         .with_children(|here| {
             here.spawn((
                 Mesh3d(meshes.add(solid)),
-                MeshMaterial3d(materials.add(StandardMaterial {
-                    perceptual_roughness: 0.62,
-                    reflectance: 0.4,
-                    cull_mode: None,
-                    double_sided: true,
-                    ..default()
-                })),
+                MeshMaterial3d(materials.add(solid_look())),
             ));
             here.spawn((Mesh3d(meshes.add(faces)), MeshMaterial3d(sheet.clone())));
             looks.put_up(here, mile, &sheet);
@@ -138,6 +152,7 @@ pub struct RoadsidePlugin;
 impl Plugin for RoadsidePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(KnockedPlugin)
+            .add_systems(PostStartup, turnoff::put_up)
             .add_systems(Update, keep_near.after(DriveSet).run_if(on_the_long_road));
     }
 }

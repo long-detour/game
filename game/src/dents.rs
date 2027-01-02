@@ -3,11 +3,14 @@
 //!
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
+mod brittle;
 mod bumpers;
 mod heard;
+mod hub;
 mod lamps;
 mod panels;
 mod shards;
+mod wheels;
 
 use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
@@ -19,7 +22,7 @@ pub use self::{
 };
 use crate::{
     drive::{Drive, DriveSet},
-    look::{Bends, Part, bent_tag},
+    look::{Bends, Part, bent_tag, without},
     replay::Tape,
     sound::Around,
     sparks::Sparks,
@@ -35,18 +38,31 @@ impl Plugin for DentsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Fallen>()
             .init_resource::<panels::Panels>()
+            .init_resource::<wheels::Rolling>()
+            .init_resource::<hub::Hub>()
+            .init_resource::<brittle::Pieces>()
             .add_plugins(shards::ShardsPlugin)
+            .add_systems(PostStartup, brittle::cut)
             .add_systems(
                 Update,
                 (
                     rewind,
                     knocks,
+                    brittle::snap,
                     bend,
                     hang,
                     panels::swing,
                     panels::show,
                     tumble,
                     lamps::shatter,
+                    (
+                        wheels::rewind,
+                        wheels::part,
+                        hub::show,
+                        wheels::roll,
+                        wheels::scrape,
+                    )
+                        .chain(),
                 )
                     .chain()
                     .after(DriveSet),
@@ -73,6 +89,10 @@ pub struct Battered {
     dropped: [bool; 2],
     /// Which lamps had gone at the last look: front left and right, rear left and right.
     dark: [bool; 4],
+    /// Which wheels had: front left and right, rear left and right.
+    gone: [bool; 4],
+    /// Which pieces of the race car's nose had: left, middle, right.
+    snapped: [bool; 3],
     wait: f32,
     /// Where it scrapes, in the car's frame, and seconds until that's over.
     scrape: (Vec3, f32),
@@ -200,7 +220,7 @@ fn knocks(
 /// How far this end of a car is folded, in metres: the most at its corners and its middle.
 fn folded(wreck: &Wreck, z: f32) -> f32 {
     [-0.7, 0.0, 0.7]
-        .map(|x| wreck.moved_at(Vec3::new(x, 0.45, z)).length())
+        .map(|x| wreck.folded_at(Vec3::new(x, 0.45, z)).length())
         .into_iter()
         .fold(0.0, f32::max)
 }
@@ -236,7 +256,7 @@ fn bend(
                     None if lamp => Part::Lamp,
                     None => Part::Body,
                 };
-                bent_tag(slot, part, version != 0)
+                without(bent_tag(slot, part, version != 0), hurt.snapped)
             };
             // Most have none, which is the same as 0.
             if has.map_or(0, |tag| tag.value) != wanted.value {
@@ -253,12 +273,12 @@ mod tests {
     use car::STEP;
     use robot::crash::Kind;
 
-    /// A car that was a wreck before the crash that's watched again.
+    /// A car that was a wreck, without its front bumper, before the crash that's watched again.
     #[test]
     fn what_broke_before_doesnt_break_again() {
         let road = TheRoad::default();
         let (mut drive, mut others) =
-            Drive::before_crash(Kind::Tree, 100.0, &road).expect("a tree");
+            Drive::before_crash(Kind::Corner, 100.0, &road).expect("a tree");
         for _ in 0..(6.0 / STEP) as usize {
             drive.decide(&others, &road);
             drive.step(&mut others, &road);

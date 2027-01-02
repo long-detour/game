@@ -58,6 +58,7 @@ impl Plugin for BendPlugin {
         load_shader_library!(app, "bent.wesl");
         load_shader_library!(app, "stuff.wesl");
         load_shader_library!(app, "tail_lamp.wesl");
+        load_shader_library!(app, "torn.wesl");
         load_shader_library!(app, "surroundings.wesl");
         embedded_asset!(app, "bent_car.wesl");
         embedded_asset!(app, "bent_shadow.wesl");
@@ -156,6 +157,12 @@ pub enum Part {
 pub fn tag(slot: usize, part: Part, bent: bool) -> MeshTag {
     let whole = u32::from(!bent) << 16;
     MeshTag::new((slot as u32 + 1) | ((part as u32) << 8) | whole)
+}
+
+/// The same, without these pieces of its nose: see `dents/brittle.rs`.
+pub fn without(MeshTag { value, .. }: MeshTag, snapped: [bool; 3]) -> MeshTag {
+    let bits = snapped.iter().enumerate();
+    MeshTag::new(bits.fold(value, |tag, (i, off)| tag | u32::from(*off) << (17 + i)))
 }
 
 /// Metres between the points.

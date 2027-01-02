@@ -1,10 +1,6 @@
 //! What the light is like, and how our shaders learn of it.
 
-use super::{
-    mirror::Mirror,
-    plants::Branches,
-    sky::{Skies, UNIT},
-};
+use super::{mirror::Mirror, plants::Branches, skies::Skies, sky::UNIT};
 use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
 use bevy::{
     ecs::system::SystemParamItem,
@@ -264,11 +260,11 @@ fn shine(
         ),
         With<MainCamera>,
     >,
-    skies: Res<Skies>,
+    (mut skies, mut images): (ResMut<Skies>, ResMut<Assets<Image>>),
     mut sun: Single<&mut DirectionalLight>,
     mut last: Local<Option<Weather>>,
 ) {
-    if *last == Some(*weather) {
+    if *last == Some(*weather) && !skies.is_coming() {
         return;
     }
     *last = Some(*weather);
@@ -297,16 +293,14 @@ fn shine(
         density: 0.0010 * (1.0 + 3.2 * cloud * cloud * (1.0 - dull)),
     };
 
-    // It's dim by then, so nobody sees them change.
-    let mirrored = if dull > 0.5 {
-        &skies.dull
-    } else if night > 0.45 || cloud > 0.6 {
-        &skies.grey
+    // A dull day comes bit by bit. The grey one doesn't: it's dim by then, so nobody sees it change.
+    let mirrored = if dull <= 0.5 && (night > 0.45 || cloud > 0.6) {
+        skies.grey.clone()
     } else {
-        &skies.fair
+        skies.by(dull, &mut images)
     };
     if sky.specular_map != mirrored.1 {
-        (sky.diffuse_map, sky.specular_map) = mirrored.clone();
+        (sky.diffuse_map, sky.specular_map) = mirrored;
     }
     sky.intensity =
         UNIT * (left.dot(Vec3::splat(1.0 / 3.0)) * (1.0 - 0.8 * cloud) * through + 2.0 * flash);

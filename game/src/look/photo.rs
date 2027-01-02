@@ -9,21 +9,32 @@ use bevy::{
     },
 };
 
-/// Width, height and RGBA.
+/// Width, height and RGBA. In the browser most are unpacked already, beside the game: then `webp` is only
+/// the picture's name, and it's given once (`web/beside.js`).
 pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
-    let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(webp)).expect("a WebP");
-    let (w, h) = decoder.dimensions();
-    let mut data = vec![0; decoder.output_buffer_size().expect("a size")];
-    decoder.read_image(&mut data).expect("a whole picture");
-    if !decoder.has_alpha() {
-        data = data
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .flat_map(|p| [p[0], p[1], p[2], 255])
-            .collect();
+    #[cfg(target_arch = "wasm32")]
+    if let Some(name) = webp.strip_prefix(b"picture:") {
+        return given(std::str::from_utf8(name).expect("a name"));
     }
-    (w, h, data)
+    unpack::unpack(webp)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn given(name: &str) -> (u32, u32, Vec<u8>) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourPicture)]
+        fn picture(name: &str) -> Vec<u8>;
+    }
+    let mut data = picture(name);
+    // Whoever asks again gets the file.
+    if data.starts_with(b"RIFF") {
+        return unpack::unpack(&data);
+    }
+    let sizes = data.split_off(data.len() - 8);
+    let size = |i: usize| u32::from_le_bytes([sizes[i], sizes[i + 1], sizes[i + 2], sizes[i + 3]]);
+    (size(0), size(4), data)
 }
 
 /// The picture at half the size, again and again, all behind each other.
@@ -44,7 +55,7 @@ fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> 
         })
         .collect();
     let mut all = data;
-    all.reserve(all.len() / 3 + 64);
+    all.reserve_exact(all.len() / 3 + 64);
     let (mut from, mut w, mut h) = (0, w as usize, h as usize);
     for _ in 1..levels {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
@@ -68,7 +79,7 @@ fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> 
     all
 }
 
-fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
+pub(super) fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
     let mode = if repeat {
         ImageAddressMode::Repeat
     } else {
@@ -139,7 +150,13 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         let (iw, ih, pixels) = unpack(webp);
         (w, h) = (iw, ih);
         levels = w.max(h).ilog2() + 1;
-        data.extend(with_mips(w, h, pixels, srgb, levels));
+        let pixels = with_mips(w, h, pixels, srgb, levels);
+        if data.is_empty() {
+            data = pixels;
+            data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
+        } else {
+            data.extend(pixels);
+        }
     }
     if noise {
         data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
@@ -325,54 +342,4 @@ fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, srgb: bool, levels: u32) ->
     image.texture_descriptor.mip_level_count = levels;
     image.data = Some(data);
     image
-}
-
-/// Six faces of half floats, each with its mips, as `tools/sky.py` writes them.
-pub fn cube(raw: &[u8], size: u32, levels: u32) -> Image {
-    let mut image = Image::new_uninit(
-        Extent3d {
-            width: size,
-            height: size,
-            depth_or_array_layers: 6,
-        },
-        TextureDimension::D2,
-        TextureFormat::Rgba16Float,
-        RenderAssetUsages::RENDER_WORLD,
-    );
-    image.texture_descriptor.mip_level_count = levels;
-    image.data = Some(raw.to_vec());
-    image.texture_view_descriptor = Some(TextureViewDescriptor {
-        dimension: Some(TextureViewDimension::Cube),
-        ..default()
-    });
-    image.sampler = sampler(false, 1);
-    image
-}
-
-/// The same cube as it would be under a grey or a night sky: no sunset in it, only where it's
-/// lighter and darker.
-pub fn grey(raw: &[u8]) -> Vec<u8> {
-    let float = |h: u16| {
-        let (power, rest) = ((h >> 10) & 31, (h & 1023) as f32 / 1024.0);
-        match power {
-            0 => rest * 2.0f32.powi(-14),
-            _ => (1.0 + rest) * 2.0f32.powi(power as i32 - 15),
-        }
-    };
-    let half = |x: f32| {
-        let power = x.max(1e-4).log2().floor().clamp(-14.0, 15.0);
-        let rest = (x.max(1e-4) / power.exp2() - 1.0).clamp(0.0, 0.999);
-        ((power as i32 + 15) as u16) << 10 | (rest * 1024.0) as u16
-    };
-    raw.as_chunks::<8>()
-        .0
-        .iter()
-        .flat_map(|texel| {
-            let part = |i: usize| float(u16::from_le_bytes([texel[i * 2], texel[i * 2 + 1]]));
-            let bright = part(0) * 0.3 + part(1) * 0.6 + part(2) * 0.1;
-            let bright = bright / (1.0 + bright);
-            [0.82 * bright, 0.95 * bright, 1.20 * bright, 1.0].map(half)
-        })
-        .flat_map(u16::to_le_bytes)
-        .collect()
 }

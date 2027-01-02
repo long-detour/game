@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Lost, gaveUp, whole } from './again.js';
 
 const FILE = Uint8Array.from({ length: 1000 }, (_, i) => i % 251);
-const quick = { waits: [1, 1, 1], patience: 40 };
+// Long enough that a busy computer doesn't pass for a silent line.
+const quick = { waits: [1, 1, 1], patience: 400 };
 
 /** Each try gives so many bytes in pieces of `piece`, then breaks off; `null` is no answer at all. */
 function network(tries, piece = 70) {
@@ -58,14 +59,14 @@ await assert.rejects(load([null, null, null, null, 1000]), /a file: Failed to fe
 let line = Promise.resolve();
 const slow = async () => new Response(new ReadableStream({
   async pull(controller) {
-    const mine = line.then(() => new Promise(done => setTimeout(done, 5)));
+    const mine = line.then(() => new Promise(done => setTimeout(done, 15)));
     line = mine;
     await mine;
     controller.enqueue(FILE);
     controller.close();
   },
 }));
-const many = Array.from({ length: 40 }, () => whole('a file', FILE.length, slow, () => {}, { waits: [], patience: 40 }));
+const many = Array.from({ length: 40 }, () => whole('a file', FILE.length, slow, () => {}, { waits: [], patience: 400 }));
 for (const one of await Promise.all(many.map(stream => new Response(stream).arrayBuffer()))) assert.equal(one.byteLength, 1000);
 
 // Only the first try may take what's in the store.

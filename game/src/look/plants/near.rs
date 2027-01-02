@@ -1,9 +1,12 @@
 //! The plants that are there as meshes: those around the camera.
 
+use super::lap::Wood;
 use super::{BUSH, Branches, Garden, Nursery, Plant, ROCK, YOUNG};
 use crate::{
     camera::MainCamera,
+    drive::Drive,
     look::{ground::SLAB, sky::ONLY_SHADOWS, surroundings::WITH_BRANCHES},
+    world::TheRoad,
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, mesh::MeshTag, prelude::*};
 
@@ -36,6 +39,7 @@ pub fn come_near(
     mut commands: Commands,
     camera: Single<&Transform, With<MainCamera>>,
     (nursery, further): (Res<Nursery>, Res<Branches>),
+    (wood, road, drive): (Option<Res<Wood>>, Res<TheRoad>, Res<Drive>),
     mut garden: ResMut<Garden>,
 ) {
     let lighter = LIGHTER.map(|from| from * further.0.clamp(0.7, 1.33));
@@ -65,7 +69,10 @@ pub fn come_near(
         }
         true
     });
-    for slab in here - 2..=here + 2 {
+    // The race track's by plot, counted from where the miles began again.
+    let at = (eye - road.0.began(drive.s)).xz();
+    let woods = wood.iter().flat_map(|wood| wood.near(at, SLAB));
+    for slab in (here - 2..=here + 2).chain(woods) {
         let Some((plants, _)) = slabs.get(&slab) else {
             continue;
         };

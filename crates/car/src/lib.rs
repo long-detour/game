@@ -10,6 +10,7 @@ mod driver;
 mod gearbox;
 mod hits;
 mod make;
+mod stubs;
 mod tune;
 mod water;
 mod wheels;

@@ -25,7 +25,7 @@ behind place=track&car=racer&at=60
 bend   place=track&car=racer&at=3200&auto
 ```
 
-The first line names a build, one that's less than three days old (`build/lap38`); without it, it's the newest lap. Then each line is a picture: its name, and what stands behind the `?` in the address. The game stands still five seconds after it starts, so that two pictures can be compared; `cam=` puts the camera somewhere else, in the world's metres. `before` takes each a second time with the shaders as they were built.
+The first line names a build, one that's less than three days old (`build/lap38`); without it, it's the newest lap. Then each line is a picture: its name, and what stands behind the `?` in the address. The game stands still five seconds after it starts, so that two pictures can be compared; `cam=` puts the camera somewhere else, in the world's metres. With `try=beside` they count from the car, ahead being minus z. `before` takes each a second time with the shaders as they were built.
 
 `git push origin HEAD:try/car`, and then `gh run download RUN -n look-car` has the pictures. Your shaders come from `game/src/look`, so start from the same commit as the build. Everything else, models and code, is the build's. Leave `look.txt` out of what you merge. The machine is a virtual one: it's for looking, and its speed says nothing about a real Mac's. How it draws is in `web/look.mjs`. By tidy-pepper-76, after tidy-puffin-45's way of drawing with those Macs.
 
@@ -66,7 +66,7 @@ On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in
 
 ## Is it smooth?
 
-Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
+Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `corner` (a tree that costs a wheel), `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
 
 It also says how evenly the car moves from one frame to the next. Frames can all come on time and the road beside the car still tremble, if the game moves on by a little too much and then by a little too little. So it goes by the time the browser gives each frame, and not by the clock at the moment the code runs: `game/src/clock.rs`. `?try=owntime` leaves that out, to compare.
 
@@ -77,6 +77,12 @@ What the game asks the browser for in a frame and lets go of again piles up unti
 ## A quick start
 
 Whoever opens the game waits until it's loaded, and every merge puts a new one online. So the pictures and models of `game/assets` aren't part of the game's file in the browser: `web/build.sh` puts them beside it, `web/beside.js` fetches all of it and keeps it in the browser, by what's in each file. After a merge a player loads only what changed, which is mostly the code.
+
+**The pictures are unpacked while the rest still loads** (silver-cocoa-53). The game did that one after the other, in the page, before anything could show. Now up to four helpers do it beside the page, with the largest first: `web/unpack.js`, and `crates/unpack` for the program they run. It's the same code as in the game, and all 132 pictures come out the same to the pixel. On the owner's M5 the long road's first visit took about 6.0 s instead of 7.2, and the track's about 7.4 instead of 8.4.
+
+- **The browser's own way to unpack a WebP won't do.** It loses the colour under see-through pixels, and leaves get dark edges. The same program as plain JavaScript gives the right pictures, twelve times as slowly.
+- **The helpers are told to rest, and aren't ended.** When they were ended, 3 of about 45 starts never got past the loading page: something they waited for didn't come. Nobody knows why for certain. V8 clears away compiled code across threads, and others have met hangs when a thread goes at that moment ([ClearScript #731](https://github.com/ClearFoundry/ClearScript/pull/731), [rifty #603](https://github.com/rifty-labs/rifty/pull/603)). At rest, 24 of 24 starts were fine.
+- **Nobody waits for them for ever.** After eight seconds without a word from any of them, the game unpacks what's missing itself, as it did before.
 
 Then the graphics driver has to compile the shaders. `web/pipelines.js` sees which ones a picture is waiting for: those go first, and the road shows once the picture lacks nothing. The rest follow while you drive. If something is drawn whose shader isn't ready, it's left out of the picture until it is, so whatever must be there the first time is drawn once before, empty or out of sight. Not in the first frames, or everybody waits for it, but just after: add your thing to `Turn` in `game/src/early.rs` and ask `early.getting_ready(...)`.
 

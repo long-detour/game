@@ -1,5 +1,6 @@
 //! What stands in each new slab, and its far pictures.
 
+use super::lap::LAPS;
 use super::{
     BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
     leaves::{CARD, Sheet, unit},
@@ -9,6 +10,7 @@ use crate::{
     look::{
         ground::{SLAB, Slabs},
         lie::Lie,
+        slab::side::off_road,
     },
     world::TheRoad,
 };
@@ -36,7 +38,9 @@ pub fn grow(
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let garden = &mut *garden;
-    garden.slabs.retain(|i, _| slabs.built.contains_key(i));
+    garden
+        .slabs
+        .retain(|i, _| *i > LAPS / 2 || slabs.built.contains_key(i));
     for &index in slabs.built.keys() {
         garden.slabs.entry(index).or_insert_with(|| {
             let mut plot = Plot::new(index, &nursery);
@@ -54,7 +58,8 @@ pub fn grow(
         }
         stays
     });
-    for row in slabs.keys().map(|i| i.div_euclid(ROW)) {
+    let own = slabs.keys().filter(|i| **i < LAPS / 2);
+    for row in own.map(|i| i.div_euclid(ROW)) {
         if whole(row) && !far.contains_key(&row) {
             let sheets = (row * ROW..(row + 1) * ROW).map(|i| &slabs[&i].1);
             far.insert(
@@ -162,6 +167,19 @@ impl<'a> Plot<'a> {
         }
     }
 
+    /// To go on with one that was `grown`.
+    pub fn again(
+        (middle, plants, sheets): (Vec3, Vec<Plant>, Vec<Sheet>),
+        nursery: &'a Nursery,
+    ) -> Self {
+        let mut plot = Self::at(middle, nursery);
+        plot.plants = plants;
+        if !sheets.is_empty() {
+            plot.sheets = sheets;
+        }
+        plot
+    }
+
     /// Its middle, its plants, and their far pictures by species.
     pub fn grown(self) -> (Vec3, Vec<Plant>, Vec<Sheet>) {
         (self.middle, self.plants, self.sheets)
@@ -180,7 +198,7 @@ impl<'a> Plot<'a> {
                 let more = (prop.variety > 0.5) as usize;
                 match prop.kind {
                     Kind::Pine => {
-                        let side = road.nearest(p.x, p.z).1.abs();
+                        let side = off_road(road, p.x, p.z);
                         let light = in_the_light(side, lie.wooded(p.x, p.z));
                         // One pine, then firs. Those with boughs down to the ground need light there.
                         let which = (prop.variety * 4.0).floor().min(3.0) as usize;
@@ -208,7 +226,7 @@ impl<'a> Plot<'a> {
                         self.tree(YOUNG, i, &young, p, (sun, lie), 0.0);
                     }
                     Kind::Bush => {
-                        let side = road.nearest(p.x, p.z).1.abs();
+                        let side = off_road(road, p.x, p.z);
                         let bare = ((side - GRASS + 8.0) / 8.0).clamp(0.0, 1.0);
                         self.tree(BUSH + more, i, prop, p, (sun, lie), bare);
                     }

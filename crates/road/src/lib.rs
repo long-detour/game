@@ -20,7 +20,7 @@ use built::Built;
 use glam::{Vec2, Vec3};
 use joined::Joined;
 use lap::Lap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// A mile, in metres.
 pub const MILE: f32 = 1609.344;
@@ -80,7 +80,7 @@ pub struct Road {
     starts: Vec<Vec3>,
     finds: Vec<Finds>,
     /// The race track, if it's that instead. Then the only mile is a bare one that nobody sees.
-    lap: Option<Lap>,
+    lap: Option<Arc<Lap>>,
     /// The race track where it lies beside the miles.
     joined: Option<Joined>,
 }
@@ -132,14 +132,18 @@ impl Road {
     /// The race track. Whatever goes by places works as on the long road, and `s` wraps round.
     /// Whatever goes by miles (`placed`, `index_at`) finds nothing there.
     pub fn track() -> Self {
+        Self::only(Arc::new(Lap::new()))
+    }
+
+    fn only(lap: Arc<Lap>) -> Self {
         Self {
-            lap: Some(Lap::new()),
+            lap: Some(lap),
             ..Self::new(vec![miles::yardstick()])
         }
     }
 
     pub fn lap(&self) -> Option<&Lap> {
-        self.lap.as_ref()
+        self.lap.as_deref()
     }
 
     /// How many different miles there are.
@@ -259,7 +263,7 @@ impl Road {
             height: ground.height - round.y,
             ..ground
         };
-        let from_long = || placed.lateral(x, z).abs();
+        let from_long = || -placed.lateral(x, z);
         let own = Vec2::new(x - round.x, z - round.z);
         let height = |p: Vec2| self.height(p.x + round.x, p.y + round.z) - round.y;
         let ground = side.ground(own, lower, from_long, height);
@@ -295,7 +299,7 @@ impl Road {
         let land = joined.height(x, z, round, other).unwrap_or_else(other);
         joined.side.as_ref().map_or(land, |side| {
             let own = Vec2::new(x - round.x, z - round.z);
-            let from_long = || placed.lateral(x, z).abs();
+            let from_long = || -placed.lateral(x, z);
             round.y + side.height(own, land - round.y, from_long)
         })
     }

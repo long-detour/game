@@ -163,7 +163,7 @@ pub fn hang(
             let end = bumper.0;
             let taken = hurt.ends[end];
             // Where its part of the car is now; the graphics card bends it round that (`look/bend.rs`).
-            let place = bumper.1 + wreck.moved_at(bumper.1);
+            let place = bumper.1 + wreck.folded_at(bumper.1);
             visible.set_if_neq(if taken < FALLS {
                 Visibility::Inherited
             } else {
@@ -212,6 +212,7 @@ fn shape(corners: &[Vec3]) -> Shape<'_> {
         thick: 0.045,
         inertia: 0.22,
         air: 0.0,
+        spins: 25.0,
     }
 }
 

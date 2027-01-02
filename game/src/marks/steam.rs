@@ -45,7 +45,7 @@ pub fn steam(
         if wreck.version() == 0 || car.pos.distance_squared(drive.car.pos) > NEAR * NEAR {
             continue;
         }
-        *due += rate(wreck.moved_at(RADIATOR).length()) * dt;
+        *due += rate(wreck.folded_at(RADIATOR).length()) * dt;
         if *due >= 1.0 {
             *due -= 1.0;
             puff(&mut puffs, car, wreck);
@@ -55,7 +55,7 @@ pub fn steam(
 
 fn puff(puffs: &mut Puffs, car: &Car, wreck: &Wreck) {
     let (origin, turn) = car.model();
-    let at = origin + turn * (GRILLE + wreck.moved_at(GRILLE));
+    let at = origin + turn * (GRILLE + wreck.folded_at(GRILLE));
     puffs.rise(at, car.vel);
 }
 

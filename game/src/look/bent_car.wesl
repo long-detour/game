@@ -9,10 +9,11 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import bevy_pbr::render::mesh_view_bindings::view;
-import long_detour::look::bent::{bend, bent};
+import long_detour::look::bent::{bend, bent, CARBON};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::{beads, gathered};
 import long_detour::look::surroundings::{is_seen, seen};
+import long_detour::look::torn::torn;
 import long_detour::look::tail_lamp::{behind_glass, behind_tall_glass};
 import long_detour::look::stuff::{stuff, flakes, weave, grain, creases, pile, brushed};
 
@@ -33,6 +34,8 @@ struct Car {
     @location(6) tangent: vec4<f32>,
     /// How much more light from all round there is: see `from_the_seat`.
     @location(7) more: f32,
+    /// How much a crash has squeezed the metal here: see torn.wesl.
+    @location(8) strain: f32,
 }
 
 /// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
@@ -60,6 +63,7 @@ fn vertex(packed: Vertex) -> Car {
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
     out.instance = i;
+    out.strain = metal.strain;
 @if(VERTEX_UVS_A)
     out.uv = v.uv;
 @if(VERTEX_TANGENTS)
@@ -204,6 +208,43 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     } else if (made.kind == 8u) {
         // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
+    }
+    // Once its nose has broken, a race car shows black carbon under its paint, not steel.
+    let steel = select(1.0, 0.0, in.strain > 0.5 * CARBON);
+    let strain = in.strain - CARBON * (1.0 - steel);
+    if (strain > 0.02 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
+        let world = mesh_functions::get_world_from_local(in.instance);
+        let metal = torn(in.on.xyz, min(strain, 1.0), pixel);
+        let leans = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz) * metal.tilt;
+        pbr.N = normalize(pbr.N + leans);
+        // Only paint comes off.
+        let painted = step(0.5, pbr.material.clearcoat);
+@if(STANDARD_MATERIAL_CLEARCOAT)
+        pbr.clearcoat_N = normalize(pbr.clearcoat_N + leans);
+        // Carbon has no primer to show, and its paint only goes along the breaks.
+        let dull = max(metal.bare, metal.primer * steel) * painted;
+        let under = mix(vec3<f32>(0.02), mix(vec3<f32>(0.24, 0.23, 0.22), vec3<f32>(0.50, 0.49, 0.47), metal.bare), steel);
+        pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, under, dull), pbr.material.base_color.a);
+        pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare * steel, dull);
+        pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.78, 0.55, metal.bare), dull);
+        pbr.material.clearcoat *= 1.0 - dull;
+        // No light comes back out of a split. Carbon breaks off instead.
+        let shut = 1.0 - metal.open * painted * steel;
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.02, 1.0, shut), pbr.material.base_color.a);
+        pbr.material.metallic *= shut;
+        pbr.material.clearcoat *= shut;
+        pbr.material.perceptual_roughness = mix(1.0, pbr.material.perceptual_roughness, shut);
+        pbr.material.reflectance *= shut;
+    }
+    if (strain > 1.1) {
+        // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
+        let fibre = 1.0 - smoothstep(1.1, 1.6, strain);
+        pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
+        pbr.material.emissive = vec4<f32>(0.0);
+        pbr.material.perceptual_roughness = 0.9;
+        pbr.material.metallic = 0.0;
+        pbr.material.clearcoat = 0.0;
+        pbr.specular_occlusion = 0.2;
     }
     pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;

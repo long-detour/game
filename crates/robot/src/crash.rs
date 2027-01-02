@@ -9,6 +9,8 @@ use road::{HALF_WIDTH, MILE, Road, Solid};
 pub enum Kind {
     /// Straight into a tree, at 50 km/h.
     Tree,
+    /// Into a tree with one corner, at 95 km/h: that costs a wheel.
+    Corner,
     /// Along a guard rail, at 80 km/h.
     Rail,
     /// Into the back of a car that stands in the lane, at 60 km/h.
@@ -25,6 +27,7 @@ impl Kind {
     pub fn named(name: &str) -> Option<Self> {
         match name {
             "tree" => Some(Self::Tree),
+            "corner" => Some(Self::Corner),
             "rail" => Some(Self::Rail),
             "car" => Some(Self::Car),
             "cones" => Some(Self::Cones),
@@ -39,6 +42,7 @@ impl Kind {
         match self {
             Self::Tree | Self::Bush | Self::Lake => (50.0 / 3.6, 45.0),
             Self::Rail => (80.0 / 3.6, 70.0),
+            Self::Corner => (95.0 / 3.6, 70.0),
             Self::Car | Self::Cones => (60.0 / 3.6, 55.0),
         }
     }
@@ -82,7 +86,7 @@ impl Crash {
             let start = match kind {
                 Kind::Rail => -lane * side,
                 Kind::Cones => ROW * side,
-                Kind::Tree | Kind::Car | Kind::Bush | Kind::Lake => lane,
+                Kind::Tree | Kind::Corner | Kind::Car | Kind::Bush | Kind::Lake => lane,
             };
             let start = road.beside(from, start);
             let target = match kind {
@@ -90,6 +94,11 @@ impl Crash {
                 Kind::Cones => stands(road::Kind::Cone, road, to, ROW * side, 0.5)?,
                 Kind::Bush => stands(road::Kind::Bush, road, to, (HALF_WIDTH + 5.0) * side, 1.5)?,
                 Kind::Tree | Kind::Rail | Kind::Lake => middle(&beside(kind, road, to, side)?),
+                Kind::Corner => {
+                    // Past its middle on the road's side, by so much that one wheel meets it.
+                    let tree = middle(&beside(kind, road, to, side)?);
+                    tree - (tree - start).cross(Vec3::Y).normalize() * side * 0.78
+                }
             };
             let way = target - start;
             let fits = match kind {
@@ -172,7 +181,7 @@ impl Crash {
         let after = match self.kind {
             Kind::Cones => 50.0,
             Kind::Bush => 1.0,
-            Kind::Tree | Kind::Rail | Kind::Car | Kind::Lake => f32::MAX,
+            Kind::Tree | Kind::Corner | Kind::Rail | Kind::Car | Kind::Lake => f32::MAX,
         };
         self.over |= done > self.start.distance(self.target) + after;
         if self.over {
@@ -184,8 +193,11 @@ impl Crash {
                 ..Input::default()
             };
         }
-        if matches!(self.kind, Kind::Cones | Kind::Bush | Kind::Lake) {
-            // The ground slopes away: keeps to the line.
+        if matches!(
+            self.kind,
+            Kind::Cones | Kind::Bush | Kind::Lake | Kind::Tree
+        ) {
+            // The ground slopes away: keeps to the line. So any car meets the tree with its middle.
             return car::follow(car, self.start + way * (done + 10.0), self.speed);
         }
         // Aims past it, so that the wheel stays still when it's near.
@@ -206,7 +218,7 @@ fn beside(kind: Kind, road: &Road, s: f32, side: f32) -> Option<Solid> {
     let here = Vec2::new(place.x, place.z);
     // A pole or a barrel is round as well.
     near.retain(|solid| match kind {
-        Kind::Tree => solid.a == solid.b && is_tree(road, solid.a),
+        Kind::Tree | Kind::Corner => solid.a == solid.b && is_tree(road, solid.a),
         _ => !solid.wall && solid.a != solid.b,
     });
     near.into_iter()

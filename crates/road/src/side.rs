@@ -1,5 +1,10 @@
 //! The side road: from the long road up to the gate behind the race track's main stand.
 
+pub mod signs;
+pub(crate) mod woods;
+
+pub use woods::wooded;
+
 use crate::{Frame, Ground, Surface, Way, lap::near::Near, noise::lerp, noise::smoothstep};
 use glam::{Vec2, Vec3};
 
@@ -155,7 +160,7 @@ impl SideRoad {
         (s, off.length() * side)
     }
 
-    /// `land` is the land there without it, and `from_long` how far the long road's middle is.
+    /// `land` is the land there without it, and `from_long` how far left of the long road's middle it is.
     fn here(&self, place: Vec2, land: f32, from_long: impl Fn() -> f32) -> Option<Here> {
         if place.cmplt(self.low).any() || place.cmpgt(self.high).any() {
             return None;
@@ -203,8 +208,21 @@ impl SideRoad {
         };
         let out = here.lateral.abs();
         // Between the long road's edge and its own first metres there's asphalt too.
-        if out > HALF + SHOULDER || other.surface == Surface::Asphalt {
+        if other.surface == Surface::Asphalt {
             return ground;
+        }
+        if out > HALF + SHOULDER {
+            // Past the gravel it's still beside this road, unless another one is nearer.
+            return if out < other.lateral.abs() {
+                Ground {
+                    way: Way::Side,
+                    s: here.s,
+                    lateral: here.lateral,
+                    ..ground
+                }
+            } else {
+                ground
+            };
         }
         Ground {
             surface: if out <= HALF {
@@ -220,7 +238,8 @@ impl SideRoad {
     }
 }
 
-/// How much it may change the land, `s` metres along: nothing where the long road lies.
+/// How much it may change the land, `s` metres along: nothing where the long road lies, or across it.
+/// `from_long` counts from that one's middle to the left, where this one leaves.
 fn mouth(s: f32, from_long: impl Fn() -> f32) -> f32 {
     if s > 90.0 {
         1.0

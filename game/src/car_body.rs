@@ -20,7 +20,7 @@ mod panels;
 mod parts;
 pub mod seat;
 mod set;
-mod shape;
+pub mod shape;
 mod simple;
 mod skin;
 #[cfg(test)]
@@ -30,7 +30,7 @@ mod under;
 pub use coupe::BUMPERS;
 #[cfg(test)]
 pub use model::{Which, which};
-pub use model::{empty as from_artist, make, pipes};
+pub use model::{empty as from_artist, make, pipes, racer};
 pub use panels::{BONNET, DOORS, PANELS, corners, hinge};
 pub use parts::{OtherDriver, OtherLamp, OtherWheel, Parts};
 pub use seat::{OURS, Seat, seat};
