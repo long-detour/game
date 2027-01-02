@@ -23,6 +23,8 @@ const FURTHEST: f32 = 15.0;
 /// How deep the wood is where it stands beside the track; and past what nobody sees any more of it.
 const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
+/// How thick a wood is where its tall trees begin: 0.06 is its very edge.
+const RAGGED: f32 = 0.2;
 /// Metres of a birch's bare trunk that are below the ground.
 const DEEPER: f32 = 2.4;
 
@@ -71,11 +73,17 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
     // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
     let dense = if out < DEEP { 0.9 } else { 0.35 };
-    if wood < 0.06 || by(1) > dense {
+    if wood < 0.06 || by(1) > dense || (wood < RAGGED && out > DEEP) {
         return None;
     }
     // Bushes and young firs at the edge and a few rows in: no light falls through under the crowns.
-    let under = if out < 10.0 { 0.45 } else { 0.3 };
+    // And where a wood thins out only those: a tall tree by itself is a crown in the air from afar, as
+    // its trunk is too thin to be seen.
+    let under = match out {
+        _ if wood < RAGGED => 1.0,
+        out if out < 10.0 => 0.45,
+        _ => 0.3,
+    };
     if out < DEEP && by(2) < under {
         let bush = by(3) < 0.75;
         return Some(if bush {
