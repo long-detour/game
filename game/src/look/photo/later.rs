@@ -58,6 +58,8 @@ pub struct Stack {
     pictures: Vec<Picture>,
     size: u32,
     srgb: bool,
+    /// Somebody is there already: all that's missing comes at once, though that frame takes longer.
+    pub hurries: bool,
     sent: usize,
     placed: Arc<AtomicUsize>,
 }
@@ -71,6 +73,7 @@ impl Stack {
             pictures,
             size,
             srgb,
+            hurries: false,
             sent: 0,
             placed: Arc::default(),
         }
@@ -81,9 +84,11 @@ impl Stack {
         self.placed.load(Ordering::Relaxed) == self.pictures.len()
     }
 
-    /// The next one with its small copies, once it's unpacked.
+    /// The next one with its small copies, once it's unpacked. In a hurry the game unpacks it itself.
     fn next(&mut self) -> Option<Layer> {
-        let picture = self.pictures.get(self.sent).filter(|next| next.ready())?;
+        let hurries = self.hurries;
+        let next = self.pictures.get(self.sent);
+        let picture = next.filter(|next| hurries || next.ready())?;
         let (w, h, pixels) = picture.take();
         assert_eq!((w, h), (self.size, self.size), "{}", picture.name);
         let levels = self.size.ilog2() + 1;
@@ -126,9 +131,12 @@ impl Plugin for LaterPlugin {
     }
 }
 
-/// One in a frame, and none before the last has been placed.
+/// One in a frame, and none before the last has been placed, if nobody hurries.
 fn send(mut stacks: Query<&mut Stack>, post: Res<Post>) {
     let mut post = post.0.lock().unwrap_or_else(PoisonError::into_inner);
+    for mut stack in stacks.iter_mut().filter(|stack| stack.hurries) {
+        post.extend(std::iter::from_fn(|| stack.next()));
+    }
     if post.is_empty()
         && let Some(layer) = stacks.iter_mut().find_map(|mut stack| stack.next())
     {
@@ -147,13 +155,14 @@ fn copies(size: u32) -> impl Iterator<Item = (usize, u32)> {
 
 fn place(post: Res<Post>, images: Res<RenderAssets<GpuImage>>, queue: Res<RenderQueue>) {
     let mut post = post.0.lock().unwrap_or_else(PoisonError::into_inner);
-    // It stays in the post until its texture is there.
-    let Some(layer) = post.pop_if(|layer| images.get(layer.image).is_some()) else {
-        return;
-    };
-    let Some(image) = images.get(layer.image) else {
-        return;
-    };
+    // One whose texture isn't there yet stays in the post.
+    post.retain(|layer| {
+        let image = images.get(layer.image);
+        image.inspect(|image| write(layer, image, &queue)).is_none()
+    });
+}
+
+fn write(layer: &Layer, image: &GpuImage, queue: &RenderQueue) {
     for (level, (from, wide)) in copies(layer.size).enumerate() {
         queue.write_texture(
             TexelCopyTextureInfo {
@@ -208,5 +217,23 @@ mod tests {
         assert!(stack.next().is_none());
         // Sent isn't placed.
         assert!(!stack.whole());
+    }
+
+    #[test]
+    fn in_a_hurry_all_come_at_once() {
+        let smooth = Picture {
+            name: "track/smooth_n.webp",
+            file: || asset!("track/smooth_n.webp"),
+        };
+        let sent = |hurries| {
+            let mut app = App::new();
+            let mut stack = Stack::new(&mut Assets::default(), vec![smooth; 3], 512, false);
+            stack.hurries = hurries;
+            app.init_resource::<Post>().add_systems(Update, send);
+            app.world_mut().spawn(stack);
+            app.update();
+            app.world().resource::<Post>().0.lock().unwrap().len()
+        };
+        assert_eq!((sent(false), sent(true)), (1, 3));
     }
 }

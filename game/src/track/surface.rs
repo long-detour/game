@@ -5,7 +5,7 @@ use super::starts_on;
 use crate::{
     beside::asset,
     look::{
-        Lit, Live,
+        Lit, Live, leaves_out,
         photo::{
             self,
             later::{Picture, Stack},
@@ -169,7 +169,7 @@ fn load(
     mut surfaces: ResMut<Assets<Lit<Built>>>,
     (live, shot): (Res<Live>, Option<Res<Shot>>),
 ) {
-    let now = starts_on() != Way::Long || shot.is_some();
+    let now = (starts_on() != Way::Long || shot.is_some()) && !leaves_out("early");
     let [photo, bumps] =
         [(photos(), true, GREY), (bumps(), false, SMOOTH)].map(|(pictures, srgb, blank)| {
             images.add(if now {
@@ -192,26 +192,31 @@ fn load(
 
 /// Until all photographs are there: the stacks they come in, once they're asked for.
 #[derive(Resource, Default)]
-struct Waiting(Option<[Entity; 2]>);
+pub struct Waiting {
+    stacks: Option<[Entity; 2]>,
+    /// For a jump to the track: all at once, in one long frame.
+    pub hurries: bool,
+}
 
 /// Asks for the photographs as soon as somebody drives, and shows them once all are there.
 fn come(
     mut commands: Commands,
     mut waiting: ResMut<Waiting>,
-    stacks: Query<&Stack>,
+    mut stacks: Query<&mut Stack>,
     kept: Res<Surfaces>,
     mut images: ResMut<Assets<Image>>,
     mut surfaces: ResMut<Assets<Lit<Built>>>,
 ) {
-    let Some(asked) = waiting.0 else {
+    let Some(asked) = waiting.stacks else {
         let photo = Stack::new(&mut images, photos(), PHOTOS, true);
         let bumps = Stack::new(&mut images, bumps(), BUMPS, false);
-        waiting.0 = Some([commands.spawn(photo).id(), commands.spawn(bumps).id()]);
+        waiting.stacks = Some([commands.spawn(photo).id(), commands.spawn(bumps).id()]);
         return;
     };
-    let Ok([photo, bumps]) = stacks.get_many(asked) else {
+    let Ok([mut photo, mut bumps]) = stacks.get_many_mut(asked) else {
         return;
     };
+    (photo.hurries, bumps.hurries) = (waiting.hurries, waiting.hurries);
     if !photo.whole() || !bumps.whole() {
         return;
     }
