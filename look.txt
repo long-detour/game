@@ -1,0 +1,9 @@
+build nose2
+a crash=car&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=car&at=300&still=5&car=racer&cam=1.2,0.9,-4.2,164,-10&try=beside
+c crash=tree&at=100&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+d crash=tree&at=600&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+e crash=car&at=600&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+f crash=car&at=300&still=4&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+g crash=car&at=300&still=5&car=racer&light=noon&cam=1.8,1.35,-4.4,150,-13&try=beside
+h crash=car&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
