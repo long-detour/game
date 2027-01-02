@@ -2,9 +2,8 @@
 
 use crate::{
     BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CLEAN_IN, Car, DIFF_LOCK, DRIVELINE,
-    GRASS_DRAG, Hit, Input, LOAD_SENSITIVITY, PEAK_ANGLE_FRONT, PEAK_ANGLE_REAR, PEAK_SLIP,
-    ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS, SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS,
-    WHEELBASE, Wheel, YAW_DAMP, hub,
+    GRASS_DRAG, Hit, Input, LOAD_SENSITIVITY, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS,
+    SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
 };
 use glam::{Quat, Vec3};
 
@@ -55,7 +54,9 @@ impl Car {
                 1.0
             };
             torque -= up * self.catch() * self.make.inertia[1] * grounded * help;
-            if !input.handbrake {
+            if input.handbrake {
+                torque += self.throw(up) * grounded;
+            } else {
                 torque += self.calm(up) * grounded;
             }
         }
@@ -130,12 +131,12 @@ impl Car {
             inertia: WHEEL_INERTIA,
             grip: self.make.grip_front,
             nominal: self.make.mass * 9.81 / 4.0,
-            peak: PEAK_ANGLE_FRONT,
+            peak: self.make.peaks[0],
         };
-        let [held, left, _] = if input.handbrake {
+        let [held, left, ..] = if input.handbrake {
             self.make.handbrake
         } else {
-            [0.0, 1.0, 0.0]
+            [0.0, 1.0, 0.0, 0.0]
         };
         let rear = End {
             // A limited-slip differential: the faster wheel gives to the slower one.
@@ -145,7 +146,7 @@ impl Car {
             inertia: WHEEL_INERTIA + self.engine_inertia(),
             grip: self.make.grip_rear * left,
             nominal: self.make.mass * 9.81 / 4.0,
-            peak: PEAK_ANGLE_REAR,
+            peak: self.make.peaks[1],
         };
         [front, rear]
     }
@@ -179,6 +180,12 @@ impl Car {
         let yaw = self.yaw_rate();
         let worse = if yaw * slide < 0.0 { yaw } else { yaw * 0.3 };
         over * CATCH - worse * CATCH_DAMP * (over.abs() * 8.0).min(1.0)
+    }
+
+    /// The drift key throws the tail out at once, and lets go as soon as it's out.
+    fn throw(&self, up: Vec3) -> Vec3 {
+        let out = (self.sideslip().abs() / 0.2).min(1.0);
+        -up * self.steer * self.make.handbrake[3] * self.make.inertia[1] * (1.0 - out)
     }
 
     /// Stops it from turning faster than the front wheels ask, while the rear ones hold.

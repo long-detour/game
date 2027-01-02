@@ -100,12 +100,15 @@ fn storm(
     drive: Res<Drive>,
     road: Res<TheRoad>,
     camera: Single<&Transform, With<MainCamera>>,
-    time: Res<Time>,
+    (time, light): (Res<Time>, Res<Light>),
     always: Option<Res<Always>>,
 ) {
     let storm = &mut *storm;
     let dt = time.delta_secs().min(0.1);
-    storm.rain = always.map_or_else(|| road.0.storm(drive.s), |always| always.rain);
+    storm.rain = always.map_or_else(
+        || road.0.storm(drive.s).max(Always::grey(light.dull()).rain),
+        |always| always.rain,
+    );
     storm.thunder = None;
     storm.since += dt;
     if storm.rain > 0.35 {
@@ -165,6 +168,8 @@ fn darken(
     // Where the trip begins it has just rained, and the sun is back.
     let fresh = 1.0 - ((drive.s - DRY_FROM) / 400.0).clamp(0.0, 1.0);
     let (cloud, wet) = light.day(0.22 * fresh, fresh);
+    // A storm is darker than any dull day, and takes its place.
+    weather.dull = light.dull() * (1.0 - weather.cloud);
     weather.cloud = weather.cloud.max(cloud);
     weather.wet = (storm.rain * 1.6).min(1.0).max(wet);
     weather.flash = storm.flash;

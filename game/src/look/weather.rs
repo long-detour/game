@@ -73,6 +73,23 @@ pub struct Always {
     pub rain: f32,
 }
 
+impl Always {
+    /// A dull day without a sun, and everything soaked: all of it at 1, a fair evening at 0. Enough
+    /// rain for rings in the puddles, and too little for thunder.
+    pub fn grey(much: f32) -> Self {
+        Self {
+            weather: Weather {
+                night: 0.0,
+                cloud: much,
+                wet: much,
+                flash: 0.0,
+                dull: much,
+            },
+            rain: 0.3 * much,
+        }
+    }
+}
+
 impl Weather {
     /// From one value of `night` to another, softly.
     fn ease(&self, from: f32, to: f32) -> f32 {
@@ -281,7 +298,9 @@ fn shine(
     };
 
     // It's dim by then, so nobody sees them change.
-    let mirrored = if night > 0.45 || cloud > 0.6 {
+    let mirrored = if dull > 0.5 {
+        &skies.dull
+    } else if night > 0.45 || cloud > 0.6 {
         &skies.grey
     } else {
         &skies.fair

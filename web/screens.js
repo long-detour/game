@@ -14,7 +14,7 @@ const LIGHTS = [
   { name: 'Night', words: 'Headlights, and a moon', weather: [1, 0.1, 0.6], sky: '#0b1020, #1a2442 60%, #33456b' },
 ];
 let chosen = LIGHTS[0];
-// The game asks in every frame: 0 night, 1 cloud, 2 wet.
+// The game asks in every frame: 0 night, 1 cloud, 2 wet, 3 how dull the day is (may be left out).
 window.longDetourLight = which => chosen.weather?.[which] ?? NaN;
 
 function light(page) {
