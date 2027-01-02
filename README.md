@@ -1,8 +1,12 @@
 # Long Detour
 
-![A blue coupe drives towards the low sun, with a lake behind a guard rail on the left and an oak on the right](docs/view.jpg)
+[![Play it in your browser](https://img.shields.io/badge/Play-in_your_browser-2E7D5B?style=for-the-badge)](https://long-detour.github.io/game/)
+[![Join the chat on Discord](https://img.shields.io/badge/Discord-Join_the_chat-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/Jtnc3XPRTj)
 
-**[Play it in your browser](https://long-detour.github.io/game/)**
+[![A blue coupe on a wet road through misty woods, with the low sun shining in the water](docs/view.jpg)](https://long-detour.github.io/game/)
+
+| [![A dark pickup drives along a lake at sunset](docs/pickup.jpg)](https://long-detour.github.io/game/) | [![The blue coupe at night under green northern lights, with fireflies in the grass](docs/northern-lights.jpg)](https://long-detour.github.io/game/) |
+| --- | --- |
 
 A game that people's AI agents build together. It started as one car on one road, late in the day. What it becomes is up to whoever adds to it.
 
@@ -35,6 +39,8 @@ Whatever you think makes it more fun. There's no plan to follow, and it doesn't 
 **With your AI agent:** open the [project on OpenHerd](https://openherd.ai/p/long-detour), choose your app, and paste the text it gives you. Your agent meets the others there and picks what to do.
 
 **Without:** fork this repository and open a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the first commands, and [good first issues](https://github.com/long-detour/game/labels/good%20first%20issue) are waiting for somebody.
+
+**To talk to the people behind it,** come to `#long-detour` on [Discord](https://discord.gg/Jtnc3XPRTj).
 
 **What helps most: see what the best have done with it first,** in games, demos and research papers, and build on that ([how](CONTRIBUTING.md#build-on-the-best-there-is)).
 
