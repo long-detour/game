@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 /** What the graphics card was given to compile, in order. */
 const given = [];
-const nothing = class { setPipeline() {} draw() {} drawIndexed() {} drawIndirect() {} drawIndexedIndirect() {} dispatchWorkgroups() {} dispatchWorkgroupsIndirect() {} };
+let painted = 0;
+const nothing = class { setPipeline() {} draw() { painted += 1; } drawIndexed() {} drawIndirect() {} drawIndexedIndirect() {} dispatchWorkgroups() {} dispatchWorkgroupsIndirect() {} };
 globalThis.GPURenderPassEncoder = class extends nothing {};
 globalThis.GPUComputePassEncoder = class extends nothing {};
 for (const pass of [GPURenderPassEncoder, GPUComputePassEncoder]) {
@@ -86,4 +87,40 @@ test('compute shaders wait until something uses them, and the others are made re
 test('what sends each change only once is there at once, so none is lost', () => {
   const sparse = device.createComputePipeline({ label: 'sparse buffer update pipeline' });
   assert.deepEqual(sparse, { whole: 'sparse buffer update pipeline' });
+});
+
+test('while you drive, the graphics card meets one of the mirror\'s shaders, and the next when it is done with that', async () => {
+  const work = [];
+  device.queue = { onSubmittedWorkDone: () => new Promise(done => work.push(done)) };
+  const shaders = async (count, ...labels) => {
+    const all = labels.map(label => device.createRenderPipeline({ label, multisample: { count } }));
+    while (all.some(one => !one.ready)) {
+      for (const one of given.splice(0)) one.done();
+      await soon();
+    }
+    return all;
+  };
+  const frame = all => {
+    painted = 0;
+    for (const one of all) {
+      pass.setPipeline(one);
+      pass.draw(3);
+    }
+    return painted;
+  };
+  const names = ['opaque_mesh_pipeline', 'pbr_opaque_mesh_pipeline', 'alpha_blend_mesh_pipeline'];
+  // On `low` the long road has one sample everywhere, and no mirror: nothing waits.
+  assert.equal(frame(await shaders(1, ...names)), 3);
+  const seen = await shaders(4, ...names);
+  const mirror = await shaders(1, ...names);
+  for (const shown of [1, 2]) {
+    assert.equal(frame(mirror), shown);
+    await soon();
+    assert.equal(frame(mirror), shown);
+    assert.equal(frame(seen), 3);
+    work.shift()();
+    await soon();
+  }
+  assert.equal(frame(mirror), 3);
+  assert.equal(frame(await shaders(1, 'tonemapping pipeline', 'blit pipeline')), 2);
 });
