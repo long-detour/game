@@ -19,7 +19,11 @@ class Later {
   /** Starts compiling it; null once it has. */
   start = null;
   needed = false;
+  /** Whether it's for the mirror. That has one sample in a pixel, and what you see has four, on every setting with a mirror. */
+  mirrored = false;
 }
+/** Whether what you see has four. If not, nothing tells the mirror's apart. */
+let fine = false;
 /** So many compile at once while you drive. More would be sooner done, but get in the game's way: see docs/speed.md. */
 const BESIDE = 1;
 /** Asked for, but not yet begun: those a picture needs, and those nobody waits for. */
@@ -75,6 +79,10 @@ for (const kind of ['Render', 'Compute']) {
     card = this.queue;
     if (NEVER_LEFT_OUT.has(what.label)) return atOnce.call(this, what);
     const later = new Later();
+    if (/mesh_pipeline/.test(what.label)) {
+      later.mirrored = what.multisample?.count !== 4;
+      fine ||= !later.mirrored;
+    }
     later.done = new Promise(done => {
       later.start = () => make.call(this, what)
         .then(pipeline => { later.ready = pipeline; }, error => console.error(what.label, error.message))
@@ -93,14 +101,14 @@ for (const kind of ['Render', 'Compute']) {
 
 // A shader that's built still takes the graphics card up to a third of a second the first time it's used.
 // The mirror brings ten at once, and everything stood still for over two seconds. So while you drive the card
-// meets one, and the next only when it's done with that.
+// meets one of the mirror's, and the next only when it's done with that. What you look at yourself never waits.
 const met = new WeakSet();
 let meets = false;
-const meet = pipeline => {
-  if (met.has(pipeline)) return true;
+const meet = later => {
+  if (!later.mirrored || !fine || met.has(later)) return true;
   if (meets && !hurries) return false;
-  met.add(pipeline);
-  if (hurries || !card) return true;
+  met.add(later);
+  if (hurries) return true;
   meets = true;
   // By the next frame this one's work has been handed over.
   next(() => card.onSubmittedWorkDone().catch(() => {}).then(() => { meets = false; }));
@@ -120,7 +128,7 @@ for (const [pass, draws] of [
       need(later);
       return void idle.add(this);
     }
-    if (this instanceof GPURenderPassEncoder && !meet(pipeline)) return void idle.add(this);
+    if (later instanceof Later && !meet(later)) return void idle.add(this);
     idle.delete(this);
     setPipeline.call(this, pipeline);
   };
@@ -183,6 +191,7 @@ window.addEventListener('long-detour-quality', async () => {
   if (loading) return;
   const mine = ++switches;
   hurries = true;
+  fine = false;
   for (const later of [...urgent]) go(later);
   await complete(60);
   if (mine !== switches) return;

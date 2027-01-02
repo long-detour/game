@@ -89,31 +89,38 @@ test('what sends each change only once is there at once, so none is lost', () =>
   assert.deepEqual(sparse, { whole: 'sparse buffer update pipeline' });
 });
 
-test('while you drive, the graphics card meets one new shader, and the next when it is done with that', async () => {
+test('while you drive, the graphics card meets one of the mirror\'s shaders, and the next when it is done with that', async () => {
   const work = [];
   device.queue = { onSubmittedWorkDone: () => new Promise(done => work.push(done)) };
-  const three = ask('mirror 3', 'mirror 4', 'mirror 5');
-  for (const one of three) pass.setPipeline(one);
-  while (three.some(one => !one.ready)) {
-    for (const one of given.splice(0)) one.done();
-    await soon();
-  }
-  const frame = () => {
+  const shaders = async (count, ...labels) => {
+    const all = labels.map(label => device.createRenderPipeline({ label, multisample: { count } }));
+    while (all.some(one => !one.ready)) {
+      for (const one of given.splice(0)) one.done();
+      await soon();
+    }
+    return all;
+  };
+  const frame = all => {
     painted = 0;
-    for (const one of three) {
+    for (const one of all) {
       pass.setPipeline(one);
       pass.draw(3);
     }
     return painted;
   };
-  assert.equal(frame(), 1);
-  await soon();
-  assert.equal(frame(), 1);
-  work.shift()();
-  await soon();
-  assert.equal(frame(), 2);
-  await soon();
-  work.shift()();
-  await soon();
-  assert.equal(frame(), 3);
+  const names = ['opaque_mesh_pipeline', 'pbr_opaque_mesh_pipeline', 'alpha_blend_mesh_pipeline'];
+  // On `low` nothing has four samples, and so nobody can tell which are the mirror's.
+  assert.equal(frame(await shaders(1, ...names)), 3);
+  const seen = await shaders(4, ...names);
+  const mirror = await shaders(1, ...names);
+  for (const shown of [1, 2]) {
+    assert.equal(frame(mirror), shown);
+    await soon();
+    assert.equal(frame(mirror), shown);
+    assert.equal(frame(seen), 3);
+    work.shift()();
+    await soon();
+  }
+  assert.equal(frame(mirror), 3);
+  assert.equal(frame(await shaders(1, 'tonemapping pipeline', 'blit pipeline')), 2);
 });
