@@ -7,16 +7,23 @@ export const LEAST = 0.5;
 // Below this it's too soft to be worth it: a lower graphics setting, drawn sharp, looks better.
 const SOFT = 0.7;
 const WINDOW = 60;
+// Where it's hopeless, 60 frames take long, and nobody wants to wait: so a second is enough there.
+const SECOND = 1000;
 // 60 frames a second is 16.7 ms; this is about 54.
 const SLOW = 18.5;
 // So many slow seconds in a row. Another size makes every picture-sized texture anew, and one sees
 // that as a hitch (75 ms on an M5), so a few busy seconds aren't worth it.
 const LASTS = 4;
+// Under 25 frames a second no smaller picture helps enough. A battery saver's 30 are still above it.
+const HOPELESS = 40;
 
-export function pacer() {
+/** `lower`: there is a lower graphics setting to go to, and nobody has chosen this one. */
+export function pacer({ lower = false } = {}) {
   let share = 1;
   let gaps = [];
+  let long = 0;
   let slow = 0;
+  let hopeless = 0;
   let good = 0;
   // The pace before the first step down, to see whether going down helped at all.
   let before = 0;
@@ -53,18 +60,26 @@ export function pacer() {
   // `next.tooMuch` says that it's lastingly too much for this computer, and no busy moment.
   const next = (gap, still = false) => {
     if (stay) return share;
-    // A quarter of a second is another tab or a hiccup, not the graphics card.
-    if (gap < 250) gaps.push(gap);
-    if (gaps.length < WINDOW) return share;
+    // A whole second is another tab, not the graphics card.
+    if (gap < SECOND) {
+      gaps.push(gap);
+      long += gap;
+    }
+    const enough = gaps.length === WINDOW || (long > SECOND && long > gaps.length * HOPELESS);
+    if (!enough) return share;
     // The mean, not the middle: a screen shows a late frame one whole beat later, so 40 frames a
     // second can be mostly 16.7 ms with many 33 between, and the middle one looks fine.
-    const mean = gaps.reduce((a, b) => a + b) / gaps.length;
+    const mean = long / gaps.length;
     gaps = [];
+    long = 0;
     if (mean > SLOW) {
       good = 0;
-      if (++slow === (trying ? 2 : LASTS)) step(mean);
+      hopeless = mean > HOPELESS ? hopeless + 1 : 0;
+      if (lower && hopeless === LASTS) next.tooMuch = true;
+      else if (++slow >= (trying ? 2 : LASTS)) step(mean);
     } else {
       slow = 0;
+      hopeless = 0;
       good++;
       if (trying && good >= 5) trying = 0;
       if (share < 1 && tries > 0 && still && good >= 3) {
