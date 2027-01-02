@@ -1,7 +1,7 @@
 //! What one sees of a car from outside: for a great many of them far away, seats and the backs of
 //! panels would be most of the work.
 
-use super::{camper, coupe, ends, paint::PAINTS, shape::Shape, simple::joined};
+use super::{coupe::Shapes, paint::PAINTS, shape::Shape, simple::joined};
 use bevy::prelude::*;
 use std::f32::consts::TAU;
 
@@ -12,19 +12,20 @@ const HIGH: [f32; 2] = [0.1, 0.6];
 /// Metres within which corners become one.
 const COARSE: f32 = 0.3;
 
-/// Coupes and campers that stand somewhere, empty, in each of the others' paints: for far away, where there
-/// are a hundred of them. Each takes a quarter of the triangles of `Parts::whole`.
-pub fn empty(meshes: &mut Assets<Mesh>) -> [Vec<Handle<Mesh>>; 2] {
-    let wheel = ends::wheel();
-    let mut coupe = coupe::build().shut();
-    let (steering, quarter) = (coupe.wheel.clone(), coupe.quarter.clone());
-    coupe.matte.join(&steering);
-    coupe.glass.join(&quarter);
-    [coupe, camper::build()].map(|shapes| {
-        // The paint's corners come first, and are all that differs from one car to the next.
+/// A car that stands somewhere, all of it in one, and how many of its first corners are painted.
+pub struct Empty(Shape, usize);
+
+impl Empty {
+    pub fn new(shapes: &Shapes, wheel: &(Shape, Shape)) -> Self {
         let painted = shapes.paint.simpler(COARSE).positions.len();
-        let mut all = joined(&shapes, &wheel, Color::WHITE, COARSE);
-        for colour in &mut all.colours[..painted] {
+        Self(joined(shapes, wheel, Color::WHITE, COARSE), painted)
+    }
+
+    /// One in each of the others' paints, for far away, where there are a hundred of them. Each takes a
+    /// fifth of the triangles of `Parts::whole`.
+    pub fn in_each_paint(&self, meshes: &mut Assets<Mesh>) -> Vec<Handle<Mesh>> {
+        let mut all = self.0.clone();
+        for colour in &mut all.colours[..self.1] {
             colour[3] = 0.0;
         }
         let all = outside(&all);
@@ -37,7 +38,7 @@ pub fn empty(meshes: &mut Assets<Mesh>) -> [Vec<Handle<Mesh>>; 2] {
             meshes.add(one.mesh())
         });
         each.collect()
-    })
+    }
 }
 
 /// The same without what's hidden from every side.
@@ -116,28 +117,23 @@ fn look(corners: &[Vec3], triangles: &[[u32; 3]], from: Vec3, seen: &mut [bool])
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::car_body::{camper, coupe, ends};
 
     /// Few enough for a hundred of them, and still as long, wide and high as the car.
     #[test]
     fn an_empty_car_far_away_is_a_light_one() {
-        let begun = std::time::Instant::now();
-        let mut meshes = Assets::default();
-        let kinds = empty(&mut meshes);
-        println!("made in {:?}", begun.elapsed());
-        for kind in &kinds {
-            assert_eq!(kind.len(), PAINTS.len() - 1);
-            let mesh = meshes.get(&kind[0]).unwrap();
-            let triangles = mesh.indices().unwrap().len() / 3;
-            println!("{triangles} triangles");
-            assert!((800..3000).contains(&triangles), "{triangles}");
-            let corners = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
-            let corners = corners.as_float3().unwrap();
-            let size = [0, 1, 2].map(|k| {
-                let all = corners.iter().map(|p| p[k]);
-                all.clone().fold(f32::MIN, f32::max) - all.fold(f32::MAX, f32::min)
-            });
-            println!("{size:?} m");
-            assert!(size[0] > 1.5 && size[1] > 1.1 && size[2] > 4.0, "{size:?}");
+        let wheel = ends::wheel();
+        for shapes in [coupe::build().shut(), camper::build()] {
+            let Empty(all, _) = Empty::new(&shapes, &wheel);
+            let few = outside(&all);
+            let triangles = few.indices.len() / 3;
+            println!("{triangles} of {} triangles", all.indices.len() / 3);
+            assert!((800..3000).contains(&triangles));
+            let size = |shape: &Shape| {
+                let all = shape.positions.iter().map(|&p| Vec3::from(p));
+                all.clone().fold(Vec3::MIN, Vec3::max) - all.fold(Vec3::MAX, Vec3::min)
+            };
+            assert!((size(&few) - size(&all)).abs().max_element() < 0.1);
         }
     }
 }

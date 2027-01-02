@@ -152,7 +152,6 @@ pub fn plan(
     mut commands: Commands,
     track: Res<TheTrack>,
     mut plain: ResMut<Assets<StandardMaterial>>,
-    mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let road = &track.road;
     let Some(lap) = road.lap() else { return };
@@ -186,7 +185,7 @@ pub fn plan(
         parts,
         stock: Stock::new(road),
         work: None,
-        cars: parked::Look::new(&mut plain, &mut meshes),
+        cars: parked::Look::new(&mut plain),
     });
 }
 
@@ -215,8 +214,7 @@ pub fn come(
         }
         work.take_if(|(at, _)| *at == i);
     }
-    let round = Transform::from_translation(world.0.began(drive.s));
-    let lies = round * track.lies;
+    let lies = Transform::from_translation(world.0.began(drive.s)) * track.lies;
     while hurries || begun.elapsed() < SPENDS {
         let Some((i, mut bits)) = work.take() else {
             let Some(i) = pieces.next(if hurries { eye.near() } else { eye }) else {
@@ -236,7 +234,10 @@ pub fn come(
                     commands.entity(land).insert(lies * ground::corner(*at));
                     there.1 = vec![land];
                 }
-                Part::Cars => there.1 = parked::park(&mut commands, &track.road, &cars, look, lies),
+                Part::Cars => {
+                    there.1 =
+                        parked::park(&mut commands, &track.road, &cars, look, lies, &mut meshes)
+                }
                 Part::Built(which) => {
                     *work = Some((i, Work::Built(Building::new(stock, &track.road, *which))))
                 }

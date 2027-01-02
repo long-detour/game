@@ -3,7 +3,7 @@
 //! about a hundred, and on the side road they'd be two in five of all triangles.
 
 use crate::{
-    car_body::{Parts, kind, outside},
+    car_body::{Parts, kind},
     look::NOT_MIRRORED,
 };
 use bevy::{
@@ -41,18 +41,18 @@ const FAR: f32 = 120.0;
 /// What they're made of, besides the meshes of the others' cars.
 pub struct Look {
     paint: Handle<StandardMaterial>,
-    /// Coupes and campers, in each paint.
-    far: [Vec<Handle<Mesh>>; 2],
+    /// Coupes and campers, in each paint: made when they're first needed.
+    far: Option<[Vec<Handle<Mesh>>; 2]>,
 }
 
 impl Look {
-    pub fn new(plain: &mut Assets<StandardMaterial>, meshes: &mut Assets<Mesh>) -> Self {
+    pub fn new(plain: &mut Assets<StandardMaterial>) -> Self {
         Self {
             paint: plain.add(StandardMaterial {
                 perceptual_roughness: 0.3,
                 ..default()
             }),
-            far: outside::empty(meshes),
+            far: None,
         }
     }
 }
@@ -61,11 +61,16 @@ pub fn park(
     commands: &mut Commands,
     road: &Road,
     parts: &Parts,
-    look: &Look,
+    Look { paint, far }: &mut Look,
     lies: Transform,
+    meshes: &mut Assets<Mesh>,
 ) -> Vec<Entity> {
+    let far = far.get_or_insert_with(|| {
+        let each = parts.empty.each_ref();
+        each.map(|car| car.in_each_paint(meshes))
+    });
     let each = parked().flat_map(|car| {
-        let far = &look.far[kind(car.looks)];
+        let far = &far[kind(car.looks)];
         let at = lies * stands(road, &car);
         [
             (parts.whole(car.looks), 0.0, FAR),
@@ -74,7 +79,7 @@ pub fn park(
         .map(|(mesh, from, to)| {
             let car = commands.spawn((
                 Mesh3d(mesh.clone()),
-                MeshMaterial3d(look.paint.clone()),
+                MeshMaterial3d(paint.clone()),
                 VisibilityRange::abrupt(from, to),
                 at,
                 RenderLayers::layer(NOT_MIRRORED),

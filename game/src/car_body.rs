@@ -15,7 +15,7 @@ mod lids;
 mod mirror;
 mod model;
 mod nose;
-pub mod outside;
+mod outside;
 mod paint;
 mod panels;
 mod parts;
