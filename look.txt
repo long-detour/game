@@ -1,0 +1,11 @@
+build wheeloff5
+a crash=corner&at=300&still=5&cam=2.3,0.8,-2.9,129,-11&try=beside
+b crash=corner&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
+c crash=tree&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
+d crash=corner&at=300&still=5&car=ironvale&cam=2.3,0.8,-2.9,129,-11&try=beside
+e crash=corner&at=300&still=5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
+f crash=tree&at=300&still=5&car=howl&cam=1.8,1.35,-4.4,150,-13&try=beside
+j crash=car&at=300&still=4.5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
+g crash=rail&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+h crash=car&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+i at=300&still=5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
