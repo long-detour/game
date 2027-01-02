@@ -1,8 +1,11 @@
 //! Pictures as graphics cards like to have them: BC7, a quarter of the size, which the card reads as it is.
 //! So there's less to hand over at the start, less memory in use, and less to read for every picture drawn,
 //! which is what a weaker computer is short of. Each four by four texels lie on a line between two colours.
-//! Of BC7's eight ways to write that down only this one is used, the sixth: it's the quickest to find, and
-//! the best where colours change softly.
+//! Of BC7's eight ways to write that down two are used. The sixth is the quickest to find, and the best
+//! where colours change softly. With the fifth, alpha goes its own way: our grounds keep in it how high
+//! each grain lies, which has little to do with its colour.
+
+mod apart;
 
 /// How far along the line each of the sixteen steps is, of 64.
 const STEPS: [i32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
@@ -36,7 +39,7 @@ pub fn squeeze(w: u32, h: u32, levels: u32, data: &[u8]) -> Vec<u8> {
                     let at = (y + i / 4).min(h - 1) * w + (x + i % 4).min(w - 1);
                     texels[at].map(f32::from)
                 });
-                out.extend(squeezed(&block).to_le_bytes());
+                out.extend(best(&block).to_le_bytes());
             }
         }
         from += w * h * 4;
@@ -75,19 +78,32 @@ impl End {
     }
 }
 
-/// One block.
-fn squeezed(block: &Block) -> u128 {
+/// One block, and as near as it gets.
+fn best(block: &Block) -> u128 {
+    let (together, missed) = together(block);
+    // Nobody sees less than this, and most blocks have no alpha of their own.
+    if missed < 16.0 * 4.0 || block.iter().all(|texel| texel[3] == block[0][3]) {
+        return together;
+    }
+    let (apart, misses) = apart::squeezed(block);
+    if misses < missed { apart } else { together }
+}
+
+/// All four on one line, and how far off that is.
+fn together(block: &Block) -> (u128, f32) {
     let opaque = block.iter().all(|texel| texel[3] == 255.0);
     let (from, to) = line(block);
     let ends = [from, to].map(|end| End::near(end, opaque));
     let steps = nearest(block, ends);
     // With the steps known, the best line through them is one sum away.
-    let better = fitted(block, &steps).map(|end| End::near(end, opaque));
+    let better = fitted(block, &steps, &STEPS.map(|step| step as f32 * (1.0 / 64.0)))
+        .map(|end| End::near(end, opaque));
     let closer = nearest(block, better);
-    if off(block, better, &closer) < off(block, ends, &steps) {
-        written(better, closer)
+    let (first, second) = (off(block, ends, &steps), off(block, better, &closer));
+    if second < first {
+        (written(better, closer), second)
     } else {
-        written(ends, steps)
+        (written(ends, steps), first)
     }
 }
 
@@ -148,11 +164,11 @@ fn nearest(block: &Block, ends: [End; 2]) -> [u8; 16] {
 }
 
 /// The line that fits best when each texel stays on its step: least squares.
-fn fitted(block: &Block, steps: &[u8; 16]) -> [Texel; 2] {
+fn fitted(block: &Block, steps: &[u8; 16], along: &[f32]) -> [Texel; 2] {
     let (mut aa, mut ab, mut bb) = (0.0, 0.0, 0.0);
     let (mut a, mut b) = ([0.0; 4], [0.0; 4]);
     for (texel, &step) in block.iter().zip(steps) {
-        let t = STEPS[step as usize] as f32 * (1.0 / 64.0);
+        let t = along[step as usize];
         let s = 1.0 - t;
         aa += s * s;
         ab += s * t;
@@ -219,8 +235,11 @@ mod tests {
 
     /// What the card makes of a block.
     fn drawn(bits: u128) -> [[u8; 4]; 16] {
-        assert_eq!(bits & 127, 64, "the sixth way");
         let get = |at: u32, many: u32| (bits >> at) as i32 & ((1 << many) - 1);
+        if bits & 63 == 32 {
+            return apart::drawn(get);
+        }
+        assert_eq!(bits & 127, 64, "the sixth way");
         let ends = [0, 1].map(|e: u32| {
             std::array::from_fn::<_, 4, _>(|c| {
                 get(7 + c as u32 * 14 + e * 7, 7) << 1 | get(63 + e, 1)
