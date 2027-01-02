@@ -30,7 +30,7 @@ thread_local!(static DESK: RefCell<Desk> = RefCell::default());
 
 /// Where the page puts a picture's file of so many bytes.
 #[unsafe(no_mangle)]
-extern "C" fn room(bytes: usize) -> *mut u8 {
+extern "C" fn unpack_room(bytes: usize) -> *mut u8 {
     DESK.with_borrow_mut(|desk| {
         desk.picture = Vec::new();
         desk.webp = vec![0; bytes];
@@ -40,7 +40,7 @@ extern "C" fn room(bytes: usize) -> *mut u8 {
 
 /// Unpacks it. Says where the picture is.
 #[unsafe(no_mangle)]
-extern "C" fn unfold() -> *const u8 {
+extern "C" fn unpack_it() -> *const u8 {
     DESK.with_borrow_mut(|desk| {
         let (w, h, mut picture) = unpack(&std::mem::take(&mut desk.webp));
         picture.extend([w, h].into_iter().flat_map(u32::to_le_bytes));
@@ -51,7 +51,7 @@ extern "C" fn unfold() -> *const u8 {
 
 /// How many bytes that is.
 #[unsafe(no_mangle)]
-extern "C" fn size() -> usize {
+extern "C" fn unpack_size() -> usize {
     DESK.with_borrow(|desk| desk.picture.len())
 }
 
@@ -69,10 +69,10 @@ mod tests {
             .expect("a WebP");
         assert_eq!(unpack(&webp), (2, 1, pixels.to_vec()));
 
-        room(webp.len());
+        unpack_room(webp.len());
         DESK.with_borrow_mut(|desk| desk.webp.copy_from_slice(&webp));
-        unfold();
-        assert_eq!(size(), pixels.len() + 8);
+        unpack_it();
+        assert_eq!(unpack_size(), pixels.len() + 8);
         let picture = DESK.with_borrow(|desk| desk.picture.clone());
         assert_eq!(picture[..8], pixels);
         assert_eq!(picture[8..], [2, 0, 0, 0, 1, 0, 0, 0]);

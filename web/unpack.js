@@ -14,10 +14,10 @@ function help() {
       return;
     }
     try {
-      const { room, unfold, size, memory } = await program;
+      const { unpack_room: room, unpack_it: open, unpack_size: size, memory } = await program;
       const at = room(data.length);
       new Uint8Array(memory.buffer, at, data.length).set(data);
-      const from = unfold();
+      const from = open();
       const picture = new Uint8Array(memory.buffer, from, size()).slice();
       postMessage(picture, [picture.buffer]);
     } catch {
