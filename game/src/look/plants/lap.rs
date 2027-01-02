@@ -4,7 +4,7 @@
 use super::{BUSH, FIR, Garden, Nursery, OAK, YOUNG, grow, leaves::unit};
 use crate::{
     look::ground::SLAB,
-    world::{TheRoad, TheTrack},
+    world::{ComesAgain, TheRoad, TheTrack},
 };
 use bevy::{platform::collections::HashMap, prelude::*};
 use road::{
@@ -176,18 +176,36 @@ pub fn plant(
     }
     for (_, plot) in plots {
         let (middle, plants, sheets) = plot.grown();
-        grow::pictures(
+        let far = grow::pictures(
             middle,
             [&sheets].into_iter(),
             &nursery,
             &mut meshes,
             &mut commands,
         );
+        for picture in far {
+            commands.entity(picture).insert(ComesAgain);
+        }
         // `near::come_near` looks for them by their slab.
         for plant in plants {
             let slab = (-plant.at.translation.z / SLAB).floor() as i32;
             garden.slabs.entry(slab + LAPS).or_default().0.push(plant);
         }
+    }
+}
+
+/// Those that `near::come_near` puts there go along too, into the next round of the miles.
+pub fn go_along(In(by): In<Option<Vec3>>, mut commands: Commands, mut garden: ResMut<Garden>) {
+    let Some(by) = by else { return };
+    let ours = |slab: i32| slab > LAPS / 2;
+    for (_, one) in garden.near.extract_if(|(slab, _), _| ours(*slab)) {
+        commands.entity(one.entity).despawn();
+    }
+    let slabs: Vec<_> = garden.slabs.extract_if(|slab, _| ours(*slab)).collect();
+    for mut plant in slabs.into_iter().flat_map(|(_, (plants, _))| plants) {
+        plant.at.translation += by;
+        let slab = (-plant.at.translation.z / SLAB).floor() as i32;
+        garden.slabs.entry(slab + LAPS).or_default().0.push(plant);
     }
 }
 

@@ -77,8 +77,8 @@ pub struct Drive {
 }
 
 impl Drive {
-    fn at(road: &TheRoad, way: Way, along: f32) -> Self {
-        let f = road.0.on(way, along);
+    fn at(road: &TheRoad, way: Way, along: f32, z: f32) -> Self {
+        let f = road.0.on_near(way, along, z);
         // In the right-hand lane. A race track has none.
         let track = road.0.lap().is_some() || way == Way::Lap;
         let lane = if track { 0.0 } else { 0.5 };
@@ -89,7 +89,7 @@ impl Drive {
             wreck: Wreck::new(),
             before: car,
             left: 0.0,
-            s: place::on_the_long_road(road, way, along),
+            s: place::on_the_long_road(road, way, along, z),
             way,
             along,
             life: 0,
@@ -114,7 +114,7 @@ impl Drive {
     /// Everybody a few seconds before the first such crash after `at`, if there is one.
     pub fn before_crash(kind: Kind, at: f32, road: &TheRoad) -> Option<(Self, Traffic)> {
         let crash = Crash::find(kind, &road.0, at)?;
-        let mut drive = Self::at(road, Way::Long, at);
+        let mut drive = Self::at(road, Way::Long, at, 0.0);
         drive.runs_into(crash, road);
         // The others are too far away to have a part in it.
         let mut traffic = Traffic::new(&road.0, crash.from, 300.0, 11);
@@ -130,7 +130,7 @@ impl Drive {
         *self = Self {
             life,
             alone: self.alone,
-            ..Self::at(road, self.way, self.along)
+            ..Self::at(road, self.way, self.along, self.car.pos.z)
         };
     }
 
@@ -251,7 +251,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     };
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(usual);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
-    let mut drive = Drive::at(&road, way, at);
+    let mut drive = Drive::at(&road, way, at, 0.0);
     drive.driver.autopilot = auto;
     if let Some(shot) = &shot {
         // Pictures show the car on the move.

@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     look::{Lit, NOT_MIRRORED},
-    world::TheTrack,
+    world::{ComesAgain, TheTrack},
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::Road;
@@ -155,6 +155,7 @@ fn spawn(
             Mesh3d(meshes.add(shape.mesh())),
             MeshMaterial3d(surface.clone()),
             lies * Transform::from_translation(origin),
+            ComesAgain,
         ));
         if open || small {
             stood.insert(NotShadowCaster);

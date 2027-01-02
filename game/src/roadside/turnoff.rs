@@ -8,9 +8,8 @@ use super::{
     things::{STEEL, WHITE, WOOD},
 };
 use crate::{
-    drive::Drive,
     lettering::{Plate, Point},
-    world::TheRoad,
+    world::{ComesAgain, TheRoad},
 };
 use bevy::prelude::*;
 use road::{Road, Way};
@@ -26,10 +25,6 @@ const BEFORE: f32 = 200.0;
 const ACROSS: f32 = 6.0;
 /// Metres right of the long road's middle.
 const ASIDE: f32 = 6.6;
-
-/// Both of them. The miles come again, and the signs with them.
-#[derive(Component)]
-pub struct Turnoff;
 
 /// Where the signs stand in the first round of the miles: each with its face to whoever comes.
 fn places(road: &Road) -> [Transform; 2] {
@@ -110,7 +105,7 @@ pub fn put_up(
     let faces_look = sheeting(images.add(super::picture(bytes, levels, FINE)));
     commands
         .spawn((
-            Turnoff,
+            ComesAgain,
             Name::new("Signs to the race track"),
             Transform::from_translation(at),
             Visibility::default(),
@@ -125,24 +120,6 @@ pub fn put_up(
                 MeshMaterial3d(materials.add(faces_look)),
             ));
         });
-}
-
-/// Keeps them in the round of the miles you're in, or just before.
-pub fn come_again(
-    (drive, road): (Res<Drive>, Res<TheRoad>),
-    mut signs: Query<&mut Transform, With<Turnoff>>,
-    mut last: Local<i64>,
-) {
-    let many = road.0.len() as i64;
-    let round = road.0.index_at(drive.s).div_euclid(many);
-    if round == *last {
-        return;
-    }
-    let from = |round: i64| road.0.placed(round * many).origin;
-    for mut at in &mut signs {
-        at.translation += from(round) - from(*last);
-    }
-    *last = round;
 }
 
 #[cfg(test)]

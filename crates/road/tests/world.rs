@@ -46,6 +46,27 @@ fn the_long_road_stays_as_it_was() {
     assert!((world.height(start.x, start.z) - start.y).abs() < 0.1);
 }
 
+/// Who comes round the miles again finds the side road and the track there again.
+#[test]
+fn the_track_comes_again_with_the_miles() {
+    let world = Road::world();
+    let end = world.len() as f32 * road::MILE;
+    let round = world.began(end * 2.0 + 100.0);
+    assert_eq!(world.began(100.0), glam::Vec3::ZERO);
+    assert_eq!(
+        world.leaves_at(round.z - 2000.0),
+        world.leaves_at(-2000.0).map(|s| s + end * 2.0)
+    );
+    for (way, s) in [(Way::Side, 900.0), (Way::Lap, 2600.0), (Way::Side, 3.0)] {
+        let first = world.on(way, s).pos;
+        let here = world.on_near(way, s, first.z + round.z).pos;
+        assert!(here.distance(first + round) < 0.01);
+        let (found, lateral) = world.nearest_on(way, here.x, here.z);
+        assert!((found - s).abs() < 0.1 && lateral.abs() < 0.1, "{found}");
+        assert!((world.height(here.x, here.z) - here.y).abs() < 0.2);
+    }
+}
+
 /// No step where the two lands meet, and no slope a wood couldn't stand on.
 #[test]
 fn the_lands_meet_without_a_step() {

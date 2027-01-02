@@ -54,6 +54,7 @@ impl Plugin for PlantsPlugin {
             (
                 further.run_if(resource_changed::<Quality>),
                 grow::grow.run_if(crate::world::on_the_long_road),
+                crate::world::next_round.pipe(lap::go_along),
                 near::come_near,
                 mow::mow.run_if(mow::wanted),
             )

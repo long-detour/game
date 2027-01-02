@@ -1,7 +1,11 @@
 //! The visitors' cars in the yard behind the stand: the simple shapes of the others' cars on the road.
 //! They share those meshes, so they take no memory of their own, and the card draws equal ones at once.
 
-use crate::{car_body::Parts, look::NOT_MIRRORED, world::TheTrack};
+use crate::{
+    car_body::Parts,
+    look::NOT_MIRRORED,
+    world::{ComesAgain, TheTrack},
+};
 use bevy::{camera::visibility::RenderLayers, prelude::*};
 use road::{
     Road,
@@ -32,6 +36,7 @@ pub fn park(
             Mesh3d(parts.whole(car.looks).clone()),
             MeshMaterial3d(paint.clone()),
             track.lies * stands(&track.road, &car),
+            ComesAgain,
             RenderLayers::layer(NOT_MIRRORED),
         ));
     }

@@ -3,7 +3,7 @@
 
 use crate::{
     look::{FOR_PAINT, NOT_MIRRORED, Skins},
-    world::{TheRoad, TheTrack},
+    world::{ComesAgain, TheRoad, TheTrack},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -52,6 +52,7 @@ pub fn lay(
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(skin.clone()),
                 track.lies * Transform::from_translation(at),
+                ComesAgain,
                 NotShadowCaster,
                 RenderLayers::layer(layer),
             ));
@@ -73,6 +74,7 @@ pub fn lay(
                 Mesh3d(meshes.add(land(road, lap, at, &lies))),
                 MeshMaterial3d(skins.land.clone()),
                 track.lies * Transform::from_translation(at),
+                ComesAgain,
                 NotShadowCaster,
             ));
         }
@@ -109,7 +111,9 @@ fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
             }
             for lateral in row {
                 let mut p = frame.pos + right * lateral;
-                p.y = road.height(p.x, p.z);
+                let (y, normal) = lap.lies(p.x, p.z);
+                p.y = y;
+                sheet.normals.push(normal);
                 let out = lateral.abs();
                 if out > reach - 0.5 {
                     p.y -= 0.6;
@@ -127,8 +131,7 @@ fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
         }
     }
     let wide = (PAVED.len() + BESIDE.len()) * 2;
-    let lies = |p: Vec3| (p.y, road.ground(p.x, p.z).normal);
-    sheet.mesh(&lies, at, wide)
+    sheet.mesh(wide)
 }
 
 fn land(road: &Road, lap: &Lap, at: Vec3, lies: Lies) -> Mesh {
@@ -139,27 +142,29 @@ fn land(road: &Road, lap: &Lap, at: Vec3, lies: Lies) -> Mesh {
             let (s, lateral) = road.nearest(p.x, p.z);
             let inside = lap.reach_near(s, lateral.signum());
             let under = ((inside - 4.0 - lateral.abs()) / 4.0).clamp(0.0, 1.0);
-            let y = lies(p).0 - 0.12 - 1.5 * under;
+            let (y, normal) = lies(p);
+            let y = y - 0.12 - 1.5 * under;
+            sheet.normals.push(normal);
             sheet.positions.push(Vec3::new(p.x, y, p.z) - at);
             sheet.uvs.push(Vec2::new(99.0, 0.0));
         }
     }
-    sheet.mesh(lies, at, PIECE as usize + 1)
+    sheet.mesh(PIECE as usize + 1)
 }
 
 /// Rows of points, which lie round a place.
 #[derive(Default)]
 struct Sheet {
     positions: Vec<Vec3>,
+    normals: Vec<Vec3>,
     uvs: Vec<Vec2>,
     /// Only the strip's: half the asphalt's width, and how it bends. `Track` in track.wesl.
     edges: Vec<Vec2>,
 }
 
 impl Sheet {
-    fn mesh(self, lies: Lies, at: Vec3, wide: usize) -> Mesh {
+    fn mesh(self, wide: usize) -> Mesh {
         let count = self.positions.len();
-        let normals: Vec<Vec3> = self.positions.iter().map(|p| lies(*p + at).1).collect();
         let mut indices = Vec::with_capacity(count * 6);
         for a in (0..count - wide).filter(|a| a % wide + 1 < wide) {
             let (b, a) = ((a + wide) as u32, a as u32);
@@ -178,7 +183,7 @@ impl Sheet {
             RenderAssetUsages::RENDER_WORLD,
         )
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
         .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colours)
         .with_inserted_indices(Indices::U32(indices));

@@ -25,7 +25,7 @@ fn simplest(species: usize) -> usize {
 
 /// One that's there as a mesh.
 pub struct Near {
-    entity: Entity,
+    pub entity: Entity,
     /// What casts its shadow. A rock does that itself.
     shade: Option<Entity>,
     /// 0 with all its sprays, up to 2.

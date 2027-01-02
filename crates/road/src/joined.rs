@@ -2,7 +2,7 @@
 //! passes into the land of the miles round it.
 
 use crate::{
-    Frame, Ground, Placed, Road, Solid, Way,
+    Frame, Ground, MILE, Placed, Road, Solid, Way,
     lap::Lap,
     noise::lerp,
     noise::smoothstep,
@@ -200,15 +200,28 @@ impl Road {
         }
     }
 
+    /// The same in the round of the miles that `z` is in.
+    pub fn on_near(&self, way: Way, s: f32, z: f32) -> Frame {
+        let mut frame = self.on(way, s);
+        if way != Way::Long && self.joined.is_some() {
+            frame.pos += self.round(&self.placed(self.index_of(z)));
+        }
+        frame
+    }
+
     /// How far along one of the roads a place is, and how far to the right of its middle.
     pub fn nearest_on(&self, way: Way, x: f32, z: f32) -> (f32, f32) {
         match (way, &self.joined) {
             (Way::Lap, Some(joined)) => {
-                let own = joined.own(Vec3::new(x, 0.0, z), Vec3::ZERO);
+                let round = self.round(&self.placed(self.index_of(z)));
+                let own = joined.own(Vec3::new(x, 0.0, z), round);
                 joined.lap.nearest(own.x, own.y)
             }
             (Way::Side, Some(joined)) => match &joined.side {
-                Some(side) => side.nearest(Vec2::new(x, z)),
+                Some(side) => {
+                    let round = self.round(&self.placed(self.index_of(z)));
+                    side.nearest(Vec2::new(x - round.x, z - round.z))
+                }
                 None => self.nearest(x, z),
             },
             _ => self.nearest(x, z),
@@ -221,9 +234,18 @@ impl Road {
         Some(side.length())
     }
 
-    /// Where on the long road that one turns off.
-    pub fn leaves_at(&self) -> Option<f32> {
-        self.side_length().map(|_| side::LEAVES)
+    /// Where on the long road that one turns off, in the round of the miles that `z` is in.
+    pub fn leaves_at(&self, z: f32) -> Option<f32> {
+        let many = self.miles.len() as i64;
+        let round = self.index_of(z).div_euclid(many);
+        self.side_length()
+            .map(|_| side::LEAVES + (round * many) as f32 * MILE)
+    }
+
+    /// Where the miles began again, with the track beside them, for somebody that far along them.
+    pub fn began(&self, s: f32) -> Vec3 {
+        let round = self.index_at(s).div_euclid(self.miles.len() as i64);
+        self.starts[self.miles.len()] * round as f32
     }
 
     /// Once round the race track, whether it's all there is or beside the miles.

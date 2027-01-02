@@ -26,8 +26,7 @@ pub fn off_road(road: &Road, x: f32, z: f32) -> f32 {
     if road.side_length().is_none() {
         return long;
     }
-    let from = round(road, z);
-    let side = road.nearest_on(Way::Side, x - from.x, z - from.z).1;
+    let side = road.nearest_on(Way::Side, x, z).1;
     // The race track's strip is wider: as far outside of it as if it were a road's.
     let lap = road.off_strip(x, z).map_or(f32::MAX, |out| out + 16.5);
     long.min(side.abs()).min(lap.max(0.0))
