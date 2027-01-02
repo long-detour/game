@@ -57,6 +57,19 @@ impl Built {
         self.make_props_solid();
     }
 
+    /// For a land that was changed after the mile was built: how much higher each thing stands, or
+    /// `None` if there's no room for it any more.
+    pub fn stand_again(&mut self, higher: &[Option<f32>]) {
+        let mut all = higher.iter();
+        self.props.retain_mut(|prop| {
+            let higher = all.next().copied().flatten();
+            prop.pos.y += higher.unwrap_or(0.0);
+            higher.is_some()
+        });
+        self.solids.clear();
+        self.make_solid();
+    }
+
     fn make_props_solid(&mut self) {
         for i in 0..self.props.len() {
             let Prop {

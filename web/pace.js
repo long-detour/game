@@ -2,7 +2,7 @@
 // up. The canvas is laid out smaller and stretched back over the page, so the game only sees a
 // smaller window; `pacer.js` decides how much. `?scale=0.7` sets it by hand and leaves it there.
 import { pacer, LEAST } from './pacer.js';
-import { lower } from './quality.js';
+import { canLower, lower } from './quality.js';
 
 const stage = document.getElementById('stage');
 const fixed = Number(new URLSearchParams(location.search).get('scale'));
@@ -38,11 +38,11 @@ addEventListener('resize', fit);
 // Called once the first pictures are up: shaders still compile in the first seconds.
 export function watch() {
   if (fixed) return;
-  let next = pacer();
+  let next = pacer({ lower: canLower() });
   let settled = performance.now() + 4000;
   // Another graphics setting: all of the picture again, and see how that goes.
   addEventListener('long-detour-quality', () => {
-    next = pacer();
+    next = pacer({ lower: canLower() });
     settled = performance.now() + 2000;
     wanted = 1;
     fit();

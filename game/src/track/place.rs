@@ -1,7 +1,7 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
 use super::{
-    across, around, balloon,
+    across, around, balloon, behind,
     light::Cuts,
     models::{Model, Models},
     pieces, pits,
@@ -25,6 +25,10 @@ pub enum What {
     /// So many rows of seats.
     Stand(u32),
     Garages,
+    /// Its other side, and the yard before that.
+    Back,
+    Yard,
+    YardEnd,
     PitWall,
     /// The ground from there to the garages.
     PitLane,
@@ -78,7 +82,7 @@ pub const STRAIGHT: &[Row] = &[
     row(What::Rail, -440.0, 340.0, -12.0),
     row(What::Fence, -440.0, 340.0, -12.5),
     row(What::Net, -440.0, 340.0, -12.5),
-    row(What::Stand(7), -328.0, 336.0, -19.0),
+    row(What::Stand(behind::ROWS), -328.0, 336.0, behind::FRONT),
     row(What::PitLane, -320.0, 264.0, 10.0),
     row(What::PitWall, -320.0, 264.0, 10.0),
     row(What::Garages, -320.0, 144.0, 23.0),
@@ -110,6 +114,7 @@ pub fn put_up(
         .iter()
         .copied()
         .chain(around::rows(&road.0))
+        .chain(behind::rows())
         .collect();
     let models = Models::load();
     let mut cuts = Cuts::default();
@@ -169,6 +174,9 @@ impl Row {
             What::Net => pieces::net(),
             What::Stand(rows) => stand::stand(rows, [3.2, 3.2, 3.2], number),
             What::Garages => pits::garage(number),
+            What::Back => behind::back(number),
+            What::Yard => behind::yard(number),
+            What::YardEnd => behind::yard_end(),
             What::PitWall => pits::pit_wall(number),
             What::PitLane => pits::pit_lane(),
             What::Gantry(across) => pieces::gantry(across),
@@ -257,6 +265,7 @@ mod tests {
             .iter()
             .copied()
             .chain(around::rows(&road))
+            .chain(behind::rows())
             .collect();
         let models = &Models::load();
         let mut cuts = Cuts::default();

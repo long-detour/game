@@ -44,6 +44,9 @@ function change(name) {
   dispatchEvent(new Event('long-detour-quality'));
 }
 
+/** Whether `lower` would change anything. */
+export const canLower = () => open && now !== 'low';
+
 /** Goes to low, unless somebody has chosen. */
 export function lower() {
   if (!open || now === 'low') return;
