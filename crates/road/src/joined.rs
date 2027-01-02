@@ -172,6 +172,16 @@ impl Road {
             let more = side::woods::planted(&world, i as i64);
             world.miles[i].stand_too(more);
         }
+        for sign in side::signs::signs(&world) {
+            let index = world.index_of(sign.foot.z);
+            let from = world.placed(index).origin;
+            let solid = sign.solid();
+            world.miles[index as usize].add_solid(Solid {
+                a: solid.a - from,
+                b: solid.b - from,
+                ..solid
+            });
+        }
         world
     }
 

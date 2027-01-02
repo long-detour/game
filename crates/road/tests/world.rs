@@ -1,6 +1,10 @@
 //! The long road and the race track in one land. `cargo test -p road --test world -- --nocapture`
 
-use road::{Road, Surface, Way};
+use glam::Vec2;
+use road::{
+    Road, Surface, Way,
+    side::signs::{BEFORE, signs},
+};
 
 #[test]
 fn the_lap_lies_in_the_land() {
@@ -239,4 +243,23 @@ fn the_grass_beside_the_side_road_belongs_to_it() {
             );
         }
     }
+}
+
+/// Both signs to the race track are in a car's way, and nothing else stands where they do.
+#[test]
+fn the_signs_are_solid() {
+    let world = Road::world();
+    for sign in signs(&world) {
+        let p = sign.foot;
+        let mut near = vec![];
+        world.solids_near(p.x, p.z, 1.6, &mut near);
+        assert_eq!(near.len(), 1, "{near:?}");
+        assert!(near[0].distance(Vec2::new(p.x, p.z)) < 0.01);
+        let (_, lateral) = world.nearest(p.x, p.z);
+        assert!(lateral > 5.5, "it stands {lateral} m from the middle");
+    }
+    let along = |p: glam::Vec3| world.nearest(p.x, p.z).0;
+    let [early, _] = signs(&world);
+    let mouth = along(world.on(Way::Side, 0.0).pos);
+    assert!((mouth - along(early.foot) - BEFORE).abs() < 1.0);
 }
