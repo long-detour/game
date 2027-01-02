@@ -12,13 +12,14 @@ use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{
     Frame, Ground, HALF_WIDTH, MILE, SHOULDER, Surface,
     mile::{Kind, Land, Mile, Prop, Puddle, Side, Solid},
-    noise::{lerp, smoothstep},
+    noise::{lerp, noise, smoothstep},
 };
 use glam::{Vec2, Vec3};
 use std::collections::HashMap;
 
 /// This much of each end belongs to the join with the next mile.
 const JOIN: f32 = 110.0;
+const JOIN_FAR: f32 = 560.0;
 
 pub(crate) struct Built {
     pub mile: Mile,
@@ -187,9 +188,13 @@ impl Built {
         let from_end = z - self.end.z;
         let mut height = own;
         for (distance, middle) in [(from_start, Vec2::ZERO), (from_end, self.end.truncate())] {
-            let t = smoothstep(0.0, JOIN, distance);
+            if distance >= JOIN_FAR {
+                continue;
+            }
+            let across = x - middle.x;
+            let t = smoothstep(0.0, joins_over(across, x, z), distance);
             if t < 1.0 {
-                height = lerp(middle.y + join_shape(x - middle.x), height, t);
+                height = lerp(middle.y + join_shape(across), height, t);
             }
         }
         height
@@ -289,6 +294,14 @@ fn smooth(samples: &[Sample], by_z: &[u16]) -> Vec<Vec2> {
             sum / weights
         })
         .collect()
+}
+
+/// Over how many metres a mile's land turns into the shape all ends have. By the road it's quick; mountains
+/// far from it need room, or they'd end in a wall. It wavers, so that no straight edge is seen.
+fn joins_over(across: f32, x: f32, z: f32) -> f32 {
+    let far = smoothstep(90.0, 700.0, across.abs());
+    let wavers = 1.0 - far * 0.3 * (1.0 + noise(Vec2::new(x, z) / 170.0, 77));
+    lerp(JOIN, JOIN_FAR, far) * wavers
 }
 
 /// The land's height above the road where one mile meets the next, by metres to the right.
