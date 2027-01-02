@@ -109,7 +109,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // Rain makes it green again.
         land.c *= mix(vec3<f32>(1.0), vec3<f32>(0.60, 0.92, 0.55), wet());
         // Each photograph is read only where it shows.
-        let leafy = clamp(wooded * 1.5 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
+        // It lies well out from the trunks, and only a glade is free of it.
+        let leafy = clamp(wooded * 2.3 - 0.15 + (medium - 0.5) * 0.7, 0.0, 1.0);
         if (leafy > 0.0) {
             var litter = skin(LITTER, p, px, py, 0.37);
             // Thicker moss here and there.
