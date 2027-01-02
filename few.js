@@ -26,6 +26,8 @@ let running = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
 let loading = true;
+/** All a picture needs begins at once: behind the loading page, and when nearly every shader is new. */
+let hurries = true;
 
 const go = later => {
   const { start } = later;
@@ -35,9 +37,9 @@ const go = later => {
   running += 1;
   start().finally(() => { running -= 1; fill(); });
 };
-/** The next ones. Behind the loading page nobody drives, and `need` begins all at once. */
+/** The next ones. In a hurry `need` begins all at once, and those nobody waits for can wait. */
 const fill = () => {
-  while (!loading && running < BESIDE) {
+  while (!hurries && running < BESIDE) {
     const [next] = urgent.size ? urgent : queue;
     if (!next) return;
     go(next);
@@ -49,7 +51,7 @@ const need = later => {
   missing += 1;
   later.done.finally(() => { missing -= 1; });
   if (!later.start) return;
-  if (loading) return void go(later);
+  if (hurries) return void go(later);
   queue.delete(later);
   urgent.add(later);
   fill();
@@ -115,17 +117,35 @@ window.cancelAnimationFrame = number => {
   numbers.delete(number);
 };
 
-/** When some pictures in a row lacked nothing, or after so long that something is wrong. */
-export function settled() {
+/** When `pictures` in a row lacked nothing, or after so long that something is wrong. */
+const complete = pictures => {
   const end = performance.now() + 60_000;
   let calm = 0;
   return new Promise(done => {
     next(function look() {
       calm = missing ? 0 : calm + 1;
-      if (calm < 12 && performance.now() < end) return void next(look);
-      loading = false;
-      fill();
+      if (calm < pictures && performance.now() < end) return void next(look);
       done();
     });
   });
+};
+
+export async function settled() {
+  await complete(12);
+  loading = hurries = false;
+  fill();
 }
+
+// Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
+// would be missing for seconds. The game asks for them over some frames, so it takes longer to be sure.
+let switches = 0;
+window.addEventListener('long-detour-quality', async () => {
+  if (loading) return;
+  const mine = ++switches;
+  hurries = true;
+  for (const later of [...urgent]) go(later);
+  await complete(60);
+  if (mine !== switches) return;
+  hurries = false;
+  fill();
+});
