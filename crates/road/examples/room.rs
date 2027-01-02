@@ -69,7 +69,7 @@ impl World {
         Some((self.heights[i] + lap * self.rise, self.wet[i]))
     }
 
-    fn from_road(&self, p: Vec2) -> f32 {
+    fn road_to(&self, p: Vec2) -> f32 {
         let all = self.road.iter().map(|r| r.distance_squared(p));
         all.fold(f32::MAX, f32::min).sqrt()
     }
@@ -139,7 +139,7 @@ fn fit(world: &World, spots: &[Spot], middle: Vec2, turn: f32) -> Option<Fit> {
             gaps.push(y - spot.y);
         }
         if spot.out < OWN {
-            near = near.min(world.from_road(p));
+            near = near.min(world.road_to(p));
             if near < WOOD {
                 return None;
             }
@@ -222,7 +222,7 @@ fn draw(world: &World, spots: &[Spot], fit: &Fit) {
                 .map(|s| s.out)
                 .fold(f32::MAX, f32::min);
             let rgb = match () {
-                () if world.from_road(p) < 14.0 => [20.0; 3],
+                () if world.road_to(p) < 14.0 => [20.0; 3],
                 () if out < 14.0 => [200.0, 30.0, 30.0],
                 () if wet => [60.0, 110.0, 200.0],
                 () if out < OWN => [230.0, 200.0, 120.0].map(|c| c * light),
