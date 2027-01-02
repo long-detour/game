@@ -1,0 +1,7 @@
+build airy4
+t300 place=track&car=racer&at=300
+t850 place=track&car=racer&at=850
+t1700 place=track&car=racer&at=1700
+t2400 place=track&car=racer&at=2400
+t3000 place=track&car=racer&at=3000
+r3000 place=track&car=racer&at=3000&light=rain
