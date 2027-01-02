@@ -258,7 +258,7 @@ fn look_at_the_road(
     if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.off || mirror.rehearses > 0 {
         return;
     }
-    let (from, to) = (road.0.at(drive.s - 4.0), road.0.at(drive.s + 18.0));
+    let (from, to) = (drive.ahead(&road, -4.0), drive.ahead(&road, 18.0));
     let up = from.right.cross(to.pos - from.pos).normalize();
     let plane = Plane {
         up,

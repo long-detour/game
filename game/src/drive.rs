@@ -3,12 +3,17 @@
 //! `Res<Drive>` has the car for sound, camera and body: `drive.car` is the newest state and
 //! `drive.pose()` the smooth place to draw it.
 
+mod asked;
+mod place;
+
+use self::asked::asked;
 use crate::{
     car_body::make, front::rolls, replay::Tape, shot::Shot, touch, traffic::Others, world::TheRoad,
 };
 use ::traffic::Traffic;
 use bevy::{input::gamepad::Gamepad, prelude::*};
 use car::{Car, Input as CarInput, STEP};
+use road::Way;
 use robot::crash::{Crash, Kind};
 use wreck::Wreck;
 
@@ -51,8 +56,11 @@ pub struct Drive {
     before: Car,
     /// Time not yet simulated.
     left: f32,
-    /// How far along the road the car is, metres.
+    /// How far along the long road the car is, metres; away from it, where it will come back to it.
     pub s: f32,
+    /// The road it's on, and how far along that one.
+    pub way: Way,
+    pub along: f32,
     /// Changes when it's put back on the road, whole again.
     pub life: u32,
     /// Who drives, if you don't.
@@ -69,10 +77,11 @@ pub struct Drive {
 }
 
 impl Drive {
-    fn at(road: &TheRoad, s: f32) -> Self {
-        let f = road.0.at(s);
+    fn at(road: &TheRoad, way: Way, along: f32) -> Self {
+        let f = road.0.on(way, along);
         // In the right-hand lane. A race track has none.
-        let lane = if road.0.lap().is_some() { 0.0 } else { 0.5 };
+        let track = road.0.lap().is_some() || way == Way::Lap;
+        let lane = if track { 0.0 } else { 0.5 };
         let place = f.pos + f.right * f.half_width * lane;
         let car = Car::of(make(), place, f.fwd, f.up);
         Self {
@@ -80,7 +89,9 @@ impl Drive {
             wreck: Wreck::new(),
             before: car,
             left: 0.0,
-            s,
+            s: place::on_the_long_road(road, way, along),
+            way,
+            along,
             life: 0,
             driver: Driver::default(),
             input: CarInput::default(),
@@ -94,7 +105,7 @@ impl Drive {
     fn runs_into(&mut self, crash: Crash, road: &TheRoad) {
         self.car = crash.car(&road.0, make());
         self.before = self.car;
-        self.s = crash.from;
+        (self.way, self.along, self.s) = (Way::Long, crash.from, crash.from);
         self.driver.crash = Some(crash);
         self.slide_in = None;
         self.driver.autopilot = false;
@@ -103,7 +114,7 @@ impl Drive {
     /// Everybody a few seconds before the first such crash after `at`, if there is one.
     pub fn before_crash(kind: Kind, at: f32, road: &TheRoad) -> Option<(Self, Traffic)> {
         let crash = Crash::find(kind, &road.0, at)?;
-        let mut drive = Self::at(road, at);
+        let mut drive = Self::at(road, Way::Long, at);
         drive.runs_into(crash, road);
         // The others are too far away to have a part in it.
         let mut traffic = Traffic::new(&road.0, crash.from, 300.0, 11);
@@ -119,23 +130,25 @@ impl Drive {
         *self = Self {
             life,
             alone: self.alone,
-            ..Self::at(road, self.s)
+            ..Self::at(road, self.way, self.along)
         };
     }
 
-    /// The same somewhere else; a robot drives on.
+    /// The same somewhere else on the long road; a robot drives on.
     pub fn back_to(&mut self, s: f32, road: &TheRoad) {
         let autopilot = self.driver.autopilot;
-        self.s = s;
+        (self.way, self.along) = (Way::Long, s);
         self.again(road);
         self.driver.autopilot = autopilot;
     }
 
     /// What's done with the pedals and the wheel in the next step, by whoever drives.
     pub fn decide(&mut self, others: &Traffic, road: &TheRoad) {
-        self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
+        self.locate(road);
         self.input.bend = robot::bend(&self.car, &road.0);
-        if self.driver.autopilot {
+        if self.driver.autopilot && self.way != Way::Long {
+            self.input = self.follow(road, make());
+        } else if self.driver.autopilot {
             let v = self.car.speed();
             let ahead = road.0.at(self.s + 5.0 + v * 0.5);
             let target = ahead.pos + ahead.right * ahead.half_width * 0.5;
@@ -162,7 +175,7 @@ impl Drive {
     /// One step of the physics, for this car and the others.
     pub fn step(&mut self, others: &mut Traffic, road: &TheRoad) {
         self.before = self.car;
-        self.s = road.0.nearest(self.car.pos.x, self.car.pos.z).0;
+        self.locate(road);
         let (car, wreck) = (&mut self.car, &mut self.wreck);
         car.step_bending(&self.input, road, wreck);
         if let Some(speed) = self.driver.holds {
@@ -210,25 +223,6 @@ impl Drive {
     }
 }
 
-/// What the page's address asks for, for measuring: where to begin (`?at=790`, metres along the
-/// road), whether the car drives itself (`?auto`), and what it runs into (`?crash=tree`).
-#[cfg(target_arch = "wasm32")]
-fn asked() -> (Option<f32>, bool, Option<Kind>) {
-    use wasm_bindgen::prelude::*;
-    #[wasm_bindgen]
-    extern "C" {
-        #[wasm_bindgen(js_name = longDetourStart)]
-        fn long_detour_start() -> f32;
-        #[wasm_bindgen(js_name = longDetourAuto)]
-        fn long_detour_auto() -> bool;
-        #[wasm_bindgen(js_name = longDetourCrash)]
-        fn long_detour_crash() -> String;
-    }
-    let at = long_detour_start();
-    let at = (at.is_finite() && at.abs() < 20_000.0).then_some(at);
-    (at, long_detour_auto(), Kind::named(&long_detour_crash()))
-}
-
 /// Tells the page where on the road the car is, so that a slow frame has a place: see `?smooth`.
 #[cfg(target_arch = "wasm32")]
 fn tell(drive: Res<Drive>) {
@@ -242,19 +236,22 @@ fn tell(drive: Res<Drive>) {
     long_detour_here(drive.s - drive.car.speed() * (STEP - drive.left));
 }
 
-#[cfg(not(target_arch = "wasm32"))]
-fn asked() -> (Option<f32>, bool, Option<Kind>) {
-    (None, false, None)
-}
-
 fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let (at, auto, crash) = asked();
     let crash = shot.as_ref().map_or(crash, |shot| shot.crash);
     // If nobody says: just before the sign, and on a track before the start line.
-    let usual = road.0.lap().map_or(6.0, |lap| lap.length() - 8.8);
+    let lap = road.0.lap_length();
+    let way = match road.0.lap_lies() {
+        Some(_) if crate::track::asked() => Way::Lap,
+        _ => Way::Long,
+    };
+    let usual = match lap {
+        Some(length) if crate::track::asked() => length - 8.8,
+        _ => 6.0,
+    };
     let at = shot.as_ref().map(|shot| shot.at).or(at).unwrap_or(usual);
     let first = shot.as_ref().map_or(150.0, |shot| shot.others);
-    let mut drive = Drive::at(&road, at);
+    let mut drive = Drive::at(&road, way, at);
     drive.driver.autopilot = auto;
     if let Some(shot) = &shot {
         // Pictures show the car on the move.
@@ -268,7 +265,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
         }
         drive.before = drive.car;
     }
-    let mut traffic = Traffic::new(&road.0, at, first, 11);
+    let mut traffic = Traffic::new(&road.0, drive.s, first, 11);
     if let Some(crash) = crash.and_then(|kind| Drive::before_crash(kind, at, &road)) {
         (drive, traffic) = crash;
     }
@@ -340,7 +337,10 @@ fn drive(
     let wet = water.under > 0.95;
     let stuck = water.drowned() && drive.car.vel.length() < 0.3;
     let over = (drive.car.rot * Vec3::Y).y < 0.35 && drive.car.vel.length() < 3.0;
-    let far = road.0.nearest(drive.car.pos.x, drive.car.pos.z).1.abs() > 250.0;
+    let off = road
+        .0
+        .nearest_on(drive.way, drive.car.pos.x, drive.car.pos.z);
+    let far = off.1.abs() > 250.0;
     drive.lost = if wet || over || far {
         drive.lost + time.delta_secs()
     } else if stuck {
