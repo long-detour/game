@@ -145,13 +145,14 @@ pub struct Coming {
     stock: Stock,
     /// What's being put together.
     work: Option<(usize, Work)>,
-    paint: Handle<StandardMaterial>,
+    cars: parked::Look,
 }
 
 pub fn plan(
     mut commands: Commands,
     track: Res<TheTrack>,
     mut plain: ResMut<Assets<StandardMaterial>>,
+    mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let road = &track.road;
     let Some(lap) = road.lap() else { return };
@@ -185,7 +186,7 @@ pub fn plan(
         parts,
         stock: Stock::new(road),
         work: None,
-        paint: parked::paint(&mut plain),
+        cars: parked::Look::new(&mut plain, &mut meshes),
     });
 }
 
@@ -203,7 +204,7 @@ pub fn come(
         parts,
         stock,
         work,
-        paint,
+        cars: look,
     } = &mut *coming;
     let begun = Instant::now();
     let eye = Eye::new(&world.0, &camera, &drive);
@@ -235,9 +236,7 @@ pub fn come(
                     commands.entity(land).insert(lies * ground::corner(*at));
                     there.1 = vec![land];
                 }
-                Part::Cars => {
-                    there.1 = parked::park(&mut commands, &track.road, &cars, paint, lies)
-                }
+                Part::Cars => there.1 = parked::park(&mut commands, &track.road, &cars, look, lies),
                 Part::Built(which) => {
                     *work = Some((i, Work::Built(Building::new(stock, &track.road, *which))))
                 }
