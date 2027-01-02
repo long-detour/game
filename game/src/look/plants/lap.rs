@@ -283,7 +283,7 @@ pub fn grow_up(
     } = &mut *wood;
     let begun = Instant::now();
     let eye = Eye::new(&world.0, &camera, &drive);
-    let hurries = pieces.hurries(eye);
+    let mut hurries = pieces.hurries(eye);
     for i in pieces.left(eye) {
         for picture in plots[i].1.drain(..) {
             commands.entity(picture).despawn();
@@ -294,7 +294,12 @@ pub fn grow_up(
     let round = world.0.began(drive.s);
     while hurries || begun.elapsed() < SPENDS {
         let Some(mut one) = growing.take() else {
-            let Some(i) = pieces.next(eye) else { break };
+            let Some(i) = pieces.next(if hurries { eye.near() } else { eye }) else {
+                if std::mem::take(&mut hurries) {
+                    continue;
+                }
+                break;
+            };
             *growing = Some(Growing::new(i, plots[i].0, &track));
             continue;
         };
