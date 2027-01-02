@@ -5,6 +5,7 @@
 import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
 import { car, hasTrack } from './quality.js';
+import { later } from './later.js';
 import { helpers } from './unpack.js';
 
 const STORE = 'long-detour';
@@ -48,9 +49,13 @@ export async function fetchGame(progress) {
   window.longDetourPicture = name => {
     const picture = pictures.get(name);
     pictures.delete(name);
-    return picture ?? there.get(name);
+    return picture ?? onRoad.take(name) ?? there.get(name);
   };
-  const { unpack, end } = helpers(WebAssembly.compileStreaming(fetch(new URL('unpack.wasm', import.meta.url))));
+  const program = WebAssembly.compileStreaming(fetch(new URL('unpack.wasm', import.meta.url)));
+  const { unpack, end } = helpers(program);
+  // One helper is enough while somebody drives.
+  const onRoad = later(name => there.get(name), () => helpers(program, 1));
+  window.longDetourReady = onRoad.ready;
   const body = stream(game);
   await Promise.all(Object.entries(others).map(async ([name, what]) => {
     let body = stream(what);
