@@ -26,9 +26,17 @@ def hung(P,N,T,I,joints):
         k=dice.choice(model);a=dice.uniform(0,2*np.pi);c,s=np.cos(a),np.sin(a);turn=np.array([[c,0,s],[0,1,0],[-s,0,c]])
         b=dice.normal(0,.3);turn=np.array([[np.cos(b),-np.sin(b),0],[np.sin(b),np.cos(b),0],[0,0,1]])@turn
         size=dice.uniform(.5,.85);rim=C[k][C[k][:,1].argsort()[2:]].mean(0);V=(C[k]-rim)@turn.T*size
-        a,b=joints[n%len(joints)];joint=b+(a-b)*dice.choice([0,dice.uniform(0,.8)])+dice.normal(0,.12,3);new.append((joint+[0,.22*tall[k]*size,0]+V,N[at[k]]@turn.T,T[at[k]]))
+        a,b=joints[n%len(joints)];joint=b+(a-b)*(dice.uniform(0,.8) if n>=len(joints) else 0)+dice.normal(0,.12,3);new.append((joint+[0,.12*tall[k]*size,0]+V,N[at[k]]@turn.T,T[at[k]]))
     P,N,T=[np.concatenate([old[keep].reshape(-1,old.shape[1])]+[x[q] for x in new]).astype('f4') for q,old in enumerate((P,N,T))]
     return P,N,T,(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
+
+def company(P,I):
+    """The triangles without the sprays that are alone: one by itself above the crown looks like a bird."""
+    while True:
+        c=P[I.reshape(-1,6)[:,[0,1,2,5]]].mean(1);near=(np.linalg.norm(c[:,None]-c[None],axis=2)<1.2).sum(1)
+        lone=(near<5)&(c[:,1]>c[:,1].max()-2)
+        if not lone.any(): return I
+        I=I.reshape(-1,6)[~lone].ravel()
 
 def ring(at,along):
     """Which way the three sides of a twig look that goes `along`."""
