@@ -1,11 +1,15 @@
 //! `?cam=x,y,z,yaw,pitch` in the page's address: the camera stands there and looks that way, in
-//! metres and degrees, as `--cam` has it for a picture. With `?at=`, so that the road is there.
+//! metres and degrees, as `--cam` has it for a picture. With `?at=`, so that the road is there. And
+//! with `&try=beside` they count from the car, and the camera goes along with it.
 //!
 //! `?still=8`: after eight seconds the game stands still, and every frame until then is a sixtieth of
 //! a second, however long it took. So two builds can be photographed at the same moment, with the same
 //! clouds, wind and rain, and `tools/same.py` can say what differs.
 
-use crate::camera::{Fixed, MainCamera};
+use crate::{
+    camera::{Fixed, MainCamera},
+    night::OnCar,
+};
 use bevy::prelude::*;
 use bevy::time::{TimeSystems, TimeUpdateStrategy, Virtual};
 use std::time::Duration;
@@ -20,10 +24,15 @@ impl Plugin for StandPlugin {
         let Some(place) = page::cam().as_deref().and_then(placed) else {
             return;
         };
+        let beside = crate::look::leaves_out("beside");
         app.add_systems(
             PostStartup,
             move |mut commands: Commands, camera: Single<Entity, With<MainCamera>>| {
-                commands.entity(*camera).insert((place, Fixed));
+                let mut camera = commands.entity(*camera);
+                camera.insert((place, Fixed));
+                if beside {
+                    camera.insert(OnCar(place));
+                }
             },
         );
     }
