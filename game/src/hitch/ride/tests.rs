@@ -1,6 +1,8 @@
+use super::waits::APART;
 use super::*;
 use crate::hitch::goal::Seat;
 use crate::person::seen::{LONG, WIDE};
+use road::HALF_WIDTH;
 use std::f32::consts::PI;
 
 const DT: f32 = 1.0 / 60.0;
