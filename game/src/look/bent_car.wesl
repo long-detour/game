@@ -24,7 +24,9 @@ struct Car {
     // have a normal from beyond its edge, and draw a row of dots.
     @location(1) @interpolate(perspective, centroid) world_normal: vec3<f32>,
     @location(2) color: vec4<f32>,
-    /// Where on the car, metres, before it was bent; 1 on yours.
+    /// Where on the car, metres, before it was bent. And in one number, as each that's handed on costs
+    /// something on every whole car: how much a crash has squeezed the metal here (see torn.wesl), plus
+    /// 1 on yours, or times -1 on the others'.
     @location(3) on: vec4<f32>,
     @location(4) @interpolate(flat) instance: u32,
     // Painted by an artist: see car_body/model.rs.
@@ -34,8 +36,6 @@ struct Car {
     @location(6) tangent: vec4<f32>,
     /// How much more light from all round there is: see `from_the_seat`.
     @location(7) more: f32,
-    /// How much a crash has squeezed the metal here: see torn.wesl.
-    @location(8) strain: f32,
 }
 
 /// How far out a thin part is pushed along its normals, metres: trim of chrome and the joint round a
@@ -63,7 +63,6 @@ fn vertex(packed: Vertex) -> Car {
     out.position = position_world_to_clip(out.world_position.xyz);
     out.color = metal.colour;
     out.instance = i;
-    out.strain = metal.strain;
 @if(VERTEX_UVS_A)
     out.uv = v.uv;
 @if(VERTEX_TANGENTS)
@@ -74,7 +73,7 @@ fn vertex(packed: Vertex) -> Car {
     var at = v.position;
     if (part == 1u) { at += vec3<f32>(0.0, bent.low.w, bent.low.z); }
     if (part == 2u) { at += vec3<f32>(0.0, bent.high.w, bent.high.z); }
-    out.on = vec4<f32>(at, select(0.0, 1.0, (tag & 255u) == 1u));
+    out.on = vec4<f32>(at, select(-metal.strain, 1.0 + metal.strain, (tag & 255u) == 1u));
     out.more = 1.0;
     if (out.on.w > 0.5) { out.more = from_the_seat(at, i); }
     return out;
@@ -166,7 +165,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.55, 1.15, facing), pbr.material.base_color.a);
     } else if (made.kind == 1u) {
         // Wet rubber is nearly black, and shines a little.
-        let soaked = bent.glass.y * in.on.w;
+        let soaked = bent.glass.y * step(0.5, in.on.w);
         // A tyre stands over the road and in its arch: it has little of the sky's shine.
         pbr.specular_occlusion = 0.35;
         pbr.material.perceptual_roughness = mix(0.72, 0.45, soaked);
@@ -209,9 +208,10 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         // All its edges fall into one pixel: that shows their light evened out, not one glint of it.
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.5, smoothstep(0.0008, 0.004, pixel));
     }
-    if (in.strain > 0.02 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
+    let strain = select(-in.on.w, in.on.w - 1.0, in.on.w > 0.5);
+    if (strain > 0.02 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
         let world = mesh_functions::get_world_from_local(in.instance);
-        let metal = torn(in.on.xyz, in.strain, pixel);
+        let metal = torn(in.on.xyz, strain, pixel);
         let leans = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz) * metal.tilt;
         pbr.N = normalize(pbr.N + leans);
         // Only paint comes off.
