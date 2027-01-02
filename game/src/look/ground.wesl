@@ -116,7 +116,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             litter.c *= vec3<f32>(1.32, 0.92, 0.84);
             // Thicker moss here and there.
             let mossy = smoothstep(0.50, 0.68, small * 0.55 + broad * 0.45 + (litter.h - 0.5) * 0.25);
-            litter.c = mix(litter.c, vec3<f32>(0.072, 0.118, 0.026) * (0.4 + 2.0 * dot(litter.c, vec3<f32>(3.0))), mossy * 0.6);
+            litter.c = mix(litter.c, vec3<f32>(0.072, 0.098, 0.028) * (0.3 + 1.2 * dot(litter.c, vec3<f32>(3.0))), mossy * 0.45);
             let under = raised(leafy, land.h, litter.h);
             land = blend(land, litter, under);
             grassy *= 1.0 - under * 0.6;
