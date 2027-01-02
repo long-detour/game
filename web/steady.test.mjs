@@ -4,13 +4,13 @@ import { test } from 'node:test';
 import { steady } from './steady.js';
 
 /** Frames after the given pauses, then one every 16 ms. The card takes `card(now)` ms for what it has. */
-async function takes(pauses, card = () => 5) {
+async function takes(pauses, card = () => 5, hold = () => {}) {
   let now = 0;
-  let turn = null;
+  const turns = [];
   let over = null;
   const waiting = [];
   const finished = () => new Promise(done => waiting.push({ at: now + card(now), done }));
-  steady(finished, call => { turn = call; }, () => now).then(took => { over = took; });
+  steady(finished, call => { turns.push(call); }, () => now, hold).then(took => { over = took; });
   for (let i = 0; over === null && i < 2000; i++) {
     const end = now + (pauses[i] ?? 16);
     for (const one of waiting.splice(0)) {
@@ -18,9 +18,7 @@ async function takes(pauses, card = () => 5) {
       else { now = Math.max(now, one.at); one.done(); await null; await null; await null; }
     }
     now = end;
-    const call = turn;
-    turn = null;
-    call?.();
+    for (const call of turns.splice(0)) call();
     await new Promise(done => setImmediate(done));
   }
   return over;
@@ -41,8 +39,22 @@ test('a card that is still busy counts, though the frames come on time', async (
   assert.ok(took >= 2000 && took < 2100, `${took}`);
 });
 
-test('a slow computer with even frames needs no longer, and nobody waits for ever', async () => {
-  assert.ok(await takes(Array(200).fill(100), () => 300) < 650);
+test('a slow computer with even frames needs hardly longer, and nobody waits for ever', async () => {
+  assert.ok(await takes(Array(200).fill(100), () => 300) < 1000);
   const never = await takes(Array(200).fill(400));
   assert.ok(never >= 8000 && never < 8500, `${never}`);
+});
+
+test('the game gives the card nothing more until that is done with its first picture', async () => {
+  const held = [];
+  const took = await takes([], now => (now < 100 ? 3000 : 5), on => held.push(on));
+  assert.deepEqual(held, [true, false]);
+  assert.ok(took >= 3500 && took < 3600, `${took}`);
+});
+
+test('a card that never answers holds the game for eight seconds and no longer', async () => {
+  const held = [];
+  const took = await takes([], () => Infinity, on => held.push(on));
+  assert.deepEqual(held, [true, false]);
+  assert.ok(took >= 8000 && took < 8100, `${took}`);
 });

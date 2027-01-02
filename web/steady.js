@@ -12,12 +12,22 @@ const MOST = 8000;
 
 /**
  * Resolves once frames come without a stop and the card keeps up with them, to how long that took.
- * `finished` asks the card, and resolves when it's done with all it has been given.
+ * `finished` asks the card, and resolves when it's done with all it has been given. Until it is for the first
+ * time, `hold` keeps the game from giving it more: the card would have seconds of that to catch up on after.
  */
-export function steady(finished, next = requestAnimationFrame, clock = () => performance.now()) {
+export async function steady(finished, next = requestAnimationFrame, clock = () => performance.now(), hold = () => {}) {
   const began = clock();
-  let last = began;
-  let since = began;
+  hold(true);
+  await new Promise(done => {
+    finished().catch(() => {}).then(done);
+    next(function look() {
+      if (clock() - began >= MOST) done();
+      else next(look);
+    });
+  });
+  hold(false);
+  let last = clock();
+  let since = last;
   /** Since when the card has been asked, or null. */
   let asked = null;
   const ask = () => {

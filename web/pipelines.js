@@ -31,6 +31,8 @@ let missing = 0;
 let loading = true;
 /** What the game gives the graphics card its work through. */
 let card = null;
+/** Whether the game waits, so that the card can catch up. */
+let held = false;
 /** All a picture needs begins at once: behind the loading page, and when nearly every shader is new. */
 let hurries = true;
 
@@ -123,7 +125,7 @@ const cancel = window.cancelAnimationFrame.bind(window);
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
+    if (held || (loading && missing && early-- <= 0)) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
@@ -152,7 +154,7 @@ export async function settled() {
   await complete(12);
   loading = hurries = false;
   fill();
-  const took = card ? await steady(() => card.onSubmittedWorkDone(), next) : 0;
+  const took = card ? await steady(() => card.onSubmittedWorkDone(), next, undefined, hold => { held = hold; }) : 0;
   // For whoever measures: how long that was.
   performance.measure('long-detour steady', { start: performance.now() - took, duration: took });
 }

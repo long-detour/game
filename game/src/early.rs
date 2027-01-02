@@ -46,17 +46,10 @@ impl Turn {
 
     /// The frame in which its turn begins; never, if it doesn't come here.
     fn first(self, track: bool) -> Option<u32> {
-        // The mirror's shaders are the whole road's and the car's once more. The graphics card needs
-        // two or three seconds the first time it meets them, so it does that behind the loading page.
-        if matches!(self, Turn::Mirror) {
-            return Some(BEHIND);
-        }
         (!track || self.on_the_track()).then_some(FIRST + self as u32 * APART)
     }
 }
 
-/// By then everything is in its place, and the loading page still waits for what is drawn.
-const BEHIND: u32 = 2;
 /// The road shows some 20 frames after the start.
 const FIRST: u32 = 40;
 /// From one turn to the next.
@@ -137,14 +130,6 @@ mod tests {
         }
         for turn in [Turn::Rain, Turn::Marks, Turn::Mirror, Turn::Fire] {
             assert_eq!(turn.first(true), turn.first(false));
-        }
-    }
-
-    #[test]
-    fn only_the_mirror_is_ready_before_the_road_shows() {
-        assert!(Turn::Mirror.first(true).is_some_and(|first| first < 12));
-        for turn in [Turn::Rain, Turn::Glass, Turn::Fire] {
-            assert!(turn.first(true).is_some_and(|first| first >= FIRST));
         }
     }
 }
