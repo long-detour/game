@@ -87,6 +87,8 @@ impl Drive {
     /// How much of the race track's grey day is here, 0 to 1.
     pub fn grey(&self) -> f32 {
         match self.way {
+            // The track by itself is one road, and goes by that name.
+            Way::Long if self.alone => 1.0,
             Way::Long => 0.0,
             Way::Side => {
                 let t = ((self.along - TURNS.0) / (TURNS.1 - TURNS.0)).clamp(0.0, 1.0);
@@ -157,6 +159,12 @@ mod tests {
         let past = driven(&road, Way::Long, fork - 60.0, 8.0);
         assert!(past.way == Way::Long && past.s > fork, "{}", past.s);
         assert_eq!(past.grey(), 0.0);
+
+        let alone = Drive {
+            alone: true,
+            ..past
+        };
+        assert_eq!(alone.grey(), 1.0);
     }
 
     /// `?place=side&auto`, for measuring: by itself from the long road to the gate.
