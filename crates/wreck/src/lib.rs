@@ -272,10 +272,10 @@ mod tests {
     #[test]
     fn flat_pieces_and_curves_agree_at_every_point_and_where_all_move_alike() {
         let mut wreck = Wreck::new();
-        for point in 0..POINTS {
+        for (point, moved) in wreck.moved.iter_mut().enumerate() {
             // Any numbers that differ from point to point.
             let i = point as f32;
-            wreck.moved[point] = Vec3::new((i * 1.7).sin(), (i * 0.9).cos(), (i * 2.3).sin()) * 0.2;
+            *moved = Vec3::new((i * 1.7).sin(), (i * 0.9).cos(), (i * 2.3).sin()) * 0.2;
         }
         for point in 0..POINTS {
             let at = place(point);
