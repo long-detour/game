@@ -273,12 +273,12 @@ mod tests {
     use car::STEP;
     use robot::crash::Kind;
 
-    /// A car that was a wreck before the crash that's watched again.
+    /// A car that was a wreck, without its front bumper, before the crash that's watched again.
     #[test]
     fn what_broke_before_doesnt_break_again() {
         let road = TheRoad::default();
         let (mut drive, mut others) =
-            Drive::before_crash(Kind::Tree, 100.0, &road).expect("a tree");
+            Drive::before_crash(Kind::Corner, 100.0, &road).expect("a tree");
         for _ in 0..(6.0 / STEP) as usize {
             drive.decide(&others, &road);
             drive.step(&mut others, &road);
