@@ -18,7 +18,7 @@ pub enum Quality {
 /// What a setting has. To add something demanding: a line here, one for each setting in
 /// `Quality::has`, and a system that looks at it. Never anything one needs for playing: the same
 /// road, cars and people are there in every setting.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Has {
     /// Pixels along each side of the sun's shadow map, how many maps there are, one behind the
     /// other, and how far the last one goes, metres.
@@ -93,16 +93,27 @@ impl Quality {
                 ..NORMAL
             },
         };
-        if !crate::track::asked() {
-            return has;
-        }
-        // The race track is measured against another game on a track like it, and draws what that one
-        // does: one map of the sun's shadow, and always a mirror in the wet road, half as wide as the
-        // picture. The pit fence's fine grids would fall to pieces with one sample a pixel.
+        // The pit fence's fine grids would fall to pieces with one sample a pixel. Who drives there from
+        // the long road keeps what the trip began with, as all shaders would be made anew.
         Has {
-            four_samples: true,
-            maps: 1,
-            mirror: if self == Self::Low { 0.0 } else { 0.5 },
+            four_samples: has.four_samples || crate::track::asked(),
+            ..has
+        }
+    }
+
+    /// Where so much of the race track's `grey` day is, 0 to 1. The track is measured against another
+    /// game on a track like it, and draws what that one does: one map of the sun's shadow, and always a
+    /// mirror in the wet road, half as wide as the picture. The mirror comes before the road is wet
+    /// enough to show it, and the maps go when hardly any sun is left.
+    pub fn at(self, grey: f32) -> Has {
+        let has = self.has();
+        Has {
+            maps: if grey > 0.9 { 1 } else { has.maps },
+            mirror: if grey > 0.0 && self != Self::Low {
+                0.5
+            } else {
+                has.mirror
+            },
             ..has
         }
     }
@@ -170,6 +181,16 @@ mod tests {
             );
         }
         assert_eq!(Quality::named("best"), None);
+    }
+
+    #[test]
+    fn on_the_race_track_all_but_low_have_the_same_mirror() {
+        for one in Quality::ALL {
+            assert_eq!(one.at(0.0), one.has());
+            let track = one.at(1.0);
+            assert_eq!(track.maps, 1);
+            assert_eq!(track.mirror > 0.0, one != Quality::Low);
+        }
     }
 
     #[test]

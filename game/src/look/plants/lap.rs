@@ -2,7 +2,7 @@
 //! long road: they come by plots, as the track itself does by pieces. Near ones become models as ever.
 
 use super::{
-    BUSH, FIR, Garden, Nursery, OAK, Plant, YOUNG, grow,
+    BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, YOUNG, grow,
     leaves::{Sheet, unit},
 };
 use crate::{
@@ -42,6 +42,8 @@ const RAGGED: f32 = 0.2;
 const ASIDE: f32 = 9.0;
 /// Metres of a birch's bare trunk that are below the ground.
 const DEEPER: f32 = 2.4;
+/// How far from the middle of the straight the yard behind the stand goes.
+const YARD: f32 = 86.0;
 
 /// Where nothing grows: the stand and the pits, from and to along the lap, and how far to each side.
 fn built_up(s: f32, length: f32, lateral: f32) -> bool {
@@ -53,13 +55,35 @@ fn built_up(s: f32, length: f32, lateral: f32) -> bool {
     // Where the straight ends on its left there's a stand across it.
     let to = if lateral < 0.0 { 425.0 } else { 400.0 };
     let deep = match lateral {
-        // The yard behind the stand.
-        left if left < 0.0 => 86.0,
+        left if left < 0.0 => YARD,
         // Past the garages the wood comes up to the paddock.
         _ if s > 182.0 => 44.0,
         _ => 62.0,
     };
     (-470.0..to).contains(&s) && lateral.abs() < deep
+}
+
+/// What one drives towards on the side road: the wood behind the stand's yard. Not the planted one of a
+/// single kind, but pines, firs and a few birches of every age in groups, and the stand between them.
+fn before_the_yard(p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> {
+    let group = patches(p + 300.0, 34.0) * 0.65 + patches(p + 1300.0, 15.0) * 0.35;
+    if by(1) > ((group - 0.36) * 3.2).clamp(0.0, 0.85) {
+        return None;
+    }
+    // The middle of a group has the tall ones, its edge what came up since.
+    let inner = ((group - 0.36) * 3.0).clamp(0.0, 1.0);
+    if by(2) > 0.3 + 0.55 * inner {
+        return Some(match by(3) {
+            x if x < 0.55 => (BUSH + usize::from(by(4) < 0.4), 0.9 + 0.9 * by(5)),
+            _ => (YOUNG, 0.5 + 1.0 * by(5)),
+        });
+    }
+    let species = match by(6) {
+        x if x < 0.56 => PINE,
+        x if x < 0.80 => FIR,
+        _ => OAK,
+    };
+    Some((species, 0.72 + 0.25 * inner + 0.38 * by(8)))
 }
 
 /// Soft patches some `wide` metres across, 0 to 1.
@@ -95,6 +119,14 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     let out = out.min(lateral.abs() - rail - BEHIND);
     if !(0.0..HIDDEN).contains(&out) {
         return None;
+    }
+    let along = if s > lap.length() * 0.5 {
+        s - lap.length()
+    } else {
+        s
+    };
+    if lateral < -YARD && (-470.0..425.0).contains(&along) {
+        return before_the_yard(p, by);
     }
     let wood = patches(p, 130.0) * 0.7 + patches(p + 900.0, 47.0) * 0.3;
     // Dense where it faces the track; thinner behind, where nobody sees between the trunks.
