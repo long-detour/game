@@ -1,0 +1,10 @@
+build lap84
+a crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=corner&at=300&still=5&car=ironvale&cam=1.5,0.95,-2.9,140,-14&try=beside
+c place=track&car=racer&at=60&still=5
+d place=track&car=racer&at=2300&still=5
+e at=60&still=5
+f at=1750&still=5
+g at=2850&still=5&try=world
+h place=side&at=700&still=5&try=world
+i menu=car
