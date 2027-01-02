@@ -124,6 +124,11 @@ fn from_the_seat(at: vec3<f32>, i: u32) -> f32 {
     return mix(1.0, select(1.0, 8.0, sits), smoothstep(-0.74, -0.62, at.z));
 }
 
+fn odd(v: vec3<f32>) -> bool {
+    let b = bitcast<vec3<u32>>(v) & vec3<u32>(0x7f800000u);
+    return b.x == 0x7f800000u || b.y == 0x7f800000u || b.z == 0x7f800000u;
+}
+
 @fragment
 fn fragment(drawn: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var in = drawn;
@@ -347,5 +352,15 @@ fn fragment(drawn: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput
     // Hardly any light gets into the gaps between the panels.
     out.color = vec4<f32>(out.color.rgb * made.open, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
+    if (odd(out.color.rgb)) {
+        var c = vec3<f32>(1.0, 1.0, 1.0);
+        if (odd(mirrors + glint)) { c = vec3<f32>(1.0, 0.5, 0.0); }
+        if (odd(pbr.specular_occlusion + pbr.diffuse_occlusion)) { c = vec3<f32>(0.0, 1.0, 1.0); }
+        if (odd(vec3<f32>(pbr.material.perceptual_roughness, pbr.material.metallic, pbr.material.clearcoat))) { c = vec3<f32>(1.0, 1.0, 0.0); }
+        if (odd(pbr.material.base_color.rgb)) { c = vec3<f32>(0.0, 0.0, 1.0); }
+        if (odd(pbr.N)) { c = vec3<f32>(0.0, 1.0, 0.0); }
+        if (odd(drawn.world_normal)) { c = vec3<f32>(1.0, 0.0, 0.0); }
+        out.color = vec4<f32>(c * 3.0, 1.0);
+    }
     return out;
 }
