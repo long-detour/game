@@ -25,14 +25,14 @@ const spy = () => {
 };
 const { address } = await serve(dist);
 for (const query of queries) {
-  const browser = await open(1920, 1080);
+  const browser = await open(1920, 1080, { card: true });
   await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${spy})()` });
   await browser.call('Page.navigate', { url: `${address}?plain&quality=normal&${query}` });
   await wait(0.5);
   if (!await browser.started()) console.log('SHARE did not start');
-  await wait(20);
+  await wait(10);
   await browser.evaluate('window.keep_ = true');
-  await wait(2);
+  for (let i = 0; i < 40 && await browser.evaluate("window.frames_") < 30; i++) await wait(0.5);
   const all = JSON.parse(await browser.evaluate(`(() => { window.keep_ = false; const sums = {}; for (const p of window.passes_) for (const [id, , draws, corners] of p.runs) { const q = window.pipes_[id] ?? {}; const key = [p.label, q.label, (q.words ?? []).join(','), q.size, q.discard ? 'holes' : ''].join(' ; '); const s = sums[key] ??= [0, 0]; s[0] += draws; s[1] += corners / 3; } return JSON.stringify({ sums, frames: window.frames_, error: window.spyError_ }); })()`));
   const list = Object.entries(all.sums).map(([k, [d, t]]) => [k, d / all.frames, t / all.frames]).sort((a, b) => b[2] - a[2]);
   console.log(`SHARE == ${query}: ${all.frames} frames, draws ${list.reduce((s, x) => s + x[1], 0).toFixed(0)}, triangles ${(list.reduce((s, x) => s + x[2], 0) / 1e3).toFixed(0)}k ${all.error ?? ''}`);
