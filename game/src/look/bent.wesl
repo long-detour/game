@@ -137,6 +137,16 @@ fn snapped_at(tag: u32, at: vec3<f32>) -> f32 {
     return -1.66 + 0.10 * zigzag(at.x * 3.1 + at.y * 1.7) + 0.05 * zigzag(at.x * 8.3 - at.y * 6.1);
 }
 
+/// How far from the middle a wing begins: `WING` in dents/brittle.rs.
+const WING: f32 = 0.62;
+
+/// Whether `at` is on a front wing that has been torn off. The same as `inside` in dents/brittle.rs.
+fn wing_off(tag: u32, at: vec3<f32>) -> bool {
+    if (((tag >> select(20u, 21u, at.x > 0.0)) & 1u) == 0u || abs(at.x) < WING) { return false; }
+    let torn = 0.07 * zigzag(at.y * 4.3) + 0.03 * zigzag(at.y * 11.0);
+    return at.z > -1.66 + torn && at.z < -0.70 + torn;
+}
+
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
     let tag = hurt(instance);
@@ -150,8 +160,10 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     var at = position + offset;
     // What's ahead of the edge is pressed into it: one sees the dark inside there, and no hole.
     let edge = snapped_at(tag, at);
-    let off = at.z < edge;
+    let no_wing = wing_off(tag, at);
+    let off = at.z < edge || no_wing;
     at.z = max(at.z, edge);
+    if (no_wing) { at.x = sign(at.x) * WING; }
     // Bumpers and glass are too stiff for creases, and the cabin holds.
     let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u || is_carbon(tag));
     let here = place(car, at, creases);
