@@ -68,6 +68,8 @@ try {
   await wait(0.5);
   if (!await browser.started()) throw new Error('The game did not start');
   if (values.start) {
+    // The page may count as started a moment before the game's first frame, which is most of it.
+    await browser.evaluate('new Promise(done => { let left = 4; (function one() { left-- ? requestAnimationFrame(one) : done(); })(); })');
     const { profile } = await browser.call('Profiler.stop');
     if (values.save) await writeFile(values.save, JSON.stringify(profile));
     const { alone, withAll } = sums(profile);
