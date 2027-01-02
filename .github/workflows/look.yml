@@ -21,9 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap79, lap81]
+        build: [lap85, away1]
         at: [10, 2550]
-        turn: [1, 2]
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
@@ -34,4 +33,4 @@ jobs:
           b=${{ matrix.build }}
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/$b" --json databaseId -q '.[0].databaseId')
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d
-          node web/order.mjs "$PWD" d "place=track&car=racer&at=${{ matrix.at }}"
+          node web/countat.mjs "$PWD" d 200 "place=track&car=racer&at=${{ matrix.at }}&try=world" "place=side&at=${{ matrix.at }}&try=world"
