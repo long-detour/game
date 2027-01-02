@@ -6,7 +6,7 @@ import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
 import { car, hasTrack, startsAtTrack } from './quality.js';
 import { later } from './later.js';
-import { helpers } from './unpack.js';
+import { copies, helpers } from './unpack.js';
 
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
@@ -63,7 +63,7 @@ export async function fetchGame(progress) {
     let body = stream(what);
     if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
     there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
-    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name));
+    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name), copies(name));
     if (picture) pictures.set(name, picture);
   })).finally(end);
   return {

@@ -11,18 +11,56 @@ use bevy::{
     },
 };
 
-/// Width, height and RGBA. In the browser most are unpacked already, beside the game: then `webp` is only
-/// the picture's name, and it's given once (`web/beside.js`).
-pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
+/// A picture, and which of its smaller copies are behind it already: see `unpack_it` in `crates/unpack`.
+struct Opened {
+    w: u32,
+    h: u32,
+    data: Vec<u8>,
+    copies: u32,
+}
+
+/// In the browser most are unpacked already, beside the game: then `webp` is only the picture's name, and
+/// it's given once (`web/beside.js`).
+fn open(webp: &[u8]) -> Opened {
     #[cfg(target_arch = "wasm32")]
     if let Some(name) = webp.strip_prefix(b"picture:") {
         return given(std::str::from_utf8(name).expect("a name"));
     }
-    unpack::unpack(webp)
+    alone(webp)
+}
+
+fn alone(webp: &[u8]) -> Opened {
+    let (w, h, data) = unpack::unpack(webp);
+    let copies = 0;
+    Opened { w, h, data, copies }
+}
+
+/// Width, height and RGBA.
+pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
+    let Opened { w, h, mut data, .. } = open(webp);
+    data.truncate((w * h * 4) as usize);
+    (w, h, data)
+}
+
+/// The same with so many sizes of it behind each other, the largest first. A helper has made the smaller
+/// ones, where `copies` in `web/unpack.js` knew what's in the picture.
+fn unpack_small(webp: &[u8], srgb: bool, levels: impl Fn(u32, u32) -> u32) -> (u32, u32, Vec<u8>) {
+    let Opened { w, h, data, copies } = open(webp);
+    (w, h, small(w, h, data, copies, srgb, levels(w, h)))
+}
+
+fn small(w: u32, h: u32, mut data: Vec<u8>, copies: u32, srgb: bool, levels: u32) -> Vec<u8> {
+    if copies == if srgb { 1 } else { 2 } {
+        let size = |level: u32| ((w >> level).max(1) * (h >> level).max(1) * 4) as usize;
+        data.truncate((0..levels).map(size).sum());
+        return data;
+    }
+    data.truncate((w * h * 4) as usize);
+    unpack::with_mips(w, h, data, srgb, levels)
 }
 
 #[cfg(target_arch = "wasm32")]
-fn given(name: &str) -> (u32, u32, Vec<u8>) {
+fn given(name: &str) -> Opened {
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
     extern "C" {
@@ -32,11 +70,12 @@ fn given(name: &str) -> (u32, u32, Vec<u8>) {
     let mut data = picture(name);
     // Whoever asks again gets the file.
     if data.starts_with(b"RIFF") {
-        return unpack::unpack(&data);
+        return alone(&data);
     }
-    let sizes = data.split_off(data.len() - 8);
-    let size = |i: usize| u32::from_le_bytes([sizes[i], sizes[i + 1], sizes[i + 2], sizes[i + 3]]);
-    (size(0), size(4), data)
+    let sizes = data.split_off(data.len() - 12);
+    let number = |i: usize| u32::from_le_bytes(std::array::from_fn(|k| sizes[i * 4 + k]));
+    let (w, h, copies) = (number(0), number(1), number(2));
+    Opened { w, h, data, copies }
 }
 
 pub(super) fn sampler(repeat: bool, sharp: u16) -> ImageSampler {
@@ -101,16 +140,20 @@ fn soft_noise(size: u32) -> Vec<u8> {
     data
 }
 
+/// All sizes down to one texel.
+fn every(w: u32, h: u32) -> u32 {
+    w.max(h).ilog2() + 1
+}
+
 /// Several pictures of one size, behind each other in one texture. With `noise`, the last layer is
 /// soft noise for the shaders to look up.
 pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     let mut data = Vec::new();
     let (mut w, mut h, mut levels) = (0, 0, 0);
     for webp in webps {
-        let (iw, ih, pixels) = unpack(webp);
-        (w, h) = (iw, ih);
-        levels = w.max(h).ilog2() + 1;
-        let pixels = unpack::with_mips(w, h, pixels, srgb, levels);
+        let pixels;
+        (w, h, pixels) = unpack_small(webp, srgb, every);
+        levels = every(w, h);
         if data.is_empty() {
             data = pixels;
             data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
@@ -237,9 +280,8 @@ fn stretch(counts: &[usize; 256], cut: f32, wanted: f32) -> f32 {
 
 /// Several pictures side by side.
 pub fn atlas(webp: &[u8], tiles: Tiles) -> (Image, Vec2) {
-    let (w, h, data) = unpack(webp);
+    let (w, h, mut data) = unpack_small(webp, true, |w, h| tiles.levels(w, h));
     let levels = tiles.levels(w, h);
-    let mut data = unpack::with_mips(w, h, data, true, levels);
     if tiles.cut > 0.0 {
         tiles.keep_leaves(w, h, levels, &mut data);
     }
@@ -264,32 +306,16 @@ pub fn outline(atlas: &Image) -> Image {
 
 /// One picture that repeats, on its own: `layers` makes stacks.
 pub fn repeating(webp: &[u8]) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = w.max(h).ilog2() + 1;
-    let mut image = image(
-        w,
-        h,
-        1,
-        unpack::with_mips(w, h, data, true, levels),
-        true,
-        levels,
-    );
+    let (w, h, data) = unpack_small(webp, true, every);
+    let mut image = image(w, h, 1, data, true, every(w, h));
     image.sampler = sampler(true, 2);
     image
 }
 
 /// The same for what isn't colour.
 pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = tiles.levels(w, h);
-    let mut image = image(
-        w,
-        h,
-        1,
-        unpack::with_mips(w, h, data, false, levels),
-        false,
-        levels,
-    );
+    let (w, h, data) = unpack_small(webp, false, |w, h| tiles.levels(w, h));
+    let mut image = image(w, h, 1, data, false, tiles.levels(w, h));
     image.sampler = sampler(false, 1);
     image
 }
@@ -297,10 +323,9 @@ pub fn numbers(webp: &[u8], tiles: Tiles) -> Image {
 /// The picture wrapped around a model. Its parts lie close together on it, so the smallest copies,
 /// where they'd run into each other, are left out.
 pub fn sheet(webp: &[u8], srgb: bool) -> Image {
-    let (w, h, data) = unpack(webp);
-    let levels = w.min(h).ilog2() - 4;
-    let data = unpack::with_mips(w, h, data, srgb, levels);
-    let mut image = image(w, h, 1, data, srgb, levels);
+    let levels = |w: u32, h: u32| w.min(h).ilog2() - 4;
+    let (w, h, data) = unpack_small(webp, srgb, levels);
+    let mut image = image(w, h, 1, data, srgb, levels(w, h));
     image.sampler = sampler(false, slanted());
     image
 }
@@ -339,4 +364,24 @@ fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, srgb: bool, levels: u32) ->
     image.texture_descriptor.mip_level_count = levels;
     image.data = Some(data);
     image
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_helpers_copies_are_the_games_own() {
+        let (w, h) = (16, 8);
+        let data: Vec<u8> = (0..w * h * 4).map(|i| (i * 37 % 251) as u8).collect();
+        for (srgb, copies) in [(true, 1), (false, 2)] {
+            let helper = unpack::with_mips(w, h, data.clone(), srgb, every(w, h));
+            for levels in [1, 3, every(w, h)] {
+                let own = small(w, h, data.clone(), 0, srgb, levels);
+                assert_eq!(small(w, h, helper.clone(), copies, srgb, levels), own);
+                // Made for the other kind: the game makes its own.
+                assert_eq!(small(w, h, helper.clone(), 3 - copies, srgb, levels), own);
+            }
+        }
+    }
 }
