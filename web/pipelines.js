@@ -6,7 +6,10 @@
 
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
-// The others follow a few at a time while you drive, or at once when a picture needs one.
+// Before that the pictures have to come without a stop: `steady.js`. The others follow a few at a time
+// while you drive, or at once when a picture needs one.
+
+import { steady } from './steady.js';
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
@@ -22,6 +25,8 @@ let beside = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
 let loading = true;
+/** What the game gives the graphics card its work through. */
+let card = null;
 
 const go = later => {
   const { start } = later;
@@ -48,6 +53,7 @@ const need = later => {
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
+    card = this.queue;
     const later = new Later();
     later.done = new Promise(done => {
       later.start = () => make.call(this, what)
@@ -105,8 +111,15 @@ window.cancelAnimationFrame = number => {
   numbers.delete(number);
 };
 
-/** When some pictures in a row lacked nothing, or after so long that something is wrong. */
-export function settled() {
+/** When some pictures in a row lacked nothing and then came without a stop, or after so long that something is wrong. */
+export async function settled() {
+  await complete();
+  const took = card ? await steady(() => card.onSubmittedWorkDone(), next) : 0;
+  // For whoever measures: how long that was.
+  performance.measure('long-detour steady', { start: performance.now() - took, duration: took });
+}
+
+function complete() {
   const end = performance.now() + 60_000;
   let calm = 0;
   return new Promise(done => {
