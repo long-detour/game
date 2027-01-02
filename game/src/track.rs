@@ -10,6 +10,7 @@ mod behind;
 mod ground;
 mod light;
 mod models;
+mod parked;
 mod people;
 mod pieces;
 mod pits;
@@ -35,7 +36,10 @@ impl Plugin for TrackPlugin {
         app.insert_resource(TheRoad(Road::track()))
             .insert_resource(Always::grey(1.0))
             .add_plugins(surface::SurfacePlugin)
-            .add_systems(PostStartup, (ground::lay, place::put_up, alone));
+            .add_systems(
+                PostStartup,
+                (ground::lay, place::put_up, parked::park, alone),
+            );
     }
 }
 

@@ -241,13 +241,17 @@ impl Parts {
         }
     }
 
+    /// All of it in one mesh, for far away, with its colours in it.
+    pub fn whole(&self, looks: u32) -> &Handle<Mesh> {
+        let far = &self.far[kind(looks)];
+        &far[looks as usize % far.len()]
+    }
+
     /// The same in three pieces, without moving parts.
     pub fn far(&self, car: &mut ChildSpawnerCommands, looks: u32) {
-        let far = &self.far[kind(looks)];
-        let mesh = &far[looks as usize % far.len()];
         car.spawn((
             Metal,
-            Mesh3d(mesh.clone()),
+            Mesh3d(self.whole(looks).clone()),
             MeshMaterial3d(self.far_material.clone()),
         ));
         car.spawn(blinker(&self.theirs[kind(looks)].amber, &self.paints.amber));

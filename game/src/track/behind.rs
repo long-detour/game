@@ -64,6 +64,16 @@ pub fn rows() -> Vec<Row> {
     rows
 }
 
+/// Where a car may park: metres along, how far left of the track's middle, and whether its nose points
+/// to the stand.
+pub fn places() -> impl Iterator<Item = (f32, f32, bool)> {
+    let many = ((YARD.1 - YARD.0) / BAY) as u32 * 3;
+    let along = (0..many).map(|i| YARD.0 + (i as f32 + 0.5) * BAY / 3.0);
+    along
+        .filter(|s| (s - GATE).abs() > 13.0)
+        .flat_map(|s| [(s, 16.4 - wall(), true), (s, 21.6 - wall(), false)])
+}
+
 /// A bay of the stand's other side: x = 0 is its wall, and x points away from it.
 pub fn back(number: u32) -> Shape {
     let mut out = Shape::default();
