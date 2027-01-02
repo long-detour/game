@@ -24,7 +24,7 @@ const pass = new GPURenderPassEncoder();
 const ask = (...names) => names.map(label => device.createRenderPipeline({ label }));
 const names = () => given.map(one => one.name);
 
-test('all at once behind the loading page, then a few at a time, the needed ones first', async () => {
+test('all at once behind the loading page, then one at a time, the needed ones first', async () => {
   const first = ask('a', 'b', 'c', 'd');
   assert.deepEqual(names(), []);
   for (const one of first) pass.setPipeline(one);
@@ -32,17 +32,13 @@ test('all at once behind the loading page, then a few at a time, the needed ones
   for (const one of given.splice(0)) one.done();
   await settled();
 
-  ask('later 1', 'later 2', 'later 3');
-  assert.deepEqual(names(), ['later 1', 'later 2']);
-  for (const one of ask('mirror 1', 'mirror 2', 'mirror 3')) pass.setPipeline(one);
-  assert.equal(given.length, 2);
-  given[0].done();
-  given[1].done();
-  await soon();
-  assert.deepEqual(names().slice(2), ['mirror 1', 'mirror 2']);
-  given[2].done();
-  await soon();
-  given[3].done();
-  await soon();
-  assert.deepEqual(names().slice(4), ['mirror 3', 'later 3']);
+  ask('later 1', 'later 2');
+  assert.deepEqual(names(), ['later 1']);
+  for (const one of ask('mirror 1', 'mirror 2')) pass.setPipeline(one);
+  assert.equal(given.length, 1);
+  for (let i = 0; i < 3; i++) {
+    given[i].done();
+    await soon();
+  }
+  assert.deepEqual(names(), ['later 1', 'mirror 1', 'mirror 2', 'later 2']);
 });

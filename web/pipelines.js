@@ -6,7 +6,7 @@
 
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
-// The others follow a few at a time while you drive, first those that a picture needs. Never all at once:
+// The others follow one at a time while you drive, first those that a picture needs. Never all at once:
 // the mirror alone asks for some twenty in one frame, and the browser then took nothing more from the
 // game until they were done, so that everything stood still.
 
@@ -17,8 +17,8 @@ class Later {
   start = null;
   needed = false;
 }
-/** So many compile at once while you drive. More would be sooner done, but get in the game's way. */
-const BESIDE = 2;
+/** So many compile at once while you drive. More would be sooner done, but get in the game's way: see docs/speed.md. */
+const BESIDE = 1;
 /** Asked for, but not yet begun: those a picture needs, and those nobody waits for. */
 const urgent = new Set();
 const queue = new Set();
