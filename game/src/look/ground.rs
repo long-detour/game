@@ -41,6 +41,8 @@ const AHEAD: f32 = 1500.0;
 const BEHIND: f32 = 300.0;
 /// At the race track one goes to and fro, so there the land stays on both sides of you.
 const ROUND: f32 = 1500.0;
+/// There it's a lot of land, so at the start only this much is there at once, and the rest soon after.
+const AT_ONCE: f32 = 700.0;
 
 pub struct GroundPlugin;
 
@@ -267,6 +269,7 @@ fn build(
         *lie = Lie::default();
     }
     let first = slabs.built.is_empty();
+    let mut left = if track { 2 } else { 1 };
     loop {
         let mut work = match slabs.work.take() {
             Some(work) => work,
@@ -287,9 +290,15 @@ fn build(
         } else {
             slabs.work = Some(work);
         }
-        // All at once before the first picture; after that a piece a frame, so nothing stutters.
-        if !first {
-            break;
+        // All at once before the first picture; after that a piece or two a frame, so nothing stutters.
+        let near = |index: i32| ((index - here).abs() as f32) * SLAB < AT_ONCE;
+        let hurries = first
+            && (!track || wanted(z, behind).any(|i| near(i) && !slabs.built.contains_key(&i)));
+        if !hurries {
+            left -= 1;
+            if left == 0 {
+                break;
+            }
         }
     }
     let last = (-(z + behind + SLAB * 2.0) / SLAB).floor() as i32;

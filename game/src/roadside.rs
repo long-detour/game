@@ -153,8 +153,7 @@ impl Plugin for RoadsidePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(KnockedPlugin)
             .add_systems(PostStartup, turnoff::put_up)
-            .add_systems(Update, keep_near.after(DriveSet).run_if(on_the_long_road))
-            .add_systems(Update, turnoff::come_again.after(DriveSet));
+            .add_systems(Update, keep_near.after(DriveSet).run_if(on_the_long_road));
     }
 }
 
