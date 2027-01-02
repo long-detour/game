@@ -1,7 +1,9 @@
-build rain1
+build lap72
 light menu=light&light=rain
 r60 at=60&light=rain
 r790 at=790&light=rain
 r2300 at=2300&light=rain
 r5200 at=5200&light=rain
-track place=track&at=60
+track place=track&at=10&cam=-20.5,1.25,22,133.6,-16
+t300 place=track&at=290
+plain at=60
