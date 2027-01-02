@@ -298,6 +298,14 @@ pub fn plain(webp: &[u8]) -> Image {
     image
 }
 
+/// One picture whose numbers aren't colours: they come as they are, not as light.
+pub fn untinted(webp: &[u8]) -> Image {
+    let (w, h, data) = unpack(webp);
+    let mut image = image(w, h, 1, data, false, 1);
+    image.sampler = sampler(false, 1);
+    image
+}
+
 fn image(w: u32, h: u32, layers: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Image {
     let mut image = Image::new_uninit(
         Extent3d {
