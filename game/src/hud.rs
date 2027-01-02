@@ -122,7 +122,8 @@ fn update(
     if boost.width != left {
         boost.width = left;
     }
-    write(&mut speed, format!("{:.0}", car.speed().abs() * 3.6));
+    // However it points: sliding sideways, it's as fast as before.
+    write(&mut speed, format!("{:.0}", car.vel.length() * 3.6));
     write(
         &mut gear,
         if car.gear < 0 {
