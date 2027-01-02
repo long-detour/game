@@ -3,15 +3,11 @@
 // until it's compiled: some ten seconds in all. Here every request goes to WebGPU's own way of
 // compiling in the background, and what isn't ready yet is left out of the picture until it is.
 // `?plain` in the address goes without, for comparing and for counting (`speed.mjs`).
-
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
-// Before that the pictures have to come without a stop: `steady.js`.
 // The others follow one at a time while you drive, first those that a picture needs. Never all at once:
 // the mirror alone asks for some twenty in one frame, and the browser then took nothing more from the
 // game until they were done, so that everything stood still.
-
-import { steady } from './steady.js';
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
@@ -35,8 +31,6 @@ let missing = 0;
 let loading = true;
 /** What the game gives the graphics card its work through. */
 let card = null;
-/** Whether the game waits, so that the card can catch up. */
-let held = false;
 /** All a picture needs begins at once: behind the loading page, and when nearly every shader is new. */
 let hurries = true;
 
@@ -150,7 +144,7 @@ const cancel = window.cancelAnimationFrame.bind(window);
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (held || (loading && missing && early-- <= 0)) return void numbers.set(first, next(turn));
+    if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
@@ -174,14 +168,11 @@ const complete = pictures => {
   });
 };
 
-/** When the picture lacks nothing and the graphics card has caught up, so that it moves. */
+/** When the picture lacks nothing, and the road may show. */
 export async function settled() {
   await complete(12);
   loading = hurries = false;
   fill();
-  const took = card ? await steady(() => card.onSubmittedWorkDone(), next, undefined, hold => { held = hold; }) : 0;
-  // For whoever measures: how long that was.
-  performance.measure('long-detour steady', { start: performance.now() - took, duration: took });
 }
 
 // Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
