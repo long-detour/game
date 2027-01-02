@@ -1,0 +1,7 @@
+build oneset1
+alone2300 place=track&car=racer&at=2300
+world2300 place=track&try=world&at=2300
+world10 place=track&try=world&at=10
+gate place=side&try=world&at=2750
+side1500 place=side&try=world&at=1500
+road1750 at=1750
