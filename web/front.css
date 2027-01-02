@@ -62,7 +62,7 @@
 .settings .tip { margin-top: 1.4em !important; }
 
 /* The cars, side by side if there are more, and four numbers. */
-.cars { display: flex; gap: 1.2em; margin-bottom: .5em; }
+.cars { display: flex; flex-wrap: wrap; gap: .2em 1.2em; margin-bottom: .5em; }
 #front .cars button { position: relative; font-size: 1.5em; font-weight: 500; padding: .15em 0; opacity: .7; transition: opacity .2s; }
 #front .cars button:is(.now, [aria-pressed=true]) { opacity: 1; }
 #front .cars button::before { content: ''; position: absolute; left: -1.2em; top: 50%; width: 0; height: .125em; border-radius: 1em; background: var(--road); transition: width .2s; }
@@ -77,6 +77,7 @@
 
 /* The keys, in three columns where there's room. */
 #front .page.keys, #front .page.made { width: min(74em, 88vw); }
+.page.car { width: min(38em, 88vw); }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); gap: 2.2em 3em; margin-top: 1.8em; }
 .columns section { min-width: 0; }
 .keys .row { grid-template-columns: 1fr; }
@@ -125,7 +126,8 @@ html:not([data-by=pad]) .by-pad, html:is([data-by=pad], [data-by=touch]) .by-key
 @media (max-height: 480px) and (orientation: landscape) {
   #name { top: 9vh; }
   .page.list { top: calc(9vh + 74px); }
-  #front .list button { font-size: 1.35em; height: 40px; }
+  .page.list:not([hidden]) { display: grid; grid: repeat(4, 44px) / auto-flow max-content; column-gap: 4.5em; }
+  #front .list button { font-size: 1.35em; height: 44px; }
   .page:not(.list) { top: 7vh; bottom: 4em; }
   #front footer { bottom: 6px; }
   #front h2 { font-size: 1.9em; margin-bottom: .5em; }

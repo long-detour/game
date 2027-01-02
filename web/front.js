@@ -2,15 +2,17 @@
 // page, over the game's own picture. The game asks in every frame where the player is
 // (game/src/front.rs): in the title the car waits and the camera glides round it, and on the way
 // everything stands still. What's behind each entry is in `screens.js`.
-import { cameBack } from './cars.js';
+import { cameBack, goThere } from './cars.js';
 import { moves } from './moves.js';
 import { make } from './parts.js';
+import { onTrack } from './quality.js';
 import { SCREENS } from './screens.js';
 import { afoot, key, photographs } from './touch.js';
 
 const asked = new URLSearchParams(location.search);
 /** Whoever asks for a place or a measurement is on the road at once. */
-const AT_ONCE = ['at', 'auto', 'bench', 'smooth', 'crash', 'yardstick', 'place'].some(word => asked.has(word));
+const MEASURED = ['at', 'auto', 'bench', 'smooth', 'crash', 'yardstick'].some(word => asked.has(word));
+const AT_ONCE = MEASURED || asked.has('place');
 const STATES = ['driving', 'title', 'stopped'];
 let state = AT_ONCE ? 'driving' : 'title';
 window.longDetourFront = () => STATES.indexOf(state);
@@ -43,6 +45,7 @@ const entry = (name, onclick) => {
   return button;
 };
 const go = entry('Drive', () => drive());
+entry(onTrack ? 'The long road' : 'Race track', goThere);
 const entries = new Map(SCREENS.map(({ id, name }) => [id, entry(name, () => show(id))]));
 for (const { id, name } of SCREENS) make(page(id, name), 'h2', { textContent: name });
 const foot = make(front, 'footer');
@@ -219,12 +222,12 @@ document.addEventListener('pointerlockchange', () => {
   }, 200);
 });
 // Whoever looks at another page comes back to where they were.
-document.addEventListener('visibilitychange', () => { if (document.hidden && !AT_ONCE) stop(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && !MEASURED) stop(); });
 
 /** The game is up: into the title, or onto the road. */
 export function ready() {
   arrive(state);
-  if (state === 'driving') return canvas.focus();
   const first = asked.get('menu') ?? cameBack();
+  if (state === 'driving') return canvas.focus();
   show(entries.has(first) ? first : '');
 }
