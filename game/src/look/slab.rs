@@ -10,8 +10,13 @@ use super::{
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
-use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
+use bevy::{
+    camera::visibility::{RenderLayers, VisibilityRange},
+    light::NotShadowCaster,
+    prelude::*,
+};
 use road::{Road, Surface};
+use std::ops::Range;
 
 /// Metres to the side where the strip has its points.
 const ACROSS: [f32; 31] = [
@@ -20,6 +25,8 @@ const ACROSS: [f32; 31] = [
 ];
 /// Metres along between the strip's points.
 const ALONG: f32 = 2.0;
+/// Further off than this a strip has fewer points.
+const NEAR: f32 = 500.0;
 /// The grid dips under the strip up to here.
 const UNDER: f32 = 14.0;
 
@@ -68,9 +75,21 @@ impl Site<'_, '_, '_> {
         self.commands.spawn((piece, land, NotShadowCaster)).id()
     }
 
-    /// Twice: for your eyes, and for what your car's paint mirrors.
-    fn spawn_road(&mut self, sheet: Sheet, (x, z): (f32, f32)) -> [Entity; 2] {
+    /// Twice: for your eyes, and for what your car's paint mirrors. And each from near and from afar.
+    fn spawn_road(&mut self, sheet: Sheet, at: (f32, f32)) -> [Entity; 4] {
+        let far = sheet.coarser(ACROSS.len());
+        let [a, b] = self.spawn_strip(sheet, at, 0.0..NEAR);
+        let [c, d] = self.spawn_strip(far, at, NEAR..f32::INFINITY);
+        [a, b, c, d]
+    }
+
+    fn spawn_strip(&mut self, sheet: Sheet, (x, z): (f32, f32), seen: Range<f32>) -> [Entity; 2] {
         let piece = self.piece(sheet, x, z);
+        let seen = VisibilityRange {
+            // Its own place is where the slab begins, which may be far to the side.
+            use_aabb: true,
+            ..VisibilityRange::abrupt(seen.start, seen.end)
+        };
         let for_whom = [
             // A picture can't be drawn with itself in it.
             (self.skins.ground.clone(), NOT_MIRRORED),
@@ -80,6 +99,7 @@ impl Site<'_, '_, '_> {
             self.commands
                 .spawn((
                     piece.clone(),
+                    seen.clone(),
                     MeshMaterial3d(skin),
                     NotShadowCaster,
                     RenderLayers::layer(layer),
@@ -252,13 +272,9 @@ impl Sheet {
                     - at(row, column.saturating_sub(1).max(1).min(columns - 3));
                 let along = at((row + 1).min(rows), column) - at(row.saturating_sub(1), column);
                 self.normals.push(side.cross(along).normalize_or(Vec3::Y));
-                if row < rows && column + 1 < columns {
-                    let a = (row * columns + column) as u32;
-                    let b = a + columns as u32;
-                    self.indices.extend([a, a + 1, b, b, a + 1, b + 1]);
-                }
             }
         }
+        self.join(rows, columns);
     }
 }
 
