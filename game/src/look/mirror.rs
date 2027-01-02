@@ -193,8 +193,10 @@ fn fit(
         // `into_inner` marks it as changed, or it would go on looking at the old image.
         let _ = images.insert(&water.into_inner().base.mirror, nothing(size));
     }
-    if let Some(ground) = grounds.get_mut(&skins.ground) {
-        ground.into_inner();
+    for skin in [&skins.ground, &skins.lap] {
+        if let Some(ground) = grounds.get_mut(skin) {
+            ground.into_inner();
+        }
     }
 }
 

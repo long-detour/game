@@ -225,6 +225,27 @@ impl Road {
         self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
     }
 
+    /// Where the lap lies, if it's beside the miles: what has to be added to its own places once
+    /// they're turned by so many radians round Y.
+    pub fn lap_lies(&self) -> Option<(Vec3, f32)> {
+        let joined = self.joined.as_ref()?;
+        let turned = -TURNED.to_radians();
+        Some((joined.place(Vec3::ZERO, Vec3::ZERO), turned))
+    }
+
+    /// How far outside of the lap's fine strip of ground a place is, less than 0 within it: see
+    /// `Lap::reach`. Nothing far from the lap, or where there's none beside the miles.
+    pub fn off_strip(&self, x: f32, z: f32) -> Option<f32> {
+        let joined = self.joined.as_ref()?;
+        let round = self.round(&self.placed(self.index_of(z)));
+        let own = joined.own(Vec3::new(x, 0.0, z), round);
+        if (own - joined.middle).abs().cmpgt(joined.reach).any() {
+            return None;
+        }
+        let (s, lateral) = joined.lap.nearest(own.x, own.y);
+        Some(lateral.abs() - joined.lap.reach_near(s, lateral.signum()))
+    }
+
     /// What's solid beside the lap where it lies in the world, added to the rest.
     pub(crate) fn lap_solids(&self, x: f32, z: f32, reach: f32, out: &mut Vec<Solid>) {
         let Some(joined) = &self.joined else { return };

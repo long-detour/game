@@ -197,3 +197,18 @@ fn the_yard_has_one_way_in() {
         assert!(within(0.0, 12.0, 0.1) && !within(0.0, 8.0, 1.0));
     }
 }
+
+/// What the game lays by `lap_lies` is where the land thinks it is.
+#[test]
+fn the_lap_lies_where_it_says() {
+    let (world, track) = (Road::world(), Road::track());
+    let (there, turned) = world.lap_lies().unwrap();
+    for s in (0..5100).step_by(50) {
+        let (a, b) = (track.at(s as f32), world.on(Way::Lap, s as f32));
+        let turn = glam::Quat::from_rotation_y(turned);
+        assert!((turn * a.pos + there).distance(b.pos) < 0.01);
+        assert!((turn * a.fwd).distance(b.fwd) < 0.001);
+        assert!(world.off_strip(b.pos.x, b.pos.z).unwrap() < -5.0);
+    }
+    assert!(world.off_strip(0.0, 0.0).is_none() && track.off_strip(0.0, 0.0).is_none());
+}

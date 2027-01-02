@@ -1,5 +1,6 @@
 //! The plants that are there as meshes: those around the camera.
 
+use super::lap::LAPS;
 use super::{BUSH, Branches, Garden, Nursery, Plant, ROCK, YOUNG};
 use crate::{
     camera::MainCamera,
@@ -65,7 +66,7 @@ pub fn come_near(
         }
         true
     });
-    for slab in here - 2..=here + 2 {
+    for slab in (here - 2..=here + 2).flat_map(|i| [i, i + LAPS]) {
         let Some((plants, _)) = slabs.get(&slab) else {
             continue;
         };
