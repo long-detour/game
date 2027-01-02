@@ -23,6 +23,9 @@ use std::time::Duration;
 pub const SPENDS: Duration = Duration::from_micros(1500);
 /// Whoever gets so far in one frame has jumped.
 const JUMP: f32 = 200.0;
+/// Then what's no further than this is there at once, and the rest a few seconds later: all of it would
+/// keep everybody waiting for the first picture.
+const AT_ONCE: f32 = 800.0;
 /// From the long road one sees less of it, as there's a wood between.
 const FROM_LONG: f32 = 0.6;
 /// They stay a bit longer than they'd come, or somebody who turns round just there would wait for them
@@ -57,6 +60,8 @@ pub struct Eye {
     at: Vec2,
     /// How much of the usual distance they're seen from.
     share: f32,
+    /// Nothing further off than that.
+    reach: f32,
 }
 
 impl Eye {
@@ -65,6 +70,15 @@ impl Eye {
         Self {
             at: (camera.translation - road.began(drive.s)).xz(),
             share: if on_long { FROM_LONG } else { 1.0 },
+            reach: f32::INFINITY,
+        }
+    }
+
+    /// The same, for what has to be there at once.
+    pub fn near(self) -> Self {
+        Self {
+            reach: AT_ONCE,
+            ..self
         }
     }
 }
@@ -84,7 +98,7 @@ impl Pieces {
         let missing = self.all.iter().enumerate().filter(|(_, one)| !one.there);
         let near = missing
             .map(|(i, one)| (i, one.middle.distance(eye.at), one.seen * eye.share))
-            .filter(|(_, far, seen)| far < seen);
+            .filter(|(_, far, seen)| *far < seen.min(eye.reach));
         let (i, ..) = near.min_by(|a, b| a.1.total_cmp(&b.1))?;
         self.all[i].there = true;
         Some(i)
@@ -193,7 +207,7 @@ pub fn come(
     } = &mut *coming;
     let begun = Instant::now();
     let eye = Eye::new(&world.0, &camera, &drive);
-    let hurries = pieces.hurries(eye);
+    let mut hurries = pieces.hurries(eye);
     for i in pieces.left(eye) {
         for entity in parts[i].1.drain(..) {
             commands.entity(entity).despawn();
@@ -204,7 +218,12 @@ pub fn come(
     let lies = round * track.lies;
     while hurries || begun.elapsed() < SPENDS {
         let Some((i, mut bits)) = work.take() else {
-            let Some(i) = pieces.next(eye) else { break };
+            let Some(i) = pieces.next(if hurries { eye.near() } else { eye }) else {
+                if std::mem::take(&mut hurries) {
+                    continue;
+                }
+                break;
+            };
             let there = &mut parts[i];
             match &there.0 {
                 Part::Strip(from) => {
@@ -253,12 +272,18 @@ mod tests {
         let eye = |x: f32, share: f32| Eye {
             at: Vec2::new(x, 0.0),
             share,
+            reach: f32::INFINITY,
         };
         let here = eye(210.0, 1.0);
         assert!(pieces.hurries(here) && !pieces.hurries(eye(240.0, 1.0)));
         let came: Vec<usize> = std::iter::from_fn(|| pieces.next(here)).collect();
         assert_eq!(came, [2, 3, 1, 4, 0, 5, 6, 7]);
         assert!(pieces.left(eye(600.0, 1.0)).is_empty());
+        let at_once = Eye {
+            reach: 150.0,
+            ..eye(900.0, 1.0)
+        };
+        assert_eq!(pieces.next(at_once), Some(9));
         assert_eq!(pieces.left(eye(900.0, 1.0)), [0, 1, 2]);
         assert_eq!(pieces.next(eye(200.0, 0.1)), Some(2));
         assert_eq!(pieces.next(eye(200.0, 0.1)), None);

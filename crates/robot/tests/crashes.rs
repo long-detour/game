@@ -1,15 +1,15 @@
 //! The crashes that `?crash=` asks for: they happen, they are what they say, and always the same.
 
-use car::{Car, STEP};
+use car::{Car, Make, STEP};
 use robot::{
     Track,
     crash::{Crash, Kind},
 };
 
 /// How it went, and how hard and how soon it hit.
-fn crash(track: &Track, kind: Kind) -> (Car, f32, f32) {
+fn crash(track: &Track, kind: Kind, make: &'static Make) -> (Car, f32, f32) {
     let mut crash = Crash::find(kind, &track.0, 300.0).expect("nowhere to crash");
-    let mut car = crash.car(&track.0, &car::COUPE);
+    let mut car = crash.car(&track.0, make);
     let (mut hit, mut when) = (0.0f32, f32::MAX);
     for i in 0..(7.0 / STEP) as usize {
         let input = crash.drive(&car);
@@ -32,10 +32,24 @@ fn crash(track: &Track, kind: Kind) -> (Car, f32, f32) {
 fn a_tree_and_a_rail() {
     let track = Track::default();
     for (kind, hard) in [(Kind::Tree, 10.5..15.0), (Kind::Rail, 1.5..6.0)] {
-        let (car, hit, when) = crash(&track, kind);
+        let (car, hit, when) = crash(&track, kind, &car::COUPE);
         assert!(hard.contains(&hit), "{kind:?}: hit at {hit:.1} m/s");
         assert!((2.5..4.5).contains(&when), "{kind:?}: after {when:.1} s");
-        assert_eq!(crash(&track, kind).0.pos, car.pos, "another crash");
+        assert_eq!(
+            crash(&track, kind, &car::COUPE).0.pos,
+            car.pos,
+            "another crash"
+        );
+    }
+}
+
+#[test]
+fn every_car_meets_the_tree_with_its_middle() {
+    let track = Track::default();
+    for make in [&car::COUPE, &car::PICKUP, &car::RACER] {
+        let (car, hit, _) = crash(&track, Kind::Tree, make);
+        assert!(hit > 9.0, "it only grazed it, at {hit:.1} m/s");
+        assert!(car.vel.length() < 4.0, "it went on past it");
     }
 }
 

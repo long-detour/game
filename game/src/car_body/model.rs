@@ -112,6 +112,11 @@ pub fn chosen() -> bool {
     which() != Which::Ours
 }
 
+/// Whether it's the one for the race track.
+pub fn racer() -> bool {
+    which() == Which::Racer
+}
+
 /// How it drives.
 pub fn make() -> &'static car::Make {
     match which() {

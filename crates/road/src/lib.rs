@@ -20,7 +20,7 @@ use built::Built;
 use glam::{Vec2, Vec3};
 use joined::Joined;
 use lap::Lap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 /// A mile, in metres.
 pub const MILE: f32 = 1609.344;
@@ -80,7 +80,7 @@ pub struct Road {
     starts: Vec<Vec3>,
     finds: Vec<Finds>,
     /// The race track, if it's that instead. Then the only mile is a bare one that nobody sees.
-    lap: Option<Lap>,
+    lap: Option<Arc<Lap>>,
     /// The race track where it lies beside the miles.
     joined: Option<Joined>,
 }
@@ -132,14 +132,18 @@ impl Road {
     /// The race track. Whatever goes by places works as on the long road, and `s` wraps round.
     /// Whatever goes by miles (`placed`, `index_at`) finds nothing there.
     pub fn track() -> Self {
+        Self::only(Arc::new(Lap::new()))
+    }
+
+    fn only(lap: Arc<Lap>) -> Self {
         Self {
-            lap: Some(Lap::new()),
+            lap: Some(lap),
             ..Self::new(vec![miles::yardstick()])
         }
     }
 
     pub fn lap(&self) -> Option<&Lap> {
-        self.lap.as_ref()
+        self.lap.as_deref()
     }
 
     /// How many different miles there are.
