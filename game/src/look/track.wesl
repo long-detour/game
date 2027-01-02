@@ -71,7 +71,7 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32) -> vec3<f32> {
     let dry = smoothstep(0.46, 0.74, patchy);
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     // Seen flat, one looks at the blades' pale tips.
-    return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band) * mix(1.0, 1.45, smoothstep(15.0, 80.0, dist));
+    return mix(c * 0.54, grass, 0.9) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
 }
 
 /// How near the water is to standing on it, 0 to 1: flat hollows with ragged edges, drawn out along the track.
