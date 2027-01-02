@@ -5,6 +5,7 @@
 import { FILES, WHERE } from './beside-list.js';
 import { whole } from './again.js';
 import { car, onTrack } from './quality.js';
+import { helpers } from './unpack.js';
 
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
@@ -37,16 +38,27 @@ export async function fetchGame(progress) {
   const { 'game_bg.wasm': game, ...others } = NEEDED;
   // They stay: the game asks for them only once it has the graphics card, and may ask again.
   const there = new Map();
+  // Pictures, unpacked already. Each is given once and then forgotten, as they're large.
+  const pictures = new Map();
   window.longDetourAsset = name => {
     if (!there.has(name)) throw new Error(`game/assets/${name} isn't beside the game`);
-    return there.get(name);
+    // Only its name, by which `unpack` in game/src/look/photo.rs asks for the picture.
+    return pictures.has(name) ? new TextEncoder().encode(`picture:${name}`) : there.get(name);
   };
+  window.longDetourPicture = name => {
+    const picture = pictures.get(name);
+    pictures.delete(name);
+    return picture ?? there.get(name);
+  };
+  const { unpack, end } = helpers(WebAssembly.compileStreaming(fetch(new URL('unpack.wasm', import.meta.url))));
   const body = stream(game);
   await Promise.all(Object.entries(others).map(async ([name, what]) => {
     let body = stream(what);
     if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
     there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
-  }));
+    const picture = name.endsWith('.webp') && await unpack(there.get(name));
+    if (picture) pictures.set(name, picture);
+  })).finally(end);
   return {
     wasm: new Response(body, { headers: { 'Content-Type': 'application/wasm' } }),
     /** Once the game has started: forgets what older builds had. */

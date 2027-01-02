@@ -1,0 +1,44 @@
+// node web/unpack.test.mjs: who unpacks which picture, without a browser.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const made = [];
+/** Does a picture when told to. */
+globalThis.Worker = class {
+  constructor() { made.push(this); this.got = []; }
+  postMessage(what) { this.got.push(what); }
+  terminate() { this.gone = true; }
+};
+URL.createObjectURL = () => 'blob:';
+URL.revokeObjectURL = () => {};
+const { helpers } = await import('./unpack.js');
+const soon = () => new Promise(done => setImmediate(done));
+const file = size => new Uint8Array(size);
+
+test('the largest picture goes first, and each helper gets the next when it is done', async () => {
+  made.length = 0;
+  const { unpack, end } = helpers(Promise.resolve('program'), 1);
+  const [small, large] = [unpack(file(1)), unpack(file(9))];
+  await soon();
+  const [one] = made;
+  assert.deepEqual(one.got.map(x => x.length ?? x), ['program'.length, 9]);
+  one.onmessage({ data: 'the large one' });
+  assert.equal(await large, 'the large one');
+  assert.equal(one.got.at(-1).length, 1);
+  one.onmessage({ data: 'the small one' });
+  assert.equal(await small, 'the small one');
+  end();
+  assert.ok(one.gone);
+  assert.equal(await unpack(file(1)), null);
+});
+
+test('without the program, or when a helper breaks, the game does it', async () => {
+  const lost = helpers(Promise.reject(new Error('404')), 2);
+  assert.equal(await lost.unpack(file(3)), null);
+  made.length = 0;
+  const { unpack } = helpers(Promise.resolve('program'), 1);
+  const both = [unpack(file(2)), unpack(file(1))];
+  await soon();
+  made[0].onerror({ preventDefault() {} });
+  assert.deepEqual(await Promise.all(both), [null, null]);
+});
