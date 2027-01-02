@@ -1,0 +1,10 @@
+build four1
+t1700 place=track&car=racer&at=1700
+t2550 place=track&car=racer&at=2550
+t3550 place=track&car=racer&at=3550
+r60 at=60
+r1400 at=1400
+r2100 at=2100
+r2850 at=2850
+rain at=850&light=rain
+top try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
