@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [solid1]
-        at: [2550]
+        build: [lap85]
+        at: ["at=60", "place=track&car=racer&at=10"]
         turn: [1]
     timeout-minutes: 15
     env:
@@ -34,4 +34,4 @@ jobs:
           b=${{ matrix.build }}
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/$b" --json databaseId -q '.[0].databaseId')
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d
-          node web/order.mjs "$PWD" d "place=track&car=racer&at=${{ matrix.at }}"
+          node web/memory.mjs "$PWD" d "${{ matrix.at }}" "${{ matrix.at }}&try=world"
