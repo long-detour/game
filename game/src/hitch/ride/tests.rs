@@ -286,3 +286,9 @@ fn when_it_sinks_they_stay_until_dry_land() {
     }
     assert!(matches!(one.does, Does::GetsOut(_)));
 }
+
+#[test]
+fn nobody_waits_on_the_race_track() {
+    let track = Road::track();
+    assert!((0..8).all(|k| Hiker::waits(&track, k).is_none()));
+}

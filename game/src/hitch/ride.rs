@@ -109,6 +109,10 @@ pub fn next(s: f32, room: f32) -> i32 {
 
 /// Whether there's room for somebody there, and for a car beside them, seen from far enough.
 fn suits(road: &Road, s: f32) -> bool {
+    // Beside the long road's asphalt is in the middle of the race track's, and nobody hitches there.
+    if road.lap().is_some() {
+        return false;
+    }
     let spot = road.beside(s, ASIDE);
     let edge = road.beside(s, HALF_WIDTH);
     let straight = road.at(s - 70.0).fwd.dot(road.at(s + 12.0).fwd) > 0.96;
