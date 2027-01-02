@@ -21,7 +21,7 @@ pub fn broken(wreck: &Wreck) -> [bool; 4] {
     if wreck.version() == 0 {
         return [false; 4];
     }
-    LAMPS.map(|at| wreck.moved_at(at).length() > BREAKS)
+    LAMPS.map(|at| wreck.folded_at(at).length() > BREAKS)
 }
 
 /// The glass of a lamp that has just gone flies off.
@@ -41,7 +41,7 @@ pub fn shatter(
         for i in (0..4).filter(|&i| now[i] && !was[i]) {
             around.smash.glass += Ears::of(all.yours()).hear(car.pos).0;
             let (origin, turn) = car.model();
-            let arm = turn * (LAMPS[i] + wreck.moved_at(LAMPS[i]));
+            let arm = turn * (LAMPS[i] + wreck.folded_at(LAMPS[i]));
             let going = car.vel + car.ang.cross(arm);
             let out = turn * Vec3::Z * LAMPS[i].z.signum();
             shards.throw(origin + arm, going * 0.6 + out * 1.5, i >= 2);
