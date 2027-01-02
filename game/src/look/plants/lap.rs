@@ -32,7 +32,8 @@ const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
 /// How thick a wood is where its tall trees begin: 0.06 is its very edge.
 const RAGGED: f32 = 0.2;
-/// None of them this near to the middle of the side road.
+/// None of them this near to the middle of the side road. Behind the track's dense front the side road
+/// has its own wood, and they leave room for it.
 const ASIDE: f32 = 9.0;
 /// Metres of a birch's bare trunk that are below the ground.
 const DEEPER: f32 = 2.4;
@@ -124,6 +125,13 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
     Some((species, tall + 0.15 * by(8)))
 }
 
+/// Whether the side road, or its own wood, is where a tree of the lap's would stand in the world.
+fn on_side_road(world: &Road, there: Vec3) -> bool {
+    world.side_length().is_some()
+        && (world.nearest_on(Way::Side, there.x, there.z).1.abs() < ASIDE
+            || road::side::wooded(world, there.x, there.z))
+}
+
 pub fn plant(
     mut commands: Commands,
     (world, track): (Res<TheRoad>, Option<Res<TheTrack>>),
@@ -149,9 +157,7 @@ pub fn plant(
                 continue;
             };
             let there = track.lies * Vec3::new(p.x, 0.0, p.y);
-            let on_side_road = world.0.side_length().is_some()
-                && world.0.nearest_on(Way::Side, there.x, there.z).1.abs() < ASIDE;
-            if on_side_road {
+            if on_side_road(&world.0, there) {
                 continue;
             }
             let y = world.0.height(there.x, there.z);

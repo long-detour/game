@@ -15,7 +15,7 @@ const OVER: f32 = 0.04;
 const PAST: f32 = 22.0;
 
 /// Where the miles began again that this `z` is in, as the side road comes again with them.
-fn round(road: &Road, z: f32) -> Vec3 {
+pub fn round(road: &Road, z: f32) -> Vec3 {
     let many = road.len() as i64;
     road.placed(road.index_of(z).div_euclid(many) * many).origin
 }

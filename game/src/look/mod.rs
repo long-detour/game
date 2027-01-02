@@ -1,6 +1,7 @@
 //! How everything looks: `sky.rs` the light, `ground.rs` the road, the land and the water,
 //! `plants.rs` what grows. They share `light.wesl`, so near and far agree on sun and haze.
 
+mod along;
 mod bend;
 mod blades;
 mod casters;
