@@ -101,16 +101,26 @@ impl Wreck {
         self.calm < CALM
     }
 
-    /// How far the metal at a place in the car's frame has moved.
+    /// How far the metal at a place in the car's frame has moved. Each cell of the cage is six pieces
+    /// that stay flat, with hard folds between them, as sheet metal has: no curves. The same as
+    /// `moved` in `game/src/look/bent.wesl`.
     pub fn moved_at(&self, p: Vec3) -> Vec3 {
         let last = Vec3::new(ACROSS as f32, UP as f32, ALONG as f32) - 1.0;
         let grid = ((p - Self::LOW) / (Self::HIGH - Self::LOW) * last).clamp(Vec3::ZERO, last);
         let cell = grid.floor().min(last - 1.0);
         let t = grid - cell;
         let first = cell.x as usize + ACROSS * (cell.y as usize + UP * cell.z as usize);
-        let row = |i: usize| self.moved[i].lerp(self.moved[i + 1], t.x);
-        let face = |i: usize| row(i).lerp(row(i + ACROSS), t.y);
-        face(first).lerp(face(first + ACROSS * UP), t.z)
+        // From the cell's first corner to its last, along the longest way first.
+        let mut ways = [(t.x, 1), (t.y, ACROSS), (t.z, ACROSS * UP)];
+        ways.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let (mut at, mut from) = (first, self.moved[first]);
+        let mut moved = from;
+        for (share, step) in ways {
+            at += step;
+            moved += (self.moved[at] - from) * share;
+            from = self.moved[at];
+        }
+        moved
     }
 
     /// Everything the cage does in `dt` seconds. `touch` says for a ball in the car's frame, of
