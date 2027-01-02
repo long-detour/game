@@ -14,13 +14,21 @@ const MOUTH: f32 = 3.6;
 const OVER: f32 = 0.04;
 const PAST: f32 = 22.0;
 
+/// Where the miles began again that this `z` is in, as the side road comes again with them.
+fn round(road: &Road, z: f32) -> Vec3 {
+    let many = road.len() as i64;
+    road.placed(road.index_of(z).div_euclid(many) * many).origin
+}
+
 /// How far the nearest road's middle is, whichever it is.
 pub fn off_road(road: &Road, x: f32, z: f32) -> f32 {
     let long = road.nearest(x, z).1.abs();
     if road.side_length().is_none() {
         return long;
     }
-    long.min(road.nearest_on(Way::Side, x, z).1.abs())
+    let from = round(road, z);
+    let side = road.nearest_on(Way::Side, x - from.x, z - from.z).1;
+    long.min(side.abs())
 }
 
 /// Those whose middle is between `z0` and `z1`, and where that is.
@@ -29,19 +37,20 @@ pub fn strips(road: &Road, lie: &mut Lie, (z0, z1): (f32, f32)) -> Vec<(Sheet, V
         return vec![];
     };
     debug_assert!(z0 - z1 <= SLAB + 0.1);
+    let round = round(road, (z0 + z1) * 0.5);
     let pieces = ((long - MOUTH) / PIECE).ceil();
     let each = (long - MOUTH) / pieces;
     (0..pieces as u32)
         .map(|i| MOUTH + i as f32 * each)
         .filter_map(|from| {
-            let middle = road.on(Way::Side, from + each * 0.5).pos;
+            let middle = road.on(Way::Side, from + each * 0.5).pos + round;
             let here = middle.z <= z0 && middle.z > z1;
-            here.then(|| (strip(road, lie, (from, from + each)), middle))
+            here.then(|| (strip(road, lie, round, (from, from + each)), middle))
         })
         .collect()
 }
 
-fn strip(road: &Road, lie: &mut Lie, (from, to): (f32, f32)) -> Sheet {
+fn strip(road: &Road, lie: &mut Lie, round: Vec3, (from, to): (f32, f32)) -> Sheet {
     let rows = ((to - from) / ALONG).ceil() as usize;
     let mut strip = Sheet::default();
     for row in 0..=rows {
@@ -55,7 +64,7 @@ fn strip(road: &Road, lie: &mut Lie, (from, to): (f32, f32)) -> Sheet {
             } else {
                 lateral - (HALF_WIDTH - frame.half_width) * lateral.signum()
             };
-            let mut p = frame.pos + frame.right * out;
+            let mut p = round + frame.pos + frame.right * out;
             p.y = road.height(p.x, p.z) + OVER * ((PAST - s) / 4.0).clamp(0.0, 1.0);
             let wooded = if side < 4.0 {
                 0.0
@@ -89,12 +98,15 @@ mod tests {
     fn all_of_it_is_drawn_once() {
         let world = Road::world();
         let long = world.side_length().unwrap();
-        let mut found = 0;
-        for index in 15..40 {
-            let z = -(index as f32) * SLAB;
-            found += strips(&world, &mut Lie::default(), (z, z - SLAB)).len();
+        // In the first round of the miles, and in the next.
+        for first in [0.0, world.placed(world.len() as i64).origin.z] {
+            let first = (-first / SLAB) as i32;
+            let found: usize = (first + 15..first + 40)
+                .map(|index| -(index as f32) * SLAB)
+                .map(|z| strips(&world, &mut Lie::default(), (z, z - SLAB)).len())
+                .sum();
+            assert_eq!(found, ((long - MOUTH) / PIECE).ceil() as usize);
         }
-        assert_eq!(found, ((long - MOUTH) / PIECE).ceil() as usize);
         let bare = Road::default();
         let z = -25.0 * SLAB;
         assert!(strips(&bare, &mut Lie::default(), (z, z - SLAB)).is_empty());
