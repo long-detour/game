@@ -283,7 +283,7 @@ impl Bed<'_> {
         let ground = self.road.ground(p.x, p.z);
         // Some of each stand among the others where the woods begin.
         let here = lie.wooded(p.x, p.z) > if shade { 0.35 } else { 0.55 };
-        if mown(self.road, self.stretch)
+        if mown(self.road, self.stretch, STRETCH)
             || ground.surface != Surface::Grass
             || here != shade
             || self.taken(p)

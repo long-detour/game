@@ -176,11 +176,42 @@ fn till(
         .follow(&road.0, &mut lie, camera.translation.xz(), &queue);
 }
 
-/// Lays the tiles round the eye, each with the mesh for its distance.
+#[derive(Component)]
+struct Tile;
+
+/// What stays the same of a tile, wherever it's laid.
+fn always(material: &Handle<Lit<Blades>>) -> impl Bundle {
+    (
+        Tile,
+        MeshMaterial3d(material.clone()),
+        (NoAutoAabb, NotShadowCaster),
+        RenderLayers::layer(NOT_MIRRORED),
+    )
+}
+
+/// Which of `LEVELS` a tile has, seen from there; none if it's too far off.
+fn level(cell: IVec2, eye: Vec2) -> Option<usize> {
+    let low = cell.as_vec2() * TILE;
+    // The eye can go a step before they're laid again.
+    let away = (eye.clamp(low, low + TILE).distance(eye) - 1.0).max(0.0);
+    (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
+}
+
+/// The room a tile's blades take, on ground that rises by so much.
+fn around(rises: f32) -> Aabb {
+    Aabb::from_min_max(
+        Vec3::new(-0.8, -0.1, -0.8),
+        Vec3::new(TILE + 0.8, rises + 1.3, TILE + 0.8),
+    )
+}
+
+/// Lays the tiles round the eye, each with the mesh for its distance. Those left behind are laid anew in
+/// front: to make some thirty and take as many away, metre after metre, costs the processor more.
 fn lay(
     mut commands: Commands,
-    camera: Single<&Transform, With<MainCamera>>,
+    camera: Single<&Transform, (With<MainCamera>, Without<Tile>)>,
     mut lawn: ResMut<Lawn>,
+    mut laid_ones: Query<(&mut Transform, &mut Aabb, &mut Mesh3d), With<Tile>>,
 ) {
     let eye = camera.translation;
     let here = eye.xz().floor().as_ivec2();
@@ -195,19 +226,9 @@ fn lay(
         laid,
     } = &mut *lawn;
     *laid = Some(here);
-    let level = |cell: IVec2| {
-        let low = cell.as_vec2() * TILE;
-        // The eye can go a step before they're laid again.
-        let away = (eye.xz().clamp(low, low + TILE).distance(eye.xz()) - 1.0).max(0.0);
-        (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
-    };
-    tiles.retain(|&cell, (entity, _)| {
-        let stays = level(cell).is_some();
-        if !stays {
-            commands.entity(*entity).despawn();
-        }
-        stays
-    });
+    let level = |cell| level(cell, eye.xz());
+    let gone = tiles.extract_if(|&cell, _| level(cell).is_none());
+    let mut behind: Vec<Entity> = gone.map(|(_, (entity, _))| entity).collect();
     let middle = (eye.xz() / TILE).floor().as_ivec2();
     let wide = (REACH / TILE) as i32 + 1;
     for cell in (-wide..=wide).flat_map(|i| (-wide..=wide).map(move |j| middle + IVec2::new(i, j)))
@@ -216,9 +237,9 @@ fn lay(
         if let Some((entity, was)) = tiles.get_mut(&cell) {
             if *was != level {
                 *was = level;
-                commands
-                    .entity(*entity)
-                    .insert(Mesh3d(meshes[level].clone()));
+                if let Ok((.., mut mesh)) = laid_ones.get_mut(*entity) {
+                    mesh.0 = meshes[level].clone();
+                }
             }
             continue;
         }
@@ -226,18 +247,22 @@ fn lay(
         let Some((low, high)) = soil.grows(corner, TILE) else {
             continue;
         };
-        let around = Aabb::from_min_max(
-            Vec3::new(-0.8, -0.1, -0.8),
-            Vec3::new(TILE + 0.8, high - low + 1.3, TILE + 0.8),
-        );
-        let tile = commands.spawn((
-            Mesh3d(meshes[level].clone()),
-            MeshMaterial3d(material.clone()),
-            Transform::from_xyz(corner.x, low, corner.y),
-            (around, NoAutoAabb, NotShadowCaster),
-            RenderLayers::layer(NOT_MIRRORED),
-        ));
+        let around = around(high - low);
+        let place = Transform::from_xyz(corner.x, low, corner.y);
+        if let Some(entity) = behind.pop()
+            && let Ok((mut at, mut room, mut mesh)) = laid_ones.get_mut(entity)
+        {
+            (*at, *room) = (place, around);
+            mesh.set_if_neq(Mesh3d(meshes[level].clone()));
+            tiles.insert(cell, (entity, level));
+            continue;
+        }
+        let mesh = Mesh3d(meshes[level].clone());
+        let tile = commands.spawn((place, around, mesh, always(material)));
         tiles.insert(cell, (tile.id(), level));
+    }
+    for entity in behind {
+        commands.entity(entity).despawn();
     }
 }
 

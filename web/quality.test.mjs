@@ -40,7 +40,7 @@ async function visit({ cost, search = '', store = {}, beat = 16.7, busy = () => 
 async function load(visit) {
   const folder = `${copies}/${visit}`;
   mkdirSync(folder);
-  for (const file of ['names.js', 'pacer.js', 'quality.js', 'pace.js']) {
+  for (const file of ['names.js', 'pacer.js', 'share.js', 'quality.js', 'pace.js']) {
     copyFileSync(new URL(file, import.meta.url), `${folder}/${file}`);
   }
   return { quality: await import(`${folder}/quality.js`), pace: await import(`${folder}/pace.js`) };
