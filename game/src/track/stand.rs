@@ -2,7 +2,7 @@
 
 use super::{
     people::sit,
-    pieces::{BAY, CONCRETE, PALE, SHADE, STEEL},
+    pieces::{BAY, CONCRETE, PALE, STEEL},
     shape::{Paint, Shape, unit},
     surface::Stuff,
 };
@@ -17,7 +17,9 @@ const TEAL: Paint = [0.2, 0.36, 0.4];
 /// A clipped hedge along the front.
 const HEDGE: Paint = [0.03, 0.12, 0.035];
 /// The gallery's posts and its floor, and railings.
-const GALLERY: Paint = [0.4, 0.42, 0.42];
+const GALLERY: Paint = [0.52, 0.51, 0.48];
+/// The wall behind the last row.
+const WALL: Paint = [0.6, 0.59, 0.55];
 /// The roof from below.
 const UNDER: Paint = [0.22, 0.47, 0.54];
 /// The girders and purlins under the roof, painted pale.
@@ -165,10 +167,7 @@ fn gallery(out: &mut Shape, (back, high): (f32, f32), number: u32) {
         ]
     };
     let ground = high - RISE;
-    out.face(
-        wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)),
-        SHADE.map(|c| c * 9.0),
-    );
+    out.face(wall(back + 0.6, (ground, high + BALCONY), (0.0, BAY)), WALL);
     out.block(
         vec3(back - 0.3, high + BALCONY, 0.0),
         vec3(back + 5.0, high + BALCONY + 0.3, BAY),
