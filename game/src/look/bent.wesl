@@ -59,21 +59,33 @@ const LAMP: vec2<f32> = vec2<f32>(0.6, 0.62);
 /// Metal that has moved this far has broken the lamp in it. The same as `BREAKS` in dents/lamps.rs.
 const BREAKS: f32 = 0.12;
 
-/// How stiff it is round `at`, 0 to 1: a lamp with its ring is glass and a deep bowl. It breaks or is
-/// pushed in, but nothing stretches it. Cars have one or two on each side, in a row.
-fn stiff(at: vec3<f32>) -> f32 {
-    let end = select(at.z - bent.low.z, bent.high.z - at.z, at.z > 0.0);
-    if (end > 0.45) { return 0.0; }
-    let off = vec2<f32>(max(abs(abs(at.x) - 0.54) - 0.13, 0.0), at.y - LAMP.y);
-    return (1.0 - smoothstep(0.12, 0.17, length(off))) * (1.0 - smoothstep(0.25, 0.45, end));
+/// A car's face, front and rear, is hard parts side by side: lamp, grille, lamp, and the bumper below
+/// them in three lengths. They're pushed in and turned, and only the narrow strips between them fold,
+/// so a bumper bends in one place like a bar, and glass is never drawn out.
+const PARTS: f32 = 0.54;
+const BAR: f32 = 0.40;
+const BELOW: f32 = 0.49;
+
+/// The middle of the hard part that `at` belongs to.
+fn part_of(at: vec3<f32>) -> vec3<f32> {
+    let across = round(clamp(at.x / PARTS, -1.0, 1.0)) * PARTS;
+    return vec3<f32>(across, select(BAR, LAMP.y, at.y > BELOW), select(bent.low.z + 0.05, bent.high.z - 0.05, at.z > 0.0));
 }
 
-/// Where a stiff part round a lamp is now: moved and turned with the metal behind it, but not bent.
-fn as_one(car: u32, at: vec3<f32>) -> vec3<f32> {
-    let centre = vec3<f32>(sign(at.x) * 0.54, LAMP.y, select(bent.low.z + 0.05, bent.high.z - 0.05, at.z > 0.0));
+/// How stiff it is at `at`, 0 to 1, where `centre` is the middle of its part.
+fn stiff(at: vec3<f32>, centre: vec3<f32>) -> f32 {
+    let end = abs(at.z - centre.z) * step(0.0, (centre.z - at.z) * sign(at.z));
+    let off = abs(at.xy - centre.xy);
+    let tall = centre.y - BELOW;
+    let y = 1.0 - smoothstep(abs(tall) - 0.025, abs(tall), off.y);
+    return y * (1.0 - smoothstep(0.215, 0.265, off.x)) * (1.0 - smoothstep(0.20, 0.40, end));
+}
+
+/// Where a hard part is now: moved and turned with the metal behind it, but not bent.
+fn as_one(car: u32, at: vec3<f32>, centre: vec3<f32>) -> vec3<f32> {
     const HALF: f32 = 0.2;
     let right = vec3<f32>(HALF, 0.0, 0.0);
-    let up = vec3<f32>(0.0, HALF, 0.0);
+    let up = vec3<f32>(0.0, 0.1, 0.0);
     let x = normalize(2.0 * right + moved(car, centre + right).xyz - moved(car, centre - right).xyz);
     let y = 2.0 * up + moved(car, centre + up).xyz - moved(car, centre - up).xyz;
     let z = normalize(cross(x, y));
@@ -90,8 +102,9 @@ fn place(car: u32, at: vec3<f32>, creases: f32) -> vec3<f32> {
         let crease = vec3<f32>(0.5 * two, one - 0.7 * two, 0.6 * one);
         sheet += crease * m.w * creases * 0.045 + vec3<f32>(0.0, buckle(car, at), 0.0);
     }
-    let hard = stiff(at);
-    if (hard > 0.0) { sheet = mix(sheet, as_one(car, at), hard); }
+    let part = part_of(at);
+    let hard = stiff(at, part);
+    if (hard > 0.0) { sheet = mix(sheet, as_one(car, at, part), hard); }
     return sheet;
 }
 
