@@ -28,9 +28,9 @@ unused() {
     "$machete" .
 }
 robot() {
-    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -p coach -- --nocapture || return 1
+    cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -p coach -p unpack -- --nocapture || return 1
     local each
-    for each in pacer quality frames compare card reuse again looks share; do
+    for each in pacer quality frames compare card reuse again looks share unpack; do
         node "web/$each.test.mjs" || return 1
     done
 }

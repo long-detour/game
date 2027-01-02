@@ -9,21 +9,32 @@ use bevy::{
     },
 };
 
-/// Width, height and RGBA.
+/// Width, height and RGBA. In the browser most are unpacked already, beside the game: then `webp` is only
+/// the picture's name, and it's given once (`web/beside.js`).
 pub fn unpack(webp: &[u8]) -> (u32, u32, Vec<u8>) {
-    let mut decoder = image_webp::WebPDecoder::new(std::io::Cursor::new(webp)).expect("a WebP");
-    let (w, h) = decoder.dimensions();
-    let mut data = vec![0; decoder.output_buffer_size().expect("a size")];
-    decoder.read_image(&mut data).expect("a whole picture");
-    if !decoder.has_alpha() {
-        data = data
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .flat_map(|p| [p[0], p[1], p[2], 255])
-            .collect();
+    #[cfg(target_arch = "wasm32")]
+    if let Some(name) = webp.strip_prefix(b"picture:") {
+        return given(std::str::from_utf8(name).expect("a name"));
     }
-    (w, h, data)
+    unpack::unpack(webp)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn given(name: &str) -> (u32, u32, Vec<u8>) {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourPicture)]
+        fn picture(name: &str) -> Vec<u8>;
+    }
+    let mut data = picture(name);
+    // Whoever asks again gets the file.
+    if data.starts_with(b"RIFF") {
+        return unpack::unpack(&data);
+    }
+    let sizes = data.split_off(data.len() - 8);
+    let size = |i: usize| u32::from_le_bytes([sizes[i], sizes[i + 1], sizes[i + 2], sizes[i + 3]]);
+    (size(0), size(4), data)
 }
 
 /// The picture at half the size, again and again, all behind each other.
@@ -44,7 +55,7 @@ fn with_mips(w: u32, h: u32, data: Vec<u8>, srgb: bool, levels: u32) -> Vec<u8> 
         })
         .collect();
     let mut all = data;
-    all.reserve(all.len() / 3 + 64);
+    all.reserve_exact(all.len() / 3 + 64);
     let (mut from, mut w, mut h) = (0, w as usize, h as usize);
     for _ in 1..levels {
         let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
@@ -139,7 +150,13 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
         let (iw, ih, pixels) = unpack(webp);
         (w, h) = (iw, ih);
         levels = w.max(h).ilog2() + 1;
-        data.extend(with_mips(w, h, pixels, srgb, levels));
+        let pixels = with_mips(w, h, pixels, srgb, levels);
+        if data.is_empty() {
+            data = pixels;
+            data.reserve_exact(data.len() * (webps.len() - 1 + usize::from(noise)));
+        } else {
+            data.extend(pixels);
+        }
     }
     if noise {
         data.extend(with_mips(w, h, soft_noise(w), srgb, levels));
