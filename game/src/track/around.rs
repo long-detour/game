@@ -101,6 +101,7 @@ pub fn rows(road: &Road) -> Vec<Row> {
     }
     rows.extend(balloons());
     rows.extend(on_the_bank());
+    rows.extend(paddock());
     rows
 }
 
@@ -116,6 +117,38 @@ fn balloons() -> impl Iterator<Item = Row> {
         to: at,
         lateral,
         end: lateral,
+    })
+}
+
+/// Behind the pit lane, past the round tower: what the teams came in, in two lines with gaps.
+fn paddock() -> impl Iterator<Item = Row> {
+    const FROM: f32 = 186.0;
+    const PLACES: u32 = 10;
+    const APART: f32 = 15.5;
+    let parked = |line: u32, i: u32| {
+        let model = [
+            Model::PaleLorry,
+            Model::Motorhome,
+            Model::Lorry,
+            Model::Tent,
+            Model::PaleMotorhome,
+            Model::PaleLorry,
+        ][(unit(i + line * 50, 71) * 5.99) as usize];
+        let at = FROM + i as f32 * APART + line as f32 * 5.0 + 2.0 * unit(i, 72 + line);
+        let lateral = 26.0 + line as f32 * 9.0 + unit(i, 74 + line);
+        Row {
+            what: What::Brought(model),
+            from: at,
+            to: at,
+            lateral,
+            end: lateral,
+        }
+    };
+    let taken = |line: u32, i: u32| unit(i + line * 50, 76) < 0.85;
+    (0..2).flat_map(move |line| {
+        (0..PLACES)
+            .filter(move |&i| taken(line, i))
+            .map(move |i| parked(line, i))
     })
 }
 

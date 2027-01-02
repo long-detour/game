@@ -113,11 +113,12 @@ fn spawn_sun(mut commands: Commands, quality: Res<Quality>) {
     ));
 }
 
-/// What shining things mirror: the evening, or a sky without a sunset.
+/// What shining things mirror: the evening, a storm or a night without its sunset, or an overcast day.
 #[derive(Resource)]
 pub struct Skies {
     pub fair: (Handle<Image>, Handle<Image>),
     pub grey: (Handle<Image>, Handle<Image>),
+    pub dull: (Handle<Image>, Handle<Image>),
 }
 
 fn skies(images: &mut Assets<Image>) -> Skies {
@@ -130,15 +131,11 @@ fn skies(images: &mut Assets<Image>) -> Skies {
     };
     Skies {
         fair: pair(diffuse, specular),
-        grey: if crate::track::asked() {
-            let (diffuse, specular) = (
-                asset!("track/sky_diffuse.bin"),
-                asset!("track/sky_specular.bin"),
-            );
-            pair(diffuse, specular)
-        } else {
-            pair(&photo::grey(diffuse), &photo::grey(specular))
-        },
+        grey: pair(&photo::grey(diffuse), &photo::grey(specular)),
+        dull: pair(
+            asset!("grey_sky_diffuse.bin"),
+            asset!("grey_sky_specular.bin"),
+        ),
     }
 }
 
@@ -231,38 +228,25 @@ fn open_eyes(mut eye: Single<&mut Camera, With<MainCamera>>) {
     eye.is_active = true;
 }
 
-/// The sky's photograph: the dome shows it and the water mirrors it.
+/// The evening's photograph: the dome shows it and the lake mirrors it.
 #[derive(Resource)]
 pub struct SkyPhoto(pub Handle<Image>);
 
 impl FromWorld for SkyPhoto {
     fn from_world(world: &mut World) -> Self {
-        let photo = photo::plain(if crate::track::asked() {
-            asset!("track/sky.webp")
-        } else {
-            asset!("sky.webp")
-        });
+        let photo = photo::plain(asset!("sky.webp"));
         Self(world.resource_mut::<Assets<Image>>().add(photo))
     }
 }
 
-/// Whether the photograph is of an overcast day, and all there is to see: the race track's.
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Overcast(bool);
-
-impl From<&SkyMaterial> for Overcast {
-    fn from(sky: &SkyMaterial) -> Self {
-        Self(sky.overcast)
-    }
-}
-
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
-#[bind_group_data(Overcast)]
 struct SkyMaterial {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
-    overcast: bool,
+    /// An overcast day's. How much of which is seen goes by how dull the weather is.
+    #[texture(2)]
+    dull: Handle<Image>,
 }
 
 impl Material for SkyMaterial {
@@ -279,15 +263,10 @@ impl Material for SkyMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _: &MeshVertexBufferLayoutRef,
-        key: MaterialPipelineKey<Self>,
+        _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         // Seen from inside.
         descriptor.primitive.cull_mode = None;
-        if key.bind_group_data.0
-            && let Some(fragment) = &mut descriptor.fragment
-        {
-            fragment.shader_defs.push("OVERCAST".into());
-        }
         Ok(())
     }
 }
@@ -299,6 +278,7 @@ fn spawn_dome(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<Lit<SkyMaterial>>>,
+    mut images: ResMut<Assets<Image>>,
     photo: Res<SkyPhoto>,
     live: Res<Live>,
 ) {
@@ -308,7 +288,7 @@ fn spawn_dome(
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
         MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),
-            overcast: crate::track::asked(),
+            dull: images.add(photo::plain(asset!("grey_sky.webp"))),
         }))),
         NoFrustumCulling,
         NotShadowCaster,

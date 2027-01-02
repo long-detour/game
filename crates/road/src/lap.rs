@@ -24,10 +24,12 @@ const MEETS: f32 = 9.0;
 
 /// Where it's level further out, for what stands there: from, to (metres along, and before the start
 /// line they're negative), the side, and how far from the middle.
-const YARDS: [(f32, f32, Side, f32); 2] = [
+const YARDS: [(f32, f32, Side, f32); 3] = [
     // The main stand, and the pits with their garages: as far as no other part of the lap is nearer.
     (-330.0, 340.0, Side::Left, 42.0),
     (-330.0, 230.0, Side::Right, 50.0),
+    // Where visitors park behind the stand.
+    (-150.0, 150.0, Side::Left, 84.0),
 ];
 /// Metres along, before and after that, in which it narrows again.
 const OPENS: f32 = 50.0;
