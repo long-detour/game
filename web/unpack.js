@@ -13,8 +13,14 @@ const PATIENCE = 8000;
 /**
  * Which smaller copies the game wants of a picture, by its name: 1 as of colours, 2 as of other numbers, which
  * are slopes, depths and how rough something is, 0 for none. If it's wrong, the game makes them itself.
+ * 4 more, and they're squeezed to a quarter: the colours of what's solid, where the graphics card reads that.
  */
-export const copies = name => /sky\.webp$/.test(name) ? 0 : /([_-]n|_orm|-deep)\.webp$/.test(name) ? 2 : 1;
+export const copies = (name, squeezes = false) => {
+  if (/sky\.webp$/.test(name)) return 0;
+  if (/([_-]n|_orm|-deep)\.webp$/.test(name)) return 2;
+  const leaves = /^(verge|plants)\/|^scans\/(fern|shrub)/.test(name) && !/-bark\.webp$/.test(name);
+  return squeezes && !leaves ? 5 : 1;
+};
 
 // What each helper does. It gets the program first, and then one picture after the other. Told to rest,
 // it lets go of the program and its memory.
@@ -46,7 +52,7 @@ function help() {
 /**
  * Helpers for `program`, the promise of a WebAssembly.Module. `unpack(webp)` promises the picture, with
  * its width, its height and `copies` behind it, or null where that isn't possible: then the game does it. With
- * `copies` the smaller ones are there too: 1 for colours, 2 for other numbers.
+ * `copies` the smaller ones are there too: 1 for colours, 2 for other numbers, as above.
  */
 export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)), patience = PATIENCE) {
   const waiting = [];

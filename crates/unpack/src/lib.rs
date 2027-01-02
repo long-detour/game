@@ -3,6 +3,7 @@
 //! quick at it: it forgets what colour something see-through has, and leaves would get dark edges.
 
 mod mips;
+pub mod squeeze;
 
 pub use mips::with_mips;
 use std::{cell::RefCell, io::Cursor};
@@ -41,14 +42,19 @@ extern "C" fn unpack_room(bytes: usize) -> *mut u8 {
     })
 }
 
-/// Unpacks it. With `copies` its smaller ones come behind it: 1 for colours, 2 for other numbers. Says
+/// Unpacks it. With `copies` its smaller ones come behind it: 1 for colours, 2 for other numbers,
+/// and 4 more to have them all squeezed. Says
 /// where the picture is.
 #[unsafe(no_mangle)]
 extern "C" fn unpack_it(copies: u32) -> *const u8 {
     DESK.with_borrow_mut(|desk| {
         let (w, h, mut picture) = unpack(&std::mem::take(&mut desk.webp));
         if copies > 0 {
-            picture = with_mips(w, h, picture, copies == 1, w.max(h).ilog2() + 1);
+            let levels = w.max(h).ilog2() + 1;
+            picture = with_mips(w, h, picture, copies & 1 == 1, levels);
+            if copies > 4 {
+                picture = squeeze::squeeze(w, h, levels, &picture);
+            }
         }
         picture.extend([w, h, copies].into_iter().flat_map(u32::to_le_bytes));
         desk.picture = picture;

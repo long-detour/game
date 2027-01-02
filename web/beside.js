@@ -11,6 +11,10 @@ import { copies, helpers } from './unpack.js';
 const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
 const store = await globalThis.caches?.open(STORE).catch(() => null);
+/** Whether the graphics card reads pictures in blocks (BC7). `?try=unsqueezed` goes without, to compare. */
+const squeezes = !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('unsqueezed')
+  && Boolean((await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('texture-compression-bc'));
+window.longDetourSqueezes = () => squeezes;
 const place = ([file]) => new URL(file === 'game_bg.wasm' ? file : WHERE + file, import.meta.url);
 // The store's name for it: the game's own file is called the same in every build.
 const key = ([file, , hash]) => new URL(`/${STORE}/${hash}/${file}`, location.href).href;
@@ -63,7 +67,7 @@ export async function fetchGame(progress) {
     let body = stream(what);
     if (what[0].endsWith('.gz')) body = body.pipeThrough(new DecompressionStream('gzip'));
     there.set(name, new Uint8Array(await new Response(body).arrayBuffer()));
-    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name), copies(name));
+    const picture = name.endsWith('.webp') && !canWait(name) && await unpack(there.get(name), copies(name, squeezes));
     if (picture) pictures.set(name, picture);
   })).finally(end);
   return {
