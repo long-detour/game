@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap87]
+        build: [lap89]
         at: [1300]
     timeout-minutes: 15
     env:
@@ -34,4 +34,4 @@ jobs:
           if [ $b = online ]; then d=https://long-detour.github.io/game/; else
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/$b" --json databaseId -q '.[0].databaseId')
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d; d=d; fi
-          node web/shares.mjs "$PWD" $d "place=side&try=world&at=300" "place=side&try=world&at=1300"
+          node web/shares.mjs "$PWD" $d "place=side&try=world&at=500" "place=side&try=world&at=800" "place=side&try=world&at=1000" "place=side&try=world&at=1150"
