@@ -25,9 +25,10 @@ function help() {
     }
     try {
       const { unpack_room: room, unpack_it: open, unpack_size: size, memory } = await program;
-      const at = room(data.length);
-      new Uint8Array(memory.buffer, at, data.length).set(data);
-      const from = open();
+      const { webp, copies } = data;
+      const at = room(webp.length);
+      new Uint8Array(memory.buffer, at, webp.length).set(webp);
+      const from = open(copies);
       const picture = new Uint8Array(memory.buffer, from, size()).slice();
       postMessage(picture, [picture.buffer]);
     } catch {
@@ -38,7 +39,8 @@ function help() {
 
 /**
  * Helpers for `program`, the promise of a WebAssembly.Module. `unpack(webp)` promises the picture, with
- * its width and height behind it, or null where that isn't possible: then the game does it.
+ * its width and height behind it, or null where that isn't possible: then the game does it. With
+ * `copies` the smaller ones are there too: 1 for colours, 2 for other numbers.
  */
 export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)), patience = PATIENCE) {
   const waiting = [];
@@ -60,7 +62,7 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
     while (free.length && waiting.length) {
       const [worker, one] = [free.pop(), waiting.shift()];
       busy.set(worker, one);
-      worker.postMessage(one.webp);
+      worker.postMessage({ webp: one.webp, copies: one.copies });
     }
   }
   /**
@@ -92,9 +94,9 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
     next();
   }).catch(end);
   return {
-    unpack: webp => new Promise(done => {
+    unpack: (webp, copies = 0) => new Promise(done => {
       if (ended) return done(null);
-      waiting.push({ webp, done });
+      waiting.push({ webp, copies, done });
       next();
       if (!silence) heard();
     }),

@@ -11,8 +11,8 @@ mod mow;
 mod near;
 mod sprays;
 
-pub use leaves::unit;
 pub use mow::meadow;
+pub use road::noise::unit;
 
 use self::leaves::{Model, Sheet, boulder, plant_mesh};
 use self::sprays::Sprays;
