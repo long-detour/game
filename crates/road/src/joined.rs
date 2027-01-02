@@ -1,7 +1,13 @@
 //! The race track's place beside the long road: where the lap lies in the world, and how its land
 //! passes into the land of the miles round it.
 
-use crate::{Ground, Way, lap::Lap, noise::lerp, noise::smoothstep};
+use crate::{
+    Frame, Ground, Placed, Road, Way,
+    lap::Lap,
+    noise::lerp,
+    noise::smoothstep,
+    side::{self, SideRoad},
+};
 use glam::{Vec2, Vec3};
 
 /// In the second mile, on the left. `examples/room.rs` on the branch `raven/mile` looked for it: the
@@ -14,9 +20,15 @@ const UP: f32 = 60.0;
 /// other. Further out nobody asks the lap.
 const OWN: f32 = 120.0;
 const SEAM: f32 = 160.0;
+/// Nothing of the mile's stands this near to the side road's asphalt.
+const CLEAR: f32 = 4.0;
+/// From the lap's middle to the gate behind the main stand.
+const GATE: f32 = 78.0;
 
 pub(crate) struct Joined {
     pub lap: Lap,
+    /// From the long road to the lap. It's made last, as it's laid on the land of both.
+    pub side: Option<SideRoad>,
     /// The middle of the lap in its own coordinates, and half of what it covers, land and all.
     middle: Vec2,
     reach: Vec2,
@@ -40,6 +52,7 @@ impl Joined {
         }
         Self {
             lap,
+            side: None,
             middle: (low + high) * 0.5,
             reach: (high - low) * 0.5 + OWN + SEAM,
             way: Vec2::from_angle(TURNED.to_radians()),
@@ -47,9 +60,28 @@ impl Joined {
     }
 
     /// From the world to the lap. `round` is where the miles began again.
-    fn own(&self, place: Vec3, round: Vec3) -> Vec2 {
+    pub fn own(&self, place: Vec3, round: Vec3) -> Vec2 {
         let p = Vec2::new(place.x - round.x, place.z - round.z) - MIDDLE;
         self.middle + Vec2::new(self.way.x, -self.way.y).rotate(p)
+    }
+
+    /// The gate behind the main stand, and the way one drives in: where the yard begins.
+    pub fn gate(&self) -> (Vec3, Vec2) {
+        let start = self.at(0.0);
+        let p = start.pos - start.right * GATE;
+        (p, Vec2::new(start.right.x, start.right.z).normalize())
+    }
+
+    /// The lap's frame in the world.
+    pub fn at(&self, s: f32) -> Frame {
+        let frame = self.lap.at(s);
+        Frame {
+            pos: self.place(frame.pos, Vec3::ZERO),
+            fwd: self.turned(frame.fwd),
+            right: self.turned(frame.right),
+            up: self.turned(frame.up),
+            ..frame
+        }
     }
 
     /// A direction of the lap's, in the world.
@@ -114,5 +146,90 @@ impl Joined {
             normal: other.normal.lerp(own.normal, here.share).normalize(),
             ..most
         })
+    }
+}
+
+impl Road {
+    /// The long road with the race track beside it, and a road from one to the other, all in one
+    /// land. The game doesn't use it yet.
+    pub fn world() -> Self {
+        let joined = Joined::new();
+        let gate = joined.gate();
+        let mut world = Self {
+            joined: Some(joined),
+            ..Self::default()
+        };
+        let start = world.at(side::LEAVES).pos;
+        let side = SideRoad::new(Vec2::new(start.x, start.z), gate, |p| {
+            world.height(p.x, p.y)
+        });
+        if let Some(joined) = &mut world.joined {
+            joined.side = Some(side);
+        }
+        for i in 0..world.miles.len() {
+            let higher = world.stands_higher(i as i64);
+            world.miles[i].stand_again(&higher);
+        }
+        world
+    }
+
+    /// How much higher each thing of a mile stands for the land having changed: see `stand_again`.
+    fn stands_higher(&self, index: i64) -> Vec<Option<f32>> {
+        let placed = self.placed(index);
+        let each = placed.props().iter().map(|prop| {
+            let (x, z) = (prop.pos.x + placed.origin.x, prop.pos.z + placed.origin.z);
+            let on_side = self.nearest_on(Way::Side, x, z).1.abs() < side::HALF + CLEAR;
+            let on_lap = self.nearest_on(Way::Lap, x, z).1.abs() < OWN;
+            let before = placed.built.height(prop.pos.x, prop.pos.z) + placed.origin.y;
+            (!on_side && !on_lap).then(|| self.height(x, z) - before)
+        });
+        each.collect()
+    }
+
+    /// Where a place on one of the roads is. The side road's and the lap's are those of the first
+    /// round of the miles. A road this world doesn't have is the only one there is.
+    pub fn on(&self, way: Way, s: f32) -> Frame {
+        match (way, &self.joined) {
+            (Way::Lap, Some(joined)) => joined.at(s),
+            (Way::Side, Some(joined)) => {
+                joined.side.as_ref().map_or_else(|| self.at(s), |r| r.at(s))
+            }
+            _ => self.at(s),
+        }
+    }
+
+    /// How far along one of the roads a place is, and how far to the right of its middle.
+    pub fn nearest_on(&self, way: Way, x: f32, z: f32) -> (f32, f32) {
+        match (way, &self.joined) {
+            (Way::Lap, Some(joined)) => {
+                let own = joined.own(Vec3::new(x, 0.0, z), Vec3::ZERO);
+                joined.lap.nearest(own.x, own.y)
+            }
+            (Way::Side, Some(joined)) => match &joined.side {
+                Some(side) => side.nearest(Vec2::new(x, z)),
+                None => self.nearest(x, z),
+            },
+            _ => self.nearest(x, z),
+        }
+    }
+
+    /// How long the side road is, if this world has one.
+    pub fn side_length(&self) -> Option<f32> {
+        let side = self.joined.as_ref()?.side.as_ref()?;
+        Some(side.length())
+    }
+
+    /// Where the miles began again, for one of them.
+    pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
+        let n = self.miles.len() as i64;
+        self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    /// The road a place belongs to.
+    pub fn way_at(&self, x: f32, z: f32) -> Way {
+        match self.joined {
+            Some(_) => self.ground(x, z).way,
+            None => Way::Long,
+        }
     }
 }

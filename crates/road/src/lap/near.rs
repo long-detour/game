@@ -5,8 +5,6 @@ use glam::Vec2;
 const CELL: f32 = 8.0;
 /// Cells to a side of a block.
 const BLOCK: usize = 8;
-/// The grid goes this far past the lap: as far as it has a say in the land beside the long road. Further out, the edge's answer will do.
-const PAST: f32 = 290.0;
 
 pub struct Near {
     from: Vec2,
@@ -17,12 +15,13 @@ pub struct Near {
 }
 
 impl Near {
-    pub fn new(lap: &[Vec2]) -> Self {
+    /// The grid goes `past` metres past the line. Further out, the edge's answer has to do.
+    pub fn new(lap: &[Vec2], past: f32) -> Self {
         let (low, high) = lap.iter().fold((lap[0], lap[0]), |(low, high), p| {
             (low.min(*p), high.max(*p))
         });
-        let from = low - PAST;
-        let size = ((high + PAST - from) / CELL).ceil();
+        let from = low - past;
+        let size = ((high + past - from) / CELL).ceil();
         let (columns, rows) = (size.x as usize, size.y as usize);
         // For a block of cells at once: the points that can be nearest anywhere in it. Every third
         // will do, as the two beside the best are looked at afterwards.

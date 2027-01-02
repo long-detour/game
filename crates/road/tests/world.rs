@@ -32,6 +32,10 @@ fn the_long_road_stays_as_it_was() {
     for i in 0..((end / 10.0) as i32) {
         for lateral in [-20.0, -4.0, 0.0, 3.0, 20.0] {
             let s = i as f32 * 10.0;
+            // There the side road leaves it.
+            if lateral == -20.0 && (2840.0..2900.0).contains(&s) {
+                continue;
+            }
             let p = before.beside(s, lateral);
             assert_eq!(world.ground(p.x, p.z).way, Way::Long);
             assert_eq!(world.height(p.x, p.z), before.height(p.x, p.z), "{s}");
@@ -77,4 +81,88 @@ fn the_lands_meet_without_a_step() {
         steep.2
     );
     assert!(steep.0 < 1.0);
+}
+
+/// The side road is as good a road as the long one: no corner, no step, not too steep.
+#[test]
+fn the_side_road_goes_from_one_to_the_other() {
+    let world = Road::world();
+    let length = world.side_length().unwrap();
+    let (mut steep, mut tight) = ((0.0f32, 0.0), (0.0f32, 0.0));
+    for i in 20..length as i32 - 2 {
+        let s = i as f32;
+        let f = world.on(Way::Side, s);
+        for side in [-0.9, 0.0, 0.9] {
+            let p = f.pos + f.right * f.half_width * side;
+            let ground = world.ground(p.x, p.z);
+            assert_eq!(
+                (ground.way, ground.surface),
+                (Way::Side, Surface::Asphalt),
+                "{s}"
+            );
+            assert!(
+                (ground.height - p.y).abs() < 0.08,
+                "{s}: {}",
+                ground.height - p.y
+            );
+            assert!((ground.s - s).abs() < 0.5, "{s}: {}", ground.s);
+        }
+        if f.grade.abs() > steep.0 {
+            steep = (f.grade.abs(), s);
+        }
+        if f.curvature.abs() > tight.0 {
+            tight = (f.curvature.abs(), s);
+        }
+    }
+    println!(
+        "{length:.0} m, steepest {:.1} % at {:.0} m, tightest bend {:.0} m at {:.0} m",
+        steep.0 * 100.0,
+        steep.1,
+        1.0 / tight.0,
+        tight.1
+    );
+    assert!(steep.0 < 0.12 && tight.0 < 1.0 / 30.0);
+    // It begins on the long road's asphalt, and a step along it is never a step up.
+    let mut before = None;
+    for i in 0..(length * 4.0) as i32 {
+        let p = world.on(Way::Side, i as f32 * 0.25).pos;
+        let y = world.height(p.x, p.z);
+        assert!(
+            (y - before.unwrap_or(y)).abs() < 0.06,
+            "a step at {}",
+            i as f32 * 0.25
+        );
+        before = Some(y);
+    }
+}
+
+/// Nothing of the mile's stands on the new roads, and the rest stands on the ground.
+#[test]
+fn the_woods_make_room() {
+    let (world, before) = (Road::world(), Road::default());
+    let mut near = vec![];
+    for i in 0..world.side_length().unwrap() as i32 {
+        let p = world.on(Way::Side, i as f32).pos;
+        world.solids_near(p.x, p.z, 4.0, &mut near);
+        assert!(near.is_empty(), "{} things at {i} m", near.len());
+    }
+    let (mut gone, mut off) = (0, 0.0f32);
+    for index in 0..world.len() as i64 {
+        let (now, then) = (world.placed(index), before.placed(index));
+        gone += then.props().len() - now.props().len();
+        for prop in now.props() {
+            let p = prop.pos + now.origin;
+            let height = |road: &Road, y: f32| y - road.height(p.x, p.z);
+            let was = then
+                .props()
+                .iter()
+                .find(|q| q.pos.x == prop.pos.x && q.pos.z == prop.pos.z);
+            if prop.pos.y != was.unwrap().pos.y {
+                let was = height(&before, was.unwrap().pos.y + then.origin.y);
+                off = off.max((height(&world, p.y) - was).abs());
+            }
+        }
+    }
+    println!("{gone} things made room");
+    assert!(off < 0.01, "{off}");
 }

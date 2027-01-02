@@ -12,6 +12,7 @@ pub mod lap;
 mod mile;
 pub mod miles;
 pub mod noise;
+pub mod side;
 
 pub use mile::{Along, Kind, Land, Mile, Prop, Puddle, Row, Side, Solid, Step};
 
@@ -55,6 +56,8 @@ pub enum Surface {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
     Long,
+    /// From the long road to the lap.
+    Side,
     Lap,
 }
 
@@ -132,31 +135,6 @@ impl Road {
         Self {
             lap: Some(Lap::new()),
             ..Self::new(vec![miles::yardstick()])
-        }
-    }
-
-    /// The long road with the race track beside it, in one land. The game doesn't use it yet.
-    pub fn world() -> Self {
-        Self {
-            joined: Some(Joined::new()),
-            ..Self::default()
-        }
-    }
-
-    /// Where a place on one of the roads is. The lap's are those of the first round of the miles.
-    pub fn on(&self, way: Way, s: f32) -> Frame {
-        match (way, &self.joined) {
-            (Way::Lap, Some(joined)) => {
-                let frame = joined.lap.at(s);
-                Frame {
-                    pos: joined.place(frame.pos, Vec3::ZERO),
-                    fwd: joined.turned(frame.fwd),
-                    right: joined.turned(frame.right),
-                    up: joined.turned(frame.up),
-                    ..frame
-                }
-            }
-            _ => self.at(s),
         }
     }
 
@@ -268,19 +246,27 @@ impl Road {
             return lap.ground(x, z);
         }
         let placed = self.placed(self.index_of(z));
-        if let Some(joined) = &self.joined {
-            let other = || self.mile_ground(&placed, x, z);
-            if let Some(ground) = joined.ground(x, z, self.round(&placed), other) {
-                return ground;
-            }
+        let Some(joined) = &self.joined else {
+            return self.mile_ground(&placed, x, z);
+        };
+        let other = || self.mile_ground(&placed, x, z);
+        let round = self.round(&placed);
+        let ground = joined.ground(x, z, round, other).unwrap_or_else(other);
+        let Some(side) = &joined.side else {
+            return ground;
+        };
+        let lower = Ground {
+            height: ground.height - round.y,
+            ..ground
+        };
+        let from_long = || placed.lateral(x, z).abs();
+        let own = Vec2::new(x - round.x, z - round.z);
+        let height = |p: Vec2| self.height(p.x + round.x, p.y + round.z) - round.y;
+        let ground = side.ground(own, lower, from_long, height);
+        Ground {
+            height: ground.height + round.y,
+            ..ground
         }
-        self.mile_ground(&placed, x, z)
-    }
-
-    /// Where the miles began again, for one of them.
-    fn round(&self, placed: &Placed) -> Vec3 {
-        let n = self.miles.len() as i64;
-        self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
     }
 
     fn mile_ground(&self, placed: &Placed, x: f32, z: f32) -> Ground {
@@ -302,10 +288,16 @@ impl Road {
             let origin = placed.origin;
             origin.y + placed.built.height(x - origin.x, z - origin.z)
         };
-        let joined = self.joined.as_ref();
-        joined
-            .and_then(|joined| joined.height(x, z, self.round(&placed), other))
-            .unwrap_or_else(other)
+        let Some(joined) = &self.joined else {
+            return other();
+        };
+        let round = self.round(&placed);
+        let land = joined.height(x, z, round, other).unwrap_or_else(other);
+        joined.side.as_ref().map_or(land, |side| {
+            let own = Vec2::new(x - round.x, z - round.z);
+            let from_long = || placed.lateral(x, z).abs();
+            round.y + side.height(own, land - round.y, from_long)
+        })
     }
 
     /// The solid things whose surface is within `reach` of a place, seen from above.
