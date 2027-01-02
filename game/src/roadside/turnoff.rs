@@ -8,9 +8,8 @@ use super::{
     things::{STEEL, WHITE, WOOD},
 };
 use crate::{
-    drive::Drive,
     lettering::{Plate, Point},
-    world::TheRoad,
+    world::{ComesAgain, TheRoad},
 };
 use bevy::prelude::*;
 use road::side::signs::{POSTS, Sign, signs};
@@ -25,9 +24,6 @@ const FINE: usize = SHEET / 2;
 /// Where the two faces are, in the whole sheet's pixels.
 const EARLY: (Point, Point) = ((0.0, 0.0), (1024.0, 600.0));
 const POINTER: (Point, Point) = ((0.0, 640.0), (1024.0, 896.0));
-/// Both of them. The miles come again, and the signs with them.
-#[derive(Component)]
-pub struct Turnoff;
 
 /// Where one stands, with its face to whoever comes.
 fn stands(sign: &Sign) -> Transform {
@@ -98,7 +94,7 @@ pub fn put_up(
     let faces_look = sheeting(images.add(super::picture(bytes, levels, FINE)));
     commands
         .spawn((
-            Turnoff,
+            ComesAgain,
             Name::new("Signs to the race track"),
             Transform::from_translation(at),
             Visibility::default(),
@@ -113,24 +109,6 @@ pub fn put_up(
                 MeshMaterial3d(materials.add(faces_look)),
             ));
         });
-}
-
-/// Keeps them in the round of the miles you're in, or just before.
-pub fn come_again(
-    (drive, road): (Res<Drive>, Res<TheRoad>),
-    mut signs: Query<&mut Transform, With<Turnoff>>,
-    mut last: Local<i64>,
-) {
-    let many = road.0.len() as i64;
-    let round = road.0.index_at(drive.s).div_euclid(many);
-    if round == *last {
-        return;
-    }
-    let from = |round: i64| road.0.placed(round * many).origin;
-    for mut at in &mut signs {
-        at.translation += from(round) - from(*last);
-    }
-    *last = round;
 }
 
 #[cfg(test)]
