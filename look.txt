@@ -1,0 +1,6 @@
+build side5
+long60 at=60
+long60r light=rain&at=60
+long850 at=850
+long1400 at=1400
+longin at=60&cam=20,2,-30,0,-8
