@@ -13,15 +13,15 @@ pub const DEPTH: f32 = 0.82;
 /// How high the first row is, over the wall with the boards.
 pub const FRONT: f32 = 3.3;
 /// The panels under the names.
-const TEAL: Paint = [0.2, 0.36, 0.4];
+const TEAL: Paint = [0.1, 0.17, 0.19];
 /// A clipped hedge along the front.
 const HEDGE: Paint = [0.03, 0.12, 0.035];
 /// The gallery's posts and its floor, and railings.
 const GALLERY: Paint = [0.52, 0.51, 0.48];
 /// The wall behind the last row.
-const WALL: Paint = [0.6, 0.59, 0.55];
+const WALL: Paint = [0.78, 0.71, 0.63];
 /// The roof from below.
-const UNDER: Paint = [0.22, 0.47, 0.54];
+const UNDER: Paint = [0.28, 0.44, 0.47];
 /// The girders and purlins under the roof, painted pale.
 const GIRDER: Paint = [0.4, 0.5, 0.49];
 const DIM: Paint = [0.1, 0.12, 0.125];
