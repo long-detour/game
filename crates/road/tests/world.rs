@@ -50,6 +50,28 @@ fn the_long_road_stays_as_it_was() {
     assert!((world.height(start.x, start.z) - start.y).abs() < 0.1);
 }
 
+/// Who comes round the miles again finds the side road and the track there again.
+#[test]
+fn the_track_comes_again_with_the_miles() {
+    let world = Road::world();
+    let end = world.len() as f32 * road::MILE;
+    let round = world.began(end * 2.0 + 100.0);
+    assert_eq!(world.began(100.0), glam::Vec3::ZERO);
+    assert_eq!(Road::track().began(4000.0), glam::Vec3::ZERO);
+    assert_eq!(
+        world.leaves_at(round.z - 2000.0),
+        world.leaves_at(-2000.0).map(|s| s + end * 2.0)
+    );
+    for (way, s) in [(Way::Side, 900.0), (Way::Lap, 2600.0), (Way::Side, 3.0)] {
+        let first = world.on(way, s).pos;
+        let here = world.on_near(way, s, first.z + round.z).pos;
+        assert!(here.distance(first + round) < 0.01);
+        let (found, lateral) = world.nearest_on(way, here.x, here.z);
+        assert!((found - s).abs() < 0.1 && lateral.abs() < 0.1, "{found}");
+        assert!((world.height(here.x, here.z) - here.y).abs() < 0.2);
+    }
+}
+
 /// No step where the two lands meet, and no slope a wood couldn't stand on.
 #[test]
 fn the_lands_meet_without_a_step() {
@@ -85,6 +107,19 @@ fn the_lands_meet_without_a_step() {
         steep.2
     );
     assert!(steep.0 < 1.0);
+}
+
+/// Across the long road from where the side road leaves, the ditch stays a ditch.
+#[test]
+fn across_from_the_side_road_nothing_changes() {
+    let (world, before) = (Road::world(), Road::default());
+    for s in 2820..2920 {
+        let frame = world.at(s as f32);
+        for out in [4.5, 5.5, 7.0, 9.0, 14.0] {
+            let p = frame.pos + frame.right * out;
+            assert_eq!(world.height(p.x, p.z), before.height(p.x, p.z), "{s} {out}");
+        }
+    }
 }
 
 /// The side road is as good a road as the long one: no corner, no step, not too steep.

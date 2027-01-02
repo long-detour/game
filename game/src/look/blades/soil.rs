@@ -138,8 +138,8 @@ fn noise(p: Vec2) -> f32 {
 }
 
 /// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
-fn creeps(road: &Road, ground: &Ground) -> bool {
-    let frame = road.on(ground.way, ground.s);
+fn creeps(road: &Road, ground: &Ground, z: f32) -> bool {
+    let frame = road.on_near(ground.way, ground.s, z);
     let outer = frame.half_width + SHOULDER + 0.2;
     let beyond = frame.pos + frame.right * ground.lateral.signum() * outer;
     road.ground(beyond.x, beyond.z).surface == Surface::Grass
@@ -160,7 +160,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     if out < HALF_WIDTH + 0.6 || out > END || edge < 4.2 || ground.normal.y < 0.75 {
         return bare;
     }
-    if ground.surface != Surface::Grass && !creeps(road, &ground) {
+    if ground.surface != Surface::Grass && !creeps(road, &ground, p.y) {
         return bare;
     }
     let (dry, clump) = meadow(p.x, p.y);

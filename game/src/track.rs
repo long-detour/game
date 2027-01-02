@@ -7,6 +7,7 @@ mod across;
 mod around;
 mod balloon;
 mod behind;
+pub mod coming;
 mod ground;
 mod light;
 mod models;
@@ -21,13 +22,14 @@ mod stand;
 mod surface;
 
 use crate::{
+    camera::CameraSet,
     drive::Drive,
     look::Always,
     traffic::Others,
     world::{TheRoad, TheTrack},
 };
 use bevy::prelude::*;
-use road::Road;
+use road::{Road, Way};
 use std::sync::OnceLock;
 
 pub struct TrackPlugin;
@@ -48,7 +50,8 @@ impl Plugin for TrackPlugin {
         };
         app.insert_resource(track)
             .add_plugins(surface::SurfacePlugin)
-            .add_systems(PostStartup, (ground::lay, place::put_up, parked::park));
+            .add_systems(PostStartup, coming::plan)
+            .add_systems(Update, coming::come.after(CameraSet));
     }
 }
 
@@ -65,6 +68,15 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
 pub fn asked() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| place() == "track")
+}
+
+/// The road the game begins on, where all of them are there: `?place=side` is the side road.
+pub fn starts_on() -> Way {
+    match place().as_str() {
+        "track" => Way::Lap,
+        "side" => Way::Side,
+        _ => Way::Long,
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
