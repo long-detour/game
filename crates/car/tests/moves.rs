@@ -24,6 +24,13 @@ fn beside(name: &str, car: &mut Car, his: &[(f32, f32, f32, f32)], keys: impl Fn
                 t < 0.4 || (0.7..1.3).contains(&off),
                 "it turns {off} times as fast"
             );
+            // The tail hangs out in a bend, and comes out soon on the drift key. Braked down to 60
+            // in a bend, ours straightens sooner than his: 2.5 degrees after 1.05 s, his 8.3.
+            let apart = (c.sideslip().to_degrees().abs() - slip).abs();
+            assert!(
+                t > 1.0 || apart < 3.0 + slip * 0.3,
+                "{apart} degrees of slip apart"
+            );
         }
         keys(t)
     });

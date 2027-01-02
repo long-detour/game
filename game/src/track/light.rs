@@ -173,10 +173,18 @@ mod tests {
     /// Dark at the back of the stand, half light in its front row, bright on top of its roof.
     #[test]
     fn a_roof_makes_it_dark() {
-        let mut cut = Cut::new([(What::Stand(10), 19.0)].into_iter());
+        const ROWS: u32 = 7;
+        let (back, high) = stand::last(ROWS);
+        let mut cut = Cut::new([(What::Stand(ROWS), 19.0)].into_iter());
         let mut sees = |x: f32, y: f32, normal| cut.open(Vec2::new(19.0 + x, y), normal);
-        let (front, last) = (sees(1.0, 3.2, Vec3::Y), sees(8.5, 7.2, Vec3::Y));
-        let (gallery, top) = (sees(11.0, 11.0, -Vec3::X), sees(4.0, 18.0, Vec3::Y));
+        let (front, last) = (
+            sees(1.0, stand::FRONT + 0.7, Vec3::Y),
+            sees(back - 0.3, high + 0.1, Vec3::Y),
+        );
+        let (gallery, top) = (
+            sees(back + 2.2, high + 3.9, -Vec3::X),
+            sees(4.0, 18.0, Vec3::Y),
+        );
         let under = sees(4.0, 14.0, -Vec3::Y);
         assert!(
             under > 0.3 && under < top,

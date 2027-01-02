@@ -61,6 +61,9 @@ fn tinted(tint: f32) -> vec3<f32> {
     return vec3<f32>(tint * warm, tint, tint / warm);
 }
 
+/// Wet trees are dark against a dull day's bright sky.
+fn soaked() -> f32 { return mix(1.0, 0.42, dull()); }
+
 /// How much sun comes through the crown itself to `q`, from its middle in half widths and heights.
 /// `metres`: the crown's half width and half height.
 fn through_crown(q: vec3<f32>, metres: vec2<f32>) -> f32 {

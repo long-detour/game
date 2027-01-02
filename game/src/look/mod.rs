@@ -36,6 +36,11 @@ pub struct LookPlugin;
 impl Plugin for LookPlugin {
     fn build(&self, app: &mut App) {
         load_shader_library!(app, "light.wesl");
+        for (word, grey) in [("halfgrey", 0.5), ("grey", 1.0)] {
+            if leaves_out(word) {
+                app.insert_resource(Always::grey(grey));
+            }
+        }
         app.add_plugins((
             weather::WeatherPlugin,
             sky::SkyPlugin,
@@ -110,6 +115,7 @@ fn given() -> Vec<(String, String)> {
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
+/// `grey` and `halfgrey`: an overcast day on the long road, and half of one.
 /// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {

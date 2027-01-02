@@ -3,13 +3,7 @@
 //! so many km/h. Nobody meets it on the trip. It's for holding the picture at speed beside another
 //! game's on a race track: spray, blur, the grain of the road, and what a frame costs without a forest.
 
-use crate::{
-    drive::Drive,
-    look::{Always, Weather},
-    shot::Shot,
-    traffic::Others,
-    world::TheRoad,
-};
+use crate::{drive::Drive, look::Always, shot::Shot, traffic::Others, world::TheRoad};
 use bevy::prelude::*;
 use road::{Road, miles};
 
@@ -20,21 +14,6 @@ pub struct YardstickPlugin;
 pub struct Yardstick(f32);
 
 impl Yardstick {
-    pub const ALWAYS: Always = Always {
-        weather: Self::WEATHER,
-        rain: Self::RAIN,
-    };
-    /// Enough for rings in the puddles, and too little for thunder.
-    const RAIN: f32 = 0.3;
-    /// Dull midday without a sun, and the road soaked.
-    const WEATHER: Weather = Weather {
-        night: 0.0,
-        cloud: 1.0,
-        wet: 1.0,
-        flash: 0.0,
-        dull: 1.0,
-    };
-
     fn at(km_h: f32) -> Option<Self> {
         (0.0..=400.0).contains(&km_h).then_some(Self(km_h / 3.6))
     }
@@ -50,7 +29,7 @@ impl Plugin for YardstickPlugin {
         // Before anything looks at the road.
         app.insert_resource(TheRoad(Road::new(vec![miles::yardstick()])))
             .insert_resource(yardstick)
-            .insert_resource(Yardstick::ALWAYS)
+            .insert_resource(Always::grey(1.0))
             .add_systems(Startup, build)
             .add_systems(PostStartup, set_off);
     }

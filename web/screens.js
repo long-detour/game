@@ -5,16 +5,19 @@ import { onTrack } from './quality.js';
 import { settings } from './menu.js';
 import { make, row } from './parts.js';
 
-/** Night, cloud and wet, as in game/src/look/weather.rs. Without them the road has its own, mile by mile. */
+/** Night, cloud, wet and how dull the day is, as in game/src/look/weather.rs. Without them the road has its own, mile by mile. */
 const LIGHTS = [
   { name: 'As it comes', words: 'Morning to night along the road', sky: '#8fa3b8, #f0b070 48%, #4a4468 62%, #141a30' },
   { name: 'Morning', words: 'Low sun, dry road', weather: [0, 0.1, 0], sky: '#93aecb, #f4cf98 62%, #e9a25c' },
   { name: 'After rain', words: 'Puddles, and the sun is back', weather: [0, 0.22, 1], sky: '#7d8792, #b9b0a4 55%, #f0bd7c' },
+  { name: 'Rain', words: 'A grey day, and everything wet', weather: [0, 1, 1, 1], sky: '#8d97a5, #b4bcc6 55%, #cfd5da' },
   { name: 'Dusk', words: 'The sun has just gone', weather: [0.5, 0.2, 0.6], sky: '#2f3658, #7a5f7c 60%, #d98a5e' },
   { name: 'Night', words: 'Headlights, and a moon', weather: [1, 0.1, 0.6], sky: '#0b1020, #1a2442 60%, #33456b' },
 ];
-let chosen = LIGHTS[0];
-// The game asks in every frame: 0 night, 1 cloud, 2 wet.
+// `?light=rain` has it from the start, for pictures.
+const asked = new URLSearchParams(location.search).get('light');
+let chosen = LIGHTS.find(({ name }) => name.toLowerCase() === asked) ?? LIGHTS[0];
+// The game asks in every frame: 0 night, 1 cloud, 2 wet, 3 how dull the day is (may be left out).
 window.longDetourLight = which => chosen.weather?.[which] ?? NaN;
 
 function light(page) {
