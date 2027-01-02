@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap89]
+        build: [sideroad2]
         at: [1300]
     timeout-minutes: 15
     env:
