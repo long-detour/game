@@ -174,7 +174,7 @@ fn spawn(
 
 /// The image is as large as the setting says, a part of the window.
 fn fit(
-    quality: Res<Quality>,
+    (quality, drive): (Res<Quality>, Res<Drive>),
     main: Single<&Camera, With<MainCamera>>,
     skins: Res<Skins>,
     mut waters: ResMut<Assets<Lit<WaterMaterial>>>,
@@ -182,7 +182,7 @@ fn fit(
     mut images: ResMut<Assets<Image>>,
     mut last: Local<UVec2>,
 ) {
-    let part = quality.has().mirror;
+    let part = quality.at(drive.grey()).mirror;
     let window = main.physical_target_size().unwrap_or(UVec2::ONE);
     let size = (window.as_vec2() * part).as_uvec2().max(UVec2::ONE);
     if *last == size {
@@ -217,7 +217,7 @@ type Below = (
 
 /// The nearest water that was in view in the last frame, unless one is under it.
 fn look_for_water(
-    (quality, early): (Res<Quality>, Early),
+    (quality, drive, early): (Res<Quality>, Res<Drive>, Early),
     main: Single<&GlobalTransform, With<MainCamera>>,
     waters: Query<
         (&GlobalTransform, &ViewVisibility),
@@ -229,7 +229,7 @@ fn look_for_water(
     mut mirror: ResMut<Mirror>,
 ) {
     mirror.plane = None;
-    if quality.has().mirror == 0.0 || mirror.off {
+    if quality.at(drive.grey()).mirror == 0.0 || mirror.off {
         return;
     }
     if mirror.rehearses > 0 {
@@ -255,7 +255,11 @@ fn look_at_the_road(
     main: Single<&GlobalTransform, With<MainCamera>>,
     mut mirror: ResMut<Mirror>,
 ) {
-    if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.off || mirror.rehearses > 0 {
+    if weather.wet < 0.05
+        || quality.at(drive.grey()).mirror == 0.0
+        || mirror.off
+        || mirror.rehearses > 0
+    {
         return;
     }
     let (from, to) = (drive.ahead(&road, -4.0), drive.ahead(&road, 18.0));
@@ -273,7 +277,7 @@ fn look_at_the_road(
 }
 
 fn follow(
-    (mirror, quality, early): (Res<Mirror>, Res<Quality>, Early),
+    (mirror, quality, drive, early): (Res<Mirror>, Res<Quality>, Res<Drive>, Early),
     main: Single<Copied, (With<MainCamera>, Without<MirrorCamera>)>,
     below: Single<Below, With<MirrorCamera>>,
 ) {
@@ -282,7 +286,7 @@ fn follow(
         below.into_inner();
     let rehearses = mirror.rehearses > 0
         && !mirror.off
-        && quality.has().mirror > 0.0
+        && quality.at(drive.grey()).mirror > 0.0
         && !early.waits(Turn::Mirror);
     camera.is_active = rehearses || mirror.plane.is_some();
     let (true, Projection::Perspective(lens)) = (camera.is_active, projection) else {
