@@ -25,13 +25,13 @@ for (const [name, who, from, tos, also] of [
   await Promise.race([browser.started(), wait(70)]);
   await wait(9);
   await writeFile(join(out, `${name}-0-${from}.png`), await browser.page());
-  const errors = { start: JSON.parse(await browser.evaluate('JSON.stringify(errors_.splice(0))')) };
+  const got = { start: JSON.parse(await browser.evaluate('JSON.stringify(errors_.splice(0))')) };
   for (const [i, to] of tos.entries()) {
     await browser.evaluate(`import('./quality.js').then(q => { q.choose('${to}'); })`);
     for (const secs of [0.4, 3]) { await wait(secs); await writeFile(join(out, `${name}-${i + 1}-${to}-${secs}s.png`), await browser.page()); }
-    errors[`${i + 1} ${to}`] = JSON.parse(await browser.evaluate('JSON.stringify(errors_.splice(0))'));
+    got[`${i + 1} ${to}`] = JSON.parse(await browser.evaluate('JSON.stringify(errors_.splice(0))'));
   }
-  all.push({ name, errors });
+  all.push({ name, got });
   await writeFile(join(out, 'errors.json'), JSON.stringify(all, null, 1));
   await browser.close();
 }
