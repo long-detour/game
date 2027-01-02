@@ -5,6 +5,8 @@ mod solid;
 mod stand;
 mod trace;
 
+pub(crate) use self::stand::aged;
+
 use self::drive::Drive;
 use self::trace::{COUNT, STEP, Sample, hermite, trace};
 use crate::{

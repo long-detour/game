@@ -156,6 +156,9 @@ pub struct Model {
     pub shape: Shape,
 }
 
+/// The shortest piece of a trunk, as a share of the tree.
+const TRUNK: f32 = 0.04;
+
 /// Leaves and wood in one mesh; wood has no place in the photograph, so its uv is below 0.
 pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
     let mut r = Reader(bin);
@@ -193,7 +196,9 @@ pub fn plant_mesh(bin: &[u8], tree: bool) -> Model {
     let distant = if crate::look::leaves_out("twigs") {
         light.clone()
     } else {
-        light.thinned(tree).with_tall_wood(tall * 0.2)
+        // A trunk comes in several pieces, one above the other, and all of them have to stay: without the
+        // upper ones a pine's crown hangs in the air, and without the lowest a birch has no foot.
+        light.thinned(tree).with_tall_wood(tall * TRUNK)
     };
     Model {
         distant: distant.mesh(),
@@ -266,5 +271,55 @@ mod tests {
         // Its middle stays where it was.
         let [a, b] = [thin.indices[0], thin.indices[2]].map(|i| thin.positions[i as usize]);
         assert!((a[0] + b[0] - 11.0).abs() < 1e-5 && (b[0] - a[0]) > 1.2);
+    }
+
+    /// From the ground into its crown there's wood at every height, also from far off.
+    #[test]
+    fn a_distant_trunk_has_no_gap() {
+        let trees: [(&str, &[u8], f32); 3] = [
+            (
+                "pine",
+                include_bytes!("../../../assets/plants/pine.bin"),
+                14.0,
+            ),
+            (
+                "birch",
+                include_bytes!("../../../assets/plants/birch.bin"),
+                8.0,
+            ),
+            (
+                "birch2",
+                include_bytes!("../../../assets/plants/birch2.bin"),
+                8.0,
+            ),
+        ];
+        for (name, bin, crown) in trees {
+            let mesh = plant_mesh(bin, true).distant;
+            let places = mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
+            let places = places.as_float3().unwrap();
+            let Some(bevy::mesh::VertexAttributeValues::Float32x2(uvs)) =
+                mesh.attribute(Mesh::ATTRIBUTE_UV_0)
+            else {
+                panic!("no uvs");
+            };
+            let corners: Vec<_> = mesh.indices().unwrap().iter().collect();
+            let wood = corners
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter(|c| uvs[c[0]][0] < 0.0);
+            let spans: Vec<(f32, f32)> = wood
+                .map(|c| {
+                    let y = c.map(|i| places[i][1]);
+                    (y[0].min(y[1]).min(y[2]), y[0].max(y[1]).max(y[2]))
+                })
+                .collect();
+            for step in 1..(crown / 0.25) as i32 {
+                let y = step as f32 * 0.25;
+                let any = spans.iter().any(|&(low, high)| low <= y && y <= high);
+                assert!(any, "{name} has no trunk at {y} m");
+            }
+            println!("{name}: {} triangles of wood", spans.len());
+        }
     }
 }

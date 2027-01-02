@@ -169,6 +169,8 @@ impl Road {
         for i in 0..world.miles.len() {
             let higher = world.stands_higher(i as i64);
             world.miles[i].stand_again(&higher);
+            let more = side::woods::planted(&world, i as i64);
+            world.miles[i].stand_too(more);
         }
         world
     }
