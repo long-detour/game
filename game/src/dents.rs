@@ -5,6 +5,7 @@
 
 mod bumpers;
 mod heard;
+mod hub;
 mod lamps;
 mod panels;
 mod shards;
@@ -37,6 +38,7 @@ impl Plugin for DentsPlugin {
         app.init_resource::<Fallen>()
             .init_resource::<panels::Panels>()
             .init_resource::<wheels::Rolling>()
+            .init_resource::<hub::Hub>()
             .add_plugins(shards::ShardsPlugin)
             .add_systems(
                 Update,
@@ -49,7 +51,14 @@ impl Plugin for DentsPlugin {
                     panels::show,
                     tumble,
                     lamps::shatter,
-                    (wheels::rewind, wheels::part, wheels::roll, wheels::scrape).chain(),
+                    (
+                        wheels::rewind,
+                        wheels::part,
+                        hub::show,
+                        wheels::roll,
+                        wheels::scrape,
+                    )
+                        .chain(),
                 )
                     .chain()
                     .after(DriveSet),
