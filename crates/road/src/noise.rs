@@ -69,3 +69,11 @@ pub fn hills(x: f32, z: f32, size: f32, octaves: u32, seed: u32) -> f32 {
     }
     sum
 }
+
+/// 0 to 1, always the same for the same numbers.
+pub fn unit(a: u32, b: u32) -> f32 {
+    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+    ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
+}

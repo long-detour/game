@@ -12,7 +12,7 @@ use std::{
 };
 
 fn cars() -> [(&'static str, Shapes); 2] {
-    [("coupe", coupe::build()), ("camper", camper::build())]
+    [("coupe", coupe::build(true)), ("camper", camper::build())]
 }
 
 /// All of a car that one can't look through, with its doors shut, in its place.
@@ -234,4 +234,13 @@ fn light_falls_on_the_side_one_sees() {
             );
         }
     }
+}
+
+#[test]
+fn a_coupe_that_stays_shut_looks_the_same() {
+    let corners = |opens| {
+        let shut = coupe::build(opens).shut();
+        [shut.dull(), shut.paint, shut.chrome, shut.glass].map(|shape| shape.positions)
+    };
+    assert!(corners(true) == corners(false));
 }

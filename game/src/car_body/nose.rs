@@ -18,8 +18,12 @@ const CORNER: f32 = 0.035;
 /// How deep the grille's box is.
 const DEEP: f32 = 0.055;
 
-/// What's cut out of the nose.
-pub struct Holes(Outline);
+/// What's cut out of the nose: the grille, and a lamp on each side. Where the lamp sits takes many steps
+/// to find, and it's asked for at every point of the skin.
+pub struct Holes {
+    grille: Outline,
+    lamp: Vec3,
+}
 
 impl Holes {
     pub fn new() -> Self {
@@ -30,7 +34,10 @@ impl Holes {
             Vec2::new(half, high),
             Vec2::new(-half, high),
         ];
-        Self(Outline::new(&corners, CORNER))
+        Self {
+            grille: Outline::new(&corners, CORNER),
+            lamp: headlight(),
+        }
     }
 
     /// Metres from the edge of the nearest hole, less than 0 in it.
@@ -38,9 +45,8 @@ impl Holes {
         if p.z > -1.6 {
             return f32::INFINITY;
         }
-        let lamp = headlight();
-        let from_lamp = Vec2::new(p.x.abs() - lamp.x, p.y - lamp.y).length() - LAMP;
-        from_lamp.min(self.0.distance(p.xy()))
+        let from_lamp = Vec2::new(p.x.abs() - self.lamp.x, p.y - self.lamp.y).length() - LAMP;
+        from_lamp.min(self.grille.distance(p.xy()))
     }
 }
 

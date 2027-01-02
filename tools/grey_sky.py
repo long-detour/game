@@ -2,7 +2,8 @@
 """The race track's sky, and the light it gives: grey_sky.py SKY.hdr OUT
 
 From an overcast photograph: its clouds with more contrast, as bright as the game wants them, turned
-by TURN. `sky.webp` holds light / (1 + light), 90 degrees up at the top, finer towards the horizon, as
+by TURN. `grey_sky.webp` holds the light from HELD[0] to HELD[1] in even steps of its logarithm, 90 degrees up
+at the top, finer towards the horizon, as
 game/src/look/sky.wesl reads it. The two cubes are what shining and dull things mirror of it."""
 import sys
 
@@ -22,6 +23,9 @@ INTENSITY = 0.8
 # Dull things get this much more light than the clouds seem to give: clouds that bright would be white in
 # the picture. Measured beside Project Endurance: grass, rail and walls lacked 1.6 to 2.3 times.
 GIVEN = 1.5
+# The darkest and the brightest of the picture; sky.wesl has them too. The game shows the clouds with more
+# contrast than they have here, so each step has to be small, and a tight file shows its squares.
+HELD = 0.42, 3.2
 
 
 # How much brighter it gets down to the horizon: twice and a half as bright.
@@ -110,8 +114,8 @@ def main():
     el = 90 * (1 - (np.arange(h) + 0.5) / h) ** 1.4
     az = (np.arange(w) + 0.5) / w * 360 - 180
     seen = looked(sky.astype("f4"), *np.meshgrid(az, el))
-    held = np.clip(seen / (1 + seen), 0, 0.985)
-    Image.fromarray((held ** (1 / 2.2) * 255 + 0.5).astype("u1")).save(f"{out}/grey_sky.webp", quality=90, method=4)
+    held = np.clip(np.log(seen / HELD[0]) / np.log(HELD[1] / HELD[0]), 0, 1)
+    Image.fromarray((held * 255 + 0.5).astype("u1")).save(f"{out}/grey_sky.webp", quality=90, method=6)
     cubes(sky, out)
     for name, a, b in [("horizon, 1 to 4 degrees", 1, 4), ("low, 10", 8, 12), ("high, 60 and up", 60, 90)]:
         print(name, seen[(el > a) & (el < b)].mean((0, 1)).round(3))

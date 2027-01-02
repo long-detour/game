@@ -9,11 +9,13 @@ mod lap;
 mod leaves;
 mod mow;
 mod near;
+mod sprays;
 
-pub use leaves::unit;
 pub use mow::meadow;
+pub use road::noise::unit;
 
 use self::leaves::{Model, Sheet, boulder, plant_mesh};
+use self::sprays::Sprays;
 use super::{
     blades::many,
     ground::{Built, GroundMaterial, Skins},
@@ -72,6 +74,18 @@ struct Form {
     far: Vec4,
 }
 
+/// Seen from both sides, and the shader says which samples they cover: `samples` in crown.wesl.
+fn as_leaves(descriptor: &mut RenderPipelineDescriptor) {
+    descriptor.primitive.cull_mode = None;
+    descriptor.multisample.alpha_to_coverage_enabled = false;
+    // Bevy's own word for this, MULTISAMPLED, only comes with a prepass.
+    if descriptor.multisample.count > 1
+        && let Some(fragment) = &mut descriptor.fragment
+    {
+        fragment.shader_defs.push("FOUR_SAMPLES".into());
+    }
+}
+
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
 struct Leaves {
     #[texture(0)]
@@ -110,7 +124,7 @@ impl Material for Leaves {
         _: &MeshVertexBufferLayoutRef,
         _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        descriptor.primitive.cull_mode = None;
+        as_leaves(descriptor);
         Ok(())
     }
 }
@@ -149,7 +163,7 @@ impl Material for Far {
         _: &MeshVertexBufferLayoutRef,
         _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        descriptor.primitive.cull_mode = None;
+        as_leaves(descriptor);
         Ok(())
     }
 }
@@ -243,42 +257,6 @@ macro_rules! plant {
     };
 }
 
-/// The photograph several plants share.
-#[derive(Clone)]
-struct Sprays {
-    name: &'static str,
-    photo: Handle<Image>,
-    outline: Handle<Image>,
-    relief: Handle<Image>,
-    pixels: Vec2,
-}
-
-impl Sprays {
-    /// From those `known` so far, or unpacked and added to them.
-    fn shared(
-        known: &mut Vec<Self>,
-        name: &'static str,
-        webp: &[u8],
-        relief: &[u8],
-        images: &mut Assets<Image>,
-    ) -> Self {
-        if let Some(there) = known.iter().find(|sprays| sprays.name == name) {
-            return there.clone();
-        }
-        let (mut image, pixels) = photo::atlas(webp, photo::Tiles::leaves(2, 2, 0.42));
-        photo::edge_on(&mut image);
-        let new = Self {
-            name,
-            outline: images.add(photo::outline(&image)),
-            photo: images.add(image),
-            relief: images.add(photo::numbers(relief, photo::Tiles::plain(2, 2))),
-            pixels,
-        };
-        known.push(new.clone());
-        new
-    }
-}
-
 fn load(
     mut commands: Commands,
     skins: Res<Skins>,
@@ -314,7 +292,7 @@ fn load(
                     distant,
                     shape,
                 } = plant_mesh(bin, i < BUSH);
-                let (image, far_pixels) = photo::atlas(far, photo::Tiles::leaves(4, 4, 0.5));
+                let (image, far_pixels) = photo::atlas(far, photo::Tiles::plain(4, 4));
                 let kind = if i < BUSH { 0.0 } else { 0.25 };
                 let form = Form {
                     leaf: Vec4::new(through, of.pixels.x, of.pixels.y, kind),

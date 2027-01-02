@@ -5,6 +5,7 @@ use bevy::{
     mesh::{Indices, PrimitiveTopology},
     prelude::*,
 };
+use road::noise::unit;
 use std::collections::BTreeSet;
 
 /// A mesh of leaves on its way. What `normals` and `more` hold is up to the shader it's for.
@@ -239,14 +240,6 @@ pub fn boulder(seed: u32) -> Mesh {
     mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[99.0f32, 0.0]; count]);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[1.0f32, 1.0, 0.0, 1.0]; count]);
     mesh
-}
-
-/// 0 to 1, always the same for the same numbers.
-pub fn unit(a: u32, b: u32) -> f32 {
-    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77);
-    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
-    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
-    ((h ^ (h >> 15)) >> 8) as f32 / 16_777_216.0
 }
 
 #[cfg(test)]
