@@ -1,7 +1,4 @@
 build solid1
-alone10 place=track&car=racer&at=10
-alone2300 place=track&car=racer&at=2300
-alone2550 place=track&car=racer&at=2550
-alone4000 place=track&car=racer&at=4000
-side1500 place=side&try=world&at=1500
-road60 at=60
+lake1 at=450
+lake2 at=5900
+lake3 at=6300
