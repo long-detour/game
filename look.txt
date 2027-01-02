@@ -1,0 +1,8 @@
+build tuft1
+w2850 try=world&at=2850
+w2850r light=rain&try=world&at=2850
+in700 light=rain&try=world&at=2780&cam=-687.9,28.0,-2669.6,117,-8
+in1300 try=world&at=2780&cam=-1081.2,34.9,-2232.1,152,-8
+top try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+long1400 at=1400
+long2100 at=2100
