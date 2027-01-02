@@ -9,6 +9,7 @@ mod balloon;
 mod ground;
 mod light;
 mod models;
+mod people;
 mod pieces;
 mod pits;
 mod place;
