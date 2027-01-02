@@ -40,7 +40,7 @@ extern "C" fn room(bytes: usize) -> *mut u8 {
 
 /// Unpacks it. Says where the picture is.
 #[unsafe(no_mangle)]
-extern "C" fn open() -> *const u8 {
+extern "C" fn unfold() -> *const u8 {
     DESK.with_borrow_mut(|desk| {
         let (w, h, mut picture) = unpack(&std::mem::take(&mut desk.webp));
         picture.extend([w, h].into_iter().flat_map(u32::to_le_bytes));
@@ -71,7 +71,7 @@ mod tests {
 
         room(webp.len());
         DESK.with_borrow_mut(|desk| desk.webp.copy_from_slice(&webp));
-        open();
+        unfold();
         assert_eq!(size(), pixels.len() + 8);
         let picture = DESK.with_borrow(|desk| desk.picture.clone());
         assert_eq!(picture[..8], pixels);
