@@ -19,9 +19,20 @@ const OPENS: (f32, f32) = (40.0, 220.0);
 const ENDS: (f32, f32) = (60.0, 260.0);
 /// The long road keeps its own verge, and the lap plants its own trees up to so far from its middle.
 const LONG: f32 = 28.0;
-const LAP: f32 = 158.0;
+const LAP: f32 = 92.0;
 /// From what stands there already.
 const APART: f32 = 3.4;
+
+/// Whether a place belongs to the side road's woods, trees or not: no others are planted there.
+pub fn wooded(world: &Road, x: f32, z: f32) -> bool {
+    let Some(long) = world.side_length() else {
+        return false;
+    };
+    let (s, lateral) = world.nearest_on(Way::Side, x, z);
+    lateral.abs() < HALF + SHOULDER + VERGE + DEEP
+        && (OPENS.0..long - ENDS.1).contains(&s)
+        && world.nearest_on(Way::Lap, x, z).1.abs() >= LAP
+}
 
 /// What grows there in one of the first round's miles, in that mile's own coordinates.
 pub fn planted(world: &Road, index: i64) -> Vec<Prop> {
@@ -85,8 +96,11 @@ fn grows(world: &Road, long: f32, p: Vec2, dice: impl Fn(u32) -> f32) -> Option<
         smoothstep(OPENS.0, OPENS.1, s) * (1.0 - smoothstep(long - ENDS.1, long - ENDS.0, s));
     // Glades here and there, and thinner towards its back, where nobody looks.
     let patch = noise(p / 85.0, 41) * 0.7 + noise(p / 31.0, 42) * 0.3;
-    let dense = share * smoothstep(-0.45, 0.0, patch) * (1.0 - 0.6 * smoothstep(25.0, DEEP, out));
-    if dice(2) > dense * 0.85 {
+    // Clumps of a few trees, with room between them.
+    let clump = 0.35 + 0.65 * smoothstep(-0.35, 0.1, noise(p / 15.0, 43));
+    let back = 1.0 - 0.6 * smoothstep(25.0, DEEP, out);
+    let dense = share * smoothstep(-0.45, 0.0, patch) * clump * back;
+    if dice(2) > dense * 0.95 {
         return None;
     }
     let lap = world.nearest_on(Way::Lap, p.x, p.y).1.abs();
@@ -94,8 +108,8 @@ fn grows(world: &Road, long: f32, p: Vec2, dice: impl Fn(u32) -> f32) -> Option<
         return None;
     }
     let pick = dice(3);
-    // Low growth at the edge, where light falls in.
-    let low = if out < 5.0 { 0.5 } else { 0.16 };
+    // Bushes and young firs at the edge, where light falls in.
+    let low = 0.16 + 0.5 * (1.0 - smoothstep(4.0, 13.0, out));
     Some(match dice(4) {
         bush if bush < low => Kind::Bush,
         _ if pick < 0.78 => Kind::Pine,

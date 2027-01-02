@@ -3,6 +3,8 @@
 pub mod signs;
 pub(crate) mod woods;
 
+pub use woods::wooded;
+
 use crate::{Frame, Ground, Surface, Way, lap::near::Near, noise::lerp, noise::smoothstep};
 use glam::{Vec2, Vec3};
 
