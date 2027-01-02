@@ -21,7 +21,7 @@ for (let r = 0; r < 8; r++) for (const place of ['road', 'track']) for (let k = 
   await Promise.race([browser.started(), wait(80)]);
   const shows = await browser.evaluate('performance.now()');
   await wait(5);
-  const got = JSON.parse(await browser.evaluate(`(() => { const first = long_.reduce((a, b) => b[1] > a[1] ? b : a); return JSON.stringify({ bc: longDetourSqueezes(), sent: sent_, first: first[0], took: first[1], stops: long_.slice(1).map((x, i) => [long_[i][0], x[0] - long_[i][0]]).filter(g => g[1] > 150) }); })()`));
+  const got = JSON.parse(await browser.evaluate(`(() => { const first = long_.reduce((a, b) => b[1] > a[1] ? b : a); return JSON.stringify({ bc: longDetourSqueezes(), sent: sent_, came: performance.getEntriesByType('resource').reduce((m, r) => Math.max(m, r.name.includes('/beside/') || r.name.includes('game_bg') ? r.responseEnd : m), 0), first: first[0], took: first[1], stops: long_.slice(1).map((x, i) => [long_[i][0], x[0] - long_[i][0]]).filter(g => g[1] > 150) }); })()`));
   all.push({ place, who, r, ...got, shows, stops: got.stops.filter(g => g[0] + g[1] > shows).map(g => [+((g[0] - shows) / 1e3).toFixed(1), Math.round(g[1])]) });
   await writeFile(join(out, 'stops.json'), JSON.stringify(all));
   await browser.close();
