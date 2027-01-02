@@ -27,6 +27,32 @@ fn partly(alpha: f32, there: f32, at: vec2<f32>) -> f32 {
     return clamp(alpha * there + (sieve(at) - 0.5) * 0.25 * min(alpha, 1.0), 0.0, 1.0);
 }
 
+/// Of a pixel's four samples those that something covers of which `alpha` is there. Where leaves are
+/// smaller than pixels they're there in part, and that part has to be seen: cut at a half, a crown becomes
+/// a lump with a hard edge. `own`, 0 to 1: another for each plant or spray, so that the one behind doesn't
+/// hide in the very samples of the one before it, and the sky come through both.
+fn samples(alpha: f32, at: vec2<f32>, own: f32) -> u32 {
+    let noise = sieve(at + floor(own * 7.0) * vec2<f32>(5.0, 3.0));
+    let many = u32(clamp(alpha, 0.0, 1.0) * 4.0 + noise * 0.999);
+    let first = u32(fract(own + sieve(at.yx)) * 3.999);
+    let some = (1u << many) - 1u;
+    return ((some << first) | (some >> (4u - first))) & 15u;
+}
+
+/// `alpha` with a hard edge at `cut` where the picture is as large as it's drawn or larger, and as it
+/// is where it's smaller by `lod` halvings. With one sample a pixel there are no parts: then it's cut
+/// wherever, and lower, or what's thin would be gone.
+fn leafy(alpha: f32, cut: f32, sharp: f32, lod: f32) -> f32 {
+    let small = smoothstep(0.0, 1.2, lod);
+    var hard = cut;
+    @if(!MULTISAMPLED) { hard = cut * (1.0 - 0.25 * small); }
+    let edge = clamp((alpha - hard) * sharp + 0.5, 0.0, 1.0);
+    @if(MULTISAMPLED) { return mix(edge, alpha, small); }
+    @else { return edge; }
+}
+
+struct Leaf { @location(0) colour: vec4<f32>, @builtin(sample_mask) samples: u32 }
+
 /// How far the wind moves what sways fully, at `p`.
 fn wind(p: vec3<f32>) -> f32 {
     let t = globals.time;
