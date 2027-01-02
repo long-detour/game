@@ -2,6 +2,7 @@
 
 mod fineness;
 mod sheet;
+mod side;
 
 use self::{fineness::Fineness, sheet::Sheet};
 use super::{
@@ -68,8 +69,8 @@ impl Site<'_, '_, '_> {
     }
 
     /// Twice: for your eyes, and for what your car's paint mirrors.
-    fn spawn_road(&mut self, sheet: Sheet, z: f32) -> [Entity; 2] {
-        let piece = self.piece(sheet, 0.0, z);
+    fn spawn_road(&mut self, sheet: Sheet, (x, z): (f32, f32)) -> [Entity; 2] {
+        let piece = self.piece(sheet, x, z);
         let for_whom = [
             // A picture can't be drawn with itself in it.
             (self.skins.ground.clone(), NOT_MIRRORED),
@@ -126,7 +127,10 @@ impl Work {
         let water = road.placed(road.index_of(middle)).water();
         if step == 0 {
             let strip = strip(road, site.lie, water, (z0, z1));
-            self.entities.extend(site.spawn_road(strip, z0));
+            self.entities.extend(site.spawn_road(strip, (0.0, z0)));
+            for (strip, at) in side::strips(road, site.lie, (z0, z1)) {
+                self.entities.extend(site.spawn_road(strip, (at.x, at.z)));
+            }
             return;
         }
         self.grid_column(step, site, water, (z0, z1));
@@ -281,12 +285,11 @@ impl Tile<'_> {
                 let y = self.height_at(a, b, x, z);
                 sheet.positions.push(Vec3::new(x, y, z));
                 sheet.normals.push(self.normal(lie, x, z));
-                let side = if n == 4 {
-                    self.road.nearest(x, z).1
+                let on_road = if n == 4 && side::off_road(self.road, x, z) < 9.0 {
+                    9.0
                 } else {
                     99.0
                 };
-                let on_road = if side.abs() < 9.0 { 9.0 } else { 99.0 };
                 sheet.uvs.push(Vec2::new(on_road, 0.0));
                 let sun = lie.sun(self.road, x, z);
                 sheet.colours.push(Vec4::new(
@@ -315,7 +318,7 @@ impl Tile<'_> {
         if self.n < 4 {
             return y;
         }
-        let side = self.road.nearest(x, z).1.abs();
+        let side = side::off_road(self.road, x, z);
         y - 1.2 * ((UNDER - side) / 4.0).clamp(0.0, 1.0)
     }
 

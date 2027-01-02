@@ -169,6 +169,18 @@ impl Road {
         for i in 0..world.miles.len() {
             let higher = world.stands_higher(i as i64);
             world.miles[i].stand_again(&higher);
+            let more = side::woods::planted(&world, i as i64);
+            world.miles[i].stand_too(more);
+        }
+        for sign in side::signs::signs(&world) {
+            let index = world.index_of(sign.foot.z);
+            let from = world.placed(index).origin;
+            let solid = sign.solid();
+            world.miles[index as usize].add_solid(Solid {
+                a: solid.a - from,
+                b: solid.b - from,
+                ..solid
+            });
         }
         world
     }
@@ -219,10 +231,42 @@ impl Road {
         Some(side.length())
     }
 
+    /// Where on the long road that one turns off.
+    pub fn leaves_at(&self) -> Option<f32> {
+        self.side_length().map(|_| side::LEAVES)
+    }
+
+    /// Once round the race track, whether it's all there is or beside the miles.
+    pub fn lap_length(&self) -> Option<f32> {
+        let beside = self.joined.as_ref().map(|joined| joined.lap.length());
+        self.lap().map(|lap| lap.length()).or(beside)
+    }
+
     /// Where the miles began again, for one of them.
     pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
         let n = self.miles.len() as i64;
         self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    /// Where the lap lies, if it's beside the miles: what has to be added to its own places once
+    /// they're turned by so many radians round Y.
+    pub fn lap_lies(&self) -> Option<(Vec3, f32)> {
+        let joined = self.joined.as_ref()?;
+        let turned = -TURNED.to_radians();
+        Some((joined.place(Vec3::ZERO, Vec3::ZERO), turned))
+    }
+
+    /// How far outside of the lap's fine strip of ground a place is, less than 0 within it: see
+    /// `Lap::reach`. Nothing far from the lap, or where there's none beside the miles.
+    pub fn off_strip(&self, x: f32, z: f32) -> Option<f32> {
+        let joined = self.joined.as_ref()?;
+        let round = self.round(&self.placed(self.index_of(z)));
+        let own = joined.own(Vec3::new(x, 0.0, z), round);
+        if (own - joined.middle).abs().cmpgt(joined.reach).any() {
+            return None;
+        }
+        let (s, lateral) = joined.lap.nearest(own.x, own.y);
+        Some(lateral.abs() - joined.lap.reach_near(s, lateral.signum()))
     }
 
     /// What's solid beside the lap where it lies in the world, added to the rest.

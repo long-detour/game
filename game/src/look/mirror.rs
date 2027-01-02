@@ -193,8 +193,10 @@ fn fit(
         // `into_inner` marks it as changed, or it would go on looking at the old image.
         let _ = images.insert(&water.into_inner().base.mirror, nothing(size));
     }
-    if let Some(ground) = grounds.get_mut(&skins.ground) {
-        ground.into_inner();
+    for skin in [&skins.ground, &skins.lap] {
+        if let Some(ground) = grounds.get_mut(skin) {
+            ground.into_inner();
+        }
     }
 }
 
@@ -256,7 +258,7 @@ fn look_at_the_road(
     if weather.wet < 0.05 || quality.has().mirror == 0.0 || mirror.off || mirror.rehearses > 0 {
         return;
     }
-    let (from, to) = (road.0.at(drive.s - 4.0), road.0.at(drive.s + 18.0));
+    let (from, to) = (drive.ahead(&road, -4.0), drive.ahead(&road, 18.0));
     let up = from.right.cross(to.pos - from.pos).normalize();
     let plane = Plane {
         up,

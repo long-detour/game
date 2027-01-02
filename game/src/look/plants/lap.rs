@@ -2,13 +2,20 @@
 //! long road: all of them are planted before the first picture. Near ones become models as ever.
 
 use super::{BUSH, FIR, Garden, Nursery, OAK, YOUNG, grow, leaves::unit};
-use crate::{look::ground::SLAB, world::TheRoad};
+use crate::{
+    look::ground::SLAB,
+    world::{TheRoad, TheTrack},
+};
 use bevy::{platform::collections::HashMap, prelude::*};
 use road::{
-    Road,
+    Road, Way,
     lap::{Bank, CREST},
 };
 use std::f32::consts::TAU;
+
+/// The race track's trees are kept by slab as well, counted from here: they stay, and don't come and go
+/// with the land.
+pub const LAPS: i32 = 1_000_000;
 
 /// From one tree to the next, before each goes a little astray; and how far past the lap they go.
 const APART: f32 = 6.8;
@@ -25,6 +32,8 @@ const DEEP: f32 = 45.0;
 const HIDDEN: f32 = 120.0;
 /// How thick a wood is where its tall trees begin: 0.06 is its very edge.
 const RAGGED: f32 = 0.2;
+/// None of them this near to the middle of the side road.
+const ASIDE: f32 = 9.0;
 /// Metres of a birch's bare trunk that are below the ground.
 const DEEPER: f32 = 2.4;
 
@@ -117,12 +126,13 @@ fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(usize, f32)> 
 
 pub fn plant(
     mut commands: Commands,
-    road: Res<TheRoad>,
+    (world, track): (Res<TheRoad>, Option<Res<TheTrack>>),
     nursery: Res<Nursery>,
     mut garden: ResMut<Garden>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let road = &road.0;
+    let Some(track) = track else { return };
+    let road = &track.road;
     let Some(lap) = road.lap() else { return };
     let places = (0..(lap.length() / 10.0) as i32).map(|i| road.at(i as f32 * 10.0).pos.xz());
     let (low, high) = places.fold((Vec2::MAX, Vec2::MIN), |(low, high), p| {
@@ -138,6 +148,14 @@ pub fn plant(
             let Some((species, scale)) = grows(road, p, by) else {
                 continue;
             };
+            let there = track.lies * Vec3::new(p.x, 0.0, p.y);
+            let on_side_road = world.0.side_length().is_some()
+                && world.0.nearest_on(Way::Side, there.x, there.z).1.abs() < ASIDE;
+            if on_side_road {
+                continue;
+            }
+            let y = world.0.height(there.x, there.z);
+            let p = there.xz();
             let plot = (p / PLOT).floor().as_ivec2();
             let middle = (plot.as_vec2() + 0.5) * PLOT;
             let plot = plots
@@ -147,7 +165,7 @@ pub fn plant(
             // A dull day: as much light for all, and less at their feet.
             // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
             let deep = if species == OAK { DEEPER } else { 0.2 };
-            let foot = Vec3::new(p.x, road.height(p.x, p.y) - deep, p.y);
+            let foot = Vec3::new(p.x, y - deep, p.y);
             plot.stand(
                 species,
                 foot,
@@ -168,7 +186,7 @@ pub fn plant(
         // `near::come_near` looks for them by their slab.
         for plant in plants {
             let slab = (-plant.at.translation.z / SLAB).floor() as i32;
-            garden.slabs.entry(slab).or_default().0.push(plant);
+            garden.slabs.entry(slab + LAPS).or_default().0.push(plant);
         }
     }
 }
