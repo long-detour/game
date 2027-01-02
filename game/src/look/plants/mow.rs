@@ -6,7 +6,12 @@ use super::{
 };
 use crate::{
     camera::MainCamera,
-    look::{NOT_MIRRORED, ground::reaches, leaves_out, lie::Lie},
+    look::{
+        NOT_MIRRORED,
+        along::{Across, Eye, mown},
+        leaves_out,
+        lie::Lie,
+    },
     quality::Quality,
     world::TheRoad,
 };
@@ -41,9 +46,13 @@ pub fn mow(
     mut garden: ResMut<Garden>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let here = (reaches(&road.0, camera.translation.z) / STRETCH).floor() as i32;
-    garden.mown.retain(|&i, entities| {
-        let stays = i >= here - 3 && i <= here + GRASS_AHEAD + 1;
+    let eye = camera.translation;
+    let here = Eye::new(&road.0, eye);
+    let near: Vec<i32> = here
+        .stretches(&road.0, STRETCH, (3, GRASS_AHEAD + 1))
+        .collect();
+    garden.mown.retain(|i, entities| {
+        let stays = near.contains(i);
         if !stays {
             entities.iter().for_each(|&e| commands.entity(e).despawn());
         }
@@ -51,15 +60,15 @@ pub fn mow(
     });
     let tufts = (TUFTS * quality.has().grass) as u32;
     let first = garden.mown.is_empty();
-    for stretch in here - 2..=here + GRASS_AHEAD {
+    for stretch in here.stretches(&road.0, STRETCH, (2, GRASS_AHEAD)) {
         if garden.mown.contains_key(&stretch) {
             continue;
         }
         let entities = [-1.0f32, 1.0]
             .into_iter()
             .map(|side| {
-                let verge = Verge::new(&road.0, &mut lie, stretch, side);
-                let mown = road.0.mown((stretch as f32 + 0.5) * STRETCH);
+                let verge = Verge::new(&road.0, &mut lie, (stretch, side), eye.z);
+                let mown = mown(&road.0, stretch, STRETCH);
                 let tufts = if mown { 0 } else { tufts };
                 commands
                     .spawn((
@@ -109,16 +118,15 @@ struct Verge {
 }
 
 impl Verge {
-    fn new(road: &Road, lie: &mut Lie, stretch: i32, side: f32) -> Self {
-        let middle = road.at((stretch as f32 + 0.5) * STRETCH).pos;
+    fn new(road: &Road, lie: &mut Lie, (stretch, side): (i32, f32), near: f32) -> Self {
+        let at = |along| Across::new(road, stretch, (along, STRETCH), near);
+        let middle = at(0.5).middle;
         let net = (0..=ROWS)
             .map(|row| {
-                let s = (stretch as f32 + row as f32 / ROWS as f32) * STRETCH;
-                let frame = road.at(s);
-                let flat = Vec3::new(frame.right.x, 0.0, frame.right.z).normalize();
+                let across = at(row as f32 / ROWS as f32);
                 std::array::from_fn(|column| {
                     let out = (column as f32 / (COLUMNS - 1) as f32).powf(1.5) * WOODS;
-                    let p = frame.pos + flat * side * (GRAVEL + out);
+                    let p = across.out(side * (GRAVEL + out));
                     let g = road.ground(p.x, p.z);
                     let grows = g.surface == Surface::Grass
                         || (column == 0 && g.lateral.abs() < GRAVEL + 0.2);
