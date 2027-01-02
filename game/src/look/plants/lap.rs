@@ -33,7 +33,13 @@ fn built_up(s: f32, length: f32, lateral: f32) -> bool {
     let s = if s > length * 0.5 { s - length } else { s };
     // Where the straight ends on its left there's a stand across it.
     let to = if lateral < 0.0 { 425.0 } else { 400.0 };
-    (-470.0..to).contains(&s) && lateral.abs() < if lateral < 0.0 { 75.0 } else { 62.0 }
+    let deep = match lateral {
+        left if left < 0.0 => 75.0,
+        // Past the garages the wood comes up to the paddock.
+        _ if s > 182.0 => 44.0,
+        _ => 62.0,
+    };
+    (-470.0..to).contains(&s) && lateral.abs() < deep
 }
 
 /// Soft patches some `wide` metres across, 0 to 1.
