@@ -92,7 +92,9 @@ const isControlFlow = error => String(error).includes('Using exceptions for cont
 // than once, because it also says no while its graphics are only just starting.
 const canDraw = async () => {
   for (let tries = 0; navigator.gpu && tries < 3; tries++) {
-    if (await navigator.gpu.requestAdapter().catch(() => null)) return true;
+    // What it can do is asked in beside.js.
+    window.longDetourCard = await navigator.gpu.requestAdapter().catch(() => null);
+    if (window.longDetourCard) return true;
     await new Promise(done => setTimeout(done, 300));
   }
   return false;

@@ -9,9 +9,23 @@ mod apart;
 
 /// How far along the line each of the sixteen steps is, of 64.
 const STEPS: [i32; 16] = [0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64];
+/// The same of 1.
+const ALONG: [f32; 16] = {
+    let mut all = [0.0; 16];
+    let mut i = 0;
+    while i < 16 {
+        all[i] = STEPS[i] as f32 / 64.0;
+        i += 1;
+    }
+    all
+};
 
 type Texel = [f32; 4];
-type Block = [Texel; 16];
+/// All sixteen reds first, then the greens, the blues and the alphas: so four are worked out at a time.
+type Block = [[f32; 16]; 4];
+
+/// Less than this nobody sees: what a block is off by, squared and summed over its 64 numbers.
+const UNSEEN: f32 = 64.0;
 
 /// How many bytes a picture has with so many sizes of it.
 pub fn size_of(w: u32, h: u32, levels: u32, squeezed: bool) -> usize {
@@ -33,19 +47,31 @@ pub fn squeeze(w: u32, h: u32, levels: u32, data: &[u8]) -> Vec<u8> {
     for _ in 0..levels {
         let (texels, _) = data[from..from + w * h * 4].as_chunks::<4>();
         for y in (0..h).step_by(4) {
+            // At the edge of the smallest the last texel stands for those that aren't there.
+            let rows = [0, 1, 2, 3].map(|i| &texels[(y + i).min(h - 1) * w..][..w]);
             for x in (0..w).step_by(4) {
-                // At the edge of the smallest the last texel stands for those that aren't there.
-                let block = std::array::from_fn(|i| {
-                    let at = (y + i / 4).min(h - 1) * w + (x + i % 4).min(w - 1);
-                    texels[at].map(f32::from)
-                });
-                out.extend(best(&block).to_le_bytes());
+                out.extend(best(&gathered(rows, x)).to_le_bytes());
             }
         }
         from += w * h * 4;
         (w, h) = ((w / 2).max(1), (h / 2).max(1));
     }
     out
+}
+
+fn gathered(rows: [&[[u8; 4]]; 4], x: usize) -> Block {
+    let mut block = [[0.0; 16]; 4];
+    for (i, row) in rows.into_iter().enumerate() {
+        let four = match row[x..].first_chunk::<4>() {
+            Some(four) => *four,
+            None => std::array::from_fn(|k| row[(x + k).min(row.len() - 1)]),
+        };
+        for (channel, block) in block.iter_mut().enumerate() {
+            let part = &mut block.as_chunks_mut::<4>().0[i];
+            *part = four.map(|texel| f32::from(texel[channel]));
+        }
+    }
+    block
 }
 
 /// An end of the line as it's stored: seven bits each, and one that all four share.
@@ -81,8 +107,8 @@ impl End {
 /// One block, and as near as it gets.
 fn best(block: &Block) -> u128 {
     let (together, missed) = together(block);
-    // Nobody sees less than this, and most blocks have no alpha of their own.
-    if missed < 16.0 * 4.0 || block.iter().all(|texel| texel[3] == block[0][3]) {
+    // Most blocks have no alpha of their own.
+    if missed < UNSEEN || block[3].iter().all(|&a| a == block[3][0]) {
         return together;
     }
     let (apart, misses) = apart::squeezed(block);
@@ -91,19 +117,20 @@ fn best(block: &Block) -> u128 {
 
 /// All four on one line, and how far off that is.
 fn together(block: &Block) -> (u128, f32) {
-    let opaque = block.iter().all(|texel| texel[3] == 255.0);
+    let opaque = block[3].iter().all(|&a| a == 255.0);
     let (from, to) = line(block);
     let ends = [from, to].map(|end| End::near(end, opaque));
-    let steps = nearest(block, ends);
+    let (steps, missed) = nearest(block, ends);
+    if missed < UNSEEN {
+        return (written(ends, steps), missed);
+    }
     // With the steps known, the best line through them is one sum away.
-    let better = fitted(block, &steps, &STEPS.map(|step| step as f32 * (1.0 / 64.0)))
-        .map(|end| End::near(end, opaque));
-    let closer = nearest(block, better);
-    let (first, second) = (off(block, ends, &steps), off(block, better, &closer));
-    if second < first {
-        (written(better, closer), second)
+    let better = fitted(block, &steps, &ALONG).map(|end| End::near(end, opaque));
+    let (closer, misses) = nearest(block, better);
+    if misses < missed {
+        (written(better, closer), misses)
     } else {
-        (written(ends, steps), first)
+        (written(ends, steps), missed)
     }
 }
 
@@ -115,69 +142,83 @@ fn less(a: Texel, b: Texel) -> Texel {
     std::array::from_fn(|c| a[c] - b[c])
 }
 
+/// The sum of sixteen products, four at a time.
+fn product(a: &[f32; 16], b: &[f32; 16]) -> f32 {
+    let mut four = [0.0; 4];
+    for (a, b) in a.as_chunks::<4>().0.iter().zip(b.as_chunks::<4>().0) {
+        for c in 0..4 {
+            four[c] += a[c] * b[c];
+        }
+    }
+    (four[0] + four[1]) + (four[2] + four[3])
+}
+
+/// How far each texel lies along `way`, seen from `from`.
+fn along(block: &Block, from: Texel, way: Texel) -> [f32; 16] {
+    let mut all = [0.0; 16];
+    for ((channel, from), way) in block.iter().zip(from).zip(way) {
+        for (sum, v) in all.iter_mut().zip(channel) {
+            *sum += (v - from) * way;
+        }
+    }
+    all
+}
+
 /// The ends of the line along which the texels differ most.
 fn line(block: &Block) -> (Texel, Texel) {
-    let mut mean = [0.0; 4];
-    for texel in block {
-        for c in 0..4 {
-            mean[c] += texel[c] * (1.0 / 16.0);
+    let mean = block
+        .each_ref()
+        .map(|channel| product(channel, &[1.0 / 16.0; 16]));
+    let mut off = *block;
+    for (channel, mean) in off.iter_mut().zip(mean) {
+        for v in channel {
+            *v -= mean;
         }
     }
-    let mut spread = [[0.0; 4]; 4];
-    for texel in block {
-        let d = less(*texel, mean);
-        for (row, a) in spread.iter_mut().zip(d) {
-            for (sum, b) in row.iter_mut().zip(d) {
-                *sum += a * b;
-            }
-        }
-    }
-    let widest = (0..4)
-        .max_by(|&a, &b| spread[a][a].total_cmp(&spread[b][b]))
-        .unwrap_or(0);
-    let mut way = spread[widest];
-    for _ in 0..4 {
-        let most = way.iter().fold(1e-6_f32, |m, v| m.max(v.abs()));
-        let unit = way.map(|v| v / most);
-        way = spread.map(|row| dot(row, unit));
-    }
-    let length = dot(way, way).sqrt();
-    if length < 1e-3 {
+    // The part that differs most, and how the others go along with it. That's nearly the best line, and
+    // `fitted` does the rest.
+    let apart = off.each_ref().map(|channel| product(channel, channel));
+    let widest = (0..4).fold(0, |w, c| if apart[c] > apart[w] { c } else { w });
+    if apart[widest] < 1e-3 {
         return (mean, mean);
     }
-    let way = way.map(|v| v / length);
-    let (mut low, mut high) = (f32::MAX, f32::MIN);
-    for texel in block {
-        let along = dot(less(*texel, mean), way);
-        (low, high) = (low.min(along), high.max(along));
+    let way = off.each_ref().map(|channel| product(channel, &off[widest]));
+    let one = 1.0 / dot(way, way).sqrt();
+    let way = way.map(|v| v * one);
+    let (mut low, mut high) = ([0.0_f32; 4], [0.0_f32; 4]);
+    for four in along(&off, [0.0; 4], way).as_chunks::<4>().0 {
+        for c in 0..4 {
+            low[c] = if four[c] < low[c] { four[c] } else { low[c] };
+            high[c] = if four[c] > high[c] { four[c] } else { high[c] };
+        }
     }
+    let low = low.into_iter().fold(0.0, f32::min);
+    let high = high.into_iter().fold(0.0, f32::max);
     let at = |along: f32| std::array::from_fn(|c| mean[c] + way[c] * along);
     (at(low), at(high))
 }
 
-/// For each texel the step that's closest to it.
-fn nearest(block: &Block, ends: [End; 2]) -> [u8; 16] {
+/// For each texel the step that's closest to it, and how far the block is from what would be drawn.
+fn nearest(block: &Block, ends: [End; 2]) -> ([u8; 16], f32) {
     let [from, to] = ends.map(End::texel);
     let way = less(to, from);
     let scale = 15.0 / dot(way, way).max(1e-6);
-    block.map(|texel| (dot(less(texel, from), way) * scale + 0.5).clamp(0.0, 15.0) as u8)
+    let steps = along(block, from, way).map(|t| (t * scale + 0.5).clamp(0.0, 15.0) as u8);
+    let t = steps.map(|step| ALONG[usize::from(step & 15)]);
+    let missed = (0..4).map(|c| {
+        let d: [f32; 16] = std::array::from_fn(|i| from[c] + way[c] * t[i] - block[c][i]);
+        product(&d, &d)
+    });
+    (steps, missed.sum())
 }
 
 /// The line that fits best when each texel stays on its step: least squares.
 fn fitted(block: &Block, steps: &[u8; 16], along: &[f32]) -> [Texel; 2] {
-    let (mut aa, mut ab, mut bb) = (0.0, 0.0, 0.0);
-    let (mut a, mut b) = ([0.0; 4], [0.0; 4]);
-    for (texel, &step) in block.iter().zip(steps) {
-        let t = along[step as usize];
-        let s = 1.0 - t;
-        aa += s * s;
-        ab += s * t;
-        bb += t * t;
-        for c in 0..4 {
-            a[c] += s * texel[c];
-            b[c] += t * texel[c];
-        }
-    }
+    let t = steps.map(|step| along[usize::from(step)]);
+    let s = t.map(|t| 1.0 - t);
+    let (aa, ab, bb) = (product(&s, &s), product(&s, &t), product(&t, &t));
+    let a = block.each_ref().map(|channel| product(channel, &s));
+    let b = block.each_ref().map(|channel| product(channel, &t));
     let whole = aa * bb - ab * ab;
     if whole < 1e-4 {
         let mean = std::array::from_fn(|c| (a[c] + b[c]) * (1.0 / 16.0));
@@ -190,42 +231,26 @@ fn fitted(block: &Block, steps: &[u8; 16], along: &[f32]) -> [Texel; 2] {
     ]
 }
 
-/// How far the block is from what would be drawn.
-fn off(block: &Block, ends: [End; 2], steps: &[u8; 16]) -> f32 {
-    let [from, to] = ends.map(End::texel);
-    let way = less(to, from);
-    let mut sum = 0.0;
-    for (texel, &step) in block.iter().zip(steps) {
-        let t = STEPS[step as usize] as f32 * (1.0 / 64.0);
-        let d: Texel = std::array::from_fn(|c| from[c] + way[c] * t - texel[c]);
-        sum += dot(d, d);
-    }
-    sum
-}
-
 fn written(mut ends: [End; 2], mut steps: [u8; 16]) -> u128 {
     // The first step has only three bits: if it needs the fourth, the line is turned round.
     if steps[0] > 7 {
         ends.swap(0, 1);
         steps = steps.map(|step| 15 - step);
     }
-    let (mut bits, mut at) = (1u128 << 6, 7);
-    let mut put = |value: u8, many: u32| {
-        bits |= u128::from(value) << at;
-        at += many;
-    };
+    // In two halves: a browser has nothing for 128 bits at once.
+    let (mut low, mut at) = (1u64 << 6, 7);
     for c in 0..4 {
         for end in ends {
-            put(end.parts[c], 7);
+            low |= u64::from(end.parts[c]) << at;
+            at += 7;
         }
     }
-    for end in ends {
-        put(end.shared, 1);
+    low |= u64::from(ends[0].shared) << 63;
+    let mut high = u64::from(ends[1].shared) | u64::from(steps[0]) << 1;
+    for (i, step) in steps.into_iter().enumerate().skip(1) {
+        high |= u64::from(step) << (i * 4);
     }
-    for (i, step) in steps.into_iter().enumerate() {
-        put(step, if i == 0 { 3 } else { 4 });
-    }
-    bits
+    u128::from(high) << 64 | u128::from(low)
 }
 
 #[cfg(test)]
@@ -285,7 +310,7 @@ mod tests {
     #[test]
     fn alpha_may_go_its_own_way() {
         // Brighter to the right, and every other texel lies low.
-        let block: Block = std::array::from_fn(|i| {
+        let texels: [Texel; 16] = std::array::from_fn(|i| {
             let light = 60.0 + (i % 4) as f32 * 30.0;
             [
                 light,
@@ -294,9 +319,10 @@ mod tests {
                 if i % 2 == i / 4 % 2 { 40.0 } else { 220.0 },
             ]
         });
+        let block = std::array::from_fn(|c| texels.map(|texel| texel[c]));
         let bits = best(&block);
         assert_eq!(bits & 63, 32, "the fifth way");
-        for (seen, real) in drawn(bits).iter().flatten().zip(block.iter().flatten()) {
+        for (seen, real) in drawn(bits).iter().flatten().zip(texels.iter().flatten()) {
             assert!((f32::from(*seen) - real).abs() < 4.0, "{seen} {real}");
         }
     }

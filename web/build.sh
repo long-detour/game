@@ -27,7 +27,9 @@ if [ ! -x "$wasm_opt" ]; then
   curl -fsSL --retry 5 "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/binaryen-$BINARYEN-$binaryen_host.tar.gz" | tar xz -C "$tools"
 fi
 
-cargo build --profile web --target wasm32-unknown-unknown -p long-detour -p sound -p unpack
+cargo build --profile web --target wasm32-unknown-unknown -p long-detour -p sound
+# With vector instructions: every browser that has WebGPU has them, and squeezing takes a quarter less time.
+cargo rustc --profile web --target wasm32-unknown-unknown -p unpack --lib -- -C target-feature=+simd128
 out=${CARGO_TARGET_DIR:-target}/wasm32-unknown-unknown/web
 rm -rf dist
 mkdir dist
