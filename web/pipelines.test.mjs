@@ -56,9 +56,13 @@ test('another graphics setting has all its shaders begin at once, and then it is
   assert.deepEqual(names(), ['waits 1', 'waits 2']);
   for (const one of ask('road', 'car', 'trees')) pass.setPipeline(one);
   assert.deepEqual(names().slice(2), ['road', 'car', 'trees']);
-  for (const one of given.splice(0)) one.done();
-  await new Promise(done => setTimeout(done, 400));
-  for (const one of ask('mirror 1', 'mirror 2')) pass.setPipeline(one);
+  // That's over after so many frames, however long they take on a busy computer.
+  const end = performance.now() + 20_000;
+  do {
+    for (const one of given.splice(0)) one.done();
+    await soon();
+    for (const one of ask('mirror 1', 'mirror 2')) pass.setPipeline(one);
+  } while (given.length > 1 && performance.now() < end);
   assert.deepEqual(names(), ['mirror 1']);
 });
 

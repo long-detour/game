@@ -1,8 +1,15 @@
 //! The visitors' cars in the yard behind the stand: the simple shapes of the others' cars on the road.
-//! They share those meshes, so they take no memory of their own, and the card draws equal ones at once.
+//! They share those meshes, and the card draws equal ones at once. From afar each is a simpler one: there are
+//! about a hundred, and on the side road they'd be two in five of all triangles.
 
-use crate::{car_body::Parts, look::NOT_MIRRORED};
-use bevy::{camera::visibility::RenderLayers, prelude::*};
+use crate::{
+    car_body::{Parts, kind},
+    look::NOT_MIRRORED,
+};
+use bevy::{
+    camera::visibility::{RenderLayers, VisibilityRange},
+    prelude::*,
+};
 use road::{
     Road,
     lap::yard::{Parked, parked},
@@ -28,28 +35,57 @@ pub fn middle(road: &Road) -> Vec3 {
     sum / many
 }
 
-pub fn paint(plain: &mut Assets<StandardMaterial>) -> Handle<StandardMaterial> {
-    plain.add(StandardMaterial {
-        perceptual_roughness: 0.3,
-        ..default()
-    })
+/// From so many metres on the simpler one is there: its corners are then two pixels apart.
+const FAR: f32 = 120.0;
+
+/// What they're made of, besides the meshes of the others' cars.
+pub struct Look {
+    paint: Handle<StandardMaterial>,
+    /// Coupes and campers, in each paint: made when they're first needed.
+    far: Option<[Vec<Handle<Mesh>>; 2]>,
+}
+
+impl Look {
+    pub fn new(plain: &mut Assets<StandardMaterial>) -> Self {
+        Self {
+            paint: plain.add(StandardMaterial {
+                perceptual_roughness: 0.3,
+                ..default()
+            }),
+            far: None,
+        }
+    }
 }
 
 pub fn park(
     commands: &mut Commands,
     road: &Road,
     parts: &Parts,
-    paint: &Handle<StandardMaterial>,
+    Look { paint, far }: &mut Look,
     lies: Transform,
+    meshes: &mut Assets<Mesh>,
 ) -> Vec<Entity> {
-    let park = |car: Parked| {
-        let car = commands.spawn((
-            Mesh3d(parts.whole(car.looks).clone()),
-            MeshMaterial3d(paint.clone()),
-            lies * stands(road, &car),
-            RenderLayers::layer(NOT_MIRRORED),
-        ));
-        car.id()
-    };
-    parked().map(park).collect()
+    let far = far.get_or_insert_with(|| {
+        let each = parts.empty.each_ref();
+        each.map(|car| car.in_each_paint(meshes))
+    });
+    let each = parked().flat_map(|car| {
+        let far = &far[kind(car.looks)];
+        let at = lies * stands(road, &car);
+        [
+            (parts.whole(car.looks), 0.0, FAR),
+            (&far[car.looks as usize % far.len()], FAR, f32::INFINITY),
+        ]
+        .map(|(mesh, from, to)| {
+            let car = commands.spawn((
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(paint.clone()),
+                VisibilityRange::abrupt(from, to),
+                at,
+                RenderLayers::layer(NOT_MIRRORED),
+            ));
+            car.id()
+        })
+    });
+    each.collect()
 }
