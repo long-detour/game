@@ -163,7 +163,8 @@ export async function open(width, height, { webgpu = true, card = false, more = 
   const ask = async what => (await fetch(`http://127.0.0.1:${port}/json${what}`)).json();
   const page = (await ask('')).find(t => t.type === 'page');
   const call = await connect(page.webSocketDebuggerUrl, complain);
-  const system = await connect((await ask('/version')).webSocketDebuggerUrl);
+  let heardSystem;
+  const system = await connect((await ask('/version')).webSocketDebuggerUrl, message => heardSystem?.(message));
   await call('Runtime.enable');
   await call('Page.enable');
   if (webgpu && !card) await call('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchCanvas})()` });
@@ -173,6 +174,14 @@ export async function open(width, height, { webgpu = true, card = false, more = 
     (await call('Runtime.evaluate', { expression, awaitPromise: true })).result?.value;
   return {
     call,
+    system,
+    async trace(categories) { await system('Tracing.start', { transferMode: 'ReturnAsStream', streamCompression: 'gzip', traceConfig: { recordMode: 'recordAsMuchAsPossible', includedCategories: categories } }); },
+    async traced() {
+      const stream = new Promise(done => { heardSystem = m => { if (m.method === 'Tracing.tracingComplete') done(m.params.stream); }; });
+      await system('Tracing.end');
+      const handle = await stream; const parts = [];
+      for (;;) { const part = await system('IO.read', { handle, size: 1 << 20 }); parts.push(Buffer.from(part.data, part.base64Encoded ? 'base64' : 'utf8')); if (part.eof) return Buffer.concat(parts); }
+    },
     evaluate,
     /** What the game draws next, as a PNG. The page's own words, over it, aren't in it. */
     picture: async () => Buffer.from(await evaluate('window.picture_()') ?? '', 'base64'),
