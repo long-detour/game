@@ -2,11 +2,13 @@
 
 By mighty-raven-66. `?place=track` in the address, or `LONG_DETOUR_PLACE=track` outside the browser, starts the game there. The code is in `game/src/track/`.
 
-- **Where things stand** is a list of rows in `place.rs`: what, from which metre of the lap to which, and how far from its middle. `around.rs` adds the rows for the rest of the lap: a rail or a wall wherever the car is stopped by one, tyres outside sharp bends, and now and then boards, a camp or a marshals' tower.
+- **Where things stand** is a list of rows in `place.rs`: what, from which metre of the lap to which, and how far from its middle. `around.rs` adds the rows for the rest of the lap: a rail or a wall wherever the car is stopped by one, tyres outside sharp bends, terraces of seats to watch bends from, and now and then boards, a camp or a marshals' tower.
 - **The pieces** are built in code, a bay of 8 m or a length of 5 m at a time: `pieces.rs`, `pits.rs`, `stand.rs`. The lorries, motorhomes and masts are models (`models.rs`).
+- **On the start straight** there's more by itself: lamps on an arm and cloths on the fence (`signs.rs`), the stand across its far end (`across.rs`), and balloons over the whole lap (`balloon.rs`). The far stand is set down straight, as one that followed the tight bend would be stretched.
+- **The rail** stands where `Lap::barrier` in `crates/road/src/lap/walls.rs` says, which is also what stops the car: 14.5 m past the asphalt on straights, if there's room, and 26.5 m behind gravel. It never jumps sideways, a test holds that. What stands behind it goes by it: fences, terraces, woods.
 - **To draw them costs little:** 120 m of track are one mesh with one material (`surface.rs`, `built.wesl`), and the wire nets a second one.
 - **How dark it is under a roof** is worked out once, as they're put up (`light.rs`). Across the track, each thing is a few boxes. From every corner 72 lines go to the sky, and some are stopped. What's left is kept in the corner's colour, and holds at noon as at dusk. A new piece with a roof needs its boxes in `blockers`, or it's too light under it.
 - **The banks** of grass behind the rails are part of the land: `crates/road/src/lap/banks.rs` lists where, how high, and whether trees grow there. They only fit where no other part of the lap is near, and a test says so. The bare one has a small stand on top.
-- **The woods** are in `look/plants/lap.rs`: one kind and nearly one height, as people plant them, 120 m deep behind the fence.
+- **The woods** are in `look/plants/lap.rs`: one kind and nearly one height, as people plant them, 120 m deep behind the fence. Bushes between the trunks close them to the ground, and only low things grow at their ragged edges: from afar a tall tree by itself is a crown in the air, its trunk too thin to be seen.
 
 To add something, write a function that gives a `Shape`, name it in `What`, and give it a row. The tests in `place.rs` say whether anything of it stands on the track.
