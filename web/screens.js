@@ -1,6 +1,7 @@
 // What's behind each entry of the menu: a name, and a function that fills its page when somebody first
 // goes there. `front.js` shows them. A new entry is one more line in SCREENS.
 import { CARS, car, take } from './cars.js';
+import { onTrack } from './quality.js';
 import { settings } from './menu.js';
 import { make, row } from './parts.js';
 
@@ -165,7 +166,8 @@ function made(page) {
 /** In the order of the menu, under Drive. */
 export const SCREENS = [
   ...(car ? [{ id: 'car', name: 'Choose a car', fill: show }] : []),
-  { id: 'light', name: 'Light', fill: light },
+  // The race track has its own rainy day.
+  ...(onTrack ? [] : [{ id: 'light', name: 'Light', fill: light }]),
   { id: 'settings', name: 'Settings', fill: settings },
   { id: 'keys', name: 'Keys', fill: keys },
   { id: 'made', name: 'Who made this', fill: made },

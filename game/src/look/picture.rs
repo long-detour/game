@@ -65,7 +65,7 @@ struct Picture {
     /// Where the camera is going, 0 to 1 from the top left; how much it looks that way, 0 to 1;
     /// how many drops are on the glass, 0 to 1.
     goal: Vec4,
-    /// How long the shutter is open, in frames; how strong the shade is; how far the eye is open; the seconds.
+    /// How long the shutter is open, in frames; how grey the day is; how far the eye is open; the seconds.
     look: Vec4,
     /// From metres on your car to a place in the picture: the other way round than `car`.
     from_car: Mat4,
@@ -196,7 +196,7 @@ fn follow(
         ),
         sun: place.extend(bright).extend(weather.night),
         goal,
-        look: Vec4::new(shutter, 1.0, open, time.elapsed_secs_wrapped()),
+        look: Vec4::new(shutter, weather.dull, open, time.elapsed_secs_wrapped()),
         from_car: (clip_from_world * pose).as_mat4(),
         hubs,
         axles,

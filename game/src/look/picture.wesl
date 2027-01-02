@@ -210,7 +210,7 @@ fn open_at(uv: vec2<f32>, far: f32) -> f32 {
 /// Only the sky's light is missing in the shade. What the sun or a lamp shines on stays bright.
 fn shaded(c: vec3<f32>, open: f32) -> vec3<f32> {
     let light = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
-    return c * mix(1.0, mix(open, 1.0, smoothstep(0.35, 1.6, light)), u.look.y);
+    return c * mix(open, 1.0, smoothstep(0.35, 1.6, light));
 }
 
 fn scene_at(uv: vec2<f32>) -> vec3<f32> { return as_drawn(picture, smoothly, uv, u.scene); }
@@ -385,7 +385,7 @@ fn finish(in: FullscreenVertexOutput) -> @location(0) vec4<f32> {
     let size = vec2<f32>(textureDimensions(picture));
     let flies = lines(in.uv, u.goal.xy, u.lens.w, u.lens.y, u.axles[0].w, u.axles[1].w, size.y) * u.goal.z;
     if (flies > 0.0 && on_car(in.uv, depth_at(in.uv)) < 0.5) { c += (c * 0.6 + u.mist.rgb * 0.9) * flies * u.axles[2].w; }
-    c = developed(c, u.film, u.sun.w);
+    c = developed(c, u.film, u.sun.w, u.look.y);
     // Towards the corners a lens gets less light.
     let out = (in.uv - 0.5) * vec2<f32>(1.0, 0.9);
     c *= 1.0 - 0.75 * dot(out, out);
