@@ -180,8 +180,13 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     var facing = normal;
     if (no_wing) {
         let housing = behind_wing(at);
-        at.x = sign(at.x) * (WING - housing.x);
-        facing = normalize(vec3<f32>(sign(at.x), housing.yz));
+        let out = sign(at.x);
+        facing = normalize(vec3<f32>(out, housing.yz));
+        // The wing's inner side goes behind it and still faces inwards: between two corners that face
+        // opposite ways lies one with no direction at all.
+        let inner = dot(normal, facing) < 0.0;
+        at.x = out * (WING - housing.x - select(0.0, 0.02, inner));
+        facing *= select(1.0, -1.0, inner);
     }
     // Bumpers and glass are too stiff for creases, and the cabin holds.
     let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u || is_carbon(tag));
