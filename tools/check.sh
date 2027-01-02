@@ -30,7 +30,7 @@ unused() {
 robot() {
     cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -p coach -p unpack -- --nocapture || return 1
     local each
-    for each in pacer quality frames compare card reuse again looks share unpack; do
+    for each in pacer quality frames compare card reuse again looks share later unpack pipelines; do
         node "web/$each.test.mjs" || return 1
     done
 }
