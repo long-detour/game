@@ -25,6 +25,8 @@ const HALF: f32 = 0.33;
 
 /// A wing's bolts give once the metal round them has moved this far, metres.
 const TEARS: f32 = 0.34;
+/// How fast a wing springs away to its side, m/s.
+const CLEAR: f32 = 2.5;
 /// Where a wing begins, metres from the middle, and its front and its rear edge.
 const WING: f32 = 0.62;
 const WING_Z: [f32; 2] = [-1.66, -0.70];
@@ -251,7 +253,11 @@ pub fn snap(
                 Vec3::new(half.x, 0.0, half.z),
                 Vec3::Y * half.y,
             ];
-            let loose = Loose::panel(car, at.translation, out, corners);
+            let mut loose = Loose::panel(car, at.translation, out, corners);
+            if which >= NOSE {
+                // Clear of its own car, which would roll over it.
+                loose = loose.hurled(car.rot * Vec3::X * side(which) * CLEAR);
+            }
             leaving.lay(wreck, |commands, slot| {
                 let mut whole = commands.spawn((loose, at, Visibility::default()));
                 whole.with_children(|whole| {

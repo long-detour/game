@@ -239,12 +239,14 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     if (strain > 1.1) {
         // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
         let fibre = 1.0 - smoothstep(1.1, 1.6, strain);
-        pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
+        // Behind a steel wing it's sheet with thin grey paint on it, and the road's dirt.
+        let sheet = vec3<f32>(0.085, 0.082, 0.078) * (0.55 + 0.9 * blots(in.on.xyz * 7.0));
+        pbr.material.base_color = vec4<f32>(mix(vec3<f32>(0.012), sheet, steel) + 0.05 * fibre, 1.0);
         pbr.material.emissive = vec4<f32>(0.0);
         pbr.material.perceptual_roughness = 0.9;
         pbr.material.metallic = 0.0;
         pbr.material.clearcoat = 0.0;
-        pbr.specular_occlusion = 0.2;
+        pbr.specular_occlusion = mix(0.2, 0.5, steel);
     }
     pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;
