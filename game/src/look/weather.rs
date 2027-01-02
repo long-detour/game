@@ -1,10 +1,6 @@
 //! What the light is like, and how our shaders learn of it.
 
-use super::{
-    mirror::Mirror,
-    plants::Branches,
-    sky::{Skies, UNIT},
-};
+use super::{mirror::Mirror, plants::Branches, skies::Skies, sky::UNIT};
 use crate::{camera::MainCamera, drive::Drive, lake::Stirred, shaken::Shaken};
 use bevy::{
     ecs::system::SystemParamItem,
@@ -268,7 +264,7 @@ fn shine(
     mut sun: Single<&mut DirectionalLight>,
     mut last: Local<Option<Weather>>,
 ) {
-    if *last == Some(*weather) {
+    if *last == Some(*weather) && !skies.is_coming() {
         return;
     }
     *last = Some(*weather);
