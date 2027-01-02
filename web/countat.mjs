@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 const [tree, dist, from, ...queries] = process.argv.slice(2);
 const { open, serve, wait } = await import(`${tree}/web/browser.mjs`);
 const counter = await readFile(`${tree}/web/count.js`, 'utf8');
-const served = await serve(dist);
+const served = dist.startsWith('http') ? dist : await serve(dist);
 const address = typeof served === 'string' ? served : served.address ?? served.url;
 for (const query of queries) {
   const browser = await open(960, 540);

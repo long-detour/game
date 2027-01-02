@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap85, coarse1]
-        at: [60, 1750]
+        build: [online, lap87]
+        at: [10, 2550]
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
@@ -31,6 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: |
           b=${{ matrix.build }}
+          if [ $b = online ]; then d=https://long-detour.github.io/game/; else
           run=$(gh run list -R "$GITHUB_REPOSITORY" -w build.yml -s success -L 1 -b "build/$b" --json databaseId -q '.[0].databaseId')
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d
-          node web/countat.mjs "$PWD" d 200 "at=${{ matrix.at }}" "place=track&car=racer&at=${{ matrix.at }}&try=world"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "dist-$b" -D d; d=d; fi
+          node web/countat.mjs "$PWD" $d 200 "place=track&car=racer&at=${{ matrix.at }}"
