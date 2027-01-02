@@ -1,0 +1,7 @@
+build clear1
+a crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=tree&at=300&still=8&car=racer&cam=3.4,0.7,-3.2,125,-8&try=beside
+c crash=tree&at=1750&still=8&cam=1.8,1.35,-4.4,150,-13&try=beside
+d crash=tree&at=300&still=8
+r1750 at=1750
+r2100 at=2100
