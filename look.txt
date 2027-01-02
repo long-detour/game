@@ -1,0 +1,8 @@
+build airy5
+t300 place=track&car=racer&at=300
+t850 place=track&car=racer&at=850
+t1700 place=track&car=racer&at=1700
+t2400 place=track&car=racer&at=2400
+t3000 place=track&car=racer&at=3000
+night place=track&car=racer&at=1700&light=night
+side place=side&try=world&at=800
