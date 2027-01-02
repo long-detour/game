@@ -1,0 +1,7 @@
+build coarse1
+road60 at=60
+road1750 at=1750
+road2850 at=2850&try=world
+road4200 at=4200
+high10 place=track&try=world&at=10&cam=-1100,160,-1900,40,-30
+side1500 place=side&try=world&at=1500
