@@ -12,6 +12,7 @@ mod pieces;
 mod pits;
 mod place;
 mod shape;
+mod signs;
 mod stand;
 mod surface;
 
