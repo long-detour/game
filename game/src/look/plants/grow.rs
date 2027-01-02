@@ -3,7 +3,7 @@
 use super::lap::LAPS;
 use super::{
     BUSH, FIR, Garden, Nursery, OAK, PINE, Plant, ROCK, YOUNG,
-    leaves::{CARD, Sheet, unit},
+    leaves::{CARD, Sheet},
     mow::GRASS,
 };
 use crate::{
@@ -19,6 +19,7 @@ use bevy::{
     light::NotShadowCaster,
     prelude::*,
 };
+use road::noise::unit;
 use road::{Kind, Prop, Road};
 use std::f32::consts::TAU;
 
@@ -165,6 +166,19 @@ impl<'a> Plot<'a> {
             plants: vec![],
             sheets: nursery.species.iter().map(|_| default()).collect(),
         }
+    }
+
+    /// To go on with one that was `grown`.
+    pub fn again(
+        (middle, plants, sheets): (Vec3, Vec<Plant>, Vec<Sheet>),
+        nursery: &'a Nursery,
+    ) -> Self {
+        let mut plot = Self::at(middle, nursery);
+        plot.plants = plants;
+        if !sheets.is_empty() {
+            plot.sheets = sheets;
+        }
+        plot
     }
 
     /// Its middle, its plants, and their far pictures by species.

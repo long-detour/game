@@ -4,6 +4,7 @@
 mod along;
 mod bend;
 mod blades;
+mod bloom;
 mod casters;
 mod cubes;
 mod far_map;
@@ -17,6 +18,7 @@ pub mod photo;
 mod picture;
 mod plants;
 mod scans;
+mod skies;
 mod sky;
 mod slab;
 mod surroundings;
@@ -25,7 +27,7 @@ mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag, without};
 pub use glass::{Cracks, GlassMaterial};
-pub use ground::Skins;
+pub use ground::{Skins, WIDE};
 pub use mirror::NOT_MIRRORED;
 pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use surroundings::FOR_PAINT;
@@ -54,7 +56,7 @@ impl Plugin for LookPlugin {
             bend::BendPlugin,
             glass::GlassPlugin,
             (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
-            picture::PicturePlugin,
+            (picture::PicturePlugin, photo::later::LaterPlugin),
         ));
         from_folder(app);
     }
@@ -117,7 +119,8 @@ fn given() -> Vec<(String, String)> {
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
-/// `grey` and `halfgrey`: an overcast day on the long road, and half of one.
+/// `grey` and `halfgrey`: an overcast day on the long road, and half of one. `early`: the race track's
+/// photographs come one by one even if the game begins there.
 /// `world`: the race track lies beside the long road, with a side road up to it.
 /// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]

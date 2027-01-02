@@ -8,8 +8,31 @@ use robot::Style;
 
 /// So far past the edge of another road's asphalt counts as being on it.
 const ON: f32 = 1.0;
+/// So far from the long road's middle none of those on it can be seen or heard.
+const GONE: f32 = 450.0;
 /// Over these metres of the side road the weather turns into the race track's.
 const TURNS: (f32, f32) = (300.0, 1500.0);
+
+/// Where the side road has left the long one's asphalt: whoever begins nearer is on that one.
+const PAST_FORK: f32 = 15.0;
+
+/// Where the game begins, on which road, `asked` metres along it. If nobody says: just before the sign,
+/// and on a track before the start line.
+pub(super) fn first(road: &TheRoad, asked: Option<f32>) -> (Way, f32) {
+    let way = match road.0.lap_lies() {
+        Some(_) => crate::track::starts_on(),
+        None => Way::Long,
+    };
+    let usual = match road.0.lap_length() {
+        Some(length) if crate::track::asked() => length - 8.8,
+        _ => 6.0,
+    };
+    let at = asked.unwrap_or(usual);
+    match way {
+        Way::Side => (way, at.max(PAST_FORK)),
+        _ => (way, at),
+    }
+}
 
 impl Drive {
     /// Keeps to the road it's on, even far out in the woods, until it's on another one's asphalt.
@@ -23,17 +46,26 @@ impl Drive {
             }
         }
         self.along = road.0.nearest_on(self.way, x, z).0;
-        self.s = on_the_long_road(road, self.way, self.along);
+        self.s = on_the_long_road(road, self.way, self.along, z);
     }
 
     /// The road it's on, so many metres on from here.
     pub fn ahead(&self, road: &TheRoad, metres: f32) -> Frame {
-        road.0.on(self.way, self.along + metres)
+        road.0
+            .on_near(self.way, self.along + metres, self.car.pos.z)
+    }
+
+    /// Whether it's so far from the long road that the others there may wait until it's back.
+    pub(super) fn is_gone(&self, road: &TheRoad) -> bool {
+        let (x, z) = (self.car.pos.x, self.car.pos.z);
+        self.way != Way::Long && road.0.nearest(x, z).1.abs() > GONE
     }
 
     /// How much of the race track's grey day is here, 0 to 1.
     pub fn grey(&self) -> f32 {
         match self.way {
+            // The track by itself is one road, and goes by that name.
+            Way::Long if self.alone => 1.0,
             Way::Long => 0.0,
             Way::Side => {
                 let t = ((self.along - TURNS.0) / (TURNS.1 - TURNS.0)).clamp(0.0, 1.0);
@@ -61,10 +93,10 @@ impl Drive {
 }
 
 /// How far along the long road that is: away from it, where one left it.
-pub(super) fn on_the_long_road(road: &TheRoad, way: Way, along: f32) -> f32 {
+pub(super) fn on_the_long_road(road: &TheRoad, way: Way, along: f32, z: f32) -> f32 {
     match way {
         Way::Long => along,
-        _ => road.0.leaves_at().unwrap_or(along),
+        _ => road.0.leaves_at(z).unwrap_or(along),
     }
 }
 
@@ -77,10 +109,9 @@ mod tests {
 
     /// By itself from `along` for so many seconds.
     fn driven(road: &TheRoad, way: Way, along: f32, seconds: f32) -> Drive {
-        let mut drive = Drive::at(road, way, along);
+        let mut drive = Drive::at(road, way, along, 0.0);
         let mut others = Traffic::new(&road.0, drive.s, 900.0, 11);
         drive.driver.autopilot = true;
-        drive.alone = true;
         for _ in 0..(seconds / STEP) as u32 {
             drive.decide(&others, road);
             drive.step(&mut others, road);
@@ -91,7 +122,7 @@ mod tests {
     #[test]
     fn it_knows_the_road_it_is_on() {
         let road = TheRoad(Road::world());
-        let fork = road.0.leaves_at().expect("a side road");
+        let fork = road.0.leaves_at(0.0).expect("a side road");
 
         let up = driven(&road, Way::Side, 900.0, 8.0);
         assert!(up.way == Way::Side && up.along > 960.0, "{}", up.along);
@@ -105,12 +136,59 @@ mod tests {
         let past = driven(&road, Way::Long, fork - 60.0, 8.0);
         assert!(past.way == Way::Long && past.s > fork, "{}", past.s);
         assert_eq!(past.grey(), 0.0);
+
+        let alone = Drive {
+            alone: true,
+            ..past
+        };
+        assert_eq!(alone.grey(), 1.0);
+    }
+
+    /// `?place=side&auto`, for measuring: by itself from the long road to the gate.
+    #[test]
+    fn it_finds_its_way_up_the_side_road() {
+        let road = TheRoad(Road::world());
+        let long = road.0.side_length().expect("a side road");
+        let up = driven(&road, Way::Side, PAST_FORK, long / 24.0);
+        assert!(
+            up.way == Way::Side && up.along > long - 200.0,
+            "{}",
+            up.along
+        );
+    }
+
+    /// Nobody drives on where you can't meet them, and when you're back they do.
+    #[test]
+    fn the_others_wait_while_you_are_on_the_race_track() {
+        let road = TheRoad(Road::world());
+        let moved = |way: Way, along: f32| {
+            let mut drive = Drive::at(&road, way, along, 0.0);
+            let mut others = Traffic::new(&road.0, drive.s, 200.0, 11);
+            let before: Vec<f32> = others.others.iter().map(|other| other.s).collect();
+            for _ in 0..240 {
+                drive.step(&mut others, &road);
+            }
+            let after = others.others.iter().map(|other| other.s);
+            before.iter().zip(after).filter(|(a, b)| **a != *b).count()
+        };
+        assert_eq!(moved(Way::Lap, 20.0), 0);
+        assert_eq!(moved(Way::Side, 1500.0), 0);
+        assert!(moved(Way::Side, 100.0) > 3 && moved(Way::Long, 2800.0) > 3);
     }
 
     #[test]
     fn it_changes_roads_on_their_asphalt_only() {
         let road = TheRoad(Road::world());
-        let mut drive = Drive::at(&road, Way::Long, 2800.0);
+        // In the second round of the miles too.
+        let round = road.0.began(road.0.len() as f32 * road::MILE);
+        let z = road.0.on(Way::Side, 900.0).pos.z + round.z;
+        let again = Drive::at(&road, Way::Side, 900.0, z);
+        let mut same = again.clone();
+        same.locate(&road);
+        assert!(same.way == Way::Side && (same.along - 900.0).abs() < 0.5);
+        assert_eq!((same.s, again.s), (again.s, road.0.leaves_at(z).unwrap()));
+
+        let mut drive = Drive::at(&road, Way::Long, 2800.0, 0.0);
         let mut go = |way: Way, s: f32, right: f32| {
             let f = road.0.on(way, s);
             drive.car.pos = f.pos + f.right * right;

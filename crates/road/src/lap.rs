@@ -8,6 +8,7 @@ mod line;
 pub(crate) mod near;
 mod strip;
 mod walls;
+pub mod wood;
 pub mod yard;
 
 use self::{
@@ -211,20 +212,30 @@ impl Lap {
         self.section(x, z).0
     }
 
-    pub fn ground(&self, x: f32, z: f32) -> Ground {
-        let (height, s, lateral, p) = self.section(x, z);
-        let kerb = on_kerb(&p, lateral);
-        let height = height + HUMS * kerb * (std::f32::consts::TAU * s).sin();
+    /// How high it is and how it leans, for drawing: without the kerbs' ridges, as [`Self::height`].
+    pub fn lies(&self, x: f32, z: f32) -> (f32, Vec3) {
+        let section = self.section(x, z);
+        (section.0, self.leans(x, z, &section))
+    }
+
+    fn leans(&self, x: f32, z: f32, &(here, s, lateral, ref p): &(f32, f32, f32, Sample)) -> Vec3 {
         let out = lateral.abs() - p.half;
-        let normal = if out < LEVEL - 0.3 && !(-0.2..KERB + FALLS + 0.2).contains(&out) {
+        if out < LEVEL - 0.3 && !(-0.2..KERB + FALLS + 0.2).contains(&out) {
             self.at(s).up
         } else {
             const E: f32 = 0.3;
-            let here = self.height(x, z);
             let dx = self.height(x + E, z) - here;
             let dz = self.height(x, z + E) - here;
             Vec3::new(-dx, E, -dz).normalize()
-        };
+        }
+    }
+
+    pub fn ground(&self, x: f32, z: f32) -> Ground {
+        let section = self.section(x, z);
+        let normal = self.leans(x, z, &section);
+        let (height, s, lateral, p) = section;
+        let kerb = on_kerb(&p, lateral);
+        let height = height + HUMS * kerb * (std::f32::consts::TAU * s).sin();
         Ground {
             height,
             normal,

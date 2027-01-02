@@ -22,6 +22,8 @@ The sun's shafts, the glow round bright things and the step to the screen's colo
 
 **Low has one sample a pixel on the long road,** and FXAA softens the edges afterwards (silver-cocoa-53). On the owner's M5 all steps on the graphics card took 6.8 ms together instead of 8.2. A whole frame took no longer or shorter there, as something other than the card is the slowest part on that Mac: it's meant for computers whose card is. Nobody has measured it on one yet. The race track keeps four samples: it would save 0.4 of 5.2 ms, and the pit fence's grids fall to pieces. Who goes down to low while driving gets it at the next start, as all shaders are made anew for it. `Has::four_samples` in `game/src/quality.rs`.
 
+**On the way to the race track the picture's settings go by where one is,** not by where the trip began (silver-cocoa-53). The evening's glow fades halfway down the side road and the lamps' glow comes up after it (`game/src/look/bloom.rs`). The wet road's mirror gets the track's size as soon as the day turns grey, before the road is wet enough to show one, and the sun's shadow goes down to one map when hardly any sun is left (`Quality::at` in `game/src/quality.rs`). Only the samples a pixel on low stay as they were at the start.
+
 **To change the look,** change numbers in `finish`. With `LONG_DETOUR_SHADERS=game/src/look` the program reads the shaders from there, so nothing has to be built again. The browser version does the same with `?looks=looks/`: put the `.wesl` files into a folder `looks` beside the page, as it's served. Look at it standing in the shade as well as driving towards the sun: what makes one better often spoils the other. For pictures: `--at 300 --speed 25` and `--at 300 --speed 0 --orbit 40,10,6`.
 
 

@@ -22,6 +22,24 @@ struct Out {
     @location(4) shade: vec3<f32>,
 }
 
+/// How much of its height a plant keeps that stands between the eye and your car. The camera at a crash and
+/// in the slow replay stands as low as a fern, and one of those would hide the whole wreck. From a
+/// person's height, or from the camera behind the car, next to nothing has to go.
+fn below_sight(root: vec3<f32>) -> f32 {
+    let eye = weather.eye.xyz;
+    let to = weather.car.xyz - eye;
+    let far = length(to.xz);
+    if (far < 2.5 || far > 14.0) { return 1.0; }
+    let along = clamp(dot(root.xz - eye.xz, to.xz) / (far * far), 0.0, 1.0);
+    let aside = distance(root.xz, eye.xz + to.xz * along);
+    // What one looks at on a car begins a little above the ground.
+    let sight = mix(eye.y - 0.45, weather.car.y + 0.25, along);
+    let fits = clamp((sight - root.y) / TALL, 0.15, 1.0);
+    return mix(fits, 1.0, smoothstep(1.3, 2.6, aside));
+}
+/// A tall fern or flower, metres.
+const TALL: f32 = 1.3;
+
 @vertex
 fn vertex(packed: Vertex) -> Out {
     var out: Out;
@@ -31,6 +49,7 @@ fn vertex(packed: Vertex) -> Out {
     var p = mesh_functions::mesh_position_local_to_world(world, vec4<f32>(v.position, 1.0));
     // It grows out of the ground as we come near, over the last fifth of the way.
     let there = smoothstep(form.z, form.z * 0.8, distance(weather.eye.xyz, root));
+    if (form.x > 0.0) { p.y = root.y + (p.y - root.y) * below_sight(root); }
     let high = p.y - root.y;
     p = vec4<f32>(mix(root - vec3<f32>(0.0, 0.05, 0.0), p.xyz, there), 1.0);
     let sway = wind(p.xyz) * form.y * max(high, 0.0);

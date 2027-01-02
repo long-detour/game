@@ -8,7 +8,7 @@ license.workspace = true
 road.workspace = true
 car.workspace = true
 # Unpacks the photographs in assets/.
-image-webp = "0.2"
+unpack = { workspace = true }
 sound.workspace = true
 robot.workspace = true
 traffic.workspace = true

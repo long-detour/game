@@ -44,43 +44,48 @@ pub fn half_width(z: f32) -> f32 {
 }
 
 pub fn closing(z: f32, y: f32) -> f32 {
-    CLOSE + (y - CLOSE) * round(along(z), 13.0)
+    close(round(along(z), 13.0), y)
+}
+
+fn close(closed: f32, y: f32) -> f32 {
+    CLOSE + (y - CLOSE) * closed
 }
 
 /// Bonnet, belt and boot along the middle.
 pub fn top(z: f32) -> f32 {
-    let line = [
-        (-2.05, 0.735),
-        (-1.7, 0.80),
-        (-1.2, 0.855),
-        (-0.6, 0.90),
-        (0.4, 0.90),
-        (1.3, 0.90),
-        (1.8, 0.875),
-        (2.15, 0.835),
-    ];
-    closing(z, curve(&line, z))
+    closing(z, curve(&TOP, z))
 }
+
+const TOP: [(f32, f32); 8] = [
+    (-2.05, 0.735),
+    (-1.7, 0.80),
+    (-1.2, 0.855),
+    (-0.6, 0.90),
+    (0.4, 0.90),
+    (1.3, 0.90),
+    (1.8, 0.875),
+    (2.15, 0.835),
+];
 
 /// Where the flank ends and the shoulder begins.
 pub fn shoulder(z: f32) -> f32 {
-    let line = [
-        (-2.05, 0.60),
-        (-1.65, 0.69),
-        (-1.2, 0.72),
-        (1.2, 0.73),
-        (1.75, 0.71),
-        (2.15, 0.64),
-    ];
-    closing(z, curve(&line, z))
+    closing(z, curve(&SHOULDER, z))
 }
 
+const SHOULDER: [(f32, f32); 6] = [
+    (-2.05, 0.60),
+    (-1.65, 0.69),
+    (-1.2, 0.72),
+    (1.2, 0.73),
+    (1.75, 0.71),
+    (2.15, 0.64),
+];
+
 pub fn sill(z: f32) -> f32 {
-    closing(
-        z,
-        curve(&[(-2.05, 0.31), (-1.6, 0.24), (1.6, 0.24), (2.15, 0.33)], z),
-    )
+    closing(z, curve(&SILL, z))
 }
+
+const SILL: [(f32, f32); 4] = [(-2.05, 0.31), (-1.6, 0.24), (1.6, 0.24), (2.15, 0.33)];
 
 /// How far from the nearer wheel's centre, seen from the side.
 pub fn from_wheel(z: f32, y: f32) -> f32 {
@@ -98,10 +103,51 @@ pub fn lower_edge(z: f32) -> f32 {
     }
 }
 
+/// What's the same all the way round the car at `z`. Each is some powers, and while a panel is cut out of
+/// the skin they're asked for at hundreds of thousands of points.
+struct Slice {
+    z: f32,
+    /// The shoulder and the middle of the deck.
+    low: f32,
+    high: f32,
+    /// How far the ends have closed: 1 in the middle of the car, 0 at its tips.
+    closed: f32,
+}
+
+impl Slice {
+    fn at(z: f32) -> Self {
+        let closed = round(along(z), 13.0);
+        Self {
+            z,
+            low: close(closed, curve(&SHOULDER, z)),
+            high: close(closed, curve(&TOP, z)),
+            closed,
+        }
+    }
+
+    fn flank_x(&self, y: f32) -> f32 {
+        let under = ((self.low - y) / 0.45).max(0.0);
+        let flare = 0.022 * (-((from_wheel(self.z, y) - ARCH).max(0.0) / 0.06).powi(2)).exp();
+        half_width(self.z) * (1.0 - 0.075 * under * under) + flare * self.closed
+    }
+
+    /// Whether a place so far up and out is in the car.
+    fn has(&self, x: f32, y: f32) -> bool {
+        if y >= self.high || y <= close(self.closed, curve(&SILL, self.z)) {
+            return false;
+        }
+        let wide = if y < self.low {
+            self.flank_x(y)
+        } else {
+            self.flank_x(self.low)
+                * round((y - self.low) / (self.high - self.low).max(1e-4), SECTION)
+        };
+        x.abs() < wide
+    }
+}
+
 pub fn flank_x(z: f32, y: f32) -> f32 {
-    let under = ((shoulder(z) - y) / 0.45).max(0.0);
-    let flare = 0.022 * (-((from_wheel(z, y) - ARCH).max(0.0) / 0.06).powi(2)).exp();
-    half_width(z) * (1.0 - 0.075 * under * under) + flare * round(along(z), 13.0)
+    Slice::at(z).flank_x(y)
 }
 
 pub fn flank(z: f32, y: f32) -> Vec3 {
@@ -133,9 +179,10 @@ pub fn deck(z: f32, k: f32) -> Vec3 {
 
 /// A point on the deck by its `x`.
 pub fn deck_at(z: f32, x: f32) -> Vec3 {
-    let (low, high) = (shoulder(z), top(z));
-    let k = round(x / flank_x(z, low).max(0.01), SECTION);
-    Vec3::new(x, low + (high - low) * k + bulge(z, x), z)
+    let slice = Slice::at(z);
+    let k = round(x / slice.flank_x(slice.low).max(0.01), SECTION);
+    let y = slice.low + (slice.high - slice.low) * k;
+    Vec3::new(x, y + bulge(z, x), z)
 }
 
 /// The middle of the right headlight's glass.
@@ -146,19 +193,10 @@ pub fn headlight() -> Vec3 {
 
 /// Where a line along the car at `x` and `y` leaves it.
 pub fn skin_z(front: bool, x: f32, y: f32) -> f32 {
-    let inside = |z: f32| {
-        let (low, high) = (shoulder(z), top(z));
-        let wide = if y < low {
-            flank_x(z, y)
-        } else {
-            flank_x(z, low) * round((y - low) / (high - low).max(1e-4), SECTION)
-        };
-        y > sill(z) && y < high && x.abs() < wide
-    };
     let (mut near, mut far) = (0.0, if front { FRONT } else { REAR });
     for _ in 0..24 {
         let half = (near + far) / 2.0;
-        if inside(half) {
+        if Slice::at(half).has(x, y) {
             near = half
         } else {
             far = half
@@ -203,4 +241,42 @@ pub fn roof(p: f32, k: f32) -> Vec3 {
     let mut at = middle.lerp(edge, cos.max(0.0).powf(2.0 / 2.6));
     at.y += 0.062 * sin.powf(2.0 / 2.6);
     at
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As it says in words, with everything asked for where it's needed.
+    fn plainly(front: bool, x: f32, y: f32) -> f32 {
+        let inside = |z: f32| {
+            let (low, high) = (shoulder(z), top(z));
+            let wide = if y < low {
+                flank_x(z, y)
+            } else {
+                flank_x(z, low) * round((y - low) / (high - low).max(1e-4), SECTION)
+            };
+            y > sill(z) && y < high && x.abs() < wide
+        };
+        let (mut near, mut far) = (0.0, if front { FRONT } else { REAR });
+        for _ in 0..24 {
+            let half = (near + far) / 2.0;
+            if inside(half) {
+                near = half
+            } else {
+                far = half
+            }
+        }
+        near
+    }
+
+    #[test]
+    fn a_slice_at_a_time_is_the_same_skin() {
+        for i in 0..40 * 40 {
+            let (x, y) = ((i % 40) as f32 * 0.022, 0.2 + (i / 40) as f32 * 0.018);
+            for front in [true, false] {
+                assert_eq!(skin_z(front, x, y), plainly(front, x, y), "{x} {y}");
+            }
+        }
+    }
 }

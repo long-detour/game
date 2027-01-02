@@ -5,7 +5,7 @@
 // A picture knows how far each of its points is towards us. So between two sides it can be turned
 // for real, and one side becomes the next without a jump.
 import bevy_pbr::render::{forward_io::{Vertex, decompress_vertex}, mesh_functions, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, partly, wind, leant, tinted, soaked, through_crown, lit}};
+import long_detour::look::{light::{exposed, hazed}, crown::{Form, faraway, picture_there, partly, leafy, samples, Leaf, wind, leant, tinted, soaked, through_crown, lit}};
 import long_detour::look::light::weather;
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
@@ -98,7 +98,7 @@ fn look(side: f32, off: f32, at: vec2<f32>, eye: vec2<f32>, lod: f32) -> Point {
 }
 
 @fragment
-fn fragment(in: Seen) -> @location(0) vec4<f32> {
+fn fragment(in: Seen) -> Leaf {
     let step_ = max(length(dpdx(in.at)), length(dpdy(in.at)));
     let lod = max(log2(step_ / form.crown.w * form.far.w * 0.25), 0.0);
     let side = floor(in.how.y) % SIDES;
@@ -126,8 +126,9 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     }
     // An edge is as wide as a pixel, never more: some cards draw what's half there as a net of dots.
     let sharp = clamp(1.0 / max(fwidth(it.colour.a), 0.001), 3.0, 40.0);
-    let alpha = partly(clamp((it.colour.a - 0.5) * sharp + 0.5, 0.0, 1.0), in.how.z, in.position.xy);
-    if (alpha < 0.02) { discard; }
+    let alpha = partly(leafy(it.colour.a, 0.5, sharp, lod, 1.15), in.how.z, in.position.xy);
+    let covers = samples(alpha, in.position.xy, fract(dot(in.foot.xz, vec2<f32>(0.37, 0.73))));
+    if (alpha < 0.02 || covers == 0u) { discard; }
 
     let size = in.how.x;
     let to = view.world_position - in.foot;
@@ -142,5 +143,5 @@ fn fragment(in: Seen) -> @location(0) vec4<f32> {
     let high = in.at.y / form.crown.w;
     let sun = in.sun.z * mix(in.sun.x, in.sun.y, smoothstep(0.1, 0.9, high)) * through_crown(q, form.crown.yz * size);
     let c = in.tint * it.colour.rgb * (light.sun * sun + light.sky);
-    return vec4<f32>(exposed(hazed(c, in.world)), alpha);
+    return Leaf(vec4<f32>(exposed(hazed(c, in.world)), alpha), covers);
 }
