@@ -283,6 +283,25 @@ mod tests {
     }
 
     #[test]
+    fn alpha_may_go_its_own_way() {
+        // Brighter to the right, and every other texel lies low.
+        let block: Block = std::array::from_fn(|i| {
+            let light = 60.0 + (i % 4) as f32 * 30.0;
+            [
+                light,
+                light,
+                light * 0.5,
+                if i % 2 == i / 4 % 2 { 40.0 } else { 220.0 },
+            ]
+        });
+        let bits = best(&block);
+        assert_eq!(bits & 63, 32, "the fifth way");
+        for (seen, real) in drawn(bits).iter().flatten().zip(block.iter().flatten()) {
+            assert!((f32::from(*seen) - real).abs() < 4.0, "{seen} {real}");
+        }
+    }
+
+    #[test]
     #[ignore = "looks at all pictures: cargo test --release -p unpack game -- --ignored --nocapture"]
     fn the_games_pictures() {
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../game/assets");
