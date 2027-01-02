@@ -110,13 +110,17 @@ fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
     return c;
 }
 
+/// The darkest and the brightest in an overcast day's photograph: HELD in tools/grey_sky.py. Between them it has
+/// even steps of the light's logarithm.
+const HELD: vec2<f32> = vec2<f32>(0.42, 3.2);
+
 /// An overcast day from its photograph, which tools/grey_sky.py made as bright as it's to be. Low down
 /// it's lost in the rain.
 fn overcast(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
     let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
-    let v = min(textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.985));
-    return mix(v / (1.0 - v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
+    let v = textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb;
+    return mix(HELD.x * pow(vec3<f32>(HELD.y / HELD.x), v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
 /// Clouds as they're seen, measured in seven views beside Project Endurance: darker ones, and brighter gaps
