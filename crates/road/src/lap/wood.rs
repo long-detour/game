@@ -31,6 +31,8 @@ pub enum Tree {
     BareFir,
     Young,
     Birch,
+    /// Another birch.
+    RoundBirch,
     Bush,
     LowBush,
 }
@@ -154,7 +156,7 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
             (Tree::Young, 0.6 + 0.7 * by(5))
         });
     }
-    // One kind and one height, as a planted wood has them: a dark wall. A few firs, in patches.
+    // One kind, as a planted wood has it: a dark wall. Birches of two shapes, and a few firs, in patches.
     let firs = patches(p + 400.0, 90.0);
     let species = match by(6) {
         x if x < (firs - 0.7) * 1.5 => {
@@ -164,11 +166,18 @@ pub fn grows(road: &Road, p: Vec2, by: impl Fn(u32) -> f32) -> Option<(Tree, f32
                 Tree::Fir
             }
         }
+        _ if by(7) < 0.5 => Tree::RoundBirch,
         _ => Tree::Birch,
     };
     // Behind they're thin and lower: one that looked over the others would hang in the sky, its trunk too
     // thin to be seen from afar.
-    let tall = if out < DEEP { 1.1 } else { 0.92 };
+    // In front they go up and down by groups, as the ground is better here and worse there: all of one
+    // height, their tops are a row of lumps.
+    let tall = if out < DEEP {
+        0.98 + 0.34 * patches(p + 2100.0, 38.0) + 0.06 * by(11)
+    } else {
+        0.92
+    };
     Some((species, tall + 0.15 * by(8)))
 }
 
