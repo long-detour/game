@@ -9,7 +9,7 @@ const spy = () => {
   const pipe = ([d], r) => {
     const text = code.get(d.fragment?.module) ?? ''; const id = ++next; what.set(r, id);
     const words = [...new Set([...text.matchAll(/fn\s+(\w+)/g)].map(m => m[1]))];
-    window.pipes_[id] = { label: d.label, size: text.length, blend: !!d.fragment?.targets?.some(t => t?.blend), write: d.depthStencil?.depthWriteEnabled, compare: d.depthStencil?.depthCompare, words: words.slice(-9) };
+    window.pipes_[id] = { label: d.label, size: text.length, blend: !!d.fragment?.targets?.some(t => t?.blend), write: d.depthStencil?.depthWriteEnabled, compare: d.depthStencil?.depthCompare, words: [...new Set([...text.matchAll(/long_detour_(?:look_|)(\w+?)_/g)].map(m => m[1]))], discard: /\bdiscard\b/.test(text), track: /kerb|rubber|TRACK|lap/i.test(text) };
   };
   wrap(GPUDevice, 'createRenderPipeline', (_, a, r) => pipe(a, r));
   const later = GPUDevice.prototype.createRenderPipelineAsync;
@@ -29,10 +29,10 @@ await browser.call('Page.addScriptToEvaluateOnNewDocument', { source: `(${spy})(
 await browser.call('Page.navigate', { url: `${address}?plain&quality=normal&${query}` });
 await wait(0.5);
 if (!await browser.started()) console.log('did not start');
-await wait(12);
+await wait(25);
 await browser.evaluate('window.keep_ = true');
-await wait(1.5);
+await wait(4);
 const all = JSON.parse(await browser.evaluate(`(() => { window.keep_ = false; const big = window.passes_.filter(p => /opaque/.test(p.label ?? '')); const most = Math.max(...big.map(p => p.runs.length)); const one = big.find(p => p.runs.length === most); return JSON.stringify({ error: window.spyError_, labels: [...new Set(window.passes_.map(p => p.label))], one, pipes: window.pipes_ }); })()`));
 console.log('passes', all.labels.join(' | '), all.error ?? '');
-for (const [id, group, draws, corners] of all.one.runs) { const p = all.pipes[id] ?? {}; console.log(`draws ${draws} tri ${Math.round(corners / 3)} group ${group} pipe ${id} ${p.label} ${p.size} ${p.compare} ${p.write ? 'w' : '-'} ${(p.words ?? []).join(',')}`); }
+for (const [id, group, draws, corners] of all.one.runs) { const p = all.pipes[id] ?? {}; console.log(`draws ${draws} tri ${Math.round(corners / 3)} group ${group} pipe ${id} ${p.label} ${p.size} ${p.discard ? 'DISCARD' : ''} ${(p.words ?? []).join(',')}`); }
 await browser.close(); process.exit(0);

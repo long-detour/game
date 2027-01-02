@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         build: [lap79, lap81]
-        at: [2550]
+        at: [10, 2550]
+        turn: [1, 2]
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
