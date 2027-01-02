@@ -41,6 +41,16 @@ struct Piece {
     high: Vec3,
 }
 
+impl Piece {
+    fn new() -> Self {
+        Self {
+            looks: Vec::new(),
+            low: Vec3::INFINITY,
+            high: Vec3::NEG_INFINITY,
+        }
+    }
+}
+
 #[derive(Resource, Default)]
 pub struct Pieces([Piece; 3]);
 
@@ -54,7 +64,7 @@ pub fn cut(
         return;
     }
     for (which, piece) in pieces.0.iter_mut().enumerate() {
-        (piece.low, piece.high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+        *piece = Piece::new();
         for (_, mesh, material) in &body {
             let Some(part) = meshes
                 .get(&mesh.0)
@@ -204,7 +214,7 @@ mod tests {
         );
         plate.remove_attribute(Mesh::ATTRIBUTE_TANGENT);
         let all = plate.indices().unwrap().len();
-        let mut piece = Piece::default();
+        let mut piece = Piece::new();
         let cut = [0, 1, 2].map(|i| {
             only(&plate, i, &mut piece)
                 .unwrap()

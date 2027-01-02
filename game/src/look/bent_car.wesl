@@ -218,9 +218,10 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         let painted = step(0.5, pbr.material.clearcoat);
 @if(STANDARD_MATERIAL_CLEARCOAT)
         pbr.clearcoat_N = normalize(pbr.clearcoat_N + leans);
-        let dull = max(metal.bare, metal.primer) * painted;
         // Under a race car's paint there's black carbon, not steel.
         let steel = select(1.0, 0.0, is_carbon(hurt(in.instance)));
+        // It has no primer to show, and its paint only goes along the breaks.
+        let dull = max(metal.bare, metal.primer * steel) * painted;
         let under = mix(vec3<f32>(0.02), mix(vec3<f32>(0.24, 0.23, 0.22), vec3<f32>(0.50, 0.49, 0.47), metal.bare), steel);
         pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, under, dull), pbr.material.base_color.a);
         pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare * steel, dull);
