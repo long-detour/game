@@ -68,6 +68,11 @@ impl Light {
         (mix(cloud, self.now.cloud), mix(wet, self.now.wet))
     }
 
+    /// How dull the day is. The road never has one of these by itself.
+    pub fn dull(&self) -> f32 {
+        self.now.dull * self.share
+    }
+
     /// Clouds and puddles take half a second, not a frame.
     fn step(&mut self, dt: f32) {
         let goal = f32::from(u8::from(self.chosen.is_some()));
@@ -79,6 +84,7 @@ impl Light {
             };
             self.now.cloud += (chosen.cloud - self.now.cloud) * ease;
             self.now.wet += (chosen.wet - self.now.wet) * ease;
+            self.now.dull += (chosen.dull - self.now.dull) * ease;
         }
         self.share += (goal - self.share).clamp(-dt / 0.5, dt / 0.5);
     }
@@ -151,13 +157,14 @@ mod page {
     }
     /// The list is in `web/screens.js`. No number means that nothing was chosen.
     pub fn light() -> Option<Weather> {
-        let [night, cloud, wet] = [0, 1, 2].map(long_detour_light);
+        let [night, cloud, wet, dull] = [0, 1, 2, 3].map(long_detour_light);
         night.is_finite().then_some(Weather {
             night,
             cloud,
             wet,
             flash: 0.0,
-            dull: 0.0,
+            // Most of them don't say.
+            dull: if dull.is_finite() { dull } else { 0.0 },
         })
     }
 }
@@ -185,6 +192,23 @@ mod page {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dull_day_comes_softly_and_goes_again() {
+        let mut light = Light::default();
+        assert!(light.dull() <= 0.0);
+        let dull = crate::look::Always::grey(1.0).weather;
+        for (chosen, goal) in [(Some(dull), 1.0), (None, 0.0)] {
+            light.chosen = chosen;
+            let mut before = light.dull();
+            for _ in 0..60 {
+                light.step(0.016);
+                assert!((light.dull() - before).abs() < 0.05);
+                before = light.dull();
+            }
+            assert!((before - goal).abs() < 0.01);
+        }
+    }
 
     #[test]
     fn the_road_has_its_own_light_until_somebody_chooses() {

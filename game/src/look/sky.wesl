@@ -3,6 +3,7 @@ import long_detour::look::light::{dull, through, SUN, exposed, horizon, noise, h
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var dull_photo: texture_2d<f32>;
 
 const TURN: f32 = 6.2831853;
 
@@ -114,7 +115,7 @@ fn fair_sky(d: vec3<f32>, elev: f32, az: f32) -> vec3<f32> {
 fn overcast(d: vec3<f32>) -> vec3<f32> {
     let elev = asin(clamp(d.y, -1.0, 1.0));
     let t = 1.0 - pow(max(elev, 0.0) / 1.5707963, 1.0 / 1.4);
-    let v = min(textureSampleLevel(photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.985));
+    let v = min(textureSampleLevel(dull_photo, photo_sampler, vec2<f32>(atan2(d.x, -d.z) / TURN + 0.5, clamp(t, 0.001, 0.999)), 0.0).rgb, vec3<f32>(0.985));
     return mix(v / (1.0 - v), horizon(d), exp(-max(elev, 0.0) * 16.0) * 0.9) + lightning() * 0.6;
 }
 
@@ -129,10 +130,12 @@ fn parted(c: vec3<f32>, up: f32) -> vec3<f32> {
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let d = normalize(in.world_position.xyz - view.world_position);
-    @if(OVERCAST)
-    return vec4<f32>(parted(exposed(overcast(d)), d.y), 1.0);
-    @if(!OVERCAST)
-    return vec4<f32>(exposed(evening(d)), 1.0);
+    // Where only one of them is seen, only that one is worked out.
+    let grey = dull();
+    var c = vec3<f32>(0.0);
+    if (grey < 1.0) { c = exposed(evening(d)); }
+    if (grey > 0.0) { c = mix(c, parted(exposed(overcast(d)), d.y), smoothstep(0.0, 1.0, grey)); }
+    return vec4<f32>(c, 1.0);
 }
 
 /// The long road's sky in direction `d`: a fair evening, a storm, or something between them.

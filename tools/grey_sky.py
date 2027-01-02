@@ -93,7 +93,7 @@ def cubes(sky, out):
         return all_.reshape(6, side, side, 3)
 
     def write(sizes, name):
-        with open(f"{out}/{name}", "wb") as file:
+        with open(f"{out}/grey_{name}", "wb") as file:
             for face in range(6):
                 for one in sizes:
                     file.write(np.dstack([one[face], np.ones(one.shape[1:3])]).astype("<f2").tobytes())
@@ -111,7 +111,7 @@ def main():
     az = (np.arange(w) + 0.5) / w * 360 - 180
     seen = looked(sky.astype("f4"), *np.meshgrid(az, el))
     held = np.clip(seen / (1 + seen), 0, 0.985)
-    Image.fromarray((held ** (1 / 2.2) * 255 + 0.5).astype("u1")).save(f"{out}/sky.webp", quality=90, method=4)
+    Image.fromarray((held ** (1 / 2.2) * 255 + 0.5).astype("u1")).save(f"{out}/grey_sky.webp", quality=90, method=4)
     cubes(sky, out)
     for name, a, b in [("horizon, 1 to 4 degrees", 1, 4), ("low, 10", 8, 12), ("high, 60 and up", 60, 90)]:
         print(name, seen[(el > a) & (el < b)].mean((0, 1)).round(3))

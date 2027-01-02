@@ -26,7 +26,7 @@ fn developed(before: vec3<f32>, film: vec4<f32>, night: f32, dull: f32) -> vec3<
 fn rainy(c: vec3<f32>) -> vec3<f32> {
     let light = dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
     let deep = 1.0 - smoothstep(0.002, 0.035, light);
-    let middle = smoothstep(0.06, 0.14, light) * (1.0 - smoothstep(0.45, 0.95, light));
+    let middle = smoothstep(0.13, 0.26, light) * (1.0 - smoothstep(0.45, 0.95, light));
     let inked = c * mix(vec3<f32>(1.0), vec3<f32>(0.55, 1.02, 1.12), deep)
         // Nothing at all stays black.
         + vec3<f32>(0.0, 0.0, 0.003) * deep * min(light / 0.002, 1.0);

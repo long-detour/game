@@ -268,6 +268,7 @@ mod tests {
 
     const BRISK: robot::Style = robot::Style {
         make: &car::COUPE,
+        way: road::Way::Long,
         lane: 1.8,
         top: 30.0,
         bends: 5.5,
