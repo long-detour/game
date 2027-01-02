@@ -2,6 +2,7 @@
 //! Its line, its width and the land come from `crates/road/lap/`, which says whose they are.
 
 mod banks;
+mod behind;
 mod land;
 pub(crate) mod near;
 mod walls;
@@ -76,6 +77,7 @@ pub struct Lap {
     /// How much further out than elsewhere the rail stands, left and right.
     wider: Vec<[f32; 2]>,
     walls: Vec<[Option<Solid>; 2]>,
+    behind: behind::Behind,
 }
 
 impl Lap {
@@ -91,9 +93,11 @@ impl Lap {
             near,
             wider: vec![],
             walls: vec![],
+            behind: behind::Behind::none(),
         };
         lap.wider = lap.room();
         lap.walls = lap.walls();
+        lap.behind = behind::Behind::new(&lap);
         lap
     }
 
