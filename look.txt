@@ -1,0 +1,5 @@
+build nose4
+a crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=car&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+c place=track&car=racer&at=60&still=5
+d crash=corner&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
