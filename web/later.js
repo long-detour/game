@@ -10,12 +10,12 @@ export function later(packed, helpers) {
   const asked = new Map();
   let team;
   let open = 0;
-  async function start(name) {
+  async function start(name, colours) {
     asked.set(name, null);
     open += 1;
     team ??= helpers();
     const mine = team;
-    const picture = await mine.unpack(packed(name));
+    const picture = await mine.unpack(packed(name), colours ? 1 : 2);
     asked.set(name, picture ?? packed(name));
     open -= 1;
     // One that failed has gone to rest already, and would do nothing more.
@@ -25,9 +25,9 @@ export function later(packed, helpers) {
     }
   }
   return {
-    /** Asks for it, the first time. True once it can be taken without waiting. */
-    ready(name) {
-      if (!asked.has(name)) start(name);
+    /** Asks for it with its small copies, the first time; `colours` or other numbers. True once it can be taken without waiting. */
+    ready(name, colours) {
+      if (!asked.has(name)) start(name, colours);
       return asked.get(name) !== null;
     },
     /** Gives it once: the picture, or its file, which the game unpacks itself. Undefined if nobody asked. */

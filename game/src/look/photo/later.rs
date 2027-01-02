@@ -1,7 +1,7 @@
 //! Pictures that only some place needs, such as the race track's: on the road they're unpacked beside the
 //! game once they're asked for, and go to the graphics card one in a frame, so that none is late for it.
 
-use super::{empty, with_mips};
+use super::empty;
 use bevy::{
     prelude::*,
     render::{
@@ -27,20 +27,23 @@ pub struct Picture {
 }
 
 impl Picture {
-    /// Asks for it, the first time. True once `take` needn't wait (`web/later.js`).
-    fn ready(self) -> bool {
+    /// Asks for it, the first time, with its small copies. True once `take` needn't wait (`web/later.js`).
+    fn ready(self, srgb: bool) -> bool {
         #[cfg(target_arch = "wasm32")]
         {
             use wasm_bindgen::prelude::*;
             #[wasm_bindgen]
             extern "C" {
                 #[wasm_bindgen(js_name = longDetourReady)]
-                fn ready(name: &str) -> bool;
+                fn ready(name: &str, srgb: bool) -> bool;
             }
-            ready(self.name)
+            ready(self.name, srgb)
         }
         #[cfg(not(target_arch = "wasm32"))]
-        true
+        {
+            let _ = srgb;
+            true
+        }
     }
 
     fn take(self) -> (u32, u32, Vec<u8>) {
@@ -88,15 +91,18 @@ impl Stack {
     fn next(&mut self) -> Option<Layer> {
         let hurries = self.hurries;
         let next = self.pictures.get(self.sent);
-        let picture = next.filter(|next| hurries || next.ready())?;
-        let (w, h, pixels) = picture.take();
+        let picture = next.filter(|next| hurries || next.ready(self.srgb))?;
+        let (w, h, mut data) = picture.take();
         assert_eq!((w, h), (self.size, self.size), "{}", picture.name);
-        let levels = self.size.ilog2() + 1;
+        // A helper has made the small copies too. What comes without them wasn't unpacked by one.
+        if data.len() == (w * h * 4) as usize {
+            data = unpack::with_mips(w, h, data, self.srgb, self.size.ilog2() + 1);
+        }
         let layer = Layer {
             image: self.image.id(),
             at: self.sent as u32,
             size: self.size,
-            data: with_mips(w, h, pixels, self.srgb, levels),
+            data,
             placed: self.placed.clone(),
         };
         self.sent += 1;
@@ -199,7 +205,7 @@ mod tests {
     #[test]
     fn the_copies_fill_what_with_mips_makes() {
         let size = 64;
-        let data = with_mips(size, size, vec![9; 64 * 64 * 4], true, 7);
+        let data = unpack::with_mips(size, size, vec![9; 64 * 64 * 4], true, 7);
         let (from, wide) = copies(size).last().unwrap();
         assert_eq!((from + 4, wide), (data.len(), 1));
     }

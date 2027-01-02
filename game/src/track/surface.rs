@@ -194,20 +194,29 @@ fn load(
 #[derive(Resource, Default)]
 pub struct Waiting {
     stacks: Option<[Entity; 2]>,
+    /// Seconds since the game began.
+    since: f32,
     /// For a jump to the track: all at once, in one long frame.
     pub hurries: bool,
 }
 
-/// Asks for the photographs as soon as somebody drives, and shows them once all are there.
+/// In its first seconds the graphics card still has its hands full: nobody asks for more then.
+const CALM: f32 = 8.0;
+
+/// Asks for the photographs a little after the start, and shows them once all are there.
 fn come(
     mut commands: Commands,
-    mut waiting: ResMut<Waiting>,
+    (mut waiting, time): (ResMut<Waiting>, Res<Time<Real>>),
     mut stacks: Query<&mut Stack>,
     kept: Res<Surfaces>,
     mut images: ResMut<Assets<Image>>,
     mut surfaces: ResMut<Assets<Lit<Built>>>,
 ) {
     let Some(asked) = waiting.stacks else {
+        waiting.since += time.delta_secs();
+        if waiting.since < CALM && !waiting.hurries {
+            return;
+        }
         let photo = Stack::new(&mut images, photos(), PHOTOS, true);
         let bumps = Stack::new(&mut images, bumps(), BUMPS, false);
         waiting.stacks = Some([commands.spawn(photo).id(), commands.spawn(bumps).id()]);
