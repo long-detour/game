@@ -7,6 +7,7 @@ mod across;
 mod around;
 mod balloon;
 mod behind;
+pub mod coming;
 mod ground;
 mod light;
 mod models;
@@ -21,6 +22,7 @@ mod stand;
 mod surface;
 
 use crate::{
+    camera::CameraSet,
     drive::Drive,
     look::Always,
     traffic::Others,
@@ -48,7 +50,8 @@ impl Plugin for TrackPlugin {
         };
         app.insert_resource(track)
             .add_plugins(surface::SurfacePlugin)
-            .add_systems(PostStartup, (ground::lay, place::put_up, parked::park));
+            .add_systems(PostStartup, coming::plan)
+            .add_systems(Update, coming::come.after(CameraSet));
     }
 }
 

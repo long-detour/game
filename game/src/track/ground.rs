@@ -1,9 +1,9 @@
-//! The track and the land round it, all made before the first picture: a strip that follows the lap
-//! exactly, in pieces of a hundred metres, and a square grid that dips under it.
+//! The track and the land round it, in pieces: a strip that follows the lap
+//! exactly, a hundred metres to a piece, and a square grid that dips under it.
 
 use crate::{
     look::{FOR_PAINT, NOT_MIRRORED, Skins},
-    world::{ComesAgain, TheRoad, TheTrack},
+    world::TheTrack,
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -32,53 +32,82 @@ const PAST: f32 = 400.0;
 /// How high the land is at a place of the lap's, and how it leans.
 type Lies<'a> = &'a dyn Fn(Vec3) -> (f32, Vec3);
 
-pub fn lay(
-    mut commands: Commands,
-    (world, track): (Res<TheRoad>, Res<TheTrack>),
-    skins: Res<Skins>,
-    mut meshes: ResMut<Assets<Mesh>>,
-) {
-    let road = &track.road;
-    let Some(lap) = road.lap() else { return };
-    let pieces = (lap.length() / (ALONG * ROWS as f32)).round() as usize;
-    let step = lap.length() / (pieces * ROWS) as f32;
-    for piece in 0..pieces {
-        let from = (piece * ROWS) as f32 * step;
-        let at = road.at(from).pos;
-        let mesh = meshes.add(strip(road, lap, from, step, at));
-        // For your eyes, and for what your car's paint mirrors: a picture can't be drawn with itself in it.
-        for (skin, layer) in [(&skins.lap, NOT_MIRRORED), (&skins.lap_beside, FOR_PAINT)] {
-            commands.spawn((
-                Mesh3d(mesh.clone()),
-                MeshMaterial3d(skin.clone()),
-                track.lies * Transform::from_translation(at),
-                ComesAgain,
-                NotShadowCaster,
-                RenderLayers::layer(layer),
-            ));
-        }
-    }
+/// Metres between two rows of the strip's points.
+fn step(lap: &Lap) -> f32 {
+    let pieces = (lap.length() / (ALONG * ROWS as f32)).round();
+    lap.length() / (pieces * ROWS as f32)
+}
+
+/// Where the strip's pieces begin, metres along.
+pub fn strips(lap: &Lap) -> impl Iterator<Item = f32> {
+    let long = step(lap) * ROWS as f32;
+    (0..(lap.length() / long).round() as usize).map(move |i| i as f32 * long)
+}
+
+/// One of them, which lies as `lies` says.
+pub fn strip(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    skins: &Skins,
+    track: &TheTrack,
+    (from, lies): (f32, Transform),
+) -> Vec<Entity> {
+    let Some(lap) = track.road.lap() else {
+        return vec![];
+    };
+    let at = track.road.at(from).pos;
+    let mesh = meshes.add(strip_mesh(&track.road, lap, from, step(lap), at));
+    // For your eyes, and for what your car's paint mirrors: a picture can't be drawn with itself in it.
+    let both = [(&skins.lap, NOT_MIRRORED), (&skins.lap_beside, FOR_PAINT)];
+    both.map(|(skin, layer)| {
+        let strip = commands.spawn((
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(skin.clone()),
+            lies * Transform::from_translation(at),
+            NotShadowCaster,
+            RenderLayers::layer(layer),
+        ));
+        strip.id()
+    })
+    .into()
+}
+
+/// The pieces of land, and where their middles are.
+pub fn lands(road: &Road, lap: &Lap) -> impl Iterator<Item = (IVec2, Vec3)> {
+    let (low, high) = corners(road, lap.length());
+    let half = Vec3::new(0.5, 0.0, 0.5) * SQUARE * PIECE as f32;
+    (low.x..high.x)
+        .flat_map(move |i| (low.y..high.y).map(move |j| IVec2::new(i, j)))
+        .map(move |at| (at, corner(at).translation + half))
+}
+
+pub fn corner(at: IVec2) -> Transform {
+    Transform::from_translation(Vec3::new(at.x as f32, 0.0, at.y as f32) * SQUARE * PIECE as f32)
+}
+
+/// One of them. Whoever asks for it says how it lies.
+pub fn land(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    skins: &Skins,
+    (world, track): (&Road, &TheTrack),
+    at: IVec2,
+) -> Entity {
     // Beside the miles it passes into their land.
     let back = track.lies.rotation.inverse();
     let lies = |p: Vec3| {
         let there = track.lies * p;
-        let ground = world.0.ground(there.x, there.z);
+        let ground = world.ground(there.x, there.z);
         let y = ground.height - track.lies.translation.y;
         (y, back * ground.normal)
     };
-    let (low, high) = corners(road, lap.length());
-    for i in low.x..high.x {
-        for j in low.y..high.y {
-            let at = Vec3::new(i as f32, 0.0, j as f32) * SQUARE * PIECE as f32;
-            commands.spawn((
-                Mesh3d(meshes.add(land(road, lap, at, &lies))),
-                MeshMaterial3d(skins.land.clone()),
-                track.lies * Transform::from_translation(at),
-                ComesAgain,
-                NotShadowCaster,
-            ));
-        }
-    }
+    let mesh = land_mesh(&track.road, corner(at).translation, &lies);
+    let land = commands.spawn((
+        Mesh3d(meshes.add(mesh)),
+        MeshMaterial3d(skins.land.clone()),
+        NotShadowCaster,
+    ));
+    land.id()
 }
 
 /// The first and past the last piece of land.
@@ -94,7 +123,7 @@ fn corners(road: &Road, length: f32) -> (IVec2, IVec2) {
     )
 }
 
-fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
+fn strip_mesh(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
     let mut sheet = Sheet::default();
     for row in 0..=ROWS {
         let s = from + row as f32 * step;
@@ -134,13 +163,15 @@ fn strip(road: &Road, lap: &Lap, from: f32, step: f32, at: Vec3) -> Mesh {
     sheet.mesh(wide)
 }
 
-fn land(road: &Road, lap: &Lap, at: Vec3, lies: Lies) -> Mesh {
+fn land_mesh(road: &Road, at: Vec3, lies: Lies) -> Mesh {
     let mut sheet = Sheet::default();
     for j in 0..=PIECE {
         for i in 0..=PIECE {
             let p = at + Vec3::new(i as f32, 0.0, j as f32) * SQUARE;
             let (s, lateral) = road.nearest(p.x, p.z);
-            let inside = lap.reach_near(s, lateral.signum());
+            let inside = road
+                .lap()
+                .map_or(0.0, |lap| lap.reach_near(s, lateral.signum()));
             let under = ((inside - 4.0 - lateral.abs()) / 4.0).clamp(0.0, 1.0);
             let (y, normal) = lies(p);
             let y = y - 0.12 - 1.5 * under;

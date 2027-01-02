@@ -48,13 +48,13 @@ impl Plugin for PlantsPlugin {
         .init_resource::<Garden>()
         .init_resource::<Branches>()
         .add_systems(Startup, load.after(super::ground::load))
-        .add_systems(PostStartup, lap::plant)
+        .add_systems(PostStartup, lap::plan)
         .add_systems(
             Update,
             (
                 further.run_if(resource_changed::<Quality>),
                 grow::grow.run_if(crate::world::on_the_long_road),
-                crate::world::next_round.pipe(lap::go_along),
+                lap::grow_up,
                 near::come_near,
                 mow::mow.run_if(mow::wanted),
             )

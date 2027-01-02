@@ -166,6 +166,19 @@ impl<'a> Plot<'a> {
         }
     }
 
+    /// To go on with one that was `grown`.
+    pub fn again(
+        (middle, plants, sheets): (Vec3, Vec<Plant>, Vec<Sheet>),
+        nursery: &'a Nursery,
+    ) -> Self {
+        let mut plot = Self::at(middle, nursery);
+        plot.plants = plants;
+        if !sheets.is_empty() {
+            plot.sheets = sheets;
+        }
+        plot
+    }
+
     /// Its middle, its plants, and their far pictures by species.
     pub fn grown(self) -> (Vec3, Vec<Plant>, Vec<Sheet>) {
         (self.middle, self.plants, self.sheets)

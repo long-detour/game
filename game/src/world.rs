@@ -34,6 +34,12 @@ impl TheTrack {
         })
     }
 
+    /// How much wider a square has to be for one that's turned like the world's to fit in.
+    pub fn askew(&self) -> f32 {
+        let (_, turned) = self.lies.rotation.to_axis_angle();
+        turned.sin().abs() + turned.cos().abs()
+    }
+
     pub fn is_alone(&self) -> bool {
         self.lies == Transform::IDENTITY
     }

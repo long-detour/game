@@ -8,6 +8,8 @@ use robot::Style;
 
 /// So far past the edge of another road's asphalt counts as being on it.
 const ON: f32 = 1.0;
+/// So far from the long road's middle none of those on it can be seen or heard.
+const GONE: f32 = 450.0;
 /// Over these metres of the side road the weather turns into the race track's.
 const TURNS: (f32, f32) = (300.0, 1500.0);
 
@@ -30,6 +32,12 @@ impl Drive {
     pub fn ahead(&self, road: &TheRoad, metres: f32) -> Frame {
         road.0
             .on_near(self.way, self.along + metres, self.car.pos.z)
+    }
+
+    /// Whether it's so far from the long road that the others there may wait until it's back.
+    pub(super) fn is_gone(&self, road: &TheRoad) -> bool {
+        let (x, z) = (self.car.pos.x, self.car.pos.z);
+        self.way != Way::Long && road.0.nearest(x, z).1.abs() > GONE
     }
 
     /// How much of the race track's grey day is here, 0 to 1.
@@ -81,7 +89,6 @@ mod tests {
         let mut drive = Drive::at(road, way, along, 0.0);
         let mut others = Traffic::new(&road.0, drive.s, 900.0, 11);
         drive.driver.autopilot = true;
-        drive.alone = true;
         for _ in 0..(seconds / STEP) as u32 {
             drive.decide(&others, road);
             drive.step(&mut others, road);
@@ -106,6 +113,25 @@ mod tests {
         let past = driven(&road, Way::Long, fork - 60.0, 8.0);
         assert!(past.way == Way::Long && past.s > fork, "{}", past.s);
         assert_eq!(past.grey(), 0.0);
+    }
+
+    /// Nobody drives on where you can't meet them, and when you're back they do.
+    #[test]
+    fn the_others_wait_while_you_are_on_the_race_track() {
+        let road = TheRoad(Road::world());
+        let moved = |way: Way, along: f32| {
+            let mut drive = Drive::at(&road, way, along, 0.0);
+            let mut others = Traffic::new(&road.0, drive.s, 200.0, 11);
+            let before: Vec<f32> = others.others.iter().map(|other| other.s).collect();
+            for _ in 0..240 {
+                drive.step(&mut others, &road);
+            }
+            let after = others.others.iter().map(|other| other.s);
+            before.iter().zip(after).filter(|(a, b)| **a != *b).count()
+        };
+        assert_eq!(moved(Way::Lap, 20.0), 0);
+        assert_eq!(moved(Way::Side, 1500.0), 0);
+        assert!(moved(Way::Side, 100.0) > 3 && moved(Way::Long, 2800.0) > 3);
     }
 
     #[test]

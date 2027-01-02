@@ -252,8 +252,12 @@ impl Road {
             .map(|_| side::LEAVES + (round * many) as f32 * MILE)
     }
 
-    /// Where the miles began again, with the track beside them, for somebody that far along them.
+    /// Where the miles began again, with the track beside them, for somebody that far along them. Where the
+    /// track is all there is, it's never anywhere else.
     pub fn began(&self, s: f32) -> Vec3 {
+        if self.joined.is_none() {
+            return Vec3::ZERO;
+        }
         let round = self.index_at(s).div_euclid(self.miles.len() as i64);
         self.starts[self.miles.len()] * round as f32
     }

@@ -57,6 +57,7 @@ fn the_track_comes_again_with_the_miles() {
     let end = world.len() as f32 * road::MILE;
     let round = world.began(end * 2.0 + 100.0);
     assert_eq!(world.began(100.0), glam::Vec3::ZERO);
+    assert_eq!(Road::track().began(4000.0), glam::Vec3::ZERO);
     assert_eq!(
         world.leaves_at(round.z - 2000.0),
         world.leaves_at(-2000.0).map(|s| s + end * 2.0)

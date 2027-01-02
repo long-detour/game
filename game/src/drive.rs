@@ -176,13 +176,14 @@ impl Drive {
     pub fn step(&mut self, others: &mut Traffic, road: &TheRoad) {
         self.before = self.car;
         self.locate(road);
+        let gone = self.is_gone(road);
         let (car, wreck) = (&mut self.car, &mut self.wreck);
         car.step_bending(&self.input, road, wreck);
         if let Some(speed) = self.driver.holds {
             let ahead = car.forward();
             car.vel += ahead * (speed - car.vel.dot(ahead));
         }
-        if self.driver.holds.is_none() && !self.alone {
+        if self.driver.holds.is_none() && !self.alone && !gone {
             others.step((car, wreck), &road.0, road);
         }
     }

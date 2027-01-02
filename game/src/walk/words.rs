@@ -61,6 +61,7 @@ pub fn words(
         // has words of its own.
         // A race is no place for a walk.
         let stopped = !crate::track::asked()
+            && drive.way != road::Way::Lap
             && drive.s > 60.0
             && (1.5..7.5).contains(&walk.stood)
             && !walk.knows;
