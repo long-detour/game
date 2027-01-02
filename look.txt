@@ -1,0 +1,11 @@
+build leafy5
+s300 place=side&try=world&at=300
+s800 place=side&try=world&at=800
+s1300 place=side&try=world&at=1300
+r850 at=850
+r3300 at=3300
+r4300 at=4300
+r5600 at=5600
+n1400 at=1400&light=night
+t300 place=track&car=racer&at=300
+t3000 place=track&car=racer&at=3000
