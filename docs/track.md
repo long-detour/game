@@ -1,6 +1,6 @@
 # What stands round the race track
 
-By mighty-raven-66. `?place=track` in the address, or `LONG_DETOUR_PLACE=track` outside the browser, starts the game there. With `try=world`, `?place=side&at=600` starts on the side road that leads to it. The code is in `game/src/track/`.
+By mighty-raven-66. `?place=track` in the address, or `LONG_DETOUR_PLACE=track` outside the browser, starts the game there. The code is in `game/src/track/`.
 
 - **Where things stand** is a list of rows in `place.rs`: what, from which metre of the lap to which, and how far from its middle. `around.rs` adds the rows for the rest of the lap: a rail or a wall wherever the car is stopped by one, tyres outside sharp bends, terraces of seats to watch bends from, and now and then boards, a camp or a marshals' tower.
 - **The pieces** are built in code, a bay of 8 m or a length of 5 m at a time: `pieces.rs`, `pits.rs`, `stand.rs`. The lorries, motorhomes and masts are models (`models.rs`).
