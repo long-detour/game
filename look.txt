@@ -1,0 +1,5 @@
+build paddock
+t110 place=track&car=racer&at=110
+t165 place=track&car=racer&at=165
+t220 place=track&car=racer&at=220
+t300 place=track&car=racer&at=300
