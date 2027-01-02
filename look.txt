@@ -1,0 +1,7 @@
+build rain1
+light menu=light&light=rain
+r60 at=60&light=rain
+r790 at=790&light=rain
+r2300 at=2300&light=rain
+r5200 at=5200&light=rain
+track place=track&at=60
