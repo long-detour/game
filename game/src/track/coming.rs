@@ -145,7 +145,7 @@ pub struct Coming {
     stock: Stock,
     /// What's being put together.
     work: Option<(usize, Work)>,
-    paint: Handle<StandardMaterial>,
+    cars: parked::Look,
 }
 
 pub fn plan(
@@ -185,7 +185,7 @@ pub fn plan(
         parts,
         stock: Stock::new(road),
         work: None,
-        paint: parked::paint(&mut plain),
+        cars: parked::Look::new(&mut plain),
     });
 }
 
@@ -203,7 +203,7 @@ pub fn come(
         parts,
         stock,
         work,
-        paint,
+        cars: look,
     } = &mut *coming;
     let begun = Instant::now();
     let eye = Eye::new(&world.0, &camera, &drive);
@@ -214,8 +214,7 @@ pub fn come(
         }
         work.take_if(|(at, _)| *at == i);
     }
-    let round = Transform::from_translation(world.0.began(drive.s));
-    let lies = round * track.lies;
+    let lies = Transform::from_translation(world.0.began(drive.s)) * track.lies;
     while hurries || begun.elapsed() < SPENDS {
         let Some((i, mut bits)) = work.take() else {
             let Some(i) = pieces.next(if hurries { eye.near() } else { eye }) else {
@@ -236,7 +235,8 @@ pub fn come(
                     there.1 = vec![land];
                 }
                 Part::Cars => {
-                    there.1 = parked::park(&mut commands, &track.road, &cars, paint, lies)
+                    there.1 =
+                        parked::park(&mut commands, &track.road, &cars, look, lies, &mut meshes)
                 }
                 Part::Built(which) => {
                     *work = Some((i, Work::Built(Building::new(stock, &track.road, *which))))
