@@ -281,7 +281,9 @@ fn shine(
     };
 
     // It's dim by then, so nobody sees them change.
-    let mirrored = if night > 0.45 || cloud > 0.6 {
+    let mirrored = if dull > 0.5 {
+        &skies.dull
+    } else if night > 0.45 || cloud > 0.6 {
         &skies.grey
     } else {
         &skies.fair
