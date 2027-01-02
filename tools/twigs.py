@@ -4,7 +4,7 @@ twig, from the nearest wood or the nearest twig before it, rather from below tha
 crown, where there's sky behind them: further down the leaves hide where they hang."""
 import numpy as np
 REACH,WIDE,UPPER=.6,.7,.62  # metres from wood that need no twig; a group's radius; how high in the crown it begins
-THICK,THIN=.035,.011  # metres, at the trunk and at the ends
+THICK,THIN=.055,.022  # metres, at the trunk and at the ends
 
 def groups(centres):
     """Middles of leaves that are near each other, the densest first."""
@@ -13,6 +13,11 @@ def groups(centres):
         near=(np.linalg.norm(left[:,None]-left[None],axis=2)<WIDE).sum(1);c=left[near.argmax()]
         mine=np.linalg.norm(left-c,axis=1)<WIDE;out.append(left[mine].mean(0));left=left[~mine]
     return np.array(out)
+
+def company(P):
+    """Which leaves (four corners each) aren't alone: one spray by itself above the crown looks like a bird."""
+    c=P.reshape(-1,4,3).mean(1);near=(np.linalg.norm(c[:,None]-c[None],axis=2)<1.2).sum(1)-1
+    return (near>=3)|(c[:,1]<c[:,1].min()+np.ptp(c[:,1])*UPPER)
 
 def ring(at,along):
     """Which way the three sides of a twig look that goes `along`."""

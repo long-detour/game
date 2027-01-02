@@ -54,6 +54,7 @@ if leaves=='grown':
     N=(N[front]+N[front+4]).reshape(-1,3);N/=np.linalg.norm(N,axis=1,keepdims=True);P,T=P[front.ravel()],T[front.ravel()];I=(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 foot=Q[Q[:,1]<Q[:,1].min()+.3].mean(0)*[1,0,1]+[0,Q[:,1].min(),0];P=(P-foot).astype('f4');Q=(Q-foot).astype('f4');H=P[:,1].max();print(name,'tall',H,'uv',T.min(0),T.max(0))
 if tone is None: I=fewer(P,N.astype('f4'),T,I,many,True);J=fewer(Q,QN.astype('f4'),QT,J,more,False)
+if name.startswith('birch'): I=I.reshape(-1,6)[twigs.company(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3))].ravel()
 if name.startswith('birch') and (new:=twigs.grow(P[I.reshape(-1,6)[:,[0,1,2,5]]].reshape(-1,3),Q)):
     V,VN,VI=new;print('twigs',len(VI)//18);J=np.concatenate([J,VI+len(Q)]).astype('u4');tone=np.vstack([tone,np.tile(tone[Q[:,1].argmax()]*.55,(len(V),1))]);QT=np.vstack([QT,np.zeros((len(V),2),'f4')]);Q=np.vstack([Q,V]).astype('f4');QN=np.vstack([QN,VN]).astype('f4')
 if name in('fir','fir2'):
