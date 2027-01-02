@@ -21,7 +21,7 @@ So far only with `?try=world` in the address: then the track lies in the same la
 - **The road itself** is drawn in strips like the long road's, in `look/slab/side.rs`. At its mouth it lies 4 cm over the long road's verge, and its edges go down into it.
 - **Two brown signs** say where it leaves: one 200 m before, and a pointer across from its mouth. Where they stand is in `crates/road/src/side/signs.rs`, which also makes them solid. `roadside/turnoff.rs` draws them.
 - **Its woods** (`crates/road/src/side/woods.rs`) stand in clumps with gaps, bushes and young firs in front, and are open at both ends, so that one sees the long road and the track from it. They are things of the miles they stand in, and so drawn, solid and loaded like every other tree. The track's own planted wood ends 92 m from its middle where these begin.
-- **What grows below them,** ferns, flowers, dead branches and stones, is the same as where the trip begins. `look/along.rs` says by which roads it's laid out, a few metres at a time.
+- **What grows below them,** ferns, flowers, dead branches and stones, is the same as along the long road. `look/along.rs` says by which roads it's laid out, a few metres at a time.
 - **The miles come again, and the side road with them.** Whatever is counted along it is for the first round, and has to be moved by where the round begins.
 
 To add something, write a function that gives a `Shape`, name it in `What`, and give it a row. The tests in `place.rs` say whether anything of it stands on the track.
