@@ -336,11 +336,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         @if(!TRACK) let flat_ = normalize(mix(N, n, 0.35 + 0.65 * max(pool, 0.4 * sheet)));
         // Seen from above, water mirrors a fiftieth. The film gets more than that: so a road looks wet
         // behind the car, too, and not only towards the sun.
-        @if(TRACK) let least = mix(0.02, FILM.y, sheet + 0.75 * pool);
+        @if(TRACK) let least = mix(0.02, FILM.y * 1.12, sheet + 0.75 * pool);
         @if(!TRACK) let least = mix(0.02, FILM.y, sheet);
-        let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 5.0);
-        // Seen flat, even a rough film shines: the asphalt ahead is pale with sky.
-        @if(TRACK) let smooth_ = pow(1.0 - k.r, mix(3.0, 1.6, flatly));
+        @if(TRACK) let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 7.0);
+        @if(!TRACK) let flatly = pow(1.0 - max(dot(flat_, V), 0.0), 5.0);
+        // Seen all but edge on, even a rough film shines: far ahead the asphalt is pale with sky, and up
+        // to thirty metres or so it's dark.
+        @if(TRACK) let smooth_ = pow(1.0 - k.r, mix(3.6, 1.7, smoothstep(0.040, 0.010, nv)));
         @if(!TRACK) let smooth_ = pow(1.0 - k.r, 3.0);
         let strong = film * smooth_ * (least + (1.0 - least) * flatly) * (1.0 - 0.65 * tarred * (1.0 - pool));
         var stands = vec4<f32>(0.0);
