@@ -14,7 +14,7 @@ def grade(c):
     return c
 w,h=4096,640;t=(np.arange(h)+.5)/h;el=90*(1-t)**1.4;az=(np.arange(w)+.5)/w*360-180
 E,A=np.meshgrid(el,az,indexing='ij');im=sample(A,E)
-v=im/(1+im);v=np.clip(v,0,.985);Image.fromarray((v**(1/2.2)*255+.5).astype('u1')).save(out+'/sky.webp',quality=88,method=6)
+v=im/(1+im);v=np.clip(v,0,.985);Image.fromarray((v**(1/2.2)*255+.5).astype('u1')).save(out+'/sky.webp',quality=95,method=6)
 # cubes
 small=cv2.resize(np.minimum(a,60),(512,256),interpolation=cv2.INTER_AREA)
 sd=np.array([np.sin(np.radians(SUN_AZ))*np.cos(np.radians(SUN_ELEV)),np.sin(np.radians(SUN_ELEV)),-np.cos(np.radians(SUN_AZ))*np.cos(np.radians(SUN_ELEV))])
