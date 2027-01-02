@@ -67,12 +67,10 @@ for (let round = 0; round < 3; round++) {
     console.log(`${name}: ${found.frames} frames, ${found.whole?.toFixed(2)} ms each${found.can ? '' : ', and this card tells no times'}`);
     rounds.push({ name, ...found });
   }
+  // After each, as GitHub stops a run that takes too long.
+  if (rounds.length) await writeFile(join(out, 'times.txt'), `${table(rounds)}\n`);
 }
-if (rounds.length) {
-  const text = table(rounds);
-  console.log(text);
-  await writeFile(join(out, 'times.txt'), `${text}\n`);
-}
+if (rounds.length) console.log(table(rounds));
 await browser.close();
 site.stop();
 process.exit(missing ? 1 : 0);
