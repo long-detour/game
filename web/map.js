@@ -2,6 +2,7 @@
 // place is a button that lies over the picture, so keys, gamepad, fingers and screen readers reach it
 // as they reach the rest of the menu.
 import { WAYS, PIECE, here, wasAt, wasNear } from './been.js';
+import { jump } from './jump.js';
 import { paint, world } from './land.js';
 import { make } from './parts.js';
 
@@ -136,16 +137,26 @@ export function map(page) {
       const words = make(button, 'span');
       const one = { ...place, way: WAYS.indexOf(place.way), button, name: make(words, 'b'), said: make(words, 'small') };
       button.addEventListener('focus', () => reach(one));
+      // A first touch says what it is, and a second goes there.
+      let known = true;
+      button.addEventListener('pointerdown', event => { known = event.pointerType !== 'touch' || button === document.activeElement; });
+      button.addEventListener('click', event => {
+        if (event.detail && !known || !open(one)) return;
+        jump(one.way, one.at);
+        // The menu hears it, and closes.
+        page.dispatchEvent(new CustomEvent('leave', { bubbles: true }));
+      });
       return one;
     });
   }
-  /** Names only for what one has seen. The race track is open to everybody from the start. */
+  /** One can go back to what one has seen. The race track is open to everybody from the start. */
+  const open = place => place.way === LAP || wasNear(place.way, place.at);
   function name() {
     for (const place of places) {
-      const seen = place.way === LAP || wasNear(place.way, place.at);
+      const seen = open(place);
       place.button.classList.toggle('unseen', !seen);
       place.name.textContent = seen ? place.title : 'Not seen yet';
-      place.said.textContent = `${far(Math.hypot(place.x - here.x, place.z - here.z))} from here`;
+      place.said.textContent = `${far(Math.hypot(place.x - here.x, place.z - here.z))} from here. ${seen ? 'Go there' : 'Drive there once, and it opens'}`;
     }
   }
   /** Brings a place into the picture, if it isn't. */

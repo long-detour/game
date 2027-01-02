@@ -79,7 +79,7 @@ const KEYS = [
     ['Without the ghost', 'G'], ['Night now', 'N'],
   ]],
   ['The rest', [
-    ['Next station', 'E', 'D-pad right'], ['Radio off', 'Q', 'D-pad left'], ['Sound', 'M'],
+    ['Next station', 'E', 'D-pad right'], ['Radio off', 'Q', 'D-pad left'], [oneWorld ? 'Map' : 'Sound', 'M'],
     ['How it runs: frames a second', 'I'], ['Settings', 'O'], ['Menu', 'Esc', 'Start'],
   ]],
 ];

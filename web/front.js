@@ -192,6 +192,7 @@ window.longDetourTurned = () => {
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 window.longDetourCalm = () => calm.matches;
 
+front.addEventListener('leave', () => drive());
 front.addEventListener('focusin', event => mark(event.target));
 front.addEventListener('pointerdown', event => {
   if (event.target.closest('[data-stop], .back')) return;

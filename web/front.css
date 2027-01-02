@@ -188,3 +188,6 @@ html:not([data-by=pad]) .by-pad, html:is([data-by=pad], [data-by=touch]) .by-key
   .page { animation: none; }
   #front *, #front *::before { transition: none !important; }
 }
+
+#dark { position: fixed; inset: 0; z-index: 5; background: #0b0e0d; opacity: 0; pointer-events: none; }
+#dark.there { opacity: 1; }
