@@ -10,8 +10,11 @@ struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
 const POINTS: u32 = GRID.x * GRID.y * GRID.z;
 
-/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car. 4 where it has broken off.
+/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car. CARBON more on
+/// the race car once its nose has broken, and 4 more where that has come off.
 struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>, strain: f32 }
+
+const CARBON: f32 = 10.0;
 
 fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     let last = vec3<f32>(GRID - 1u);
@@ -166,5 +169,5 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(strain, 4.0, off));
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(select(strain, strain + CARBON, is_carbon(tag)), CARBON + 4.0, off));
 }
