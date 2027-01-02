@@ -1,7 +1,8 @@
 // Where the processor's time goes, by function: for a build with names (`NAMES=1 web/build.sh`).
 // Nothing is drawn, so it's only the game's own work. Waiting for the drawing counts, too: without a
 // graphics card most of `writeBuffer` is that. `--card` draws with the computer's card, without a limit.
-// node web/profile.mjs DIST [--card] [--quality high] [--try nomirror] [--at 60] [--seconds 20]
+// `--start` looks at the start instead: from the page's first moment until the game has drawn a picture.
+// node web/profile.mjs DIST [--start] [--card] [--quality high] [--try nomirror] [--at 60] [--seconds 20]
 //   [--size 1920x1080] [--lines 45] [--save x.cpuprofile] [--also 'place=track&car=racer']
 import { writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -13,6 +14,7 @@ const { values, positionals: [dist] } = parseArgs({
     quality: { type: 'string', default: 'high' }, try: { type: 'string', default: '' },
     at: { type: 'string', default: '60' }, seconds: { type: 'string', default: '20' },
     size: { type: 'string', default: '960x540' }, card: { type: 'boolean', default: false },
+    start: { type: 'boolean', default: false },
     save: { type: 'string' }, also: { type: 'string', default: '' },
     lines: { type: 'string', default: '45' },
   },
@@ -59,15 +61,26 @@ try {
     window.draw_?.(false);
     (function tick() { window.frames_++; requestAnimationFrame(tick); })();` });
   const asks = `plain&scale=1&quality=${values.quality}&try=${values.try}&at=${values.at}&auto&${values.also}`;
+  await browser.call('Profiler.enable');
+  await browser.call('Profiler.setSamplingInterval', { interval: 500 });
+  if (values.start) await browser.call('Profiler.start');
   await browser.call('Page.navigate', { url: `${site.address}?${asks}` });
   await wait(0.5);
   if (!await browser.started()) throw new Error('The game did not start');
+  if (values.start) {
+    // The page may count as started a moment before the game's first frame, which is most of it.
+    await browser.evaluate('new Promise(done => { let left = 4; (function one() { left-- ? requestAnimationFrame(one) : done(); })(); })');
+    const { profile } = await browser.call('Profiler.stop');
+    if (values.save) await writeFile(values.save, JSON.stringify(profile));
+    const { alone, withAll } = sums(profile);
+    print('The start, alone', alone, 1);
+    print('The start, with all they call', withAll, 1);
+    process.exit(0);
+  }
   // Its first frames wait for the shaders, which take minutes without a graphics card.
   await browser.evaluate('window.frames_ = 0');
   while (await browser.evaluate('window.frames_') < 200) await wait(0.5);
   console.log(`running after ${Math.round(performance.now() / 1000)} s`);
-  await browser.call('Profiler.enable');
-  await browser.call('Profiler.setSamplingInterval', { interval: 500 });
   const before = await browser.evaluate('window.frames_');
   const used = await browser.used();
   await browser.call('Profiler.start');

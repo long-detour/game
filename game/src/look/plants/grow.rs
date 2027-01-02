@@ -10,6 +10,7 @@ use crate::{
     look::{
         ground::{SLAB, Slabs},
         lie::Lie,
+        slab::side::off_road,
     },
     world::TheRoad,
 };
@@ -197,7 +198,7 @@ impl<'a> Plot<'a> {
                 let more = (prop.variety > 0.5) as usize;
                 match prop.kind {
                     Kind::Pine => {
-                        let side = road.nearest(p.x, p.z).1.abs();
+                        let side = off_road(road, p.x, p.z);
                         let light = in_the_light(side, lie.wooded(p.x, p.z));
                         // One pine, then firs. Those with boughs down to the ground need light there.
                         let which = (prop.variety * 4.0).floor().min(3.0) as usize;
@@ -225,7 +226,7 @@ impl<'a> Plot<'a> {
                         self.tree(YOUNG, i, &young, p, (sun, lie), 0.0);
                     }
                     Kind::Bush => {
-                        let side = road.nearest(p.x, p.z).1.abs();
+                        let side = off_road(road, p.x, p.z);
                         let bare = ((side - GRASS + 8.0) / 8.0).clamp(0.0, 1.0);
                         self.tree(BUSH + more, i, prop, p, (sun, lie), bare);
                     }

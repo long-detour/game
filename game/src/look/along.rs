@@ -17,10 +17,15 @@ const GATE: f32 = 12.0;
 /// Nobody further from the side road than this sees what grows by it.
 const AWAY: f32 = 130.0;
 
+/// From here on nothing small by the long road is seen from the side road, past its own wood.
+const LEFT: f32 = 150.0;
+
 /// Where the eye is, along each road.
 pub struct Eye {
     long: f32,
     side: Option<f32>,
+    /// Far up the side road.
+    left: bool,
 }
 
 impl Eye {
@@ -30,10 +35,31 @@ impl Eye {
             let (s, lateral) = road.nearest_on(Way::Side, eye.x - from.x, eye.z - from.z);
             (lateral.abs() < AWAY).then_some(s)
         });
+        let (long, lateral) = road.nearest(eye.x, eye.z);
         Self {
-            long: road.nearest(eye.x, eye.z).0,
+            long,
             side,
+            left: side.is_some() && lateral.abs() > LEFT,
         }
+    }
+
+    /// The same in longer stretches, each so many metres: `ahead` and `behind` are in stretches too.
+    /// One comes along the long road from one end, and along the side road from both.
+    pub fn stretches(
+        &self,
+        road: &Road,
+        long: f32,
+        (behind, ahead): (i32, i32),
+    ) -> impl Iterator<Item = i32> + use<> {
+        let cell = move |s: f32| (s / long).floor() as i32;
+        let here = cell(self.long);
+        let own = (!self.left).then_some(here - behind..=here + ahead);
+        let side = self.side.zip(road.side_length()).map(|(here, end)| {
+            let (from, to) = (cell(MOUTH) + 1, cell(end - GATE) - 1);
+            (cell(here) - ahead).max(from)..=(cell(here) + ahead).min(to)
+        });
+        let side = side.into_iter().flatten().map(|i| i + SIDE);
+        own.into_iter().flatten().chain(side)
     }
 
     /// How far along its road a stretch's middle is from the eye.
@@ -63,22 +89,50 @@ pub fn on_side(stretch: i32) -> bool {
     stretch >= SIDE / 2
 }
 
-/// A place by the road a stretch belongs to: so much of the stretch along, and metres to the right of
-/// the middle of a road as wide as the long one. `near` is anywhere in the same round of the miles.
-pub fn beside(road: &Road, stretch: i32, along: f32, out: f32, near: f32) -> Vec3 {
-    if !on_side(stretch) {
-        return road.beside((stretch as f32 + along) * STRETCH, out);
+/// A line across the road a stretch belongs to: its middle, and which way is right, level.
+pub struct Across {
+    pub middle: Vec3,
+    pub right: Vec3,
+    /// How much less wide than the long road on each side.
+    narrower: f32,
+}
+
+impl Across {
+    /// So much of the stretch along, and a stretch is `long` metres. `near` is a z anywhere in the same
+    /// round of the miles.
+    pub fn new(road: &Road, stretch: i32, (along, long): (f32, f32), near: f32) -> Self {
+        let (way, stretch, from) = if on_side(stretch) {
+            (Way::Side, stretch - SIDE, side::round(road, near))
+        } else {
+            (Way::Long, stretch, Vec3::ZERO)
+        };
+        let frame = road.on(way, (stretch as f32 + along) * long);
+        let narrower = match way {
+            Way::Side => road::HALF_WIDTH - frame.half_width,
+            _ => 0.0,
+        };
+        Self {
+            middle: from + frame.pos,
+            right: frame.right.with_y(0.0).normalize(),
+            narrower,
+        }
     }
-    let s = ((stretch - SIDE) as f32 + along) * STRETCH;
-    let frame = road.on(Way::Side, s);
-    let narrower = (road::HALF_WIDTH - frame.half_width) * out.signum();
-    let p = side::round(road, near) + frame.pos + frame.right * (out - narrower);
-    p.with_y(road.height(p.x, p.z))
+
+    /// Metres to the right of the middle of a road as wide as the long one, at the middle's height.
+    pub fn out(&self, out: f32) -> Vec3 {
+        self.middle + self.right * (out - self.narrower * out.signum())
+    }
+}
+
+/// A place by the road a stretch belongs to, on the ground.
+pub fn beside(road: &Road, stretch: i32, along: f32, out: f32, near: f32) -> Vec3 {
+    let p = Across::new(road, stretch, (along, STRETCH), near).out(out);
+    p.with_y(road.ground(p.x, p.z).height)
 }
 
 /// Whether the grass is kept short there.
-pub fn mown(road: &Road, stretch: i32) -> bool {
-    !on_side(stretch) && road.mown((stretch as f32 + 0.5) * STRETCH)
+pub fn mown(road: &Road, stretch: i32, long: f32) -> bool {
+    !on_side(stretch) && road.mown((stretch as f32 + 0.5) * long)
 }
 
 #[cfg(test)]
@@ -98,6 +152,15 @@ mod tests {
             let lateral = world.nearest_on(Way::Side, p.x, p.z).1;
             assert!((lateral - 9.5).abs() < 0.3, "{lateral}");
         }
+        // Nothing by the long road from up here, and on both sides of it at the fork.
+        let of = |s: f32| {
+            let eye = Eye::new(&world, world.on(Way::Side, s).pos);
+            let all: Vec<i32> = eye.stretches(&world, 16.0, (2, 7)).collect();
+            (all.iter().filter(|i| on_side(**i)).count(), all.len())
+        };
+        assert_eq!(of(700.0), (15, 15));
+        let (side, all) = of(20.0);
+        assert!(side > 5 && all == side + 10, "{side} of {all}");
         // Where the trip begins there's only the long road, and without the side road always.
         for road in [&world, &Road::default()] {
             let eye = Eye::new(road, road.at(100.0).pos);

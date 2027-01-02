@@ -17,9 +17,12 @@ const LASTS = 4;
 // Under 25 frames a second no smaller picture helps enough. A battery saver's 30 are still above it.
 const HOPELESS = 40;
 
-/** `lower`: there is a lower graphics setting to go to, and nobody has chosen this one. */
-export function pacer({ lower = false } = {}) {
-  let share = 1;
+/**
+ * `lower`: there is a lower graphics setting to go to, and nobody has chosen this one. `begin`: the
+ * share that was right here a short while ago; it isn't put to the test again.
+ */
+export function pacer({ lower = false, begin = 1 } = {}) {
+  let share = begin;
   let gaps = [];
   let long = 0;
   let slow = 0;
@@ -32,7 +35,7 @@ export function pacer({ lower = false } = {}) {
   // stands still, where nobody sees the hitch.
   let from = 0;
   let trying = 0;
-  let tries = 1;
+  let tries = begin < 1 ? 0 : 1;
 
   const step = mean => {
     slow = 0;
