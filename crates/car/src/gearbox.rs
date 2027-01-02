@@ -7,7 +7,7 @@ use crate::{
 
 impl Car {
     fn driven_rpm(&self) -> f32 {
-        let spin = (self.wheels[2].spin + self.wheels[3].spin) * 0.5;
+        let spin = self.driven();
         spin * self.make.ratio(self.gear) * 60.0 / std::f32::consts::TAU
     }
 

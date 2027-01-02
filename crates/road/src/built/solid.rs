@@ -54,7 +54,7 @@ impl Built {
                 });
             }
         }
-        self.make_props_solid();
+        self.make_props_solid(0);
     }
 
     /// For a land that was changed after the mile was built: how much higher each thing stands, or
@@ -70,8 +70,16 @@ impl Built {
         self.make_solid();
     }
 
-    fn make_props_solid(&mut self) {
-        for i in 0..self.props.len() {
+    /// More things, as solid as the others.
+    pub fn stand_too(&mut self, more: Vec<Prop>) {
+        let first = self.props.len();
+        self.props.extend(more);
+        self.make_props_solid(first);
+    }
+
+    /// From the `first` on.
+    fn make_props_solid(&mut self, first: usize) {
+        for i in first..self.props.len() {
             let Prop {
                 kind,
                 pos,
@@ -114,7 +122,7 @@ impl Built {
         }
     }
 
-    fn add_solid(&mut self, solid: Solid) {
+    pub(crate) fn add_solid(&mut self, solid: Solid) {
         let middle = (solid.a + solid.b) / 2.0;
         let cell = |v: f32| (v / CELL).floor() as i32;
         let key = (cell(middle.x), cell(middle.z));

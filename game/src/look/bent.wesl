@@ -10,7 +10,8 @@ struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
 const POINTS: u32 = GRID.x * GRID.y * GRID.z;
 
-struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32> }
+/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car.
+struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>, strain: f32 }
 
 fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     let last = vec3<f32>(GRID - 1u);
@@ -18,11 +19,18 @@ fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     let i = min(vec3<u32>(g), GRID - 2u);
     let f = g - vec3<f32>(i);
     let first = car * POINTS + i.x + GRID.x * (i.y + GRID.y * i.z);
-    let up = GRID.x;
-    let on = GRID.x * GRID.y;
-    let near = mix(mix(bent.moved[first], bent.moved[first + 1u], f.x), mix(bent.moved[first + up], bent.moved[first + up + 1u], f.x), f.y);
-    let far = mix(mix(bent.moved[first + on], bent.moved[first + on + 1u], f.x), mix(bent.moved[first + on + up], bent.moved[first + on + up + 1u], f.x), f.y);
-    return mix(near, far, f.z);
+    // Each cell is six pieces that stay flat, with hard folds between them, as sheet metal has. From the
+    // cell's first corner to its last, along the longest way first. The same as `folded_at` in crates/wreck.
+    let more = step(f.yzx, f.xyz);
+    let less = 1.0 - more;
+    let one = vec3<u32>(min(more, less.zxy));
+    let two = vec3<u32>(max(more, less.zxy));
+    const STEPS: vec3<u32> = vec3<u32>(1u, GRID.x, GRID.x * GRID.y);
+    let most = max(f.x, max(f.y, f.z));
+    let least = min(f.x, min(f.y, f.z));
+    let middle = f.x + f.y + f.z - most - least;
+    return bent.moved[first] * (1.0 - most) + bent.moved[first + dot(one, STEPS)] * (most - middle)
+        + bent.moved[first + dot(two, STEPS)] * (middle - least) + bent.moved[first + STEPS.x + STEPS.y + STEPS.z] * least;
 }
 
 /// Straight, sharp ridges with flat metal between them, 0 to 1.
@@ -46,20 +54,46 @@ fn buckle(car: u32, at: vec3<f32>) -> f32 {
     return lid * tent * 0.34 * sqrt(0.5 * abs(end - near) * max(shorter - 0.03, 0.0));
 }
 
-/// Where the metal at `at` is now, with creases where it's squeezed, always in the same places.
-fn place(car: u32, at: vec3<f32>, creases: f32) -> vec3<f32> {
-    let m = moved(car, at);
-    if (creases == 0.0) { return at + m.xyz; }
-    let one = ridges(at, vec3<f32>(0.5, 0.6, 1.9));
-    let two = ridges(at, vec3<f32>(-1.7, 0.9, 1.2));
-    let crease = vec3<f32>(0.5 * two, one - 0.7 * two, 0.6 * one);
-    return at + m.xyz + crease * m.w * creases * 0.045 + vec3<f32>(0.0, buckle(car, at), 0.0);
-}
-
 /// Where the lamps sit: how far out, how high, and at which end.
 const LAMP: vec2<f32> = vec2<f32>(0.6, 0.62);
 /// Metal that has moved this far has broken the lamp in it. The same as `BREAKS` in dents/lamps.rs.
 const BREAKS: f32 = 0.12;
+
+/// How stiff it is round `at`, 0 to 1: a lamp with its ring is glass and a deep bowl. It breaks or is
+/// pushed in, but nothing stretches it. Cars have one or two on each side, in a row.
+fn stiff(at: vec3<f32>) -> f32 {
+    let end = select(at.z - bent.low.z, bent.high.z - at.z, at.z > 0.0);
+    if (end > 0.45) { return 0.0; }
+    let off = vec2<f32>(max(abs(abs(at.x) - 0.54) - 0.13, 0.0), at.y - LAMP.y);
+    return (1.0 - smoothstep(0.12, 0.17, length(off))) * (1.0 - smoothstep(0.25, 0.45, end));
+}
+
+/// Where a stiff part round a lamp is now: moved and turned with the metal behind it, but not bent.
+fn as_one(car: u32, at: vec3<f32>) -> vec3<f32> {
+    let centre = vec3<f32>(sign(at.x) * 0.54, LAMP.y, select(bent.low.z + 0.05, bent.high.z - 0.05, at.z > 0.0));
+    const HALF: f32 = 0.2;
+    let right = vec3<f32>(HALF, 0.0, 0.0);
+    let up = vec3<f32>(0.0, HALF, 0.0);
+    let x = normalize(2.0 * right + moved(car, centre + right).xyz - moved(car, centre - right).xyz);
+    let y = 2.0 * up + moved(car, centre + up).xyz - moved(car, centre - up).xyz;
+    let z = normalize(cross(x, y));
+    return centre + moved(car, centre).xyz + mat3x3<f32>(x, cross(z, x), z) * (at - centre);
+}
+
+/// Where the metal at `at` is now, with creases where it's squeezed, always in the same places.
+fn place(car: u32, at: vec3<f32>, creases: f32) -> vec3<f32> {
+    let m = moved(car, at);
+    var sheet = at + m.xyz;
+    if (creases > 0.0) {
+        let one = ridges(at, vec3<f32>(0.5, 0.6, 1.9));
+        let two = ridges(at, vec3<f32>(-1.7, 0.9, 1.2));
+        let crease = vec3<f32>(0.5 * two, one - 0.7 * two, 0.6 * one);
+        sheet += crease * m.w * creases * 0.045 + vec3<f32>(0.0, buckle(car, at), 0.0);
+    }
+    let hard = stiff(at);
+    if (hard > 0.0) { sheet = mix(sheet, as_one(car, at), hard); }
+    return sheet;
+}
 
 /// Whether the lamp that has a point at `at` is broken. The same answer for all of that lamp.
 fn lost(car: u32, at: vec3<f32>) -> bool {
@@ -77,11 +111,11 @@ fn hurt(instance: u32) -> u32 {
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
     let tag = hurt(instance);
-    if (tag == 0u) { return Metal(position, normal, colour); }
+    if (tag == 0u) { return Metal(position, normal, colour, 0.0); }
     let car = (tag & 255u) - 1u;
     let part = tag >> 8u;
     // All in one point: nothing of it is drawn.
-    if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour); }
+    if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour, 0.0); }
     let bumper = select(part, 0u, part == 3u);
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
     let at = position + offset;
@@ -98,8 +132,9 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     // Never quite over to the other side: between two corners that look opposite ways lies one with
     // no direction at all, and its light is no number. One such pixel makes the whole picture black.
     let n = normalize(folded + normal * 1.1 * max(0.15 - dot(folded, normal), 0.0));
-    let worn = clamp(moved(car, at).w * 1.4, 0.0, 1.0);
+    let strain = clamp(moved(car, at).w, 0.0, 1.0);
+    let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.5 * worn), colour.a));
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), strain);
 }

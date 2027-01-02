@@ -88,7 +88,7 @@ window.longDetourPlace = () => new URLSearchParams(location.search).get('place')
 window.longDetourNewYear = () => { const now = new Date(); return now.getMonth() === 11 ? now.getDate() >= 30 : now.getMonth() === 0 && now.getDate() <= 6; };
 window.longDetourAuto = () => new URLSearchParams(location.search).has('auto');
 
-// `?crash=tree`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the
+// `?crash=tree`, `corner`, `rail`, `car`, `cones`, `bush` or `lake`: starts a few seconds before that crash, always the same one, in the
 // first place for it after `at`.
 window.longDetourCrash = () => new URLSearchParams(location.search).get('crash') ?? '';
 

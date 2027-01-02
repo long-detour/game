@@ -4,6 +4,7 @@
 
 use super::{
     Lit, Live, NOT_MIRRORED,
+    along::{Eye, STRETCH, beside, mown},
     ground::Built,
     lie::Lie,
     photo,
@@ -132,10 +133,6 @@ fn load(
     commands.insert_resource(Kinds(kinds.into()));
 }
 
-/// Metres of road whose plants are laid out together.
-const STRETCH: f32 = 8.0;
-/// Only where the trip begins, for now, as with the scans.
-const UNTIL: f32 = 800.0;
 /// How far off they're there, and up to where they have all their leaves.
 const REACH: f32 = 85.0;
 const WHOLE: f32 = 15.0;
@@ -176,11 +173,8 @@ fn grow(
     mut grown: ResMut<Grown>,
 ) {
     let eye = camera.translation;
-    let s = road.0.nearest(eye.x, eye.z).0;
-    let near = |stretch: i32| {
-        let middle = (stretch as f32 + 0.5) * STRETCH;
-        (middle - s).abs() < REACH + STRETCH
-    };
+    let here = Eye::new(&road.0, eye);
+    let near = |stretch: i32| here.off(stretch) < REACH + STRETCH;
     grown.0.retain(|&stretch, plants| {
         let stays = near(stretch);
         if !stays {
@@ -200,9 +194,7 @@ fn grow(
         }
     }
     let first = grown.0.is_empty();
-    let here = (s / STRETCH).floor() as i32;
-    let far = (REACH / STRETCH) as i32 + 1;
-    for stretch in (here - far).max(0)..=(here + far).min((UNTIL / STRETCH) as i32) {
+    for stretch in here.around(&road.0, REACH + STRETCH) {
         if !near(stretch) || grown.0.contains_key(&stretch) {
             continue;
         }
@@ -210,6 +202,7 @@ fn grow(
             road: &road.0,
             kinds: &kinds.0,
             stretch,
+            near: eye.z,
         };
         let plants = bed.plant(PLACES * has.grass.sqrt(), &mut lie, &mut commands);
         grown.0.insert(stretch, plants);
@@ -258,6 +251,7 @@ struct Bed<'a> {
     road: &'a Road,
     kinds: &'a [Kind],
     stretch: i32,
+    near: f32,
 }
 
 impl Bed<'_> {
@@ -277,8 +271,7 @@ impl Bed<'_> {
         let shade = i >= SECOND;
         let (from, to) = if shade { SHADY } else { WIDE };
         let out = from + (to - from) * dice(0).powf(1.5);
-        let s = (self.stretch as f32 + dice(1)) * STRETCH;
-        let p = self.road.beside(s, side * out);
+        let p = beside(self.road, self.stretch, dice(1), side * out, self.near);
         let suits = self.kinds.iter().enumerate();
         let suits = suits.filter(|(_, kind)| kind.home.shade == shade);
         let suits = suits.map(|(k, kind)| (k, kind.home.suits(k, p, out)));
@@ -290,7 +283,11 @@ impl Bed<'_> {
         let ground = self.road.ground(p.x, p.z);
         // Some of each stand among the others where the woods begin.
         let here = lie.wooded(p.x, p.z) > if shade { 0.35 } else { 0.55 };
-        if self.road.mown(s) || ground.surface != Surface::Grass || here != shade || self.taken(p) {
+        if mown(self.road, self.stretch)
+            || ground.surface != Surface::Grass
+            || here != shade
+            || self.taken(p)
+        {
             return None;
         }
         let kind = &self.kinds[k];

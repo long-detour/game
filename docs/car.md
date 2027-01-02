@@ -19,7 +19,11 @@ Cars fold where they're hit, yours and theirs. Each has a cage of 135 points (`c
 
 The doors open when you get in or out. A crash that bends the frame round a door, the bonnet or the boot lid, or folds the metal against it, springs its latch: then it swings with every move of the car. The wind gets under a sprung bonnet: from about 80 km/h it stands up before the windscreen, and at 110 it flies off. A worse crash tears any of them off, and so does a tree that catches an open door (`game/src/dents/panels.rs`, by tidy-pepper-76).
 
+Hit a tree with one corner at 70 km/h or more and the wheel comes off. It rolls on alone, as fast as you were, leans over when it gets slow and lies down. The car goes on, on a bare hub that scrapes and throws sparks: lower there, pulling to that side, and with no help from the electronics, but you can limp away in it. Hit the same tree square in the middle and all four stay on, as the front takes the blow. What decides is how far the metal round the wheel's mount has moved (`crates/car/src/bent.rs`, `stubs.rs`); what you see of it is in `game/src/dents/wheels.rs` and `hub.rs`. A car with all its wheels costs nothing more than before. To look at one: `?crash=corner`. By tidy-pepper-76.
+
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
+
+The metal between the cage's points stays flat and folds along hard lines, and a lamp with its ring moves as a whole: glass breaks, it never stretches. Up close, squeezed metal breaks into flat pieces with sharp folds between them. The paint cracks along the folds, and scratches go down to primer and steel (`game/src/look/torn.wesl`, by tidy-pepper-76).
 
 A tree that's hit shakes and drops leaves (`game/src/shaken.rs`, by tidy-pepper-76).
 

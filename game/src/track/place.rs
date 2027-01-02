@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     look::{Lit, NOT_MIRRORED},
-    world::TheRoad,
+    world::TheTrack,
 };
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::Road;
@@ -106,14 +106,14 @@ const STRETCHES: std::ops::Range<i32> = -4..41;
 /// Puts up everything beside the lap, before the first picture.
 pub fn put_up(
     mut commands: Commands,
-    road: Res<TheRoad>,
+    track: Res<TheTrack>,
     mut meshes: ResMut<Assets<Mesh>>,
     surfaces: Res<Surfaces>,
 ) {
     let list: Vec<Row> = STRAIGHT
         .iter()
         .copied()
-        .chain(around::rows(&road.0))
+        .chain(around::rows(&track.road))
         .chain(behind::rows())
         .collect();
     let models = Models::load();
@@ -121,13 +121,21 @@ pub fn put_up(
     for stretch in STRETCHES {
         for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
             let list = list.iter().filter(|row| (row.what == What::Net) == open);
-            let Some((origin, shape)) = build(list, &models, &road.0, stretch, &mut cuts) else {
+            let Some((origin, shape)) = build(list, &models, &track.road, stretch, &mut cuts)
+            else {
                 continue;
             };
-            spawn(&mut commands, &mut meshes, surface, (origin, shape), open);
+            spawn(
+                &mut commands,
+                &mut meshes,
+                surface,
+                (track.lies, origin, shape),
+                open,
+            );
         }
     }
-    let far = across::stand(&road.0);
+    let (origin, shape) = across::stand(&track.road);
+    let far = (track.lies, origin, shape);
     spawn(&mut commands, &mut meshes, &surfaces.solid, far, false);
 }
 
@@ -136,7 +144,7 @@ fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     surface: &Handle<Lit<Built>>,
-    (origin, shape): (Vec3, Shape),
+    (lies, origin, shape): (Transform, Vec3, Shape),
     open: bool,
 ) {
     for (small, shape) in [false, true].into_iter().zip(shape.apart()) {
@@ -146,7 +154,7 @@ fn spawn(
         let mut stood = commands.spawn((
             Mesh3d(meshes.add(shape.mesh())),
             MeshMaterial3d(surface.clone()),
-            Transform::from_translation(origin),
+            lies * Transform::from_translation(origin),
         ));
         if open || small {
             stood.insert(NotShadowCaster);
