@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap85]
+        build: [oneset1]
         at: ["at=60", "place=track&car=racer&at=10"]
         turn: [1]
     timeout-minutes: 15
