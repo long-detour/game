@@ -1,0 +1,10 @@
+build nose1
+a crash=corner&at=300&still=5&cam=2.3,0.8,-2.9,129,-11&try=beside
+b crash=corner&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
+e crash=corner&at=300&still=5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
+g crash=rail&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+h crash=car&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+k crash=tree&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+l crash=tree&at=300&still=5&car=racer&cam=1.2,0.9,-4.2,164,-10&try=beside
+m crash=corner&at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+n at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
