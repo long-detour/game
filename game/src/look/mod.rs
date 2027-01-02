@@ -4,6 +4,7 @@
 mod along;
 mod bend;
 mod blades;
+mod bloom;
 mod casters;
 mod cubes;
 mod far_map;
@@ -17,6 +18,7 @@ pub mod photo;
 mod picture;
 mod plants;
 mod scans;
+mod skies;
 mod sky;
 mod slab;
 mod surroundings;
