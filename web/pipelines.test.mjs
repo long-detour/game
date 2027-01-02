@@ -1,4 +1,4 @@
-// node web/pipelines.test.mjs: how many shaders compile at once, without a browser.
+// node web/pipelines.test.mjs: which shaders compile, when, and how many at once, without a browser.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -58,4 +58,22 @@ test('another graphics setting has all its shaders begin at once, and then it is
   await new Promise(done => setTimeout(done, 400));
   for (const one of ask('mirror 1', 'mirror 2')) pass.setPipeline(one);
   assert.deepEqual(names(), ['mirror 1']);
+});
+
+test('compute shaders wait until something uses them, and the others are made ready', async () => {
+  while (given.length) {
+    for (const one of given.splice(0)) one.done();
+    await soon();
+  }
+  const [unused, used] = ['unused', 'used'].map(label => device.createComputePipeline({ label }));
+  ask('rain');
+  assert.deepEqual(names(), ['rain']);
+  given[0].done();
+  await soon();
+  assert.deepEqual(names(), ['rain']);
+  new GPUComputePassEncoder().setPipeline(used);
+  assert.deepEqual(names(), ['rain', 'used']);
+  given[1].done();
+  await soon();
+  assert.ok(used.ready && !unused.ready);
 });

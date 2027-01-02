@@ -66,8 +66,13 @@ for (const kind of ['Render', 'Compute']) {
         .then(pipeline => { later.ready = pipeline; }, error => console.error(what.label, error.message))
         .finally(done);
     });
-    queue.add(later);
-    fill();
+    // The engine asks for a dozen compute shaders that it only might need, and the game never uses them.
+    // One took the browser some seconds just as the road showed, and everything stood still. So these
+    // wait until something does use them: `need`.
+    if (kind === 'Render') {
+      queue.add(later);
+      fill();
+    }
     return later;
   };
 }
