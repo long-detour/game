@@ -1,0 +1,4 @@
+build paint-lean
+a place=track&car=racer&at=60&still=5
+b crash=corner&at=300&still=5&car=ironvale&cam=1.8,1.35,-4.4,150,-13&try=beside
+c crash=car&at=300&still=5&cam=1.8,1.35,-4.4,150,-13&try=beside
