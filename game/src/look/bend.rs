@@ -159,6 +159,12 @@ pub fn tag(slot: usize, part: Part, bent: bool) -> MeshTag {
     MeshTag::new((slot as u32 + 1) | ((part as u32) << 8) | whole)
 }
 
+/// The same, without these pieces of its nose: see `dents/brittle.rs`.
+pub fn without(MeshTag { value, .. }: MeshTag, snapped: [bool; 3]) -> MeshTag {
+    let bits = snapped.iter().enumerate();
+    MeshTag::new(bits.fold(value, |tag, (i, off)| tag | u32::from(*off) << (17 + i)))
+}
+
 /// Metres between the points.
 fn cell() -> Vec3 {
     (Wreck::HIGH - Wreck::LOW) / Vec3::from(GRID.map(|n| (n - 1) as f32))

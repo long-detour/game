@@ -10,7 +10,7 @@ struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
 const POINTS: u32 = GRID.x * GRID.y * GRID.z;
 
-/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car.
+/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car. 2 where it has broken off.
 struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>, strain: f32 }
 
 fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
@@ -64,32 +64,32 @@ const BREAKS: f32 = 0.12;
 /// so a bumper bends in one place like a bar, and glass is never drawn out.
 const PARTS: f32 = 0.54;
 const BAR: f32 = 0.40;
-const BELOW: f32 = 0.49;
 
-/// The middle of the hard part that `at` belongs to.
+/// The middle of the lamp or the grille that `at` belongs to, or is above or below.
 fn part_of(at: vec3<f32>) -> vec3<f32> {
     let across = round(clamp(at.x / PARTS, -1.0, 1.0)) * PARTS;
-    return vec3<f32>(across, select(BAR, LAMP.y, at.y > BELOW), select(bent.low.z + 0.05, bent.high.z - 0.05, at.z > 0.0));
+    return vec3<f32>(across, LAMP.y, select(bent.low.z + 0.05, bent.high.z - 0.05, at.z > 0.0));
 }
 
 /// How stiff it is at `at`, 0 to 1, where `centre` is the middle of its part.
 fn stiff(at: vec3<f32>, centre: vec3<f32>) -> f32 {
     let end = abs(at.z - centre.z) * step(0.0, (centre.z - at.z) * sign(at.z));
-    let off = abs(at.xy - centre.xy);
-    let tall = centre.y - BELOW;
-    let y = 1.0 - smoothstep(abs(tall) - 0.025, abs(tall), off.y);
-    return y * (1.0 - smoothstep(0.215, 0.265, off.x)) * (1.0 - smoothstep(0.20, 0.40, end));
+    let y = smoothstep(0.27, 0.33, at.y) * (1.0 - smoothstep(0.72, 0.78, at.y));
+    return y * (1.0 - smoothstep(0.215, 0.265, abs(at.x - centre.x))) * (1.0 - smoothstep(0.20, 0.40, end));
 }
 
-/// Where a hard part is now: moved and turned with the metal behind it, but not bent.
+/// Where a hard part is now: moved and turned with the metal behind it, but not bent. The bumper and
+/// what's above it turn together, and between them it goes straight from one to the other.
 fn as_one(car: u32, at: vec3<f32>, centre: vec3<f32>) -> vec3<f32> {
-    const HALF: f32 = 0.2;
-    let right = vec3<f32>(HALF, 0.0, 0.0);
-    let up = vec3<f32>(0.0, 0.1, 0.0);
-    let x = normalize(2.0 * right + moved(car, centre + right).xyz - moved(car, centre - right).xyz);
-    let y = 2.0 * up + moved(car, centre + up).xyz - moved(car, centre - up).xyz;
-    let z = normalize(cross(x, y));
-    return centre + moved(car, centre).xyz + mat3x3<f32>(x, cross(z, x), z) * (at - centre);
+    let right = vec3<f32>(0.2, 0.0, 0.0);
+    let low = vec3<f32>(centre.x, BAR, centre.z);
+    let under = low + moved(car, low).xyz;
+    let over = centre + moved(car, centre).xyz;
+    let middle = 0.5 * (low + centre);
+    let x = normalize(2.0 * right + moved(car, middle + right).xyz - moved(car, middle - right).xyz);
+    let z = normalize(cross(x, over - under));
+    let high = smoothstep(0.45, 0.53, at.y);
+    return mix(under, over, high) + mat3x3<f32>(x, cross(z, x), z) * (at - mix(low, centre, high));
 }
 
 /// Where the metal at `at` is now, with creases where it's squeezed, always in the same places.
@@ -118,7 +118,17 @@ fn lost(car: u32, at: vec3<f32>) -> bool {
 /// 2 the rear one, 3 lamps. See `tag` in bend.rs.
 fn hurt(instance: u32) -> u32 {
     let tag = mesh_functions::get_tag(instance);
-    return select(tag, 0u, (tag >> 16u) == 1u);
+    return select(tag, 0u, ((tag >> 16u) & 1u) == 1u);
+}
+
+fn zigzag(v: f32) -> f32 { return abs(fract(v) - 0.5) * 2.0; }
+
+/// Where the race car's nose ends at `at`, if that piece of it is off, or nowhere. The same as `piece`
+/// in dents/brittle.rs.
+fn snapped_at(tag: u32, at: vec3<f32>) -> f32 {
+    let piece = select(select(1u, 2u, at.x > 0.33), 0u, at.x < -0.33);
+    if (((tag >> (17u + piece)) & 1u) == 0u) { return -100.0; }
+    return -1.66 + 0.10 * zigzag(at.x * 3.1 + at.y * 1.7) + 0.05 * zigzag(at.x * 8.3 - at.y * 6.1);
 }
 
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
@@ -126,12 +136,16 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let tag = hurt(instance);
     if (tag == 0u) { return Metal(position, normal, colour, 0.0); }
     let car = (tag & 255u) - 1u;
-    let part = tag >> 8u;
+    let part = (tag >> 8u) & 255u;
     // All in one point: nothing of it is drawn.
     if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour, 0.0); }
     let bumper = select(part, 0u, part == 3u);
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
-    let at = position + offset;
+    var at = position + offset;
+    // What's ahead of the edge is pressed into it: one sees the dark inside there, and no hole.
+    let edge = snapped_at(tag, at);
+    let off = at.z < edge;
+    at.z = max(at.z, edge);
     // Bumpers and glass are too stiff for creases, and the cabin holds.
     let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u);
     let here = place(car, at, creases);
@@ -149,5 +163,5 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), strain);
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(strain, 2.0, off));
 }

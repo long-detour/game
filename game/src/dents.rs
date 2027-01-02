@@ -3,6 +3,7 @@
 //!
 //! It costs nothing until something is hit. How the metal bends is in `look/bend.rs`.
 
+mod brittle;
 mod bumpers;
 mod heard;
 mod hub;
@@ -21,7 +22,7 @@ pub use self::{
 };
 use crate::{
     drive::{Drive, DriveSet},
-    look::{Bends, Part, bent_tag},
+    look::{Bends, Part, bent_tag, without},
     replay::Tape,
     sound::Around,
     sparks::Sparks,
@@ -39,12 +40,15 @@ impl Plugin for DentsPlugin {
             .init_resource::<panels::Panels>()
             .init_resource::<wheels::Rolling>()
             .init_resource::<hub::Hub>()
+            .init_resource::<brittle::Pieces>()
             .add_plugins(shards::ShardsPlugin)
+            .add_systems(PostStartup, brittle::cut)
             .add_systems(
                 Update,
                 (
                     rewind,
                     knocks,
+                    brittle::snap,
                     bend,
                     hang,
                     panels::swing,
@@ -87,6 +91,8 @@ pub struct Battered {
     dark: [bool; 4],
     /// Which wheels had: front left and right, rear left and right.
     gone: [bool; 4],
+    /// Which pieces of the race car's nose had: left, middle, right.
+    snapped: [bool; 3],
     wait: f32,
     /// Where it scrapes, in the car's frame, and seconds until that's over.
     scrape: (Vec3, f32),
@@ -250,7 +256,7 @@ fn bend(
                     None if lamp => Part::Lamp,
                     None => Part::Body,
                 };
-                bent_tag(slot, part, version != 0)
+                without(bent_tag(slot, part, version != 0), hurt.snapped)
             };
             // Most have none, which is the same as 0.
             if has.map_or(0, |tag| tag.value) != wanted.value {

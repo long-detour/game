@@ -211,7 +211,7 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     }
     if (in.strain > 0.02 && (pbr.material.clearcoat > 0.5 || pbr.material.metallic > 0.9)) {
         let world = mesh_functions::get_world_from_local(in.instance);
-        let metal = torn(in.on.xyz, in.strain, pixel);
+        let metal = torn(in.on.xyz, min(in.strain, 1.0), pixel);
         let leans = mat3x3<f32>(world[0].xyz, world[1].xyz, world[2].xyz) * metal.tilt;
         pbr.N = normalize(pbr.N + leans);
         // Only paint comes off.
@@ -224,6 +224,16 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare, dull);
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.78, 0.55, metal.bare), dull);
         pbr.material.clearcoat *= 1.0 - dull;
+    }
+    if (in.strain > 1.2) {
+        // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
+        let fibre = smoothstep(1.5, 1.2, in.strain);
+        pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
+        pbr.material.emissive = vec4<f32>(0.0);
+        pbr.material.perceptual_roughness = 0.9;
+        pbr.material.metallic = 0.0;
+        pbr.material.clearcoat = 0.0;
+        pbr.specular_occlusion = 0.2;
     }
     pbr.diffuse_occlusion *= in.more;
     let glow = pbr.material.emissive.rgb;
