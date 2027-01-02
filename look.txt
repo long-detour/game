@@ -1,0 +1,6 @@
+build bank2
+a4700 place=track&car=racer&at=4700
+a2550 place=track&car=racer&at=2550
+a1700 place=track&car=racer&at=1700
+a3550 place=track&car=racer&at=3550
+a4250 place=track&car=racer&at=4250
