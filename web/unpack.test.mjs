@@ -42,3 +42,29 @@ test('without the program, or when a helper breaks, the game does it', async () 
   made[0].onerror({ preventDefault() {} });
   assert.deepEqual(await Promise.all(both), [null, null]);
 });
+
+test('nobody waits for ever for a program that never comes, or a helper that says nothing', async () => {
+  const never = helpers(new Promise(() => {}), 1, 20);
+  assert.deepEqual(await Promise.all([never.unpack(file(1)), never.unpack(file(2))]), [null, null]);
+  made.length = 0;
+  const { unpack } = helpers(Promise.resolve('program'), 1, 50);
+  const both = [unpack(file(2)), unpack(file(1))];
+  await new Promise(done => setTimeout(done, 30));
+  made[0].onmessage({ data: 'the large one' });
+  // Each word gives the others as long again.
+  await new Promise(done => setTimeout(done, 30));
+  assert.ok(!made[0].gone);
+  assert.deepEqual(await Promise.all(both), ['the large one', null]);
+  assert.ok(made[0].gone);
+});
+
+test('having no work is no silence', async () => {
+  made.length = 0;
+  const { unpack } = helpers(Promise.resolve('program'), 1, 20);
+  const one = unpack(file(1));
+  await soon();
+  made[0].onmessage({ data: 'it' });
+  await one;
+  await new Promise(done => setTimeout(done, 50));
+  assert.ok(!made[0].gone);
+});

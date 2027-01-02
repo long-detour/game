@@ -4,6 +4,11 @@
 
 /** More wouldn't be quicker: the largest picture takes as long as all others together do on four. */
 const MOST = 4;
+/**
+ * Milliseconds without a word from any of them while there's work: then something is wrong, and the game
+ * does the rest. On a slow computer the largest picture alone may take some seconds.
+ */
+const PATIENCE = 8000;
 
 // What each helper does. It gets the program first, and then one picture after the other.
 function help() {
@@ -30,12 +35,18 @@ function help() {
  * Helpers for `program`, the promise of a WebAssembly.Module. `unpack(webp)` promises the picture, with
  * its width and height behind it, or null where that isn't possible: then the game does it.
  */
-export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1))) {
+export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.hardwareConcurrency ?? 2) - 1)), patience = PATIENCE) {
   const waiting = [];
   const free = [];
   // Who unpacks what now.
   const busy = new Map();
   let ended = false;
+  let silence;
+  /** Something was heard, or there's work again after none. */
+  const heard = () => {
+    clearTimeout(silence);
+    silence = !ended && (busy.size || waiting.length) ? setTimeout(end, patience) : undefined;
+  };
   const code = URL.createObjectURL(new Blob([`(${help})()`], { type: 'text/javascript' }));
   const all = Array.from({ length: many }, () => new Worker(code));
   // The largest first, or it would be the last one, and everybody waits for it.
@@ -51,6 +62,7 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
   function end() {
     if (ended) return;
     ended = true;
+    clearTimeout(silence);
     for (const worker of all) worker.terminate();
     for (const { done } of [...busy.values(), ...waiting]) done(null);
     URL.revokeObjectURL(code);
@@ -61,6 +73,7 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
       busy.delete(worker);
       free.push(worker);
       next();
+      heard();
     };
     worker.onerror = event => { event.preventDefault(); end(); };
   }
@@ -75,6 +88,7 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
       if (ended) return done(null);
       waiting.push({ webp, done });
       next();
+      if (!silence) heard();
     }),
     end,
   };
