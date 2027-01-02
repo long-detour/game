@@ -8,6 +8,7 @@ mod heard;
 mod lamps;
 mod panels;
 mod shards;
+mod wheels;
 
 use self::bumpers::{Fallen, hang, rewind, tumble};
 pub use self::{
@@ -35,6 +36,7 @@ impl Plugin for DentsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Fallen>()
             .init_resource::<panels::Panels>()
+            .init_resource::<wheels::Rolling>()
             .add_plugins(shards::ShardsPlugin)
             .add_systems(
                 Update,
@@ -47,6 +49,7 @@ impl Plugin for DentsPlugin {
                     panels::show,
                     tumble,
                     lamps::shatter,
+                    (wheels::rewind, wheels::part, wheels::roll, wheels::scrape).chain(),
                 )
                     .chain()
                     .after(DriveSet),
@@ -73,6 +76,8 @@ pub struct Battered {
     dropped: [bool; 2],
     /// Which lamps had gone at the last look: front left and right, rear left and right.
     dark: [bool; 4],
+    /// Which wheels had: front left and right, rear left and right.
+    gone: [bool; 4],
     wait: f32,
     /// Where it scrapes, in the car's frame, and seconds until that's over.
     scrape: (Vec3, f32),

@@ -212,6 +212,7 @@ fn shape(corners: &[Vec3]) -> Shape<'_> {
         thick: 0.045,
         inertia: 0.22,
         air: 0.0,
+        spins: 25.0,
     }
 }
 

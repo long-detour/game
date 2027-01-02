@@ -29,6 +29,7 @@ pub const CONE: Thing = Thing {
         thick: 0.0,
         inertia: 0.05,
         air: 0.025,
+        spins: 25.0,
     },
     metal: 0.0,
 };
@@ -46,6 +47,7 @@ pub const POST: Thing = Thing {
         thick: 0.02,
         inertia: 0.09,
         air: 0.02,
+        spins: 25.0,
     },
     metal: 0.0,
 };
@@ -63,6 +65,7 @@ pub const BEND: Thing = Thing {
         thick: 0.015,
         inertia: 0.6,
         air: 0.02,
+        spins: 25.0,
     },
     metal: 3.0,
 };
@@ -81,6 +84,7 @@ pub const CHEVRON: Thing = Thing {
         thick: 0.015,
         inertia: 0.35,
         air: 0.02,
+        spins: 25.0,
     },
     metal: 2.0,
 };
@@ -100,6 +104,7 @@ pub const DETOUR: Thing = Thing {
         thick: 0.02,
         inertia: 0.5,
         air: 0.02,
+        spins: 25.0,
     },
     metal: 4.0,
 };

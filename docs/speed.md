@@ -66,7 +66,7 @@ On a real graphics card, `?plain&scale=1&at=45&cam=12,0.35,-66,38,-3&still=5` in
 
 ## Is it smooth?
 
-Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
+Add `?smooth` to the address, on a computer with a real graphics card: `http://localhost:8000/?smooth&auto` drives by itself for a minute (`smooth=600` for ten) and then shows how many frames came late, where on the road, what happened in them, and whether it got worse with time. There's a button to copy it into an issue. `crash=tree`, `corner` (a tree that costs a wheel), `rail` or `car` does the same for a crash, and `crash=cones`, `bush` or `lake` drives through or into those.
 
 It also says how evenly the car moves from one frame to the next. Frames can all come on time and the road beside the car still tremble, if the game moves on by a little too much and then by a little too little. So it goes by the time the browser gives each frame, and not by the clock at the moment the code runs: `game/src/clock.rs`. `?try=owntime` leaves that out, to compare.
 
