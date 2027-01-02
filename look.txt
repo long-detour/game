@@ -1,0 +1,3 @@
+build drops1
+side at=45&car=racer&cam=4.2,1.0,-60,-50,-16
+wheel at=60&car=racer&cam=3.0,0.7,-60,-90,-6
