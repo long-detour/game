@@ -1,9 +1,9 @@
-//! What lies and grows close to the road where it begins: scanned rocks, ferns, shrubs and weeds
+//! What lies and grows close to the road: scanned rocks, ferns, shrubs and weeds
 //! from Poly Haven, packed by `tools/scan.py`. They're laid out a stretch at a time.
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside},
+    along::{Eye, STRETCH, beside, holds},
     lie::Lie,
     photo,
     plants::unit,
@@ -154,6 +154,19 @@ struct Kind {
     models: Vec<(Handle<Mesh>, f32)>,
     material: Handle<Lit<Scan>>,
     strewn: Strewn,
+}
+
+impl Kind {
+    /// One of its models as it looks nearby and the light one, and half its width.
+    fn model(&self, dice: f32) -> (Handle<Mesh>, Handle<Mesh>, f32) {
+        let models = self.models.len() / 2;
+        // Turned and sized as they are, nobody misses the rest, and each is a drawing of its own.
+        let stone = self.strewn.leaf.0 == 0.0;
+        let different = models.min(if stone { 4 } else { 2 });
+        let which = ((dice * different as f32) as usize).min(different - 1);
+        let (whole, half) = self.models[which].clone();
+        (whole, self.models[which + models].0.clone(), half)
+    }
 }
 
 #[derive(Resource)]
@@ -328,7 +341,7 @@ impl Plot<'_> {
         // Nothing stands in a lay-by.
         let paved = ground.surface != Surface::Grass && out > 5.2;
         let bare = (under || strewn.woods) && lie.wooded(p.x, p.z) < 0.05;
-        if paved || bare || self.taken(p) {
+        if paved || bare || !holds(self.road, p, &ground) || self.taken(p) {
             return None;
         }
         let stone = strewn.leaf.0 == 0.0;
@@ -350,10 +363,10 @@ impl Plot<'_> {
         let at = Transform::from_translation(p.with_y(height - 0.02))
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
-        let models = kind.models.len() / 2;
-        let model = ((dice(5) * models as f32) as usize).min(models - 1);
-        let (whole, half) = kind.models[model].clone();
-        let light = kind.models[model + models].0.clone();
+        let (whole, light, half) = kind.model(dice(5));
+        // Under the trees it's shady as it is.
+        let shadowless = strewn.reach < 50.0 || under;
+        let small = !shadowless && half * size < if stone { 0.5 } else { 1.3 };
         let tag = self.tag(p.with_y(height), dice(6), lie);
         let mut thing = commands.spawn((
             Mesh3d(light.clone()),
@@ -362,6 +375,7 @@ impl Plot<'_> {
                 light,
                 from: light_from(half * size),
                 is_light: true,
+                small,
             },
             MeshMaterial3d(kind.material.clone()),
             MeshTag::new(tag),
@@ -371,8 +385,7 @@ impl Plot<'_> {
         if !stone || size < 0.5 {
             thing.insert(RenderLayers::layer(NOT_MIRRORED));
         }
-        // Under the trees it's shady as it is.
-        if strewn.reach < 50.0 || under {
+        if shadowless || small {
             thing.insert(NotShadowCaster);
         }
         Some(thing.id())
