@@ -7,7 +7,7 @@ const made = [];
 globalThis.Worker = class {
   constructor() { made.push(this); this.got = []; }
   postMessage(what) { this.got.push(what); }
-  terminate() { this.gone = true; }
+  get gone() { return this.got.at(-1) === 'rest'; }
 };
 URL.createObjectURL = () => 'blob:';
 URL.revokeObjectURL = () => {};
