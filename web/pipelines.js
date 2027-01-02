@@ -57,9 +57,15 @@ const need = later => {
   fill();
 };
 
+// It sends each change to the graphics card only once. Left out for lack of its shader, that change would
+// be lost for good. It's small, and asked for behind the loading page, so the game waits for it.
+const NEVER_LEFT_OUT = new Set(['sparse buffer update pipeline']);
+
 for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
+  const atOnce = GPUDevice.prototype[`create${kind}Pipeline`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
+    if (NEVER_LEFT_OUT.has(what.label)) return atOnce.call(this, what);
     const later = new Later();
     later.done = new Promise(done => {
       later.start = () => make.call(this, what)
