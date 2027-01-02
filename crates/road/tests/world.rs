@@ -146,10 +146,10 @@ fn the_woods_make_room() {
         world.solids_near(p.x, p.z, 4.0, &mut near);
         assert!(near.is_empty(), "{} things at {i} m", near.len());
     }
-    let (mut gone, mut off) = (0, 0.0f32);
+    let (mut gone, mut new, mut off) = (0, 0, 0.0f32);
     for index in 0..world.len() as i64 {
         let (now, then) = (world.placed(index), before.placed(index));
-        gone += then.props().len() - now.props().len();
+        let mut kept = 0;
         for prop in now.props() {
             let p = prop.pos + now.origin;
             let height = |road: &Road, y: f32| y - road.height(p.x, p.z);
@@ -157,13 +157,22 @@ fn the_woods_make_room() {
                 .props()
                 .iter()
                 .find(|q| q.pos.x == prop.pos.x && q.pos.z == prop.pos.z);
-            if prop.pos.y != was.unwrap().pos.y {
-                let was = height(&before, was.unwrap().pos.y + then.origin.y);
+            kept += usize::from(was.is_some());
+            let Some(was) = was else {
+                // It belongs to the side road's woods.
+                new += 1;
+                off = off.max(height(&world, p.y).abs());
+                continue;
+            };
+            if prop.pos.y != was.pos.y {
+                let was = height(&before, was.pos.y + then.origin.y);
                 off = off.max((height(&world, p.y) - was).abs());
             }
         }
+        gone += then.props().len() - kept;
     }
-    println!("{gone} things made room");
+    println!("{gone} things made room, {new} grow along the side road");
+    assert!((800..5000).contains(&new), "{new} in the side road's woods");
     assert!(off < 0.01, "{off}");
 }
 
