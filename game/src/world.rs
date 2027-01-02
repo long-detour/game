@@ -16,7 +16,13 @@ pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<TheRoad>();
+        // Until the race track is there for everybody: with the side road up to it.
+        let road = if crate::look::leaves_out("world") {
+            Road::world()
+        } else {
+            Road::default()
+        };
+        app.insert_resource(TheRoad(road));
     }
 }
 

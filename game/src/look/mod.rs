@@ -116,6 +116,7 @@ fn given() -> Vec<(String, String)> {
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
 /// `grey` and `halfgrey`: an overcast day on the long road, and half of one.
+/// `world`: the race track lies beside the long road, with a side road up to it.
 /// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
