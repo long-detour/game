@@ -71,11 +71,11 @@ pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
     fn build(&self, app: &mut App) {
-        // Until the race track is there for everybody: with the side road up to it.
-        let road = if crate::look::leaves_out("world") {
-            Road::world()
-        } else {
+        // `?try=alone`: each place by itself, as it was before, to compare.
+        let road = if crate::look::leaves_out("alone") {
             Road::default()
+        } else {
+            Road::world()
         };
         app.insert_resource(TheRoad(road))
             .add_systems(Update, next_round.pipe(come_again).after(DriveSet));
