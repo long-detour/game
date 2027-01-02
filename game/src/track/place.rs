@@ -1,15 +1,18 @@
 //! What stands beside the race track, from which metre to which: one list, and the meshes made of it.
 
 use super::{
-    around, balloon,
+    across, around, balloon,
     light::Cuts,
     models::{Model, Models},
     pieces, pits,
     shape::Shape,
     signs, stand,
-    surface::Surfaces,
+    surface::{Built, Surfaces},
 };
-use crate::{look::NOT_MIRRORED, world::TheRoad};
+use crate::{
+    look::{Lit, NOT_MIRRORED},
+    world::TheRoad,
+};
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::Road;
 
@@ -85,7 +88,6 @@ pub const STRAIGHT: &[Row] = &[
     one(What::Gantry(21.0), 3.0, 10.6),
     one(What::Flags(21.0), 26.0, 10.6),
     one(What::Flags(21.0), 74.0, 10.6),
-    one(What::Flags(21.0), 150.0, 10.6),
     one(What::Arm, 205.0, 10.6),
     row(What::Banners, 30.0, 62.0, -11.8),
     one(What::Tower, 268.0, 16.5),
@@ -117,22 +119,35 @@ pub fn put_up(
             let Some((origin, shape)) = build(list, &models, &road.0, stretch, &mut cuts) else {
                 continue;
             };
-            for (small, shape) in [false, true].into_iter().zip(shape.apart()) {
-                if shape.triangles() == 0 {
-                    continue;
-                }
-                let mut stood = commands.spawn((
-                    Mesh3d(meshes.add(shape.mesh())),
-                    MeshMaterial3d(surface.clone()),
-                    Transform::from_translation(origin),
-                ));
-                if open || small {
-                    stood.insert(NotShadowCaster);
-                }
-                if small {
-                    stood.insert(RenderLayers::layer(NOT_MIRRORED));
-                }
-            }
+            spawn(&mut commands, &mut meshes, surface, (origin, shape), open);
+        }
+    }
+    let far = across::stand(&road.0);
+    spawn(&mut commands, &mut meshes, &surfaces.solid, far, false);
+}
+
+/// What's large and what's small, each by itself.
+fn spawn(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    surface: &Handle<Lit<Built>>,
+    (origin, shape): (Vec3, Shape),
+    open: bool,
+) {
+    for (small, shape) in [false, true].into_iter().zip(shape.apart()) {
+        if shape.triangles() == 0 {
+            continue;
+        }
+        let mut stood = commands.spawn((
+            Mesh3d(meshes.add(shape.mesh())),
+            MeshMaterial3d(surface.clone()),
+            Transform::from_translation(origin),
+        ));
+        if open || small {
+            stood.insert(NotShadowCaster);
+        }
+        if small {
+            stood.insert(RenderLayers::layer(NOT_MIRRORED));
         }
     }
 }
