@@ -4,6 +4,7 @@ twig, from the nearest wood or the nearest twig before it, rather from below tha
 crown, where there's sky behind them: further down the leaves hide where they hang."""
 import numpy as np
 REACH,WIDE,UPPER=.6,.7,.62  # metres from wood that need no twig; a group's radius; how high in the crown it begins
+FULLER=1.7  # small sprays, for each that was in the upper crown
 THICK,THIN=.055,.022  # metres, at the trunk and at the ends
 
 def groups(centres):
@@ -14,10 +15,20 @@ def groups(centres):
         mine=np.linalg.norm(left-c,axis=1)<WIDE;out.append(left[mine].mean(0));left=left[~mine]
     return np.array(out)
 
-def company(P):
-    """Which leaves (four corners each) aren't alone: one spray by itself above the crown looks like a bird."""
-    c=P.reshape(-1,4,3).mean(1);near=(np.linalg.norm(c[:,None]-c[None],axis=2)<1.2).sum(1)-1
-    return (near>=3)|(c[:,1]<c[:,1].min()+np.ptp(c[:,1])*UPPER)
+def hung(P,N,T,I,joints):
+    """The leaves anew. High up a tree of webgpu-trees has a few large sprays that lie flat, and from the road below
+    they're blades. In their place small ones hang all along the twigs, each a copy of one that hangs
+    lower down, turned and a little tilted. Four corners each, as P, N, T and I."""
+    dice=np.random.default_rng(7);at=I.reshape(-1,6)[:,[0,1,2,5]];C=P[at];mid=C.mean(1);low,top=P[:,1].min(),P[:,1].max()
+    high=mid[:,1]>low+(top-low)*UPPER;tall=np.ptp(C[...,1],axis=1);wide=np.linalg.norm(np.ptp(C[...,[0,2]],axis=1),axis=1)
+    model=np.flatnonzero(~high&(tall>wide*1.1)&(tall>np.median(tall[~high])));flat=high&(tall<wide*.75);keep=at[~flat];new=[]
+    for n in range(int(high.sum()*FULLER)):
+        k=dice.choice(model);a=dice.uniform(0,2*np.pi);c,s=np.cos(a),np.sin(a);turn=np.array([[c,0,s],[0,1,0],[-s,0,c]])
+        b=dice.normal(0,.3);turn=np.array([[np.cos(b),-np.sin(b),0],[np.sin(b),np.cos(b),0],[0,0,1]])@turn
+        size=dice.uniform(.5,.85);rim=C[k][C[k][:,1].argsort()[2:]].mean(0);V=(C[k]-rim)@turn.T*size
+        a,b=joints[n%len(joints)];joint=b+(a-b)*dice.choice([0,dice.uniform(0,.8)])+dice.normal(0,.12,3);new.append((joint+[0,.22*tall[k]*size,0]+V,N[at[k]]@turn.T,T[at[k]]))
+    P,N,T=[np.concatenate([old[keep].reshape(-1,old.shape[1])]+[x[q] for x in new]).astype('f4') for q,old in enumerate((P,N,T))]
+    return P,N,T,(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 
 def ring(at,along):
     """Which way the three sides of a twig look that goes `along`."""
@@ -25,15 +36,16 @@ def ring(at,along):
     turn=np.arange(3)*2*np.pi/3;return np.cos(turn)[:,None]*u+np.sin(turn)[:,None]*v
 
 def grow(P,Q):
-    """Twigs for leaves P (four corners each) on wood Q: their points, which way each looks, and their triangles.
+    """Twigs for leaves P (four corners each) on wood Q: their points, which way each looks, their
+    triangles, and from where to where each goes.
     What grows from one place on Q shares its corners, so the game takes it for one piece, and leaves it from afar."""
     ends=groups(P.reshape(-1,4,3).mean(1));low,top=P[:,1].min(),P[:,1].max();ends=ends[ends[:,1]>low+(top-low)*UPPER]
-    wood=Q.astype('f8');foot=len(Q);size=np.full(foot,THICK);kids={}
+    wood=Q.astype('f8');foot=len(Q);size=np.full(foot,THICK);kids={};ways=[]
     while len(ends):
         d=wood[None]-ends[:,None];D=np.linalg.norm(d,axis=2)*np.where(d[...,1]>0,1.8,1);near=D.min(1)
         ends,D,near=ends[near>REACH],D[near>REACH],near[near>REACH]
         if not len(ends): break
-        k=near.argmin();frm=D[k].argmin();kids.setdefault(frm,[]).append(len(wood))
+        k=near.argmin();frm=D[k].argmin();kids.setdefault(frm,[]).append(len(wood));ways.append((wood[frm],ends[k]))
         wood=np.vstack([wood,ends[k]]);size=np.append(size,max(size[frm]*.72,THIN));ends=np.delete(ends,k,0)
     V,N,I=[],[],[]
     def corners(at,along,r): n=ring(at,along);V.extend(at+n*r);N.extend(n);return len(V)-3
@@ -45,4 +57,4 @@ def grow(P,Q):
     for node in [n for n in kids if n<foot]:
         kin=kids[node]
         for kid in kin: kids[node]=[kid];up(node,corners(wood[node],wood[kid]-wood[node],size[node]))
-    return (np.array(V),np.array(N),np.array(I)) if V else None
+    return np.array(V),np.array(N),np.array(I),np.array(ways)
