@@ -1,0 +1,9 @@
+build lap82
+a crash=car&at=300&still=4&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+b crash=car&at=600&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+c crash=corner&at=300&still=5&cam=2.3,0.8,-2.9,129,-11&try=beside
+d place=track&car=racer&at=60&still=5
+e at=60&still=5
+f place=track&car=racer&at=2150&still=5
+g at=300&still=5&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+h menu=car
