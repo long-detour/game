@@ -1,8 +1,9 @@
 //! From keys to pedals and front wheels.
 
 use crate::{
-    BRAKE_DOWN, BRAKE_UP, CASTER, CASTER_FROM, Car, FOLLOW, Input, KEY_BUILD, MAX_LOCK, STEER_SLIP,
-    STEER_TIME_ANALOG, STEER_TIME_BACK, STEP, THROTTLE_DOWN, THROTTLE_UP, TRACK, WHEELBASE,
+    BRAKE_DOWN, BRAKE_UP, CASTER, CASTER_FROM, Car, DRIFT_STEER, FOLLOW, Input, KEY_BUILD,
+    MAX_LOCK, STEER_SLIP, STEER_TIME_ANALOG, STEER_TIME_BACK, STEP, THROTTLE_DOWN, THROTTLE_UP,
+    TRACK, WHEELBASE,
 };
 
 impl Car {
@@ -34,7 +35,12 @@ impl Car {
     /// A spring pulls the steering to where the keys want it: quick, no jerk, no overshoot.
     fn steering(&mut self, input: &Input) {
         let speed = self.speed();
-        let [at_once, steady, more] = self.make.answers;
+        let [mut at_once, mut steady, more] = self.make.answers;
+        // The pickup and the coupe slide as they always did.
+        if input.handbrake && self.make.handbrake[3] > 0.0 {
+            at_once = 1.0;
+            steady = steady.min(DRIFT_STEER);
+        }
         let time = if input.analog {
             STEER_TIME_ANALOG
         } else if input.steer * self.steer <= 0.0 {
