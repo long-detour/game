@@ -156,6 +156,19 @@ struct Kind {
     strewn: Strewn,
 }
 
+impl Kind {
+    /// One of its models as it looks nearby and the light one, and half its width.
+    fn model(&self, dice: f32) -> (Handle<Mesh>, Handle<Mesh>, f32) {
+        let models = self.models.len() / 2;
+        // Turned and sized as they are, nobody misses the rest, and each is a drawing of its own.
+        let stone = self.strewn.leaf.0 == 0.0;
+        let different = models.min(if stone { 4 } else { 2 });
+        let which = ((dice * different as f32) as usize).min(different - 1);
+        let (whole, half) = self.models[which].clone();
+        (whole, self.models[which + models].0.clone(), half)
+    }
+}
+
 #[derive(Resource)]
 struct Kinds(Vec<Kind>);
 
@@ -350,12 +363,7 @@ impl Plot<'_> {
         let at = Transform::from_translation(p.with_y(height - 0.02))
             .with_rotation(lean * Quat::from_rotation_y(dice(4) * TAU))
             .with_scale(Vec3::splat(size));
-        let models = kind.models.len() / 2;
-        // Turned and sized as they are, nobody misses the rest, and each is a drawing of its own.
-        let different = models.min(if stone { 4 } else { 2 });
-        let model = ((dice(5) * different as f32) as usize).min(different - 1);
-        let (whole, half) = kind.models[model].clone();
-        let light = kind.models[model + models].0.clone();
+        let (whole, light, half) = kind.model(dice(5));
         // Under the trees it's shady as it is.
         let shadowless = strewn.reach < 50.0 || under;
         let small = !shadowless && half * size < if stone { 0.5 } else { 1.3 };
