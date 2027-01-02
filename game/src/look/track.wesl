@@ -70,10 +70,12 @@ fn mown(c: vec3<f32>, p: vec2<f32>, medium: f32, dist: f32, wide: f32) -> vec3<f
     let near = 1.0 - smoothstep(0.07, 0.20, wide);
     let bunch = noise(p * 4.1 + 29.0);
     // Their dark feet and bright tips, and finer ones between them. Blades near us have their own.
-    let fine = 1.0 - smoothstep(0.03, 0.09, wide);
-    let tufts = ((bunch - 0.5) * 1.1 * near + (noise(p * 10.7 + 3.0) - 0.5) * 1.1 * fine) * smoothstep(14.0, 28.0, dist);
+    let fine = 1.0 - smoothstep(0.15, 0.40, wide);
+    let tufts = ((bunch - 0.5) * 0.8 * near + (noise(p * 2.1 + 3.0) - 0.5) * 0.7 * fine) * smoothstep(14.0, 28.0, dist);
     let patchy = noise(p * 0.42 + 17.0) * 0.45 + noise(p * 1.15 + 5.0) * 0.27 + bunch * 0.16 * near + medium * 0.12 + 0.08 * (1.0 - near);
-    let dry = smoothstep(0.46, 0.74, patchy);
+    // From afar the patches run together, or a bank looks like a cow's hide: what's left are broad, soft ones.
+    let broad = 0.22 + 0.55 * (noise(p * 0.06 + 51.0) - 0.5);
+    let dry = mix(smoothstep(0.46, 0.74, patchy), broad, 0.75 * smoothstep(20.0, 55.0, dist));
     let grass = mix(vec3<f32>(0.010, 0.040, 0.003), vec3<f32>(0.082, 0.084, 0.018), dry);
     // Seen flat, one looks at the blades' pale tips.
     return mix(c * 0.54, grass, 0.9) * (1.0 + tufts) * mix(0.9, 1.1, band) * mix(1.0, 1.9, smoothstep(12.0, 80.0, dist));
