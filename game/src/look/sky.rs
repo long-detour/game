@@ -1,7 +1,7 @@
 //! The sun, the sky, the haze, and how the camera turns light into a picture.
 
 use super::{
-    bloom, cubes, photo,
+    bloom, photo, skies,
     weather::{Lit, Live},
 };
 use crate::{
@@ -116,72 +116,6 @@ fn spawn_sun(mut commands: Commands, quality: Res<Quality>, drive: Res<Drive>) {
     ));
 }
 
-/// What shining things mirror: the evening, a storm or a night without its sunset, or an overcast day.
-#[derive(Resource)]
-pub struct Skies {
-    pub fair: (Handle<Image>, Handle<Image>),
-    pub grey: (Handle<Image>, Handle<Image>),
-    pub dull: (Handle<Image>, Handle<Image>),
-    /// What fair and dull are made of: the files are fetched once, as each time leaves a copy for good.
-    raw: [(&'static [u8], &'static [u8]); 2],
-    /// On the way from fair to dull, in so many `STEPS`.
-    between: Option<(u32, (Handle<Image>, Handle<Image>))>,
-}
-
-impl Skies {
-    /// So fine that nobody sees the car's paint change from one to the next, and not in every frame,
-    /// as each is worked out and sent to the card.
-    const STEPS: f32 = 12.0;
-
-    /// What's mirrored on a fair day that's so `dull`, 0 to 1.
-    pub fn by(&mut self, dull: f32, images: &mut Assets<Image>) -> (Handle<Image>, Handle<Image>) {
-        let step = (dull * Self::STEPS).round();
-        if step <= 0.0 || step >= Self::STEPS {
-            self.between = None;
-            let end = if step > 0.0 { &self.dull } else { &self.fair };
-            return end.clone();
-        }
-        match &self.between {
-            Some((now, pair)) if *now == step as u32 => pair.clone(),
-            _ => {
-                let [fair, grey] = self.raw;
-                let share = step / Self::STEPS;
-                let diffuse = cubes::between(fair.0, grey.0, share);
-                let specular = cubes::between(fair.1, grey.1, share);
-                let pair = pair(images, &diffuse, &specular);
-                self.between = Some((step as u32, pair.clone()));
-                pair
-            }
-        }
-    }
-}
-
-fn pair(
-    images: &mut Assets<Image>,
-    diffuse: &[u8],
-    specular: &[u8],
-) -> (Handle<Image>, Handle<Image>) {
-    (
-        images.add(cubes::cube(diffuse, 8, 1)),
-        images.add(cubes::cube(specular, 64, 7)),
-    )
-}
-
-fn skies(images: &mut Assets<Image>) -> Skies {
-    let fair = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
-    let dull = (
-        asset!("grey_sky_diffuse.bin"),
-        asset!("grey_sky_specular.bin"),
-    );
-    Skies {
-        fair: pair(images, fair.0, fair.1),
-        grey: pair(images, &cubes::grey(fair.0), &cubes::grey(fair.1)),
-        dull: pair(images, dull.0, dull.1),
-        raw: [fair, dull],
-        between: None,
-    }
-}
-
 fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
@@ -194,7 +128,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let skies = skies(&mut images);
+    let skies = skies::skies(&mut images);
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.
