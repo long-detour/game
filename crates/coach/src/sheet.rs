@@ -28,6 +28,7 @@ pub struct Fold {
 #[derive(Clone, Copy)]
 struct Corner {
     grid: [f32; 2],
+    at: Vec3,
     normal: Vec3,
     off: f32,
     /// The grid points it lies between; the same twice for one of them.
@@ -68,6 +69,7 @@ pub fn cut(
     let normals = normals([rows, cols], inside, &points);
     let corner = |i: usize| Corner {
         grid: [(i / cols) as f32, (i % cols) as f32],
+        at: points[i],
         normal: normals[i],
         off: offs[i],
         between: [i, i],
@@ -117,7 +119,7 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
         let next = self.sheet.positions.len() as u32;
         let known = *self.known.entry(corner.between).or_insert(next);
         if known == next {
-            self.sheet.positions.push(self.at(corner.grid));
+            self.sheet.positions.push(corner.at);
             self.sheet.normals.push(corner.normal);
             self.sheet.open.push(1.0);
         }
@@ -140,6 +142,7 @@ impl<S: Fn(f32, f32) -> Vec3, D: Fn(Vec3) -> f32> Cutter<S, D> {
         let [a, b] = [a.between[0], b.between[0]];
         Corner {
             grid: way(near),
+            at: self.at(way(near)),
             normal,
             off: 0.0,
             between: [a.min(b), a.max(b)],
