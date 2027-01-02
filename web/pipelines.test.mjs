@@ -4,7 +4,8 @@ import { test } from 'node:test';
 
 /** What the graphics card was given to compile, in order. */
 const given = [];
-const nothing = class { setPipeline() {} draw() {} drawIndexed() {} drawIndirect() {} drawIndexedIndirect() {} dispatchWorkgroups() {} dispatchWorkgroupsIndirect() {} };
+let painted = 0;
+const nothing = class { setPipeline() {} draw() { painted += 1; } drawIndexed() {} drawIndirect() {} drawIndexedIndirect() {} dispatchWorkgroups() {} dispatchWorkgroupsIndirect() {} };
 globalThis.GPURenderPassEncoder = class extends nothing {};
 globalThis.GPUComputePassEncoder = class extends nothing {};
 for (const pass of [GPURenderPassEncoder, GPUComputePassEncoder]) {
@@ -82,4 +83,33 @@ test('compute shaders wait until something uses them, and the others are made re
 test('what sends each change only once is there at once, so none is lost', () => {
   const sparse = device.createComputePipeline({ label: 'sparse buffer update pipeline' });
   assert.deepEqual(sparse, { whole: 'sparse buffer update pipeline' });
+});
+
+test('while you drive, the graphics card meets one new shader, and the next when it is done with that', async () => {
+  const work = [];
+  device.queue = { onSubmittedWorkDone: () => new Promise(done => work.push(done)) };
+  const three = ask('mirror 3', 'mirror 4', 'mirror 5');
+  for (const one of three) pass.setPipeline(one);
+  while (three.some(one => !one.ready)) {
+    for (const one of given.splice(0)) one.done();
+    await soon();
+  }
+  const frame = () => {
+    painted = 0;
+    for (const one of three) {
+      pass.setPipeline(one);
+      pass.draw(3);
+    }
+    return painted;
+  };
+  assert.equal(frame(), 1);
+  await soon();
+  assert.equal(frame(), 1);
+  work.shift()();
+  await soon();
+  assert.equal(frame(), 2);
+  await soon();
+  work.shift()();
+  await soon();
+  assert.equal(frame(), 3);
 });

@@ -91,6 +91,22 @@ for (const kind of ['Render', 'Compute']) {
   };
 }
 
+// A shader that's built still takes the graphics card up to a third of a second the first time it's used.
+// The mirror brings ten at once, and everything stood still for over two seconds. So while you drive the card
+// meets one, and the next only when it's done with that.
+const met = new WeakSet();
+let meets = false;
+const meet = pipeline => {
+  if (met.has(pipeline)) return true;
+  if (meets && !hurries) return false;
+  met.add(pipeline);
+  if (hurries || !card) return true;
+  meets = true;
+  // By the next frame this one's work has been handed over.
+  next(() => card.onSubmittedWorkDone().catch(() => {}).then(() => { meets = false; }));
+  return true;
+};
+
 // Passes whose pipeline isn't ready: what they draw is left out.
 const idle = new WeakSet();
 for (const [pass, draws] of [
@@ -104,6 +120,7 @@ for (const [pass, draws] of [
       need(later);
       return void idle.add(this);
     }
+    if (this instanceof GPURenderPassEncoder && !meet(pipeline)) return void idle.add(this);
     idle.delete(this);
     setPipeline.call(this, pipeline);
   };
