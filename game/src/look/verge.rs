@@ -166,7 +166,7 @@ fn seen(large: f32) -> f32 {
 const REACH: f32 = 85.0;
 const WHOLE: f32 = 15.0;
 /// From there on a few leaves do.
-const FEW: f32 = 36.0;
+const FEW: f32 = 32.0;
 /// Even the smallest is there so many times as far as `REACH`: its flowers are bright.
 const LEAST_REACH: f32 = 0.65;
 /// Places tried on each side of a stretch, in the normal setting, and how far out they go.
@@ -270,10 +270,12 @@ fn level(plant: &Plant, reach: f32, eye: Vec3, branches: f32) -> usize {
 impl Kind {
     fn model(&self, which: usize, level: usize) -> Handle<Mesh> {
         let different = self.models.len() / 2;
-        let i = if level == 2 {
-            2 * different
-        } else {
-            which + level * different
+        // Only right before us does one see that two aren't the same plant turned round: one drawing less
+        // for each kind.
+        let i = match level {
+            0 => which,
+            1 => different,
+            _ => 2 * different,
         };
         self.models[i].clone()
     }

@@ -4,6 +4,7 @@
 mod along;
 mod bend;
 mod blades;
+mod bloom;
 mod casters;
 mod cubes;
 mod far_map;
@@ -17,15 +18,16 @@ pub mod photo;
 mod picture;
 mod plants;
 mod scans;
+mod skies;
 mod sky;
 mod slab;
 mod surroundings;
 mod verge;
 mod weather;
 
-pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
+pub use bend::{Bends, CarMaterial, Part, tag as bent_tag, without};
 pub use glass::{Cracks, GlassMaterial};
-pub use ground::Skins;
+pub use ground::{Skins, WIDE};
 pub use mirror::NOT_MIRRORED;
 pub use sky::{ONLY_SHADOWS, sun_direction};
 pub use surroundings::FOR_PAINT;

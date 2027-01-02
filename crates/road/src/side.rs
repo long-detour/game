@@ -160,7 +160,7 @@ impl SideRoad {
         (s, off.length() * side)
     }
 
-    /// `land` is the land there without it, and `from_long` how far the long road's middle is.
+    /// `land` is the land there without it, and `from_long` how far left of the long road's middle it is.
     fn here(&self, place: Vec2, land: f32, from_long: impl Fn() -> f32) -> Option<Here> {
         if place.cmplt(self.low).any() || place.cmpgt(self.high).any() {
             return None;
@@ -238,7 +238,8 @@ impl SideRoad {
     }
 }
 
-/// How much it may change the land, `s` metres along: nothing where the long road lies.
+/// How much it may change the land, `s` metres along: nothing where the long road lies, or across it.
+/// `from_long` counts from that one's middle to the left, where this one leaves.
 fn mouth(s: f32, from_long: impl Fn() -> f32) -> f32 {
     if s > 90.0 {
         1.0

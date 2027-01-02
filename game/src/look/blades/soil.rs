@@ -26,7 +26,8 @@ const PIECES: usize = 4;
 
 pub struct Soil {
     pub buffer: Buffer,
-    /// Height, how much grows (0 to 1), how much sun, how dry. Each cell is for the nearest place to
+    /// Height, how much grows (0 to 1), how much sun, how dry; on the race track's lawn that's `LAWN` less
+    /// how dry. Each cell is for the nearest place to
     /// the eye that's a whole number of squares from it.
     cells: Vec<Vec4>,
     /// The same as the graphics card has it.
@@ -138,21 +139,42 @@ fn noise(p: Vec2) -> f32 {
 }
 
 /// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
-fn creeps(road: &Road, ground: &Ground) -> bool {
-    let frame = road.on(ground.way, ground.s);
+fn creeps(road: &Road, ground: &Ground, z: f32) -> bool {
+    let frame = road.on_near(ground.way, ground.s, z);
     let outer = frame.half_width + SHOULDER + 0.2;
     let beyond = frame.pos + frame.right * ground.lateral.signum() * outer;
     road.ground(beyond.x, beyond.z).surface == Surface::Grass
 }
 
+/// What the fourth number of a cell is on the race track, for the greenest grass.
+const LAWN: f32 = -1.0;
+/// How much grows on a lawn: all its blades, and no stalks.
+const CUT: f32 = 0.12;
+
+/// The race track's lawn, as dry in the same places as `mown` in track.wesl paints the ground.
+fn lawn(ground: &Ground, sun: impl FnOnce() -> f32, p: Vec2) -> Vec4 {
+    if ground.surface != Surface::Grass {
+        return Vec4::new(ground.height, 0.0, 0.0, LAWN);
+    }
+    let patchy = noise(p * 0.42 + 17.0) * 0.45
+        + noise(p * 1.15 + 5.0) * 0.27
+        + noise(p * 4.1 + 29.0) * 0.16
+        + noise(p * 0.11 + 7.0) * 0.12;
+    let dry = smooth(0.46, 0.74, patchy);
+    Vec4::new(ground.height, CUT, sun(), LAWN - dry)
+}
+
 fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     let ground = road.ground(p.x, p.y);
+    if ground.way == Way::Lap {
+        return lawn(&ground, || lie.sun(road, p.x, p.y), p);
+    }
     let bare = Vec4::new(ground.height, 0.0, 0.0, 0.0);
-    // As if each road were as wide as the long one. By the race track it's all lawn.
+    // As if each road were as wide as the long one.
     let out = match ground.way {
         Way::Long => ground.lateral.abs(),
         Way::Side => ground.lateral.abs() + HALF_WIDTH - side::HALF,
-        Way::Lap => return bare,
+        Way::Lap => unreachable!("it has a lawn"),
     };
     // How far it is from the road's middle as far as the gravel goes: its edge in ground.wesl.
     let ragged = (noise(p * 0.63 + 3.0) - 0.5) * 2.1 + (noise(p * 0.11 + 7.0) - 0.5) * 1.5;
@@ -160,7 +182,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     if out < HALF_WIDTH + 0.6 || out > END || edge < 4.2 || ground.normal.y < 0.75 {
         return bare;
     }
-    if ground.surface != Surface::Grass && !creeps(road, &ground) {
+    if ground.surface != Surface::Grass && !creeps(road, &ground, p.y) {
         return bare;
     }
     let (dry, clump) = meadow(p.x, p.y);
@@ -208,5 +230,33 @@ mod tests {
         let sent = bytes(Vec4::new(1.0, -2.5, 0.25, 3.0));
         let read = |i: usize| f32::from_le_bytes(sent[i * 4..][..4].try_into().unwrap());
         assert_eq!([0, 1, 2, 3].map(read), [1.0, -2.5, 0.25, 3.0]);
+    }
+
+    /// Beside the race track's asphalt grass grows, on it and in the gravel none, and looking up a row of
+    /// it takes no time one would notice at 250 km/h.
+    #[test]
+    fn the_race_track_has_a_lawn() {
+        let (road, mut lie) = (Road::track(), Lie::default());
+        let mut grown = 0;
+        for i in 0..400 {
+            let frame = road.at(i as f32 * 11.0);
+            let mut at = |out: f32| {
+                let p = frame.pos + frame.right * out;
+                look(&road, &mut lie, p.xz())
+            };
+            assert_eq!(at(0.0).y, 0.0);
+            assert_eq!(at(frame.half_width - 0.5).y, 0.0);
+            let beside = at(frame.half_width + 5.5);
+            assert!(beside.w <= LAWN && beside.w >= LAWN - 1.0);
+            grown += i32::from(beside.y > 0.0);
+        }
+        assert!(grown > 380, "{grown} of 400");
+        let begun = std::time::Instant::now();
+        let from = road.at(300.0).pos.xz();
+        for i in 0..CELLS * 20 {
+            let p = from + Vec2::new((i % CELLS) as f32 - 64.0, (i / CELLS) as f32) * CELL;
+            std::hint::black_box(look(&road, &mut lie, p));
+        }
+        println!("a row takes {:?}", begun.elapsed() / 20);
     }
 }
