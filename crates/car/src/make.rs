@@ -1,6 +1,8 @@
 //! What one make of car has for itself: its weight, its springs, its engine and its gears. What
 //! they all share is in `tune.rs`.
 
+use crate::PEAKS;
+
 /// SI units, unless it says otherwise.
 #[derive(Debug, PartialEq)]
 pub struct Make {
@@ -17,11 +19,14 @@ pub struct Make {
     pub(crate) bar_rear: f32,
     pub(crate) grip_front: f32,
     pub(crate) grip_rear: f32,
+    /// How far the tyres in front and at the back go sideways where they grip best, as tangents: the
+    /// more at the back, the further its tail hangs out in a bend.
+    pub(crate) peaks: [f32; 2],
     /// On each side, shared between the front wheel and the rear one.
     pub(crate) brake_torque: f32,
     /// On each rear wheel, the share of its grip that's left to a tyre held by it, and how much the
-    /// car is kept from spinning meanwhile.
-    pub(crate) handbrake: [f32; 3],
+    /// car is kept from spinning meanwhile, and how hard the tail is thrown out, rad/s².
+    pub(crate) handbrake: [f32; 4],
     pub(crate) air_drag: f32,
     /// How hard the air presses it onto the road: newtons at 1 m/s, and with the square of that.
     pub(crate) downforce: f32,
@@ -61,8 +66,9 @@ pub static COUPE: Make = Make {
     bar_rear: 5_000.0,
     grip_front: 1.16,
     grip_rear: 1.16,
+    peaks: PEAKS,
     brake_torque: 2_300.0,
-    handbrake: [1_600.0, 1.0, 0.0],
+    handbrake: [1_600.0, 1.0, 0.0, 0.0],
     air_drag: 0.42,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
@@ -101,8 +107,9 @@ pub static PICKUP: Make = Make {
     grip_front: 1.15,
     // More than in front: so much push would turn a newcomer round.
     grip_rear: 1.20,
+    peaks: PEAKS,
     brake_torque: 2_850.0,
-    handbrake: [1_600.0, 1.0, 0.0],
+    handbrake: [1_600.0, 1.0, 0.0, 0.0],
     air_drag: 0.60,
     downforce: 0.15,
     steer_g: [1.07, 0.0],
@@ -142,9 +149,10 @@ pub static RACER: Make = Make {
     bar_rear: 20_000.0,
     grip_front: 3.0,
     grip_rear: 3.3,
+    peaks: [0.19, 0.22],
     brake_torque: 4_500.0,
     // It slides without losing speed.
-    handbrake: [300.0, 0.15, 1.6],
+    handbrake: [300.0, 0.15, 1.7, 6.0],
     air_drag: 0.55,
     downforce: 1.6,
     steer_g: [2.25, 0.000_16],
