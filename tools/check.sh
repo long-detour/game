@@ -30,7 +30,7 @@ unused() {
 robot() {
     cargo test --locked -p road -p car -p robot -p sound -p traffic -p flashes -p pictures -p coach -- --nocapture || return 1
     local each
-    for each in pacer quality frames compare card reuse again; do
+    for each in pacer quality frames compare card reuse again looks; do
         node "web/$each.test.mjs" || return 1
     done
 }
@@ -49,13 +49,14 @@ pictures() {
 }
 # Trees are models near by and pictures further off. Draws the same woods with only the one and with only
 # the other, by day and at night: they have to look alike, or one sees each tree change.
+# The car stands: the blur at speed would count as a difference, and there is none to see in it.
 trees() {
     local game=${CARGO_TARGET_DIR:-target}/debug/long-detour out=target/trees time kind
     cargo build --locked -p long-detour && mkdir -p "$out" && rm -f "$out"/*.png || return 1
     for time in 0 1; do
         for kind in 0 2; do
             LONG_DETOUR_TRY=branches$kind timeout 300 "$game" --screenshot "$PWD/$out/$time-$kind.png" --size 640x360 \
-                --frames 8 --at 1500 --weather $time,0,0,0 >"$out/$time-$kind.txt" 2>&1 &
+                --frames 8 --at 1500 --speed 0 --weather $time,0,0,0 >"$out/$time-$kind.txt" 2>&1 &
         done
         wait
         [ -s "$out/$time-0.png" ] && [ -s "$out/$time-2.png" ] || { tail -n 15 "$out/$time"-*.txt; return 1; }

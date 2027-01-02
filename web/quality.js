@@ -21,10 +21,14 @@ const slow = open && Date.now() - Number(kept(SLOW)) < WEEK;
 let now = chosen ?? (slow ? 'low' : 'normal');
 
 // Your car: `?car=concept` in the address, or the one taken in the menu the last time. Their order is that of `Which` in game/src/car_body/model.rs.
-const CARS = ['ours', 'concept', 'ironvale', 'howl'];
+const CARS = ['ours', 'concept', 'ironvale', 'howl', 'racer'];
 const TAKEN = 'long-detour car';
-export const car = [asked.get('car'), kept(TAKEN)].find(name => CARS.includes(name)) ?? 'ironvale';
-export const keepCar = name => keep(TAKEN, name);
+/** Whether the race track is played, and not the long road. */
+export const onTrack = asked.get('place') === 'track';
+// Everybody starts with the pickup, and on the race track with the race car. What's taken in one place stays there.
+const [first, taken] = onTrack ? ['racer', `${TAKEN} on the track`] : ['howl', TAKEN];
+export const car = [asked.get('car'), kept(taken)].find(name => CARS.includes(name)) ?? first;
+export const keepCar = name => keep(taken, name);
 window.longDetourCar = () => CARS.indexOf(car);
 
 // The game asks in every frame, so a change shows at once.

@@ -94,9 +94,9 @@ const print = place => createHash('sha256').update([counter, asks(place), first(
 /** What a build loads before it starts, by what's in it, and the bytes of each as they're sent. */
 async function filesOf(folder) {
   const wasm = await readFile(join(folder, 'game_bg.wasm'));
-  // A player gets one of the cars: see beside.js. Counted is the one everybody starts with.
+  // A player gets one of the cars, and the race track's own only there: see beside.js. Counted is what everybody starts with.
   const { FILES = {} } = await import(pathToFileURL(resolve(folder, 'beside-list.js'))).catch(() => ({}));
-  const others = Object.entries(FILES).filter(([name]) => name.startsWith('car/') && !name.startsWith('car/ironvale'));
+  const others = Object.entries(FILES).filter(([name]) => name.startsWith('track/') || name.startsWith('car/') && !name.startsWith('car/howl'));
   const left = new Set(others.map(([, [file]]) => file));
   const names = (await readdir(join(folder, 'beside')).catch(() => [])).filter(name => !left.has(name));
   const beside = names.map(async name => [name, (await stat(join(folder, 'beside', name))).size]);

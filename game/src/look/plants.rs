@@ -5,6 +5,7 @@
 //! `tools/plant.py` makes both from scanned trees.
 
 mod grow;
+mod lap;
 mod leaves;
 mod mow;
 mod near;
@@ -47,11 +48,12 @@ impl Plugin for PlantsPlugin {
         .init_resource::<Garden>()
         .init_resource::<Branches>()
         .add_systems(Startup, load.after(super::ground::load))
+        .add_systems(PostStartup, lap::plant)
         .add_systems(
             Update,
             (
                 further.run_if(resource_changed::<Quality>),
-                grow::grow,
+                grow::grow.run_if(crate::world::on_the_long_road),
                 near::come_near,
                 mow::mow.run_if(mow::wanted),
             )

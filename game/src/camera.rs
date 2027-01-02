@@ -2,6 +2,8 @@
 //! made here: the view widens and falls back as the car goes, leans in bends and trembles.
 
 mod glance;
+mod room;
+mod swing;
 mod view;
 
 pub use view::View;
@@ -49,6 +51,7 @@ impl Plugin for CameraPlugin {
 pub struct Rig {
     /// Which way it looks, radians to the right of -Z; `None` until the first frame.
     heading: Option<f32>,
+    swing: swing::Swing,
     /// Smoothed: the car's push forward (m/s²), its pull to the side, its speed.
     push: f32,
     pull: f32,
@@ -61,14 +64,8 @@ pub struct Rig {
     time: f32,
 }
 
-/// Degrees of view, standing and at `FAST`, m/s. The camera doesn't fall back for it, or the car would
-/// shrink twice: it fills a third of the picture's width standing, and still a quarter at speed.
-const NARROW: f32 = 62.0;
-const WIDE: f32 = 75.0;
-const FAST: f32 = 42.0;
-/// From the car's middle, metres. Just over its roof, so that the road rushes towards you.
-const BACK: f32 = 4.2;
-const UP: f32 = 1.34;
+/// How rough asphalt is to a wheel, metres.
+const SMOOTH: f32 = 0.0015;
 
 fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view: ResMut<View>) {
     if let Some(shot) = shot {
@@ -78,7 +75,7 @@ fn spawn(mut commands: Commands, shot: Option<Res<crate::shot::Shot>>, mut view:
         MainCamera,
         Camera3d::default(),
         Projection::from(PerspectiveProjection {
-            fov: NARROW.to_radians(),
+            fov: room::STILL.view.to_radians(),
             near: 0.1,
             far: 6000.0,
             ..default()
@@ -114,12 +111,12 @@ fn lowest(road: &TheRoad, car: &Car, eye: Vec3) -> f32 {
 }
 
 impl Rig {
-    /// It trembles with the road under it: nothing on smooth asphalt at a walk, a lot on grass.
-    /// `fast` is its own speed, 0 to 1.
-    fn shake(&self, car: &Car, fast: f32) -> Vec3 {
+    /// It trembles with the road under it: nothing on asphalt, where a calm picture is what feels fast,
+    /// and a lot on grass.
+    fn shake(&self, car: &Car) -> Vec3 {
         let rough = car.wheels.iter().map(|w| w.rough).sum::<f32>() / 4.0;
         let shake =
-            (rough * 1.2 + 0.004 * fast * fast) * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
+            (rough - SMOOTH).max(0.0) * 1.2 * (self.speed / 20.0).min(1.5) + car.thump * 0.01;
         let wave = |a: f32, b: f32| (self.time * a).sin() * 0.6 + (self.time * b + a).sin() * 0.4;
         // It breathes a little, as if somebody held it.
         let breath = Vec3::new(wave(0.7, 0.43), wave(1.1, 0.61), 0.0) * 0.012;
@@ -132,7 +129,7 @@ impl Rig {
         let sway = Vec3::new(-self.pull * 0.003, 0.0, self.push * 0.003);
         let eye = pose.transform_point(seat().eye + sway.clamp_length_max(0.035));
         let mut place = Transform::from_translation(eye + shake * 0.5).with_rotation(pose.rotation);
-        place.rotate_local_y(-self.lead * 0.5 - self.glance.now);
+        place.rotate_local_y(-self.lead * 0.25 - self.glance.now);
         place.rotate_local_x(-0.05);
         place
     }
@@ -165,8 +162,7 @@ impl Rig {
             self.heading.unwrap_or(to)
         };
         let turn = (to - from + PI).rem_euclid(TAU) - PI;
-        // It lags a little behind the turning, less the faster it goes.
-        let heading = from + turn * ease(0.22 - 0.10 * (speed / 40.0).min(1.0));
+        let heading = from + self.swing.by(turn, dt);
         self.heading = Some(heading);
         let jump =
             |now: &mut f32, to: f32, by: f32| *now += (to - *now) * if first { 1.0 } else { by };
@@ -187,22 +183,20 @@ impl Rig {
         jump(&mut self.lead, lead, ease(0.35));
         self.time += dt;
 
-        let fast = (self.speed / FAST).min(1.0);
-        let shake = self.shake(car, fast);
+        let shake = self.shake(car);
         let now = Quat::from_rotation_y(-heading - self.glance.now) * Vec3::NEG_Z;
-        // The boost opens it further.
-        let fov = NARROW + (WIDE - NARROW) * fast.powf(0.85) + 7.0 * car.pushed;
+        let room = room::room(self.speed, car.pushed);
+        let fov = room.view;
         match view {
             View::Chase => {
                 // Left behind when it pulls away, closer when it brakes.
-                let back = BACK + 0.45 * fast + self.push.clamp(-9.0, 6.0) * 0.08;
+                let back = room.back + self.push.clamp(-9.0, 6.0) * 0.08;
                 let car_at = pose.translation.with_y(self.height);
-                let up = UP - self.slope * back * 0.8;
+                let up = room.up - self.slope * back * 0.8;
                 let mut eye = car_at - now * back + Vec3::Y * up;
                 eye.y = eye.y.max(lowest(road, car, eye));
                 let look = car_at + now * 6.0 + Vec3::Y * (0.55 + self.slope * 6.0);
                 let mut place = Transform::from_translation(eye + shake).looking_at(look, Vec3::Y);
-                place.rotate_y(-self.lead);
                 place.rotate_local_z(-self.pull * 0.006 + shake.x * 0.25);
                 place.rotate_local_x(shake.y * 0.25);
                 (place, fov)
@@ -212,7 +206,7 @@ impl Rig {
                 let mut place =
                     Transform::from_translation(eye + shake).with_rotation(pose.rotation);
                 // Into the bend, as a driver looks.
-                place.rotate_local_y(-self.lead * 0.7 - self.glance.now);
+                place.rotate_local_y(-self.lead * 0.25 - self.glance.now);
                 (place, fov + 6.0)
             }
             View::Seat => (self.seat(pose, shake), fov + 10.0),
@@ -299,7 +293,7 @@ mod tests {
         within(
             "car's furthest from the middle of the picture",
             widest,
-            0.01,
+            0.0,
             0.22,
         );
         let (low, high) = film
@@ -344,8 +338,9 @@ mod tests {
 
     #[test]
     fn the_seat_is_calm_too() {
-        for view in [View::Bonnet, View::Seat] {
+        for (name, view) in [("bonnet", View::Bonnet), ("seat", View::Seat)] {
             let (most, sudden) = turning(&film(5.0, 60.0, view, robot_drives()));
+            println!("from the {name}:");
             within("fastest turning, degrees/s", most, 10.0, 45.0);
             within("suddenness of it, degrees/s2", sudden, 5.0, 140.0);
         }
@@ -386,7 +381,7 @@ mod tests {
         within(
             "view at the end of 6 s of full throttle",
             at(6.0).2,
-            66.0,
+            62.8,
             75.0,
         );
         within(

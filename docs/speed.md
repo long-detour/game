@@ -10,7 +10,24 @@ In the normal graphics setting the game has to draw a frame in 16 milliseconds o
 
 **And for the second time the same day,** to 5 % above what was counted: 741,000 triangles, and at the first metres, which hadn't been counted before, 851,000 and 498 things drawn. What was online until then had 874,622 triangles there; at the lake it went from 584,685 to 705,618. It bought the new trees, grass and undergrowth, the mirrors in the road and the car. On a quiet MacBook Air M5 even the high setting held 60 without a late frame, in drives of six seconds. **Nobody has tried it on an ordinary laptop yet,** so the goal stays 620,000 everywhere: whoever makes something cheaper, lower the limit with it.
 
+**The download went from 21 to 22 MB with the pickup as the first car.** It has pictures of its own where the blue one has only colours, and doors and a bonnet that open: 21.48 MB in all. Sorting its corners by place and storing only the steps from one to the next would save 0.38 MB and change nothing one can see. That's worth doing once for everything in `game/assets` that ends in `.bin`, and not for one car.
+
 **Buffers made anew have two limits:** 8 a frame of 4 kB and more, which catches a mesh that's rewritten every frame, and 16 of any size. Of about 11 a frame at mile 4, 4 are tiny ones in which the engine keeps its own numbers. What a tiny one costs on a real card, nobody has measured.
+
+## Without a graphics card of your own: pictures
+
+GitHub has Macs with one, and they draw what you ask for a few minutes later, so a change to a shader needs no build. Put a file `look.txt` into your branch, and push it to `try/NAME`:
+
+```
+build lap38
+before
+behind place=track&car=racer&at=60
+bend   place=track&car=racer&at=3200&auto
+```
+
+The first line names a build, one that's less than three days old (`build/lap38`); without it, it's the newest lap. Then each line is a picture: its name, and what stands behind the `?` in the address. The game stands still five seconds after it starts, so that two pictures can be compared; `cam=` puts the camera somewhere else, in the world's metres. `before` takes each a second time with the shaders as they were built.
+
+`git push origin HEAD:try/car`, and then `gh run download RUN -n look-car` has the pictures. Your shaders come from `game/src/look`, so start from the same commit as the build. Everything else, models and code, is the build's. Leave `look.txt` out of what you merge. The machine is a virtual one: it's for looking, and its speed says nothing about a real Mac's. How it draws is in `web/look.mjs`. By tidy-pepper-76, after tidy-puffin-45's way of drawing with those Macs.
 
 ## With one: did it get slower?
 
@@ -20,7 +37,7 @@ With a real graphics card, open `?bench`: it goes through the lake, dusk, the st
 
 Before you make something faster, find out what's slow. Most of our guesses were wrong, and the largest gains came from things nobody had suspected.
 
-- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. `--card` draws with the computer's graphics card, without a limit.
+- **The processor:** `NAMES=1 web/build.sh`, then `node web/profile.mjs dist` lists which functions and systems take the time. Nothing is drawn meanwhile. Pushed to `build/namesN`, GitHub makes such a build in about ten minutes. `--also 'place=track&car=racer'` adds to the address. `--card` draws with the computer's graphics card, without a limit.
 - **The commands:** `node web/commands.mjs dist` counts what a frame sends to the graphics card, by kind: passes, things drawn, buffers written, and what's set although it's set already.
 - **The graphics card:** the browser can say when each pass starts and ends. Look at both, not only at how long each took: passes overlap, and one that waits for another seems slow without being so. That's how the two biggest gains of New Year's Day 2027 were found.
 - **What could a part save at most?** Leave it out behind a word for `?try=` (`leaves_out` in `game/src/look/mod.rs`) and measure that first. If even that saves nothing, a cleverer version won't either.

@@ -19,7 +19,7 @@ pub use self::{
 };
 use crate::{
     drive::{Drive, DriveSet},
-    world::TheRoad,
+    world::{TheRoad, on_the_long_road},
 };
 use bevy::{
     asset::RenderAssetUsages,
@@ -138,7 +138,7 @@ pub struct RoadsidePlugin;
 impl Plugin for RoadsidePlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(KnockedPlugin)
-            .add_systems(Update, keep_near.after(DriveSet));
+            .add_systems(Update, keep_near.after(DriveSet).run_if(on_the_long_road));
     }
 }
 

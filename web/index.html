@@ -101,6 +101,7 @@ if (!window.isSecureContext) {
     // Only when asked for, and before the game, to hear all it does.
     const asked = new URLSearchParams(location.search);
     await import('./reuse.js');
+    if (asked.has('looks')) window.looks = await (await import('./looks.js')).read(asked.get('looks'));
     const pipelines = !asked.has('plain') && await import('./pipelines.js');
     const watcher = asked.has('bench') ? await import('./bench.js') : asked.has('smooth') && await import('./smooth.js');
     // Two can't take the card's time at once.

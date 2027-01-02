@@ -23,9 +23,11 @@ mod weather;
 
 pub use bend::{Bends, CarMaterial, Part, tag as bent_tag};
 pub use glass::{Cracks, GlassMaterial};
+pub use ground::Skins;
 pub use mirror::NOT_MIRRORED;
 pub use sky::{ONLY_SHADOWS, sun_direction};
-pub use weather::{Lit, Live, Weather, WeatherSet};
+pub use surroundings::FOR_PAINT;
+pub use weather::{Always, Lit, Live, Weather, WeatherSet};
 
 use bevy::{prelude::*, shader::load_shader_library};
 
@@ -47,39 +49,60 @@ impl Plugin for LookPlugin {
             (mirror::MirrorPlugin, surroundings::SurroundingsPlugin),
             picture::PicturePlugin,
         ));
-        #[cfg(not(target_arch = "wasm32"))]
-        from_disk(app);
+        from_folder(app);
     }
 }
 
-/// With `LONG_DETOUR_SHADERS=game/src/look` the shaders come from there, so that trying a change to
-/// one needs no build.
-#[cfg(not(target_arch = "wasm32"))]
-fn from_disk(app: &mut App) {
+/// With `LONG_DETOUR_SHADERS=game/src/look`, or `?looks=looks/` in the page's address, the shaders
+/// come from that folder, so that trying a change to one needs no build.
+fn from_folder(app: &App) {
     use bevy::asset::io::embedded::EmbeddedAssetRegistry;
+    let world = app.world();
+    for (name, text) in given() {
+        let place = format!("long_detour/look/{name}");
+        world.resource::<EmbeddedAssetRegistry>().insert_asset(
+            place.clone().into(),
+            place.as_ref(),
+            text.into_bytes(),
+        );
+        // One of them may have been read already.
+        world
+            .resource::<AssetServer>()
+            .reload(format!("embedded://{place}"));
+    }
+}
+
+/// The names and texts of the shaders in that folder.
+#[cfg(not(target_arch = "wasm32"))]
+fn given() -> Vec<(String, String)> {
     let Ok(folder) = std::env::var("LONG_DETOUR_SHADERS") else {
-        return;
+        return Vec::new();
     };
     let files = std::fs::read_dir(&folder).expect("LONG_DETOUR_SHADERS is a folder");
-    for path in files.flatten().map(|file| file.path()) {
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.ends_with(".wesl") {
-            let text = std::fs::read(&path).expect("a shader can be read");
-            let place = format!("long_detour/look/{name}");
-            let world = app.world();
-            world.resource::<EmbeddedAssetRegistry>().insert_asset(
-                path.clone(),
-                place.as_ref(),
-                text,
-            );
-            // One of them may have been read already.
-            world
-                .resource::<AssetServer>()
-                .reload(format!("embedded://{place}"));
-        }
+    files
+        .flatten()
+        .filter_map(|file| {
+            let name = file.file_name().into_string().ok()?;
+            let shader = name.ends_with(".wesl");
+            shader.then(|| {
+                let text = std::fs::read_to_string(file.path());
+                (name, text.expect("a shader can be read"))
+            })
+        })
+        .collect()
+}
+
+/// The page has read them before the game starts: web/looks.js.
+#[cfg(target_arch = "wasm32")]
+fn given() -> Vec<(String, String)> {
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    extern "C" {
+        #[wasm_bindgen(js_name = longDetourLooks)]
+        fn long_detour_looks() -> Vec<String>;
     }
+    let mut both = long_detour_looks().into_iter();
+    std::iter::from_fn(|| Some((both.next()?, both.next()?))).collect()
 }
 
 /// Whether `?try=` in the page's address (or `LONG_DETOUR_TRY`, without a page) has this word, for
@@ -87,6 +110,7 @@ fn from_disk(app: &mut App) {
 /// `map2048` (a smaller shadow map), `near35` (full trees less far), `branches0` (only their far pictures), `branches2` (full trees twice as far), `nograss`, `noblades` (only its photographed tufts), and in the storm
 /// `norain`, `nosplash`, `nospray`, `nocloud` (our materials see no storm clouds) and `nowet` (nor
 /// a wet road). `fireworks` has them at once by the fjord, `boat` starts in the rowing boat. `ghost` adds one: a ghost right ahead all the time.
+/// `farmirror`: the wet road mirrors what's far off as well. `nobreath`: no steam from the exhaust.
 #[cfg(target_arch = "wasm32")]
 pub fn leaves_out(word: &str) -> bool {
     use wasm_bindgen::prelude::*;

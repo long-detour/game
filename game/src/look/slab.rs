@@ -1,44 +1,16 @@
 //! One slab of road, land and water, built in small steps so that no frame takes long.
 
 mod fineness;
+mod sheet;
 
-use self::fineness::Fineness;
+use self::{fineness::Fineness, sheet::Sheet};
 use super::{
-    NOT_MIRRORED,
+    FOR_PAINT, NOT_MIRRORED,
     ground::{SLAB, Skins, TILE, WIDE, reaches, water},
     lie::{COARSE, Corners, Lie},
 };
-use bevy::{
-    asset::RenderAssetUsages,
-    camera::visibility::RenderLayers,
-    light::NotShadowCaster,
-    mesh::{Indices, PrimitiveTopology},
-    prelude::*,
-};
+use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::{Road, Surface};
-
-#[derive(Default)]
-struct Sheet {
-    positions: Vec<Vec3>,
-    normals: Vec<Vec3>,
-    uvs: Vec<Vec2>,
-    colours: Vec<Vec4>,
-    indices: Vec<u32>,
-}
-
-impl Sheet {
-    fn mesh(self) -> Mesh {
-        Mesh::new(
-            PrimitiveTopology::TriangleList,
-            RenderAssetUsages::RENDER_WORLD,
-        )
-        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs)
-        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.colours)
-        .with_inserted_indices(Indices::U32(self.indices))
-    }
-}
 
 /// Metres to the side where the strip has its points.
 const ACROSS: [f32; 31] = [
@@ -72,7 +44,7 @@ pub struct Site<'a, 'w, 's> {
 }
 
 impl Site<'_, '_, '_> {
-    fn spawn(&mut self, mut sheet: Sheet, x: f32, z: f32) -> Entity {
+    fn piece(&mut self, mut sheet: Sheet, x: f32, z: f32) -> (Mesh3d, Transform) {
         // Around its own middle, so positions stay exact far down the road.
         let at = Vec3::new(x, 0.0, z);
         let mile = self.road.placed(self.road.index_of(z - SLAB * 0.5));
@@ -83,14 +55,36 @@ impl Site<'_, '_, '_> {
         if let Some(drive) = drive {
             mesh.insert_attribute(Mesh::ATTRIBUTE_UV_1, drive);
         }
-        self.commands
-            .spawn((
-                Mesh3d(self.meshes.add(mesh)),
-                MeshMaterial3d(self.skins.land.clone()),
-                Transform::from_translation(at),
-                NotShadowCaster,
-            ))
-            .id()
+        (
+            Mesh3d(self.meshes.add(mesh)),
+            Transform::from_translation(at),
+        )
+    }
+
+    fn spawn(&mut self, sheet: Sheet, x: f32, z: f32) -> Entity {
+        let piece = self.piece(sheet, x, z);
+        let land = MeshMaterial3d(self.skins.land.clone());
+        self.commands.spawn((piece, land, NotShadowCaster)).id()
+    }
+
+    /// Twice: for your eyes, and for what your car's paint mirrors.
+    fn spawn_road(&mut self, sheet: Sheet, z: f32) -> [Entity; 2] {
+        let piece = self.piece(sheet, 0.0, z);
+        let for_whom = [
+            // A picture can't be drawn with itself in it.
+            (self.skins.ground.clone(), NOT_MIRRORED),
+            (self.skins.beside.clone(), FOR_PAINT),
+        ];
+        for_whom.map(|(skin, layer)| {
+            self.commands
+                .spawn((
+                    piece.clone(),
+                    MeshMaterial3d(skin),
+                    NotShadowCaster,
+                    RenderLayers::layer(layer),
+                ))
+                .id()
+        })
     }
 
     fn spawn_water(&mut self, at: Vec3) -> Entity {
@@ -132,13 +126,7 @@ impl Work {
         let water = road.placed(road.index_of(middle)).water();
         if step == 0 {
             let strip = strip(road, site.lie, water, (z0, z1));
-            let strip = site.spawn(strip, 0.0, z0);
-            // A picture can't be drawn with itself in it.
-            site.commands.entity(strip).insert((
-                MeshMaterial3d(site.skins.ground.clone()),
-                RenderLayers::layer(NOT_MIRRORED),
-            ));
-            self.entities.push(strip);
+            self.entities.extend(site.spawn_road(strip, z0));
             return;
         }
         self.grid_column(step, site, water, (z0, z1));

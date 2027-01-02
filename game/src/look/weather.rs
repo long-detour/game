@@ -65,6 +65,14 @@ pub struct Weather {
     pub dull: f32,
 }
 
+/// The same weather all the time, whatever the road says, and how hard it rains: on the yardstick and
+/// on the race track.
+#[derive(Resource, Clone, Copy)]
+pub struct Always {
+    pub weather: Weather,
+    pub rain: f32,
+}
+
 impl Weather {
     /// From one value of `night` to another, softly.
     fn ease(&self, from: f32, to: f32) -> f32 {

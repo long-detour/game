@@ -24,7 +24,10 @@ use bevy::{
     },
     mesh::MeshVertexBufferLayoutRef,
     pbr::{MaterialPipeline, MaterialPipelineKey},
-    post_process::{bloom::Bloom, light_shafts::LightShafts},
+    post_process::{
+        bloom::{Bloom, BloomPrefilter},
+        light_shafts::LightShafts,
+    },
     prelude::*,
     render::{
         render_resource::{AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError},
@@ -117,6 +120,28 @@ pub struct Skies {
     pub grey: (Handle<Image>, Handle<Image>),
 }
 
+fn skies(images: &mut Assets<Image>) -> Skies {
+    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
+    let mut pair = |diffuse: &[u8], specular: &[u8]| {
+        (
+            images.add(photo::cube(diffuse, 8, 1)),
+            images.add(photo::cube(specular, 64, 7)),
+        )
+    };
+    Skies {
+        fair: pair(diffuse, specular),
+        grey: if crate::track::asked() {
+            let (diffuse, specular) = (
+                asset!("track/sky_diffuse.bin"),
+                asset!("track/sky_specular.bin"),
+            );
+            pair(diffuse, specular)
+        } else {
+            pair(&photo::grey(diffuse), &photo::grey(specular))
+        },
+    }
+}
+
 fn dress_camera(
     mut commands: Commands,
     camera: Single<(Entity, &mut Camera), With<MainCamera>>,
@@ -128,17 +153,7 @@ fn dress_camera(
     grading.global.exposure = 0.0;
     grading.global.post_saturation = 1.08;
 
-    let (diffuse, specular) = (asset!("sky_diffuse.bin"), asset!("sky_specular.bin"));
-    let mut pair = |diffuse: &[u8], specular: &[u8]| {
-        (
-            images.add(photo::cube(diffuse, 8, 1)),
-            images.add(photo::cube(specular, 64, 7)),
-        )
-    };
-    let skies = Skies {
-        fair: pair(diffuse, specular),
-        grey: pair(&photo::grey(diffuse), &photo::grey(specular)),
-    };
+    let skies = skies(&mut images);
     commands.entity(camera).insert((
         Hdr,
         // Or the picture would go to memory and back between what's solid and what's see-through.
@@ -147,9 +162,22 @@ fn dress_camera(
         ShadowFilteringMethod::Hardware2x2,
         Tonemapping::TonyMcMapface,
         grading,
-        Bloom {
-            intensity: 0.06,
-            ..Bloom::NATURAL
+        if crate::track::asked() {
+            // Only lamps glow. A share of the whole bright sky would lie on everything beside it, and
+            // nothing would be black.
+            Bloom {
+                intensity: 0.06,
+                prefilter: BloomPrefilter {
+                    threshold: 5.0,
+                    threshold_softness: 0.3,
+                },
+                ..Bloom::OLD_SCHOOL
+            }
+        } else {
+            Bloom {
+                intensity: 0.06,
+                ..Bloom::NATURAL
+            }
         },
         // From our own Bevy.
         LightShafts {
@@ -209,16 +237,32 @@ pub struct SkyPhoto(pub Handle<Image>);
 
 impl FromWorld for SkyPhoto {
     fn from_world(world: &mut World) -> Self {
-        let photo = photo::plain(asset!("sky.webp"));
+        let photo = photo::plain(if crate::track::asked() {
+            asset!("track/sky.webp")
+        } else {
+            asset!("sky.webp")
+        });
         Self(world.resource_mut::<Assets<Image>>().add(photo))
     }
 }
 
+/// Whether the photograph is of an overcast day, and all there is to see: the race track's.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Overcast(bool);
+
+impl From<&SkyMaterial> for Overcast {
+    fn from(sky: &SkyMaterial) -> Self {
+        Self(sky.overcast)
+    }
+}
+
 #[derive(Asset, TypePath, AsBindGroup, Clone)]
+#[bind_group_data(Overcast)]
 struct SkyMaterial {
     #[texture(0)]
     #[sampler(1)]
     photo: Handle<Image>,
+    overcast: bool,
 }
 
 impl Material for SkyMaterial {
@@ -235,10 +279,15 @@ impl Material for SkyMaterial {
         _: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _: &MeshVertexBufferLayoutRef,
-        _: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
         // Seen from inside.
         descriptor.primitive.cull_mode = None;
+        if key.bind_group_data.0
+            && let Some(fragment) = &mut descriptor.fragment
+        {
+            fragment.shader_defs.push("OVERCAST".into());
+        }
         Ok(())
     }
 }
@@ -259,6 +308,7 @@ fn spawn_dome(
         Mesh3d(meshes.add(Sphere::new(5000.0).mesh().uv(32, 16))),
         MeshMaterial3d(materials.add(live.lit(SkyMaterial {
             photo: photo.0.clone(),
+            overcast: crate::track::asked(),
         }))),
         NoFrustumCulling,
         NotShadowCaster,
