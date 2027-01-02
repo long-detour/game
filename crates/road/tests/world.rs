@@ -109,6 +109,19 @@ fn the_lands_meet_without_a_step() {
     assert!(steep.0 < 1.0);
 }
 
+/// Across the long road from where the side road leaves, the ditch stays a ditch.
+#[test]
+fn across_from_the_side_road_nothing_changes() {
+    let (world, before) = (Road::world(), Road::default());
+    for s in 2820..2920 {
+        let frame = world.at(s as f32);
+        for out in [4.5, 5.5, 7.0, 9.0, 14.0] {
+            let p = frame.pos + frame.right * out;
+            assert_eq!(world.height(p.x, p.z), before.height(p.x, p.z), "{s} {out}");
+        }
+    }
+}
+
 /// The side road is as good a road as the long one: no corner, no step, not too steep.
 #[test]
 fn the_side_road_goes_from_one_to_the_other() {

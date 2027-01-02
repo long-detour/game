@@ -29,7 +29,7 @@ use crate::{
     world::{TheRoad, TheTrack},
 };
 use bevy::prelude::*;
-use road::Road;
+use road::{Road, Way};
 use std::sync::OnceLock;
 
 pub struct TrackPlugin;
@@ -68,6 +68,15 @@ fn alone(mut drive: ResMut<Drive>, mut others: ResMut<Others>) {
 pub fn asked() -> bool {
     static ASKED: OnceLock<bool> = OnceLock::new();
     *ASKED.get_or_init(|| place() == "track")
+}
+
+/// The road the game begins on, where all of them are there: `?place=side` is the side road.
+pub fn starts_on() -> Way {
+    match place().as_str() {
+        "track" => Way::Lap,
+        "side" => Way::Side,
+        _ => Way::Long,
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

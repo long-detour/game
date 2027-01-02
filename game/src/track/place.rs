@@ -181,22 +181,29 @@ impl Building {
         let mut todo: Vec<_> = each
             .flat_map(|(i, row)| row.within(low, high).map(move |(number, s)| (i, number, s)))
             .collect();
+        let mut origin = road.at((low + high) * 0.5).pos;
+        if which == Which::Across {
+            todo = (0..across::BAYS).map(|bay| (0, bay, 0.0)).collect();
+            origin = across::origin(road);
+        }
         todo.reverse();
         Self {
             which,
             rows,
             todo,
-            origin: road.at((low + high) * 0.5).pos,
+            origin,
             shape: Shape::default(),
         }
     }
 
     /// Puts up one more piece, and says whether that was the last.
     pub fn step(&mut self, stock: &mut Stock, road: &Road) -> bool {
-        if self.which == Which::Across {
-            (self.origin, self.shape) = across::stand(road);
-        } else if let Some((row, number, s)) = self.todo.pop() {
-            self.put(stock, road, (row, number, s));
+        match self.todo.pop() {
+            Some((_, bay, _)) if self.which == Which::Across => {
+                across::bay(&mut self.shape, road, bay, &mut stock.cuts);
+            }
+            Some(next) => self.put(stock, road, next),
+            None => {}
         }
         self.todo.is_empty()
     }

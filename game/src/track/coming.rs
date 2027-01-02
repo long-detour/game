@@ -3,7 +3,8 @@
 //! and where you've jumped to, all that's in sight is made at once.
 
 use super::{
-    ground, parked,
+    ground::{self, Strip},
+    parked,
     place::{self, Building, Stock},
     surface::Surfaces,
 };
@@ -116,6 +117,12 @@ enum Part {
     Cars,
 }
 
+/// What takes longer than a frame may, in small bits.
+enum Work {
+    Strip(Strip),
+    Built(Building),
+}
+
 #[derive(Resource)]
 pub struct Coming {
     pieces: Pieces,
@@ -123,7 +130,7 @@ pub struct Coming {
     parts: Vec<(Part, Vec<Entity>)>,
     stock: Stock,
     /// What's being put together.
-    work: Option<(usize, Building)>,
+    work: Option<(usize, Work)>,
     paint: Handle<StandardMaterial>,
 }
 
@@ -148,7 +155,7 @@ pub fn plan(
     for from in ground::strips(lap) {
         add(Part::Strip(from), road.at(from + 50.0).pos, STRIP);
     }
-    for (at, middle) in ground::lands(road, lap) {
+    for (at, middle) in ground::lands(&track, lap) {
         add(Part::Land(at), middle, LAND);
     }
     for (which, middle) in place::all(road) {
@@ -196,13 +203,12 @@ pub fn come(
     let round = Transform::from_translation(world.0.began(drive.s));
     let lies = round * track.lies;
     while hurries || begun.elapsed() < SPENDS {
-        let Some((i, mut building)) = work.take() else {
+        let Some((i, mut bits)) = work.take() else {
             let Some(i) = pieces.next(eye) else { break };
             let there = &mut parts[i];
             match &there.0 {
                 Part::Strip(from) => {
-                    there.1 =
-                        ground::strip(&mut commands, &mut meshes, &skins, &track, (*from, lies));
+                    *work = Some((i, Work::Strip(Strip::new(&track.road, *from))));
                 }
                 Part::Land(at) => {
                     let land =
@@ -213,15 +219,24 @@ pub fn come(
                 Part::Cars => {
                     there.1 = parked::park(&mut commands, &track.road, &cars, paint, lies)
                 }
-                Part::Built(which) => *work = Some((i, Building::new(stock, &track.road, *which))),
+                Part::Built(which) => {
+                    *work = Some((i, Work::Built(Building::new(stock, &track.road, *which))))
+                }
             }
             continue;
         };
-        if building.step(stock, &track.road) {
-            parts[i].1 = place::spawn(&mut commands, &mut meshes, &surfaces, building, lies);
-        } else {
-            *work = Some((i, building));
+        let whole = match &mut bits {
+            Work::Strip(strip) => strip.step(&track.road),
+            Work::Built(building) => building.step(stock, &track.road),
+        };
+        if !whole {
+            *work = Some((i, bits));
+            continue;
         }
+        parts[i].1 = match bits {
+            Work::Strip(strip) => strip.spawn(&mut commands, &mut meshes, &skins, lies),
+            Work::Built(built) => place::spawn(&mut commands, &mut meshes, &surfaces, built, lies),
+        };
     }
 }
 

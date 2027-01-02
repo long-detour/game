@@ -243,7 +243,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     // If nobody says: just before the sign, and on a track before the start line.
     let lap = road.0.lap_length();
     let way = match road.0.lap_lies() {
-        Some(_) if crate::track::asked() => Way::Lap,
+        Some(_) => crate::track::starts_on(),
         _ => Way::Long,
     };
     let usual = match lap {

@@ -115,6 +115,19 @@ mod tests {
         assert_eq!(past.grey(), 0.0);
     }
 
+    /// `?place=side&auto`, for measuring: by itself from the long road to the gate.
+    #[test]
+    fn it_finds_its_way_up_the_side_road() {
+        let road = TheRoad(Road::world());
+        let long = road.0.side_length().expect("a side road");
+        let up = driven(&road, Way::Side, 0.0, long / 24.0 + 15.0);
+        assert!(
+            up.way == Way::Side && up.along > long - 20.0,
+            "{}",
+            up.along
+        );
+    }
+
     /// Nobody drives on where you can't meet them, and when you're back they do.
     #[test]
     fn the_others_wait_while_you_are_on_the_race_track() {
