@@ -1,0 +1,8 @@
+build lap76
+r60 at=60&light=rain
+r2300 at=2300&light=rain
+track place=track&at=60
+t300 place=track&at=300
+train place=track&at=60&light=rain
+plain at=60
+lake at=3600
