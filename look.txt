@@ -1,0 +1,8 @@
+build cloud3
+a1700 place=track&car=racer&at=1700
+a20 place=track&car=racer&at=20
+l1400 at=1400
+l60 at=60
+r60 at=60&light=rain
+l4300 at=4300
+top try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
