@@ -5,6 +5,7 @@ mod along;
 mod bend;
 mod blades;
 mod casters;
+mod cubes;
 mod far_map;
 mod fireflies;
 mod glass;
