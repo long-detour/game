@@ -137,16 +137,27 @@ impl Plugin for LaterPlugin {
     }
 }
 
-/// One in a frame, and none before the last has been placed, if nobody hurries.
-fn send(mut stacks: Query<&mut Stack>, post: Res<Post>) {
+/// From one picture to the next, in seconds. Right behind each other the first ones had to wait for the
+/// card, each for a tenth of a second.
+const APART: f32 = 0.15;
+
+/// One at a time, and none before the last has been placed, if nobody hurries.
+fn send(
+    mut stacks: Query<&mut Stack>,
+    (post, time): (Res<Post>, Res<Time<Real>>),
+    mut rests: Local<f32>,
+) {
+    *rests -= time.delta_secs();
     let mut post = post.0.lock().unwrap_or_else(PoisonError::into_inner);
     for mut stack in stacks.iter_mut().filter(|stack| stack.hurries) {
         post.extend(std::iter::from_fn(|| stack.next()));
     }
-    if post.is_empty()
+    if *rests <= 0.0
+        && post.is_empty()
         && let Some(layer) = stacks.iter_mut().find_map(|mut stack| stack.next())
     {
         post.push(layer);
+        *rests = APART;
     }
 }
 
@@ -235,7 +246,9 @@ mod tests {
             let mut app = App::new();
             let mut stack = Stack::new(&mut Assets::default(), vec![smooth; 3], 512, false);
             stack.hurries = hurries;
-            app.init_resource::<Post>().add_systems(Update, send);
+            app.init_resource::<Post>()
+                .init_resource::<Time<Real>>()
+                .add_systems(Update, send);
             app.world_mut().spawn(stack);
             app.update();
             app.world().resource::<Post>().0.lock().unwrap().len()

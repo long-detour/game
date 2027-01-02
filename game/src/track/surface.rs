@@ -194,7 +194,7 @@ fn load(
 #[derive(Resource, Default)]
 pub struct Waiting {
     stacks: Option<[Entity; 2]>,
-    /// Seconds since the game began.
+    /// Seconds of driving, without those behind the loading page: there one frame may take them all.
     since: f32,
     /// For a jump to the track: all at once, in one long frame.
     pub hurries: bool,
@@ -213,7 +213,7 @@ fn come(
     mut surfaces: ResMut<Assets<Lit<Built>>>,
 ) {
     let Some(asked) = waiting.stacks else {
-        waiting.since += time.delta_secs();
+        waiting.since += time.delta_secs().min(0.05);
         if waiting.since < CALM && !waiting.hurries {
             return;
         }
