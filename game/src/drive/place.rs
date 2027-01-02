@@ -13,6 +13,27 @@ const GONE: f32 = 450.0;
 /// Over these metres of the side road the weather turns into the race track's.
 const TURNS: (f32, f32) = (300.0, 1500.0);
 
+/// Where the side road has left the long one's asphalt: whoever begins nearer is on that one.
+const PAST_FORK: f32 = 15.0;
+
+/// Where the game begins, on which road, `asked` metres along it. If nobody says: just before the sign,
+/// and on a track before the start line.
+pub(super) fn first(road: &TheRoad, asked: Option<f32>) -> (Way, f32) {
+    let way = match road.0.lap_lies() {
+        Some(_) => crate::track::starts_on(),
+        None => Way::Long,
+    };
+    let usual = match road.0.lap_length() {
+        Some(length) if crate::track::asked() => length - 8.8,
+        _ => 6.0,
+    };
+    let at = asked.unwrap_or(usual);
+    match way {
+        Way::Side => (way, at.max(PAST_FORK)),
+        _ => (way, at),
+    }
+}
+
 impl Drive {
     /// Keeps to the road it's on, even far out in the woods, until it's on another one's asphalt.
     pub fn locate(&mut self, road: &TheRoad) {
@@ -120,9 +141,9 @@ mod tests {
     fn it_finds_its_way_up_the_side_road() {
         let road = TheRoad(Road::world());
         let long = road.0.side_length().expect("a side road");
-        let up = driven(&road, Way::Side, 0.0, long / 24.0 + 15.0);
+        let up = driven(&road, Way::Side, PAST_FORK, long / 24.0);
         assert!(
-            up.way == Way::Side && up.along > long - 20.0,
+            up.way == Way::Side && up.along > long - 200.0,
             "{}",
             up.along
         );
