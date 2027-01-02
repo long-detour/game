@@ -12,7 +12,7 @@ for (const query of queries) {
     await browser.call('Page.navigate', { url: `${address}?plain&quality=normal&${query}` });
     await wait(0.5);
     if (!await browser.started()) throw new Error('did not start');
-    const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${+from + 40})`));
+    const { log, wrong } = JSON.parse(await browser.evaluate(`countUntil(${+from + 21})`));
     if (wrong) throw new Error(wrong);
     const mean = key => { const v = log.map(f => f[key]).filter(x => x !== undefined); return Math.round(v.reduce((a, b) => a + b, 0) / v.length * 100) / 100; };
     console.log(query.padEnd(44), ['draws', 'triangles', 'solid', 'blended', 'groups', 'bytes'].map(k => `${k} ${mean(k)}`).join('  '));
