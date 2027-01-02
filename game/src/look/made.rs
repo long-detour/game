@@ -219,6 +219,8 @@ impl Plan {
 struct Standing {
     plans: HashMap<i64, Plan>,
     there: HashMap<(i64, i32), Vec<Entity>>,
+    /// The car's life in which all of it last came at once.
+    life: Option<u32>,
 }
 
 /// Has what stands near the car, a stretch a frame, and drops what's behind.
@@ -230,11 +232,13 @@ fn put_up(
     mut lie: ResMut<Lie>,
     mut standing: Local<Standing>,
 ) {
+    // From the race track nobody sees any of it.
+    let gone = drive.from_long(&road) > AHEAD;
     let road = &road.0;
-    let Standing { plans, there } = &mut *standing;
+    let Standing { plans, there, life } = &mut *standing;
     let near = |mile: i64, stretch: i32| {
         let s = mile as f32 * road::MILE + stretch as f32 * STRETCH;
-        s + STRETCH > drive.s - BEHIND && s < drive.s + AHEAD
+        !gone && s + STRETCH > drive.s - BEHIND && s < drive.s + AHEAD
     };
     there.retain(|&(mile, stretch), things| {
         let stays = near(mile, stretch);
@@ -245,7 +249,7 @@ fn put_up(
     });
     let miles = road.index_at(drive.s - BEHIND)..=road.index_at(drive.s + AHEAD);
     plans.retain(|mile, _| miles.contains(mile));
-    let first = there.is_empty();
+    let first = life.replace(drive.life) != Some(drive.life) && there.is_empty();
     for mile in miles {
         for stretch in 0..(road::MILE / STRETCH).ceil() as i32 {
             if !near(mile, stretch) || there.contains_key(&(mile, stretch)) {
@@ -269,7 +273,7 @@ fn put_up(
                 }
             }
             there.insert((mile, stretch), things);
-            // All at once before the first picture, then one a frame.
+            // All at once before the first picture and after a jump, then one a frame.
             if !first {
                 return;
             }

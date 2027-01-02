@@ -20,11 +20,14 @@ const AWAY: f32 = 130.0;
 /// From here on nothing small by the long road is seen from the side road, past its own wood.
 const LEFT: f32 = 150.0;
 
+/// And from so far off nobody sees it at all, as from the race track.
+const GONE: f32 = 400.0;
+
 /// Where the eye is, along each road.
 pub struct Eye {
     long: f32,
     side: Option<f32>,
-    /// Far up the side road.
+    /// Too far from the long road to see such things by it.
     left: bool,
 }
 
@@ -39,7 +42,7 @@ impl Eye {
         Self {
             long,
             side,
-            left: side.is_some() && lateral.abs() > LEFT,
+            left: lateral.abs() > if side.is_some() { LEFT } else { GONE },
         }
     }
 
@@ -81,7 +84,9 @@ impl Eye {
         };
         let side = self.side.zip(road.side_length());
         let side = side.map(|(here, long)| cells(here, MOUTH, long - GATE));
-        cells(self.long, 0.0, UNTIL).chain(side.into_iter().flatten().map(|i| i + SIDE))
+        let own = (!self.left).then(|| cells(self.long, 0.0, UNTIL));
+        let side = side.into_iter().flatten().map(|i| i + SIDE);
+        own.into_iter().flatten().chain(side)
     }
 }
 
@@ -161,6 +166,10 @@ mod tests {
         assert_eq!(of(700.0), (15, 15));
         let (side, all) = of(20.0);
         assert!(side > 5 && all == side + 10, "{side} of {all}");
+        // At the race track there's nothing of either.
+        let eye = Eye::new(&world, world.on(Way::Lap, 2300.0).pos);
+        assert_eq!(eye.stretches(&world, 16.0, (2, 7)).count(), 0);
+        assert_eq!(eye.around(&world, 60.0).count(), 0);
         // Where the trip begins there's only the long road, and without the side road always.
         for road in [&world, &Road::default()] {
             let eye = Eye::new(road, road.at(100.0).pos);

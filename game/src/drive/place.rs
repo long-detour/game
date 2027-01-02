@@ -57,8 +57,15 @@ impl Drive {
 
     /// Whether it's so far from the long road that the others there may wait until it's back.
     pub(super) fn is_gone(&self, road: &TheRoad) -> bool {
-        let (x, z) = (self.car.pos.x, self.car.pos.z);
-        self.way != Way::Long && road.0.nearest(x, z).1.abs() > GONE
+        self.from_long(road) > GONE
+    }
+
+    /// Metres from the long road's middle, if it isn't on it.
+    pub fn from_long(&self, road: &TheRoad) -> f32 {
+        match self.way {
+            Way::Long => 0.0,
+            _ => road.0.nearest(self.car.pos.x, self.car.pos.z).1.abs(),
+        }
     }
 
     /// How much of the race track's grey day is here, 0 to 1.
