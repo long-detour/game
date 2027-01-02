@@ -21,8 +21,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [lap87, all5]
-        at: [300, 1300, 2300]
+        build: [four2, leafy4]
+        at: [800]
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
