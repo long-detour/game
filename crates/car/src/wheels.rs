@@ -3,7 +3,7 @@
 use crate::{
     BRAKE_FRONT, BUMP_TRAVEL, CATCH, CATCH_DAMP, CATCH_FROM, CLEAN_IN, Car, DIFF_LOCK, DRIVELINE,
     GRASS_DRAG, Hit, Input, LOAD_SENSITIVITY, PEAK_SLIP, ROLLING, SLIDING_GRIP, SLOW, SOIL_COSTS,
-    SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub,
+    SOILED_IN, STEP, WHEEL_INERTIA, WHEEL_RADIUS, WHEELBASE, Wheel, YAW_DAMP, hub, stubs::LOWER,
 };
 use glam::{Quat, Vec3};
 
@@ -34,10 +34,12 @@ impl Car {
             torque += contact.cross(f);
         }
         // The differential's locking.
-        let diff = (self.wheels[2].spin - self.wheels[3].spin) * 0.5;
-        let share = diff * (DIFF_LOCK * dt).min(1.0);
-        self.wheels[2].spin -= share;
-        self.wheels[3].spin += share;
+        if !self.bent.lost[2] && !self.bent.lost[3] {
+            let diff = (self.wheels[2].spin - self.wheels[3].spin) * 0.5;
+            let share = diff * (DIFF_LOCK * dt).min(1.0);
+            self.wheels[2].spin -= share;
+            self.wheels[3].spin += share;
+        }
 
         // Air.
         let v = self.vel.length();
@@ -47,6 +49,8 @@ impl Car {
 
         if self.speed() > 5.0 {
             let grounded = self.wheels.iter().filter(|w| w.load > 0.0).count() as f32 / 4.0;
+            // A car without a wheel isn't held straight: it should pull to that side.
+            let grounded = grounded * (self.whole() * 2.0 - 1.0).max(0.0);
             // A slide one asked for is left alone, or held a little where the tyres let go at once.
             let help = if input.handbrake {
                 self.make.handbrake[2]
@@ -88,7 +92,8 @@ impl Car {
             let n = hits[i].normal;
             let p = Vec3::new(top.x, hits[i].height, top.z);
             let away = (top - p).dot(n) / up.dot(n).max(0.3);
-            compression[i] = (self.make.sag() + self.make.high - away).max(0.0);
+            let lower = if self.bent.lost[i] { LOWER } else { 0.0 };
+            compression[i] = (self.make.sag() + self.make.high - away - lower).max(0.0);
             rate[i] = -(self.vel + self.ang.cross(arm)).dot(n);
         }
         for i in 0..4 {
@@ -111,10 +116,16 @@ impl Car {
                 } else {
                     self.make.bar_rear
                 };
+                // It needs a wheel on each side to hold on to.
+                let leans = if self.bent.lost[i] || self.bent.lost[i ^ 1] {
+                    0.0
+                } else {
+                    x - compression[i ^ 1]
+                };
                 let load = self.make.spring * x
                     + damp * rate[i]
                     + stop * self.make.spring * 8.0
-                    + (x - compression[i ^ 1]) * bar;
+                    + leans * bar;
                 wheel.load = load.clamp(0.0, self.make.mass * 9.81 * 2.0);
             }
         }
@@ -140,7 +151,12 @@ impl Car {
         };
         let rear = End {
             // A limited-slip differential: the faster wheel gives to the slower one.
-            drive: engine * 0.5,
+            // Where one is gone, the other has it all.
+            drive: if self.bent.lost[2] != self.bent.lost[3] {
+                engine
+            } else {
+                engine * 0.5
+            },
             brake: self.brake * self.make.brake_torque * (1.0 - BRAKE_FRONT),
             handbrake: held,
             inertia: WHEEL_INERTIA + self.engine_inertia(),
@@ -162,8 +178,12 @@ impl Car {
         let along = (heading - n * heading.dot(n)).normalize();
         let across = along.cross(n);
         let top = self.rot * (hub(i) + self.bent.shift[i]);
-        let contact = top - up * (self.make.sag() + self.make.high - wheel.compression);
+        let lower = if self.bent.lost[i] { LOWER } else { 0.0 };
+        let contact = top - up * (self.make.sag() + self.make.high - lower - wheel.compression);
         wheel.contact = self.pos + contact;
+        if self.bent.lost[i] {
+            return (self.scrape(i, contact, hit), contact);
+        }
         let v = self.vel + self.ang.cross(contact);
         let (vx, vy) = (v.dot(along), v.dot(across));
         let (fx, fy) = wheel.grip(end, self.bent.rub[i], (vx, vy), (hit, dt));

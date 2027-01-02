@@ -127,7 +127,7 @@ struct Lamps(Option<(f32, bool, [bool; 2])>);
 
 /// Where on the car something sits.
 #[derive(Component)]
-struct OnCar(Transform);
+pub struct OnCar(pub Transform);
 
 const WARM: LinearRgba = LinearRgba::rgb(1.0, 0.86, 0.62);
 /// How much the glass of the lamps glows, off and on.
