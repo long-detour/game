@@ -1,0 +1,8 @@
+build oneland1
+howl-track-10 place=track&car=howl&at=10&try=world
+howl-track-800 place=track&car=howl&at=800&try=world
+howl-track-alone place=track&car=howl&at=800
+racer-long-60 car=racer&at=60&try=world
+racer-long-1200 car=racer&at=1200&try=world
+racer-side-300 place=side&car=racer&at=300&try=world
+racer-track-800 place=track&car=racer&at=800&try=world
