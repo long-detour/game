@@ -1,6 +1,8 @@
+use super::waits::APART;
 use super::*;
 use crate::hitch::goal::Seat;
 use crate::person::seen::{LONG, WIDE};
+use road::HALF_WIDTH;
 use std::f32::consts::PI;
 
 const DT: f32 = 1.0 / 60.0;
@@ -285,4 +287,10 @@ fn when_it_sinks_they_stay_until_dry_land() {
         one.live(&road, &there, (s, 0.0), DT);
     }
     assert!(matches!(one.does, Does::GetsOut(_)));
+}
+
+#[test]
+fn nobody_waits_on_the_race_track() {
+    let track = Road::track();
+    assert!((0..8).all(|k| Hiker::waits(&track, k).is_none()));
 }
