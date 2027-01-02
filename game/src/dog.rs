@@ -43,6 +43,10 @@ pub struct DogPlugin;
 
 impl Plugin for DogPlugin {
     fn build(&self, app: &mut App) {
+        // Beside the long road's asphalt is on the race track's, and nobody should have to dodge it.
+        if crate::track::asked() {
+            return;
+        }
         app.add_systems(Startup, spawn)
             .add_systems(PostStartup, begin.run_if(resource_exists::<Shot>))
             .add_systems(
