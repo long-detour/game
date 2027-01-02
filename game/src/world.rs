@@ -1,5 +1,6 @@
 //! The road, for everyone: `Res<World>`.
 
+use crate::drive::{Drive, DriveSet};
 use bevy::prelude::*;
 use car::Hit;
 use road::Road;
@@ -28,9 +29,15 @@ impl TheTrack {
     pub fn beside(road: &Road) -> Option<Self> {
         let (at, turned) = road.lap_lies()?;
         Some(Self {
-            road: Road::track(),
+            road: road.track_beside()?,
             lies: Transform::from_translation(at).with_rotation(Quat::from_rotation_y(turned)),
         })
+    }
+
+    /// How much wider a square has to be for one that's turned like the world's to fit in.
+    pub fn askew(&self) -> f32 {
+        let (_, turned) = self.lies.rotation.to_axis_angle();
+        turned.sin().abs() + turned.cos().abs()
     }
 
     pub fn is_alone(&self) -> bool {
@@ -43,6 +50,23 @@ pub fn on_the_long_road(road: Res<TheRoad>) -> bool {
     road.0.lap().is_none()
 }
 
+/// It's there once in a round of the miles, and goes along to the one you're in.
+#[derive(Component)]
+pub struct ComesAgain;
+
+/// How far it goes, when a new round begins. Far from all such things, so nobody sees it.
+pub fn next_round(drive: Res<Drive>, road: Res<TheRoad>, mut last: Local<Vec3>) -> Option<Vec3> {
+    let began = road.0.began(drive.s);
+    let by = began - std::mem::replace(&mut *last, began);
+    (by != Vec3::ZERO).then_some(by)
+}
+
+fn come_again(In(by): In<Option<Vec3>>, mut all: Query<&mut Transform, With<ComesAgain>>) {
+    if let Some(by) = by {
+        all.iter_mut().for_each(|mut at| at.translation += by);
+    }
+}
+
 pub struct WorldPlugin;
 
 impl Plugin for WorldPlugin {
@@ -53,7 +77,8 @@ impl Plugin for WorldPlugin {
         } else {
             Road::default()
         };
-        app.insert_resource(TheRoad(road));
+        app.insert_resource(TheRoad(road))
+            .add_systems(Update, next_round.pipe(come_again).after(DriveSet));
     }
 }
 

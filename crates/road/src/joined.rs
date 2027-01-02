@@ -2,13 +2,14 @@
 //! passes into the land of the miles round it.
 
 use crate::{
-    Frame, Ground, Placed, Road, Solid, Way,
+    Frame, Ground, MILE, Placed, Road, Solid, Way,
     lap::Lap,
     noise::lerp,
     noise::smoothstep,
     side::{self, SideRoad},
 };
 use glam::{Vec2, Vec3};
+use std::sync::Arc;
 
 /// In the second mile, on the left. `examples/room.rs` on the branch `raven/mile` looked for it: the
 /// flattest place with no lake, and with a wood between it and the road.
@@ -26,7 +27,7 @@ const CLEAR: f32 = 4.0;
 const GATE: f32 = 78.0;
 
 pub(crate) struct Joined {
-    pub lap: Lap,
+    pub lap: Arc<Lap>,
     /// From the long road to the lap. It's made last, as it's laid on the land of both.
     pub side: Option<SideRoad>,
     /// The middle of the lap in its own coordinates, and half of what it covers, land and all.
@@ -43,7 +44,7 @@ struct Here {
 
 impl Joined {
     pub fn new() -> Self {
-        let lap = Lap::new();
+        let lap = Arc::new(Lap::new());
         let (mut low, mut high) = (Vec2::MAX, Vec2::MIN);
         for s in 0..lap.length() as i32 {
             let p = lap.at(s as f32).pos;
@@ -210,15 +211,28 @@ impl Road {
         }
     }
 
+    /// The same in the round of the miles that `z` is in.
+    pub fn on_near(&self, way: Way, s: f32, z: f32) -> Frame {
+        let mut frame = self.on(way, s);
+        if way != Way::Long && self.joined.is_some() {
+            frame.pos += self.round(&self.placed(self.index_of(z)));
+        }
+        frame
+    }
+
     /// How far along one of the roads a place is, and how far to the right of its middle.
     pub fn nearest_on(&self, way: Way, x: f32, z: f32) -> (f32, f32) {
         match (way, &self.joined) {
             (Way::Lap, Some(joined)) => {
-                let own = joined.own(Vec3::new(x, 0.0, z), Vec3::ZERO);
+                let round = self.round(&self.placed(self.index_of(z)));
+                let own = joined.own(Vec3::new(x, 0.0, z), round);
                 joined.lap.nearest(own.x, own.y)
             }
             (Way::Side, Some(joined)) => match &joined.side {
-                Some(side) => side.nearest(Vec2::new(x, z)),
+                Some(side) => {
+                    let round = self.round(&self.placed(self.index_of(z)));
+                    side.nearest(Vec2::new(x - round.x, z - round.z))
+                }
                 None => self.nearest(x, z),
             },
             _ => self.nearest(x, z),
@@ -231,9 +245,22 @@ impl Road {
         Some(side.length())
     }
 
-    /// Where on the long road that one turns off.
-    pub fn leaves_at(&self) -> Option<f32> {
-        self.side_length().map(|_| side::LEAVES)
+    /// Where on the long road that one turns off, in the round of the miles that `z` is in.
+    pub fn leaves_at(&self, z: f32) -> Option<f32> {
+        let many = self.miles.len() as i64;
+        let round = self.index_of(z).div_euclid(many);
+        self.side_length()
+            .map(|_| side::LEAVES + (round * many) as f32 * MILE)
+    }
+
+    /// Where the miles began again, with the track beside them, for somebody that far along them. Where the
+    /// track is all there is, it's never anywhere else.
+    pub fn began(&self, s: f32) -> Vec3 {
+        if self.joined.is_none() {
+            return Vec3::ZERO;
+        }
+        let round = self.index_at(s).div_euclid(self.miles.len() as i64);
+        self.starts[self.miles.len()] * round as f32
     }
 
     /// Once round the race track, whether it's all there is or beside the miles.
@@ -246,6 +273,11 @@ impl Road {
     pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
         let n = self.miles.len() as i64;
         self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    /// The race track by itself, in its own places, if there's one beside the miles. It isn't worked out again.
+    pub fn track_beside(&self) -> Option<Self> {
+        Some(Self::only(self.joined.as_ref()?.lap.clone()))
     }
 
     /// Where the lap lies, if it's beside the miles: what has to be added to its own places once

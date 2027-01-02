@@ -7,12 +7,9 @@ use super::{
     pieces, pits,
     shape::Shape,
     signs, stand,
-    surface::{Built, Surfaces},
+    surface::Surfaces,
 };
-use crate::{
-    look::{Lit, NOT_MIRRORED},
-    world::TheTrack,
-};
+use crate::look::NOT_MIRRORED;
 use bevy::{camera::visibility::RenderLayers, light::NotShadowCaster, prelude::*};
 use road::Road;
 
@@ -103,58 +100,164 @@ pub const STRETCH: f32 = 120.0;
 /// From before the start line to a lap's end, 5,144 metres.
 const STRETCHES: std::ops::Range<i32> = -4..41;
 
-/// Puts up everything beside the lap, before the first picture.
-pub fn put_up(
-    mut commands: Commands,
-    track: Res<TheTrack>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    surfaces: Res<Surfaces>,
-) {
-    let list: Vec<Row> = STRAIGHT
-        .iter()
-        .copied()
-        .chain(around::rows(&track.road))
-        .chain(behind::rows())
-        .collect();
-    let models = Models::load();
-    let mut cuts = Cuts::default();
-    for stretch in STRETCHES {
-        for (open, surface) in [(false, &surfaces.solid), (true, &surfaces.open)] {
-            let list = list.iter().filter(|row| (row.what == What::Net) == open);
-            let Some((origin, shape)) = build(list, &models, &track.road, stretch, &mut cuts)
-            else {
-                continue;
-            };
-            spawn(
-                &mut commands,
-                &mut meshes,
-                surface,
-                (track.lies, origin, shape),
-                open,
-            );
+/// What's put together and drawn as one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Which {
+    /// What begins on one stretch: all that's solid, or what one looks through.
+    Solid(i32),
+    Open(i32),
+    /// The stand across the end of the straight.
+    Across,
+    /// One sees them from further off than anything else.
+    Balloons,
+}
+
+/// All of them, and about where they are.
+pub fn all(road: &Road) -> Vec<(Which, Vec3)> {
+    let middle = |stretch: i32| road.at((stretch as f32 + 0.5) * STRETCH).pos;
+    let stretches =
+        STRETCHES.flat_map(|i| [Which::Solid(i), Which::Open(i)].map(|w| (w, middle(i))));
+    let others = [(Which::Across, middle(3)), (Which::Balloons, middle(0))];
+    stretches.chain(others).collect()
+}
+
+/// What they're made from.
+pub struct Stock {
+    rows: Vec<Row>,
+    models: Models,
+    cuts: Cuts,
+}
+
+impl Stock {
+    pub fn new(road: &Road) -> Self {
+        let rows = STRAIGHT
+            .iter()
+            .copied()
+            .chain(around::rows(road))
+            .chain(behind::rows());
+        Self {
+            rows: rows.collect(),
+            models: Models::load(),
+            cuts: Cuts::default(),
         }
     }
-    let (origin, shape) = across::stand(&track.road);
-    let far = (track.lies, origin, shape);
-    spawn(&mut commands, &mut meshes, &surfaces.solid, far, false);
+}
+
+/// One of them, being put together bit by bit.
+pub struct Building {
+    which: Which,
+    rows: Vec<Row>,
+    /// Which row, which of its pieces and where: the last comes first.
+    todo: Vec<(usize, u32, f32)>,
+    origin: Vec3,
+    shape: Shape,
+}
+
+impl Building {
+    pub fn new(stock: &Stock, road: &Road, which: Which) -> Self {
+        let (low, high) = match which {
+            Which::Solid(i) | Which::Open(i) => (i as f32 * STRETCH, (i + 1) as f32 * STRETCH),
+            Which::Across => (0.0, 0.0),
+            Which::Balloons => (
+                STRETCHES.start as f32 * STRETCH,
+                STRETCHES.end as f32 * STRETCH,
+            ),
+        };
+        let wanted = |row: &&Row| match which {
+            Which::Solid(_) => !matches!(row.what, What::Net | What::Balloon(_)),
+            Which::Open(_) => row.what == What::Net,
+            Which::Across => false,
+            Which::Balloons => matches!(row.what, What::Balloon(_)),
+        };
+        let near = |row: &&Row| row.from < high && row.to >= low;
+        let rows: Vec<Row> = stock
+            .rows
+            .iter()
+            .filter(wanted)
+            .filter(near)
+            .copied()
+            .collect();
+        let each = rows.iter().enumerate();
+        let mut todo: Vec<_> = each
+            .flat_map(|(i, row)| row.within(low, high).map(move |(number, s)| (i, number, s)))
+            .collect();
+        let mut origin = road.at((low + high) * 0.5).pos;
+        if which == Which::Across {
+            todo = (0..across::BAYS).map(|bay| (0, bay, 0.0)).collect();
+            origin = across::origin(road);
+        }
+        todo.reverse();
+        Self {
+            which,
+            rows,
+            todo,
+            origin,
+            shape: Shape::default(),
+        }
+    }
+
+    /// Puts up one more piece, and says whether that was the last.
+    pub fn step(&mut self, stock: &mut Stock, road: &Road) -> bool {
+        match self.todo.pop() {
+            Some((_, bay, _)) if self.which == Which::Across => {
+                across::bay(&mut self.shape, road, bay, &mut stock.cuts);
+            }
+            Some(next) => self.put(stock, road, next),
+            None => {}
+        }
+        self.todo.is_empty()
+    }
+
+    fn put(&mut self, stock: &mut Stock, road: &Road, (row, number, s): (usize, u32, f32)) {
+        let row = &self.rows[row];
+        let long = (row.to - row.from).max(1.0);
+        let lateral = |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
+        let piece = row.piece(number, &stock.models);
+        self.shape.put(&piece, road, s, lateral, self.origin);
+        let beside = self
+            .rows
+            .iter()
+            .filter(|other| other.lateral * row.lateral > 0.0 && other.from <= s && other.to > s);
+        let cut = stock.cuts.of(beside.map(|other| {
+            (
+                other.what,
+                (other.lateral - row.lateral) * row.lateral.signum(),
+            )
+        }));
+        let places = piece.places.iter().zip(&piece.normals);
+        self.shape
+            .opens
+            .extend(places.map(|(at, normal)| match row.what {
+                // Hardly any light gets under a lorry.
+                What::Brought(_) => (0.25 + at.y * 0.7).min(1.0),
+                _ => cut.open(at.truncate(), *normal),
+            }));
+    }
 }
 
 /// What's large and what's small, each by itself.
-fn spawn(
+pub fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
-    surface: &Handle<Lit<Built>>,
-    (lies, origin, shape): (Transform, Vec3, Shape),
-    open: bool,
-) {
-    for (small, shape) in [false, true].into_iter().zip(shape.apart()) {
+    surfaces: &Surfaces,
+    building: Building,
+    lies: Transform,
+) -> Vec<Entity> {
+    let open = matches!(building.which, Which::Open(_));
+    let surface = if open {
+        &surfaces.open
+    } else {
+        &surfaces.solid
+    };
+    let mut there = vec![];
+    for (small, shape) in [false, true].into_iter().zip(building.shape.apart()) {
         if shape.triangles() == 0 {
             continue;
         }
         let mut stood = commands.spawn((
             Mesh3d(meshes.add(shape.mesh())),
             MeshMaterial3d(surface.clone()),
-            lies * Transform::from_translation(origin),
+            lies * Transform::from_translation(building.origin),
         ));
         if open || small {
             stood.insert(NotShadowCaster);
@@ -162,7 +265,9 @@ fn spawn(
         if small {
             stood.insert(RenderLayers::layer(NOT_MIRRORED));
         }
+        there.push(stood.id());
     }
+    there
 }
 
 impl Row {
@@ -220,46 +325,6 @@ impl Row {
     }
 }
 
-/// Everything of `list` that begins in this stretch, and the place it's counted from.
-pub fn build<'a>(
-    list: impl IntoIterator<Item = &'a Row>,
-    models: &Models,
-    road: &Road,
-    stretch: i32,
-    cuts: &mut Cuts,
-) -> Option<(Vec3, Shape)> {
-    let (low, high) = (stretch as f32 * STRETCH, (stretch + 1) as f32 * STRETCH);
-    let origin = road.at((low + high) * 0.5).pos;
-    let mut all = Shape::default();
-    let near = |row: &&Row| row.from < high && row.to >= low;
-    let rows: Vec<&Row> = list.into_iter().filter(near).collect();
-    for row in &rows {
-        for (number, s) in row.within(low, high) {
-            let long = (row.to - row.from).max(1.0);
-            let lateral =
-                |z: f32| row.lateral + (row.end - row.lateral) * (s + z - row.from) / long;
-            let piece = row.piece(number, models);
-            all.put(&piece, road, s, lateral, origin);
-            let beside = rows.iter().filter(|other| {
-                other.lateral * row.lateral > 0.0 && other.from <= s && other.to > s
-            });
-            let cut = cuts.of(beside.map(|other| {
-                (
-                    other.what,
-                    (other.lateral - row.lateral) * row.lateral.signum(),
-                )
-            }));
-            let places = piece.places.iter().zip(&piece.normals);
-            all.opens.extend(places.map(|(at, normal)| match row.what {
-                // Hardly any light gets under a lorry.
-                What::Brought(_) => (0.25 + at.y * 0.7).min(1.0),
-                _ => cut.open(at.truncate(), *normal),
-            }));
-        }
-    }
-    (all.triangles() > 0).then_some((origin, all))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -269,19 +334,15 @@ mod tests {
     #[test]
     fn every_piece_once_and_none_in_the_way() {
         let road = Road::track();
-        let list: Vec<Row> = STRAIGHT
-            .iter()
-            .copied()
-            .chain(around::rows(&road))
-            .chain(behind::rows())
-            .collect();
-        let models = &Models::load();
-        let mut cuts = Cuts::default();
+        let mut stock = Stock::new(&road);
         let (mut found, mut small) = (0, 0);
-        for stretch in STRETCHES {
-            let Some((origin, shape)) = build(&list, models, &road, stretch, &mut cuts) else {
+        for (which, _) in all(&road) {
+            if which == Which::Across {
                 continue;
-            };
+            }
+            let mut building = Building::new(&stock, &road, which);
+            while !building.step(&mut stock, &road) {}
+            let Building { origin, shape, .. } = building;
             found += shape.triangles();
             let parts = shape.apart().map(|part| part.triangles());
             small += parts[1];
@@ -299,10 +360,10 @@ mod tests {
         let each = |row: &Row| {
             let pieces = row.within(f32::MIN, f32::MAX);
             pieces
-                .map(|(number, _)| row.piece(number, models).triangles())
+                .map(|(number, _)| row.piece(number, &stock.models).triangles())
                 .sum::<usize>()
         };
-        assert_eq!(found, list.iter().map(each).sum::<usize>());
+        assert_eq!(found, stock.rows.iter().map(each).sum::<usize>());
         println!("{found} triangles, {small} of them small");
     }
 }
