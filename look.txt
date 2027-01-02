@@ -1,0 +1,11 @@
+build side5
+s300 light=rain&try=world&at=2780&cam=-320,24,-2784,70,-2
+s700 light=rain&try=world&at=2780&cam=-675.2,29.5,-2644.1,116.6,0
+b700 try=world&at=2780&cam=-675.2,29.5,-2644.1,116.6,0
+in700 light=rain&try=world&at=2780&cam=-687.9,28.0,-2669.6,117,-8
+in1300 try=world&at=2780&cam=-1081.2,34.9,-2232.1,152,-8
+s1850 light=rain&try=world&at=2780&cam=-1493.2,54.3,-1972.6,-155.9,2
+sign light=rain&try=world&at=2661
+pointer light=rain&try=world&at=2868
+track place=track&try=world&car=racer&at=2150
+c1 place=track&car=racer&cam=98.6,3.2,16.1,83,2
