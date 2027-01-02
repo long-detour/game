@@ -17,6 +17,7 @@ traffic = { path = "crates/traffic" }
 wreck = { path = "crates/wreck" }
 flashes = { path = "crates/flashes" }
 coach = { path = "crates/coach" }
+unpack = { path = "crates/unpack" }
 
 # Our own Bevy, 0.20.1 plus what the road needs. bevy-test's README says how to change it.
 [patch.crates-io]
@@ -51,7 +52,8 @@ car.opt-level = 3
 road.opt-level = 3
 robot.opt-level = 3
 sound.opt-level = 3
-# Unpacks the pictures at the start.
+# They unpack the pictures at the start.
+unpack.opt-level = 3
 image-webp.opt-level = 3
 
 # `forbid`, so that nobody can switch these off for one place: what's too big is cut up. The numbers
