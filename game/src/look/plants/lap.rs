@@ -34,7 +34,8 @@ fn built_up(s: f32, length: f32, lateral: f32) -> bool {
     // Where the straight ends on its left there's a stand across it.
     let to = if lateral < 0.0 { 425.0 } else { 400.0 };
     let deep = match lateral {
-        left if left < 0.0 => 75.0,
+        // The yard behind the stand.
+        left if left < 0.0 => 86.0,
         // Past the garages the wood comes up to the paddock.
         _ if s > 182.0 => 44.0,
         _ => 62.0,
