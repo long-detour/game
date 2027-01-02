@@ -46,12 +46,14 @@ impl Turn {
 
     /// The frame in which its turn begins; never, if it doesn't come here.
     fn first(self, track: bool) -> Option<u32> {
-        (!track || self.on_the_track()).then_some(FIRST + self as u32 * APART)
+        (!track || self.on_the_track()).then_some(TURNS + self as u32 * APART)
     }
 }
 
 /// The road shows some 20 frames after the start.
 const FIRST: u32 = 40;
+/// Only to find the long stop: the turns come ten times as late.
+const TURNS: u32 = 400;
 /// From one turn to the next.
 const APART: u32 = 6;
 /// So many frames are enough for the shader to be asked for.
