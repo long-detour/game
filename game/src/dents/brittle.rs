@@ -149,7 +149,12 @@ fn only(mesh: &Mesh, which: usize, piece: &mut Piece) -> Option<Mesh> {
     let (mut kept, mut new) = (Vec::<Corner>::new(), vec![u32::MAX; at.len()]);
     let mut out = Vec::new();
     for &of in indices.as_chunks::<3>().0 {
-        let shares = clipped(of.map(|i| sides[i]));
+        let corners = of.map(|i| sides[i]);
+        // Most of a car is nowhere near.
+        if (0..3).any(|side| corners.iter().all(|corner| corner[side] < 0.0)) {
+            continue;
+        }
+        let shares = clipped(corners);
         let corners: Vec<u32> = shares
             .iter()
             .map(|&share| {
