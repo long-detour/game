@@ -9,7 +9,7 @@ import bevy_pbr::render::{
     view_transformations::position_world_to_clip,
 };
 import bevy_pbr::render::mesh_view_bindings::view;
-import long_detour::look::bent::{bend, bent};
+import long_detour::look::bent::{bend, bent, hurt, is_carbon};
 import long_detour::look::around::{blots, skyline, smoother};
 import long_detour::look::beads::{beads, gathered};
 import long_detour::look::surroundings::{is_seen, seen};
@@ -219,15 +219,17 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
 @if(STANDARD_MATERIAL_CLEARCOAT)
         pbr.clearcoat_N = normalize(pbr.clearcoat_N + leans);
         let dull = max(metal.bare, metal.primer) * painted;
-        let under = mix(vec3<f32>(0.24, 0.23, 0.22), vec3<f32>(0.50, 0.49, 0.47), metal.bare);
+        // Under a race car's paint there's black carbon, not steel.
+        let steel = select(1.0, 0.0, is_carbon(hurt(in.instance)));
+        let under = mix(vec3<f32>(0.02), mix(vec3<f32>(0.24, 0.23, 0.22), vec3<f32>(0.50, 0.49, 0.47), metal.bare), steel);
         pbr.material.base_color = vec4<f32>(mix(pbr.material.base_color.rgb, under, dull), pbr.material.base_color.a);
-        pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare, dull);
+        pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare * steel, dull);
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.78, 0.55, metal.bare), dull);
         pbr.material.clearcoat *= 1.0 - dull;
     }
-    if (in.strain > 1.2) {
+    if (in.strain > 1.1) {
         // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
-        let fibre = smoothstep(1.5, 1.2, in.strain);
+        let fibre = 1.0 - smoothstep(1.1, 1.6, in.strain);
         pbr.material.base_color = vec4<f32>(vec3<f32>(0.012 + 0.05 * fibre), 1.0);
         pbr.material.emissive = vec4<f32>(0.0);
         pbr.material.perceptual_roughness = 0.9;

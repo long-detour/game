@@ -10,7 +10,7 @@ struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
 const POINTS: u32 = GRID.x * GRID.y * GRID.z;
 
-/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car. 2 where it has broken off.
+/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car. 4 where it has broken off.
 struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>, strain: f32 }
 
 fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
@@ -123,6 +123,9 @@ fn hurt(instance: u32) -> u32 {
 
 fn zigzag(v: f32) -> f32 { return abs(fract(v) - 0.5) * 2.0; }
 
+/// Whether the race car's nose has broken. Its body is carbon: what's left of it stays in flat plates.
+fn is_carbon(tag: u32) -> bool { return ((tag >> 17u) & 7u) != 0u; }
+
 /// Where the race car's nose ends at `at`, if that piece of it is off, or nowhere. The same as `piece`
 /// in dents/brittle.rs.
 fn snapped_at(tag: u32, at: vec3<f32>) -> f32 {
@@ -147,7 +150,7 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let off = at.z < edge;
     at.z = max(at.z, edge);
     // Bumpers and glass are too stiff for creases, and the cabin holds.
-    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u);
+    let creases = select(1.0 - smoothstep(0.82, 0.95, at.y), 0.0, part > 0u || is_carbon(tag));
     let here = place(car, at, creases);
     // How the sheet turns, from two spots beside it on the sheet.
     const STEP: f32 = 0.012;
@@ -163,5 +166,5 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(strain, 2.0, off));
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.15 * worn), colour.a), select(strain, 4.0, off));
 }
