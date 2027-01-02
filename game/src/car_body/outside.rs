@@ -123,7 +123,7 @@ mod tests {
     #[test]
     fn an_empty_car_far_away_is_a_light_one() {
         let wheel = ends::wheel();
-        for shapes in [coupe::build().shut(), camper::build()] {
+        for shapes in [coupe::build(false).shut(), camper::build()] {
             let Empty(all, _) = Empty::new(&shapes, &wheel);
             let few = outside(&all);
             let triangles = few.indices.len() / 3;

@@ -103,7 +103,8 @@ pub const SEAT: u32 = 0x3a2418;
 /// The body faces away from here.
 const CENTRE: Vec3 = Vec3::new(0.0, 0.55, 0.0);
 
-pub fn build() -> Shapes {
+/// `opens`: whether somebody can look under its lids. The others' stay shut.
+pub fn build(opens: bool) -> Shapes {
     let mut s = Shapes::default();
 
     let zs = stations();
@@ -147,8 +148,8 @@ pub fn build() -> Shapes {
     underside(&mut s);
     let (r, g, b) = PAINTS[0];
     let paint = Color::srgb(r, g, b).to_linear();
-    s.panels[BONNET] = lids::bonnet(paint);
-    s.panels[BOOT] = lids::boot(paint);
+    s.panels[BONNET] = lids::bonnet(opens.then_some(paint));
+    s.panels[BOOT] = lids::boot(opens.then_some(paint));
     s.bays = bays::bays(paint);
     under(&mut s.matte, Vec3::new(-0.48, 0.285, 1.80));
     cabin_walls(&mut s, &cutout);
@@ -356,7 +357,7 @@ mod tests {
 
     #[test]
     fn it_has_no_more_corners_than_one_sees() {
-        let shut = build().shut();
+        let shut = build(true).shut();
         let parts = [&shut.paint, &shut.matte, &shut.chrome, &shut.glass];
         let count = parts.map(|shape| shape.indices.len() / 3);
         println!("paint, matte, chrome, glass: {count:?} triangles");
@@ -370,7 +371,7 @@ mod tests {
 
     #[test]
     fn every_window_knows_which_it_is() {
-        let all = build().shut();
+        let all = build(true).shut();
         let mut glass = all.glass;
         glass.join(&all.quarter);
         let mut panes = glass.colours.clone();
