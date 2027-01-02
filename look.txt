@@ -1,0 +1,5 @@
+build lap63
+close place=track&car=racer&at=10&cam=-20.5,1.25,22,133.6,-16
+behind place=track&car=racer&at=60
+storm at=3860&car=racer
+night at=3860&car=racer&hour=23
