@@ -122,7 +122,7 @@ impl Built {
         }
     }
 
-    fn add_solid(&mut self, solid: Solid) {
+    pub(crate) fn add_solid(&mut self, solid: Solid) {
         let middle = (solid.a + solid.b) / 2.0;
         let cell = |v: f32| (v / CELL).floor() as i32;
         let key = (cell(middle.x), cell(middle.z));

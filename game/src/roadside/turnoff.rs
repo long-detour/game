@@ -12,28 +12,22 @@ use crate::{
     world::{ComesAgain, TheRoad},
 };
 use bevy::prelude::*;
-use road::{Road, Way};
+use road::side::signs::{POSTS, Sign, signs};
 
-const BROWN: [f32; 3] = [0.105, 0.034, 0.010];
+const BROWN: [f32; 3] = [0.150, 0.050, 0.014];
+const WORDS: &str = "RACE TRACK";
+/// The middle and the size of the words on each, in the plate's own pixels.
+const ON_EARLY: (f32, f32) = (256.0, 58.0);
+const ON_POINTER: (f32, f32) = (306.0, 45.0);
 /// As fine as half a mile's sheet.
 const FINE: usize = SHEET / 2;
 /// Where the two faces are, in the whole sheet's pixels.
 const EARLY: (Point, Point) = ((0.0, 0.0), (1024.0, 600.0));
 const POINTER: (Point, Point) = ((0.0, 640.0), (1024.0, 896.0));
-/// How long before the side road the first stands, as it says, and how far past its middle the other.
-const BEFORE: f32 = 200.0;
-const ACROSS: f32 = 6.0;
-/// Metres right of the long road's middle.
-const ASIDE: f32 = 6.6;
 
-/// Where the signs stand in the first round of the miles: each with its face to whoever comes.
-fn places(road: &Road) -> [Transform; 2] {
-    let mouth = road.on(Way::Side, 0.0).pos;
-    let leaves = road.nearest(mouth.x, mouth.z).0;
-    [leaves - BEFORE, leaves + ACROSS].map(|s| {
-        let way = road.at(s).fwd.with_y(0.0);
-        Transform::from_translation(road.beside(s, ASIDE)).looking_to(way, Vec3::Y)
-    })
+/// Where one stands, with its face to whoever comes.
+fn stands(sign: &Sign) -> Transform {
+    Transform::from_translation(sign.foot).looking_to(sign.way, Vec3::Y)
 }
 
 /// An arrow to the left, its point at `x`, `y`, so many pixels long.
@@ -50,11 +44,11 @@ fn draw() -> Plate {
         plate.round_box((0.0, top), (right, bottom), 1.0, WHITE);
         plate.round_box((6.0, top + 6.0), (right - 6.0, bottom - 6.0), 16.0, BROWN);
     }
-    plate.text("RACE TRACK", 256.0, 46.0, 68.0, WHITE);
+    plate.text(WORDS, ON_EARLY.0, 50.0, ON_EARLY.1, WHITE);
     arrow(&mut plate, (70.0, 208.0), 150.0);
     plate.text("200 M", 360.0, 176.0, 64.0, WHITE);
     arrow(&mut plate, (26.0, 384.0), 86.0);
-    plate.text("RACE TRACK", 312.0, 356.0, 56.0, WHITE);
+    plate.text(WORDS, ON_POINTER.0, 361.0, ON_POINTER.1, WHITE);
     plate
 }
 
@@ -62,10 +56,10 @@ fn draw() -> Plate {
 fn board(
     (solid, faces): (&mut Parts, &mut Parts),
     place: Transform,
-    (half, high): (Vec2, f32),
+    Sign { half, high, .. }: Sign,
     face: (Point, Point),
 ) {
-    for x in [-0.7, 0.7] {
+    for x in [-POSTS, POSTS] {
         let (from, to) = (
             Vec3::new(x * half.x - 0.05, -0.6, -0.11),
             Vec3::new(x * half.x + 0.05, high + half.y - 0.06, -0.01),
@@ -88,19 +82,14 @@ pub fn put_up(
         return;
     }
     let (mut solid, mut faces) = (Parts::default(), Parts::default());
-    let [early, pointer] = places(&road.0);
+    let [early, pointer] = signs(&road.0);
     // Around the first, as positions are exact only near zero.
-    let at = early.translation;
-    let from_there = |place: Transform| place.with_translation(place.translation - at);
+    let at = early.foot;
+    let from_there = |sign: &Sign| stands(sign).with_translation(sign.foot - at);
     let both = (&mut solid, &mut faces);
-    board(both, from_there(early), (Vec2::new(1.4, 0.82), 1.95), EARLY);
+    board(both, from_there(&early), early, EARLY);
     let both = (&mut solid, &mut faces);
-    board(
-        both,
-        from_there(pointer),
-        (Vec2::new(1.3, 0.325), 1.35),
-        POINTER,
-    );
+    board(both, from_there(&pointer), pointer, POINTER);
     let (bytes, levels) = draw().into_mips();
     let faces_look = sheeting(images.add(super::picture(bytes, levels, FINE)));
     commands
@@ -125,20 +114,27 @@ pub fn put_up(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use road::Road;
 
-    /// Beside the asphalt, before the side road and behind it, and turned to whoever comes.
+    /// With some brown to its left and right, and behind the pointer's arrow.
     #[test]
-    fn they_stand_where_it_leaves() {
+    fn the_words_fit() {
+        for ((middle, size), from) in [(ON_EARLY, 30.0), (ON_POINTER, 124.0)] {
+            let half = crate::lettering::text_width(WORDS) * size / 2.0;
+            let (left, right) = (middle - half, middle + half);
+            assert!(
+                left > from && right < FINE as f32 - 30.0,
+                "{left} to {right}"
+            );
+        }
+    }
+
+    #[test]
+    fn their_faces_look_at_whoever_comes() {
         let world = Road::world();
-        let mouth = world.on(Way::Side, 0.0).pos;
-        let leaves = world.nearest(mouth.x, mouth.z).0;
-        let [early, pointer] = places(&world).map(|place| {
-            let p = place.translation;
-            let (s, lateral) = world.nearest(p.x, p.z);
-            assert!((lateral - ASIDE).abs() < 0.1, "{lateral}");
-            assert!(place.back().dot(world.at(s).fwd) < -0.9);
-            s - leaves
-        });
-        assert!((early + BEFORE).abs() < 1.0 && (pointer - ACROSS).abs() < 1.0);
+        for sign in signs(&world) {
+            let (s, _) = world.nearest(sign.foot.x, sign.foot.z);
+            assert!(stands(&sign).back().dot(world.at(s).fwd) < -0.9);
+        }
     }
 }

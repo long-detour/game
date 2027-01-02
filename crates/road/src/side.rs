@@ -1,5 +1,6 @@
 //! The side road: from the long road up to the gate behind the race track's main stand.
 
+pub mod signs;
 pub(crate) mod woods;
 
 use crate::{Frame, Ground, Surface, Way, lap::near::Near, noise::lerp, noise::smoothstep};
