@@ -1,11 +1,15 @@
 // The race track: its asphalt, paint, kerbs and gravel. ground.wesl does the rest with them, the water above all.
 // The widths and where bends have kerbs and gravel are those in crates/road/src/lap.rs, or cars would drive on
 // something else than one sees.
-import long_detour::look::skins::{ASPHALT, WORN, Skin, skin, blend, noise};
+import long_detour::look::skins::{WORN, Skin, skin, blend, noise};
 import long_detour::look::light::{hash, horizon, wet};
 import bevy_pbr::render::mesh_view_bindings::{light_probes, environment_map_sampler};
 @if(ENVIRONMENT_MAP && MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_maps;
 @if(ENVIRONMENT_MAP && !MULTIPLE_LIGHT_PROBES_IN_ARRAY) import bevy_pbr::render::mesh_view_bindings::specular_environment_map;
+
+/// Its asphalt, among the pictures: the long road's place, or after the others where that one is there too.
+@if(BESIDE) const PAVED: i32 = 6;
+@if(!BESIDE) const PAVED: i32 = 0;
 
 /// The clouds as a film of water so rough mirrors them in direction `d`, in the picture's units: the same
 /// picture of them that the cars mirror.
@@ -140,7 +144,7 @@ fn skidded(lat: f32, s: f32, ideal: f32, soft: f32) -> f32 {
 
 fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<f32>) -> Skin {
     let s = uv.y;
-    var a = skin(ASPHALT, uv, rx, ry, 0.50);
+    var a = skin(PAVED, uv, rx, ry, 0.50);
     // Laid in one piece, without joints: older and newer patches run into each other.
     let age = noise(vec2<f32>(t.lat * 0.16 + 5.0, s * 0.03)) * 0.55 + noise(vec2<f32>(t.lat * 0.5, s * 0.11)) * 0.45;
     // Soaked, a fiftieth of it would be seen: too little for reading another photograph.
@@ -149,7 +153,7 @@ fn race_track(t: Track, uv: vec2<f32>, rx: vec2<f32>, ry: vec2<f32>, fine: vec2<
     a.c *= mix(0.95, 1.35, age);
     a.c = mix(a.c, STONES * mix(0.90, 1.20, age), 0.9 * soaked);
     // What one still sees of it from twenty metres on: stones in clumps, and dirt.
-    let clumps = skin(ASPHALT, uv.yx, rx.yx, ry.yx, 0.07);
+    let clumps = skin(PAVED, uv.yx, rx.yx, ry.yx, 0.07);
     let dirt = noise(vec2<f32>(t.lat * 2.3, s * 0.9) + 50.0) * 0.6 + noise(vec2<f32>(t.lat * 7.0, s * 3.1)) * 0.4;
     a.c *= mix(0.92, 1.08, clumps.h) * mix(0.93, 1.07, dirt);
     a.r += (clumps.h - 0.5) * 0.05;
