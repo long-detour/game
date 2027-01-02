@@ -227,6 +227,13 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
         pbr.material.metallic = mix(pbr.material.metallic, 0.75 * metal.bare * steel, dull);
         pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, mix(0.78, 0.55, metal.bare), dull);
         pbr.material.clearcoat *= 1.0 - dull;
+        // No light comes back out of a split. Carbon breaks off instead.
+        let shut = 1.0 - metal.open * painted * steel;
+        pbr.material.base_color = vec4<f32>(pbr.material.base_color.rgb * mix(0.02, 1.0, shut), pbr.material.base_color.a);
+        pbr.material.metallic *= shut;
+        pbr.material.clearcoat *= shut;
+        pbr.material.perceptual_roughness = mix(1.0, pbr.material.perceptual_roughness, shut);
+        pbr.material.reflectance *= shut;
     }
     if (in.strain > 1.1) {
         // Where a piece has broken off: the torn edge of the carbon, and behind it the dark.
