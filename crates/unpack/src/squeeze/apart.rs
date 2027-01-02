@@ -1,38 +1,39 @@
 //! The fifth way: colours on a line of their own, with four steps, and alpha between two ends of its own.
 
-use super::{Block, Texel, dot, less, line};
+use super::{Block, Texel, along, dot, less, line, product};
 
 /// How far along each step is.
 const STEPS: [f32; 4] = [0.0, 21.0 / 64.0, 43.0 / 64.0, 1.0];
 
 /// The block, and how far off it is.
 pub(super) fn squeezed(block: &Block) -> (u128, f32) {
-    let colours = block.map(|[r, g, b, _]| [r, g, b, 0.0]);
-    let alphas = block.map(|texel| [0.0, 0.0, 0.0, texel[3]]);
+    const NONE: [f32; 16] = [0.0; 16];
+    let colours = [block[0], block[1], block[2], NONE];
+    let alphas = [NONE, NONE, NONE, block[3]];
     let (ends, steps, missed) = fitted(&colours, |v| f32::from(seven(v) << 1 | seven(v) >> 6));
     let (alpha, heights, misses) = fitted(&alphas, |v| (v + 0.5).clamp(0.0, 255.0).floor());
-    let mut bits = 1u128 << 5;
-    let mut at = 8;
-    let mut put = |value: u8, many: u32| {
-        bits |= u128::from(value) << at;
-        at += many;
-    };
     let (ends, steps) = turned(ends, steps);
     let (alpha, heights) = turned(alpha, heights);
+    // In two halves: a browser has nothing for 128 bits at once. Alpha's second end lies across both.
+    let (mut low, mut at) = (1u64 << 5, 8);
     for c in 0..3 {
         for end in ends {
-            put(end[c] as u8 >> 1, 7);
+            low |= u64::from(end[c] as u8 >> 1) << at;
+            at += 7;
         }
     }
-    for end in alpha {
-        put(end[3] as u8, 8);
-    }
-    for steps in [steps, heights] {
-        for (i, step) in steps.into_iter().enumerate() {
-            put(step, if i == 0 { 1 } else { 2 });
-        }
-    }
-    (bits, missed + misses)
+    let far = alpha[1][3] as u64;
+    low |= (alpha[0][3] as u64) << 50 | far << 58;
+    let high = far >> 6 | packed(steps) << 2 | packed(heights) << 33;
+    (u128::from(high) << 64 | u128::from(low), missed + misses)
+}
+
+/// Sixteen steps in 31 bits: the first has one, the others two.
+fn packed(steps: [u8; 16]) -> u64 {
+    let rest = steps.into_iter().enumerate().skip(1);
+    rest.fold(u64::from(steps[0]), |bits, (i, step)| {
+        bits | u64::from(step) << (i * 2 - 1)
+    })
 }
 
 /// In seven bits. The card puts the first of them behind the others to have eight.
@@ -59,18 +60,14 @@ fn fitted(block: &Block, stored: impl Fn(f32) -> f32) -> ([Texel; 2], [u8; 16], 
 
 fn nearest(block: &Block, [from, to]: [Texel; 2]) -> ([u8; 16], f32) {
     let way = less(to, from);
-    let long = dot(way, way);
-    let scale = 1.0 / long.max(1e-6);
-    let mut missed = 0.0;
-    let steps = block.map(|texel| {
-        let off = less(texel, from);
-        let along = dot(off, way) * scale;
-        let step = (along * 3.0 + 0.5).clamp(0.0, 3.0) as u8;
-        let beside = along - STEPS[step as usize];
-        missed += dot(off, off) - along * along * long + beside * beside * long;
-        step
+    let scale = 3.0 / dot(way, way).max(1e-6);
+    let steps = along(block, from, way).map(|t| (t * scale + 0.5).clamp(0.0, 3.0) as u8);
+    let t = steps.map(|step| STEPS[usize::from(step & 3)]);
+    let missed = (0..4).map(|c| {
+        let d: [f32; 16] = std::array::from_fn(|i| from[c] + way[c] * t[i] - block[c][i]);
+        product(&d, &d)
     });
-    (steps, missed)
+    (steps, missed.sum())
 }
 
 /// The first step has one bit less: if it needs it, the line is turned round.

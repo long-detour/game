@@ -12,8 +12,8 @@ const STORE = 'long-detour';
 // None in a private window, perhaps, or when the disk is full: then it's loaded every time.
 const store = await globalThis.caches?.open(STORE).catch(() => null);
 /** Whether the graphics card reads pictures in blocks (BC7). `?try=unsqueezed` goes without, to compare. */
-const squeezes = !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('unsqueezed')
-  && Boolean((await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('texture-compression-bc'));
+const squeezes = Boolean(window.longDetourCard?.features.has('texture-compression-bc'))
+  && !(new URLSearchParams(location.search).get('try') ?? '').split(',').includes('unsqueezed');
 window.longDetourSqueezes = () => squeezes;
 const place = ([file]) => new URL(file === 'game_bg.wasm' ? file : WHERE + file, import.meta.url);
 // The store's name for it: the game's own file is called the same in every build.
