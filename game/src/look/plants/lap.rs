@@ -32,6 +32,7 @@ fn species(tree: Tree) -> usize {
         Tree::BareFir => FIR + 1,
         Tree::Young => YOUNG,
         Tree::Birch => OAK,
+        Tree::RoundBirch => OAK + 1,
         Tree::Bush => BUSH,
         Tree::LowBush => BUSH + 1,
     }
@@ -143,7 +144,8 @@ impl Growing {
             let tint = ((0.71 + 0.19 * by(9)) * 100.0).floor();
             // A dull day: as much light for all, and less at their feet.
             // The tall ones stand deeper, for their leaves to begin near the grass: no sky under a wood.
-            let deep = if species == OAK { DEEPER } else { 0.2 };
+            let birch = (OAK..BUSH).contains(&species);
+            let deep = if birch { DEEPER } else { 0.2 };
             let foot = Vec3::new(there.x, y - deep, there.z);
             plot.stand(
                 species,
