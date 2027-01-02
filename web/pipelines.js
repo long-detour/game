@@ -6,9 +6,12 @@
 
 //
 // Those a picture is waiting for go first, and the road shows as soon as it has them: some 50 of 84.
+// Before that the pictures have to come without a stop: `steady.js`.
 // The others follow one at a time while you drive, first those that a picture needs. Never all at once:
 // the mirror alone asks for some twenty in one frame, and the browser then took nothing more from the
 // game until they were done, so that everything stood still.
+
+import { steady } from './steady.js';
 
 /** Stands for a pipeline that may still be compiling; the game only ever hands it back to us. */
 class Later {
@@ -16,7 +19,11 @@ class Later {
   /** Starts compiling it; null once it has. */
   start = null;
   needed = false;
+  /** Whether it's for the mirror. That has one sample in a pixel, and what you see has four, on every setting with a mirror. */
+  mirrored = false;
 }
+/** Whether what you see has four. If not, nothing tells the mirror's apart. It never goes back to one in a visit: `sky.rs`. */
+let fine = false;
 /** So many compile at once while you drive. More would be sooner done, but get in the game's way: see docs/speed.md. */
 const BESIDE = 1;
 /** Asked for, but not yet begun: those a picture needs, and those nobody waits for. */
@@ -26,6 +33,10 @@ let running = 0;
 /** How many a picture is waiting for. */
 let missing = 0;
 let loading = true;
+/** What the game gives the graphics card its work through. */
+let card = null;
+/** Whether the game waits, so that the card can catch up. */
+let held = false;
 /** All a picture needs begins at once: behind the loading page, and when nearly every shader is new. */
 let hurries = true;
 
@@ -65,8 +76,13 @@ for (const kind of ['Render', 'Compute']) {
   const make = GPUDevice.prototype[`create${kind}PipelineAsync`];
   const atOnce = GPUDevice.prototype[`create${kind}Pipeline`];
   GPUDevice.prototype[`create${kind}Pipeline`] = function (what) {
+    card = this.queue;
     if (NEVER_LEFT_OUT.has(what.label)) return atOnce.call(this, what);
     const later = new Later();
+    if (/mesh_pipeline/.test(what.label)) {
+      later.mirrored = what.multisample?.count !== 4;
+      fine ||= !later.mirrored;
+    }
     later.done = new Promise(done => {
       later.start = () => make.call(this, what)
         .then(pipeline => { later.ready = pipeline; }, error => console.error(what.label, error.message))
@@ -83,6 +99,22 @@ for (const kind of ['Render', 'Compute']) {
   };
 }
 
+// A shader that's built still takes the graphics card up to a third of a second the first time it's used.
+// The mirror brings ten at once, and everything stood still for over two seconds. So while you drive the card
+// meets one of the mirror's, and the next only when it's done with that. What you look at yourself never waits.
+const met = new WeakSet();
+let meets = false;
+const meet = later => {
+  if (!later.mirrored || !fine || met.has(later)) return true;
+  if (meets && !hurries) return false;
+  met.add(later);
+  if (hurries) return true;
+  meets = true;
+  // By the next frame this one's work has been handed over.
+  next(() => card.onSubmittedWorkDone().catch(() => {}).then(() => { meets = false; }));
+  return true;
+};
+
 // Passes whose pipeline isn't ready: what they draw is left out.
 const idle = new WeakSet();
 for (const [pass, draws] of [
@@ -96,6 +128,7 @@ for (const [pass, draws] of [
       need(later);
       return void idle.add(this);
     }
+    if (later instanceof Later && !meet(later)) return void idle.add(this);
     idle.delete(this);
     setPipeline.call(this, pipeline);
   };
@@ -117,7 +150,7 @@ const cancel = window.cancelAnimationFrame.bind(window);
 const numbers = new Map();
 window.requestAnimationFrame = callback => {
   const first = next(function turn(time) {
-    if (loading && missing && early-- <= 0) return void numbers.set(first, next(turn));
+    if (held || (loading && missing && early-- <= 0)) return void numbers.set(first, next(turn));
     numbers.delete(first);
     callback(time);
   });
@@ -141,10 +174,14 @@ const complete = pictures => {
   });
 };
 
+/** When the picture lacks nothing and the graphics card has caught up, so that it moves. */
 export async function settled() {
   await complete(12);
   loading = hurries = false;
   fill();
+  const took = card ? await steady(() => card.onSubmittedWorkDone(), next, undefined, hold => { held = hold; }) : 0;
+  // For whoever measures: how long that was.
+  performance.measure('long-detour steady', { start: performance.now() - took, duration: took });
 }
 
 // Another graphics setting needs nearly all shaders anew. One after the other, the road and the car
@@ -154,6 +191,7 @@ window.addEventListener('long-detour-quality', async () => {
   if (loading) return;
   const mine = ++switches;
   hurries = true;
+  fine = false;
   for (const later of [...urgent]) go(later);
   await complete(60);
   if (mine !== switches) return;

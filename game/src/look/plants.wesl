@@ -1,7 +1,7 @@
 // Trees, bushes and grass near the road. uv: into the photographs, or below 0 for wood, which has
 // its own colour. colour: tint, and how open to the sky. uv_b: how far it sways; sun past the hills.
 import bevy_pbr::render::{mesh_functions, forward_io::{Vertex, decompress_vertex}, mesh_view_bindings::view, view_transformations::position_world_to_clip};
-import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, wind, rustle, gives_way, leant, tinted, soaked, through_crown, lit, facing}};
+import long_detour::look::{light::{SUN, exposed, sunshine, haze, weather}, crown::{Form, faraway, model_gone, partly, leafy, samples, Leaf, wind, rustle, gives_way, leant, tinted, soaked, through_crown, lit, facing}};
 
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var photo: texture_2d<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(1) var photo_sampler: sampler;
@@ -127,7 +127,7 @@ fn needle(in: Lit, pw: mat2x3<f32>, pt: mat2x2<f32>, found: vec3<f32>) -> Needle
 }
 
 @fragment
-fn fragment(in: Lit) -> @location(0) vec4<f32> {
+fn fragment(in: Lit) -> Leaf {
     let leaf = form.leaf;
     let at = in.uv * leaf.yz;
     let wide = max(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at)));
@@ -137,6 +137,8 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     let pt = mat2x2<f32>(dpdx(in.uv), dpdy(in.uv));
     let bx = vec4<f32>(dpdx(in.normal), pw[0].y);
     let by = vec4<f32>(dpdy(in.normal), pw[1].y);
+    // By its shorter side: seen at a slant a photograph stays sharp across.
+    let lod = 0.5 * log2(max(min(dot(dpdx(at), dpdx(at)), dot(dpdy(at), dpdy(at))), 1e-6));
     var base = vec3<f32>(1.0);
     var alpha = 1.0;
     // Small pictures lose their thin parts: make up for it, then sharpen the edge for coverage.
@@ -148,12 +150,13 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     let edge = max(fwidth(a), 0.0001);
     if (in.uv.x > -0.5) {
         base = photo_.rgb;
-        alpha = clamp((a - 0.42) / edge + 0.5, 0.0, 1.0);
+        alpha = leafy(a, 0.42, 1.0 / edge, select(lod, 0.0, leaf.w > 0.5), 1.6);
     } else {
         base = barked(in.normal, in.world.y, bx, by);
     }
     alpha = partly(alpha, 1.0 - in.shade.z, in.position.xy);
-    if (alpha < 0.02) { discard; }
+    let covers = samples(alpha, in.position.xy, fract(dot(in.normal, vec3<f32>(3.7, 6.1, 2.3))));
+    if (alpha < 0.02 || covers == 0u) { discard; }
     var sun = in.shade.x;
     if (in.shade.y < 1.0) { sun = mix(sunshine(in.world, vec3<f32>(0.0, 1.0, 0.0), in.position.xy, 1.0), sun, in.shade.y); }
     // At a triangle's edge a light can come out below zero, and that's a black dot.
@@ -168,5 +171,5 @@ fn fragment(in: Lit) -> @location(0) vec4<f32> {
     // A lamp lights the blades' ends; between their feet it's dark.
     var foot = 1.0;
     if (leaf.w > 0.5) { foot = mix(1.0, 0.22 + 0.78 * smoothstep(0.08, 0.62, (0.585 - in.uv.y) / 0.58), smoothstep(0.3, 0.6, weather.night)); }
-    return vec4<f32>(base * light * foot + in.air.rgb, alpha);
+    return Leaf(vec4<f32>(base * light * foot + in.air.rgb, alpha), covers);
 }
