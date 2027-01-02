@@ -40,6 +40,8 @@ pub struct Has {
     /// Your car mirrors what stands round it, and one side of that is drawn anew every so many frames:
     /// `look/surroundings.rs`. 0: never, and it mirrors the sky over a guessed line of trees.
     pub round: u32,
+    /// Four samples a pixel, or one and edges softened afterwards: `smooth_edges` in `look/sky.rs`.
+    pub four_samples: bool,
 }
 
 impl Quality {
@@ -56,6 +58,7 @@ impl Quality {
             blades: 0.55,
             mirror: 0.0,
             round: 2,
+            four_samples: true,
         };
         let has = match self {
             Self::Low => Has {
@@ -65,6 +68,7 @@ impl Quality {
                 grass: 0.6,
                 round: 0,
                 blades: 0.0,
+                four_samples: false,
                 ..NORMAL
             },
             Self::Normal => NORMAL,
@@ -94,8 +98,9 @@ impl Quality {
         }
         // The race track is measured against another game on a track like it, and draws what that one
         // does: one map of the sun's shadow, and always a mirror in the wet road, half as wide as the
-        // picture.
+        // picture. The pit fence's fine grids would fall to pieces with one sample a pixel.
         Has {
+            four_samples: true,
             maps: 1,
             mirror: if self == Self::Low { 0.0 } else { 0.5 },
             ..has
@@ -174,6 +179,7 @@ mod tests {
             assert!(less.shadows <= more.shadows && less.maps <= more.maps);
             assert!(less.shaded <= more.shaded && less.branches <= more.branches);
             assert!(less.grass <= more.grass && less.mirror <= more.mirror);
+            assert!(less.four_samples <= more.four_samples);
             // A tree with branches casts a shadow, so it has to stand within the map.
             assert!(less.branches * 53.0 < less.shaded && more.branches * 53.0 < more.shaded);
         }
