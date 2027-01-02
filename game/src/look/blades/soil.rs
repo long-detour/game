@@ -9,7 +9,7 @@ use bevy::{
         renderer::{RenderDevice, RenderQueue},
     },
 };
-use road::{Ground, HALF_WIDTH, Road, SHOULDER, Surface};
+use road::{Ground, HALF_WIDTH, Road, SHOULDER, Surface, Way, side};
 use std::ops::Range;
 
 /// Cells along a side, and metres along a cell's. blades.wesl has them too.
@@ -139,15 +139,21 @@ fn noise(p: Vec2) -> f32 {
 
 /// Whether it's the road's own gravel, on which grass creeps in from outside, and not a lay-by.
 fn creeps(road: &Road, ground: &Ground) -> bool {
-    let frame = road.at(ground.s);
-    let beyond = frame.pos + frame.right * ground.lateral.signum() * (HALF_WIDTH + SHOULDER + 0.2);
+    let frame = road.on(ground.way, ground.s);
+    let outer = frame.half_width + SHOULDER + 0.2;
+    let beyond = frame.pos + frame.right * ground.lateral.signum() * outer;
     road.ground(beyond.x, beyond.z).surface == Surface::Grass
 }
 
 fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     let ground = road.ground(p.x, p.y);
-    let out = ground.lateral.abs();
     let bare = Vec4::new(ground.height, 0.0, 0.0, 0.0);
+    // As if each road were as wide as the long one. By the race track it's all lawn.
+    let out = match ground.way {
+        Way::Long => ground.lateral.abs(),
+        Way::Side => ground.lateral.abs() + HALF_WIDTH - side::HALF,
+        Way::Lap => return bare,
+    };
     // How far it is from the road's middle as far as the gravel goes: its edge in ground.wesl.
     let ragged = (noise(p * 0.63 + 3.0) - 0.5) * 2.1 + (noise(p * 0.11 + 7.0) - 0.5) * 1.5;
     let edge = out + ragged;
@@ -165,7 +171,7 @@ fn look(road: &Road, lie: &mut Lie, p: Vec2) -> Vec4 {
     let height = drawn.map_or(ground.height, |(height, _)| height);
     let sun = lie.sun(road, p.x, p.y) * lie.woods(p.x, height + 0.2, p.y, 2.0);
     // Cut often, it's short and never gets to be straw.
-    let (mown, dry) = if road.mown(ground.s) {
+    let (mown, dry) = if ground.way == Way::Long && road.mown(ground.s) {
         (0.35, dry * 0.3)
     } else {
         (1.0, dry)

@@ -221,3 +221,22 @@ fn the_lap_lies_where_it_says() {
     }
     assert!(world.off_strip(0.0, 0.0).is_none() && track.off_strip(0.0, 0.0).is_none());
 }
+
+/// What grows beside a road goes by how far it is from that one.
+#[test]
+fn the_grass_beside_the_side_road_belongs_to_it() {
+    let world = Road::world();
+    for s in [300.0, 900.0, 1400.0, 1780.0] {
+        let here = world.on(Way::Side, s);
+        for lateral in [-10.0, -5.0, 5.0, 10.0] {
+            let p = here.pos + here.right * lateral;
+            let ground = world.ground(p.x, p.z);
+            assert_eq!((ground.way, ground.surface), (Way::Side, Surface::Grass));
+            assert!(
+                (ground.lateral - lateral).abs() < 0.3,
+                "{s}: {}",
+                ground.lateral
+            );
+        }
+    }
+}
