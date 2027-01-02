@@ -15,7 +15,11 @@ use crate::{
 use bevy::prelude::*;
 use road::side::signs::{POSTS, Sign, signs};
 
-const BROWN: [f32; 3] = [0.105, 0.034, 0.010];
+const BROWN: [f32; 3] = [0.150, 0.050, 0.014];
+const WORDS: &str = "RACE TRACK";
+/// The middle and the size of the words on each, in the plate's own pixels.
+const ON_EARLY: (f32, f32) = (256.0, 58.0);
+const ON_POINTER: (f32, f32) = (306.0, 45.0);
 /// As fine as half a mile's sheet.
 const FINE: usize = SHEET / 2;
 /// Where the two faces are, in the whole sheet's pixels.
@@ -44,11 +48,11 @@ fn draw() -> Plate {
         plate.round_box((0.0, top), (right, bottom), 1.0, WHITE);
         plate.round_box((6.0, top + 6.0), (right - 6.0, bottom - 6.0), 16.0, BROWN);
     }
-    plate.text("RACE TRACK", 256.0, 46.0, 68.0, WHITE);
+    plate.text(WORDS, ON_EARLY.0, 50.0, ON_EARLY.1, WHITE);
     arrow(&mut plate, (70.0, 208.0), 150.0);
     plate.text("200 M", 360.0, 176.0, 64.0, WHITE);
     arrow(&mut plate, (26.0, 384.0), 86.0);
-    plate.text("RACE TRACK", 312.0, 356.0, 56.0, WHITE);
+    plate.text(WORDS, ON_POINTER.0, 361.0, ON_POINTER.1, WHITE);
     plate
 }
 
@@ -133,6 +137,19 @@ pub fn come_again(
 mod tests {
     use super::*;
     use road::Road;
+
+    /// With some brown to its left and right, and behind the pointer's arrow.
+    #[test]
+    fn the_words_fit() {
+        for ((middle, size), from) in [(ON_EARLY, 30.0), (ON_POINTER, 124.0)] {
+            let half = crate::lettering::text_width(WORDS) * size / 2.0;
+            let (left, right) = (middle - half, middle + half);
+            assert!(
+                left > from && right < FINE as f32 - 30.0,
+                "{left} to {right}"
+            );
+        }
+    }
 
     #[test]
     fn their_faces_look_at_whoever_comes() {
