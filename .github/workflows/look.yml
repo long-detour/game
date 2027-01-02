@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        build: [solid1]
+        build: [lap82, split2]
         at: [2550]
         turn: [1]
     timeout-minutes: 15
