@@ -225,6 +225,8 @@ pub fn come(
             };
             let there = &mut parts[i];
             match &there.0 {
+                // To see from where they're seen at all.
+                Part::Built(_) if crate::look::leaves_out("nobuilt") => {}
                 Part::Strip(from) => {
                     *work = Some((i, Work::Strip(Strip::new(&track.road, *from))));
                 }
