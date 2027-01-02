@@ -10,6 +10,8 @@ Within 30 m of the eye every blade of grass stands by itself; beyond that photog
 - **Distance.** Blades go one at a time, shrinking into the ground, and those that stay get wider. `standing` in the shader and `LEVELS` in Rust have to agree, which a test sees to.
 - **The car** lays them flat, and the faster it went, the longer they take to rise. What stands beside it bows in the air it drags along (`draught` in `blades.wesl`).
 
+**Ferns and tall flowers never hide your car** (by mighty-raven-66). Those between the camera and your car, up to 14 m away, are drawn lower than the line of sight (`below_sight` in `look/scans.wesl`): the camera at a crash and in the slow replay stands no higher than a fern.
+
 **Soil** (`game/src/look/blades/soil.rs`). A square of 64 m round the eye, a number every half metre: height, how much grows, sun, dryness. It wraps round, so that as we go only the rows that come in are worked out.
 
 **Tufts further off** (`game/src/look/plants/mow.rs`). Photographs on crossed cards, a stretch of road at a time. Where blades stand they step back, each at its own distance.

@@ -24,24 +24,27 @@ async function takes(pauses, card = () => 5, hold = () => {}) {
   return over;
 }
 
-test('half a second is enough where nothing stops', async () => {
+/** A card with a first picture that takes it that long, and quick ones after. */
+const first = ms => now => (now < 20 ? ms : 5);
+
+test('a quick card has nothing to wait for', async () => {
   const took = await takes([]);
-  assert.ok(took >= 500 && took < 550, `${took}`);
+  assert.ok(took < 50, `${took}`);
 });
 
-test('two stops in a row are waited for', async () => {
-  const took = await takes([16, 16, 1800, 16, 16, 500]);
-  assert.ok(took >= 1800 + 500 + 500 && took < 2950, `${took}`);
-});
-
-test('a card that is still busy counts, though the frames come on time', async () => {
-  const took = await takes([], now => (now < 100 ? 1500 : 5));
+test('after a slow first picture, half a second without a stop is enough', async () => {
+  const took = await takes([], first(1500));
   assert.ok(took >= 2000 && took < 2100, `${took}`);
+});
+
+test('a stop that follows is waited for too', async () => {
+  const took = await takes([...Array(40).fill(16), 16, 500], first(600));
+  assert.ok(took >= 600 + 500 + 500 && took < 1800, `${took}`);
 });
 
 test('a slow computer with even frames needs hardly longer, and nobody waits for ever', async () => {
   assert.ok(await takes(Array(200).fill(100), () => 300) < 1000);
-  const never = await takes(Array(200).fill(400));
+  const never = await takes(Array(200).fill(400), () => 500);
   assert.ok(never >= 8000 && never < 8500, `${never}`);
 });
 

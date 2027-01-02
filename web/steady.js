@@ -5,7 +5,7 @@
 const STOP = 150;
 /** So long the card may take for what it was given: on a slow computer it's always some frames behind. */
 const BEHIND = 400;
-/** So long there has to be none. A second stop often follows the first. */
+/** So long there has to be none, where the card was busy. A second stop often follows the first. */
 const CALM = 500;
 /** Nobody waits longer than this for it: a slow computer may never get there. */
 const MOST = 8000;
@@ -26,6 +26,8 @@ export async function steady(finished, next = requestAnimationFrame, clock = () 
     });
   });
   hold(false);
+  // A quick card has drawn it by now: there's nothing to wait for.
+  if (clock() - began < BEHIND) return clock() - began;
   let last = clock();
   let since = last;
   /** Since when the card has been asked, or null. */
