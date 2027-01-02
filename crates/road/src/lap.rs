@@ -5,10 +5,15 @@ mod banks;
 mod land;
 pub(crate) mod near;
 mod walls;
+pub mod yard;
 
-use self::{land::Land, near::Near};
+use self::{
+    land::Land,
+    near::Near,
+    yard::{OPENS, YARDS},
+};
 use crate::{
-    Frame, Ground, Side, Solid, Surface,
+    Frame, Ground, Solid, Surface,
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -21,18 +26,6 @@ const NARROWEST: f32 = 5.0;
 /// than half the way to the nearest other part of the lap, so that two parts never meet in a step.
 const LEVEL: f32 = 5.0;
 const MEETS: f32 = 9.0;
-
-/// Where it's level further out, for what stands there: from, to (metres along, and before the start
-/// line they're negative), the side, and how far from the middle.
-const YARDS: [(f32, f32, Side, f32); 3] = [
-    // The main stand, and the pits with their garages: as far as no other part of the lap is nearer.
-    (-330.0, 340.0, Side::Left, 42.0),
-    (-330.0, 230.0, Side::Right, 50.0),
-    // Where visitors park behind the stand.
-    (-150.0, 150.0, Side::Left, 84.0),
-];
-/// Metres along, before and after that, in which it narrows again.
-const OPENS: f32 = 50.0;
 
 /// Every metre or so.
 #[derive(Clone, Copy, Default)]

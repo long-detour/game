@@ -10,15 +10,12 @@ use super::{
     surface::Stuff,
 };
 use bevy::math::{Vec3, vec3};
+use road::lap::yard::{FENCE, GATE, OPEN, WALL, YARD};
 
 /// The stand's rows, and how far from the track's middle its first one is.
 pub const ROWS: u32 = 7;
 pub const FRONT: f32 = -19.0;
-/// Where the yard is, from and to along the track, and how far it goes from the stand.
-const YARD: (f32, f32) = (-128.0, 128.0);
-const WIDE: f32 = 47.0;
-/// Where one drives in, metres along.
-const GATE: f32 = 0.0;
+const WIDE: f32 = FENCE - WALL.2;
 
 /// The upper panels, and the kiosks' shutters.
 const PANEL: Paint = [0.16, 0.25, 0.27];
@@ -33,26 +30,21 @@ fn top() -> f32 {
     stand::last(ROWS).1 + 7.2
 }
 
-/// How far from the track's middle the wall is.
-fn wall() -> f32 {
-    FRONT - stand::last(ROWS).0 - 5.0
-}
-
 /// All that's there, but the stand itself.
 pub fn rows() -> Vec<Row> {
     let row = |what, from: f32, to: f32, out: f32| Row {
         what,
         from,
         to,
-        lateral: wall() - out,
-        end: wall() - out,
+        lateral: -WALL.2 - out,
+        end: -WALL.2 - out,
     };
     let mut rows = vec![
-        row(What::Back, -328.0, 336.0, 0.0),
+        row(What::Back, WALL.0, WALL.1, 0.0),
         row(What::Yard, YARD.0, YARD.1, 0.0),
     ];
     // A fence round it, open where one drives in.
-    for (from, to) in [(YARD.0, GATE - 10.0), (GATE + 10.0, YARD.1)] {
+    for (from, to) in [(YARD.0, GATE - OPEN), (GATE + OPEN, YARD.1)] {
         rows.push(row(What::Fence, from, to, WIDE));
         rows.push(row(What::Net, from, to, WIDE));
     }
@@ -62,16 +54,6 @@ pub fn rows() -> Vec<Row> {
         rows.push(row(What::Brought(guest), at + 9.0, at + 9.0, 41.0));
     }
     rows
-}
-
-/// Where a car may park: metres along, how far left of the track's middle, and whether its nose points
-/// to the stand.
-pub fn places() -> impl Iterator<Item = (f32, f32, bool)> {
-    let many = ((YARD.1 - YARD.0) / BAY) as u32 * 3;
-    let along = (0..many).map(|i| YARD.0 + (i as f32 + 0.5) * BAY / 3.0);
-    along
-        .filter(|s| (s - GATE).abs() > 13.0)
-        .flat_map(|s| [(s, 16.4 - wall(), true), (s, 21.6 - wall(), false)])
 }
 
 /// A bay of the stand's other side: x = 0 is its wall, and x points away from it.
@@ -226,4 +208,16 @@ pub fn yard(number: u32) -> Shape {
         slab((18.95, 19.05), bay, 0.036, LINES);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The road knows where the wall is without knowing the stand.
+    #[test]
+    fn the_wall_is_where_the_stand_ends() {
+        let wall = -FRONT + stand::last(ROWS).0 + 5.0;
+        assert!((wall - WALL.2).abs() < 0.01, "{wall}");
+    }
 }
