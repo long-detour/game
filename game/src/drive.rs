@@ -243,6 +243,7 @@ fn start(mut commands: Commands, road: Res<TheRoad>, shot: Option<Res<Shot>>) {
     let lap = road.0.lap_length();
     let way = match road.0.lap_lies() {
         Some(_) if crate::track::asked() => Way::Lap,
+        Some(_) if crate::track::beside() => Way::Side,
         _ => Way::Long,
     };
     let usual = match lap {

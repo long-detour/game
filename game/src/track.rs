@@ -67,6 +67,11 @@ pub fn asked() -> bool {
     *ASKED.get_or_init(|| place() == "track")
 }
 
+/// `?place=side`, to look at the side road between the long road and the track.
+pub fn beside() -> bool {
+    place() == "side"
+}
+
 #[cfg(target_arch = "wasm32")]
 fn place() -> String {
     use wasm_bindgen::prelude::*;
