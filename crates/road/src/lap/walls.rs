@@ -156,6 +156,12 @@ impl Lap {
         if lateral.abs() + reach < self.sample(s).half + 2.0 {
             return;
         }
+        // Nothing of the yard is nearer to the track than the stand's ends.
+        if lateral - reach < -18.0 {
+            let before = s - self.length();
+            let from_start = if s > self.length() * 0.5 { before } else { s };
+            self.behind.near(from_start, Vec2::new(x, z), reach, out);
+        }
         let many = self.walls.len();
         let here = (s / self.length() * many as f32) as usize;
         // In a bend two pieces on the inside can be as near as the one beside us.

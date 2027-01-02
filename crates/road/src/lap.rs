@@ -2,13 +2,19 @@
 //! Its line, its width and the land come from `crates/road/lap/`, which says whose they are.
 
 mod banks;
+mod behind;
 mod land;
-mod near;
+pub(crate) mod near;
 mod walls;
+pub mod yard;
 
-use self::{land::Land, near::Near};
+use self::{
+    land::Land,
+    near::Near,
+    yard::{OPENS, YARDS},
+};
 use crate::{
-    Frame, Ground, Side, Solid, Surface,
+    Frame, Ground, Solid, Surface,
     noise::{lerp, smoothstep},
 };
 use glam::{Vec2, Vec3};
@@ -21,16 +27,6 @@ const NARROWEST: f32 = 5.0;
 /// than half the way to the nearest other part of the lap, so that two parts never meet in a step.
 const LEVEL: f32 = 5.0;
 const MEETS: f32 = 9.0;
-
-/// Where it's level further out, for what stands there: from, to (metres along, and before the start
-/// line they're negative), the side, and how far from the middle.
-const YARDS: [(f32, f32, Side, f32); 2] = [
-    // The main stand, and the pits with their garages: as far as no other part of the lap is nearer.
-    (-330.0, 340.0, Side::Left, 42.0),
-    (-330.0, 230.0, Side::Right, 50.0),
-];
-/// Metres along, before and after that, in which it narrows again.
-const OPENS: f32 = 50.0;
 
 /// Every metre or so.
 #[derive(Clone, Copy, Default)]
@@ -45,6 +41,9 @@ struct Sample {
     /// The bend as somebody sees it who builds its edges: the curvature, evened out.
     bend: f32,
 }
+
+/// As far as the lap has a say in the land beside the long road.
+const PAST: f32 = 290.0;
 
 /// What lies beside the asphalt, left and right.
 #[derive(Clone, Copy, Debug)]
@@ -78,6 +77,7 @@ pub struct Lap {
     /// How much further out than elsewhere the rail stands, left and right.
     wider: Vec<[f32; 2]>,
     walls: Vec<[Option<Solid>; 2]>,
+    behind: behind::Behind,
 }
 
 impl Lap {
@@ -85,7 +85,7 @@ impl Lap {
         let (line, step) = even(&middle(include_str!("../lap/line.csv")));
         let land = Land::read(include_str!("../lap/land.txt"), line[0].0);
         let samples = measure(&line, step, &land);
-        let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>());
+        let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>(), PAST);
         let mut lap = Self {
             samples,
             step,
@@ -93,9 +93,11 @@ impl Lap {
             near,
             wider: vec![],
             walls: vec![],
+            behind: behind::Behind::none(),
         };
         lap.wider = lap.room();
         lap.walls = lap.walls();
+        lap.behind = behind::Behind::new(&lap);
         lap
     }
 
@@ -221,6 +223,7 @@ impl Lap {
             height,
             normal,
             surface: surface(&p, lateral),
+            way: crate::Way::Lap,
             s,
             lateral,
         }
