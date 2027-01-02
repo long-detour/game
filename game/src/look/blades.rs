@@ -176,11 +176,16 @@ fn till(
         .follow(&road.0, &mut lie, camera.translation.xz(), &queue);
 }
 
-/// Lays the tiles round the eye, each with the mesh for its distance.
+#[derive(Component)]
+struct Tile;
+
+/// Lays the tiles round the eye, each with the mesh for its distance. Those left behind are laid anew in
+/// front: to make some thirty and take as many away, metre after metre, costs the processor more.
 fn lay(
     mut commands: Commands,
-    camera: Single<&Transform, With<MainCamera>>,
+    camera: Single<&Transform, (With<MainCamera>, Without<Tile>)>,
     mut lawn: ResMut<Lawn>,
+    mut laid_ones: Query<(&mut Transform, &mut Aabb, &mut Mesh3d), With<Tile>>,
 ) {
     let eye = camera.translation;
     let here = eye.xz().floor().as_ivec2();
@@ -201,10 +206,11 @@ fn lay(
         let away = (eye.xz().clamp(low, low + TILE).distance(eye.xz()) - 1.0).max(0.0);
         (away < REACH).then(|| LEVELS.iter().rposition(|one| away >= one.from).unwrap())
     };
+    let mut behind = Vec::new();
     tiles.retain(|&cell, (entity, _)| {
         let stays = level(cell).is_some();
         if !stays {
-            commands.entity(*entity).despawn();
+            behind.push(*entity);
         }
         stays
     });
@@ -216,9 +222,9 @@ fn lay(
         if let Some((entity, was)) = tiles.get_mut(&cell) {
             if *was != level {
                 *was = level;
-                commands
-                    .entity(*entity)
-                    .insert(Mesh3d(meshes[level].clone()));
+                if let Ok((.., mut mesh)) = laid_ones.get_mut(*entity) {
+                    mesh.0 = meshes[level].clone();
+                }
             }
             continue;
         }
@@ -230,14 +236,27 @@ fn lay(
             Vec3::new(-0.8, -0.1, -0.8),
             Vec3::new(TILE + 0.8, high - low + 1.3, TILE + 0.8),
         );
+        let place = Transform::from_xyz(corner.x, low, corner.y);
+        if let Some(entity) = behind.pop()
+            && let Ok((mut at, mut room, mut mesh)) = laid_ones.get_mut(entity)
+        {
+            (*at, *room) = (place, around);
+            mesh.set_if_neq(Mesh3d(meshes[level].clone()));
+            tiles.insert(cell, (entity, level));
+            continue;
+        }
         let tile = commands.spawn((
+            Tile,
             Mesh3d(meshes[level].clone()),
             MeshMaterial3d(material.clone()),
-            Transform::from_xyz(corner.x, low, corner.y),
+            place,
             (around, NoAutoAabb, NotShadowCaster),
             RenderLayers::layer(NOT_MIRRORED),
         ));
         tiles.insert(cell, (tile.id(), level));
+    }
+    for entity in behind {
+        commands.entity(entity).despawn();
     }
 }
 
