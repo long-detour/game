@@ -8,6 +8,7 @@ mod line;
 pub(crate) mod near;
 mod strip;
 mod walls;
+pub mod wood;
 pub mod yard;
 
 use self::{

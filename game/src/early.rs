@@ -48,7 +48,7 @@ impl Turn {
     fn first(self, track: bool) -> Option<u32> {
         // The mirror's shaders are the whole road's and the car's once more. The graphics card needs
         // two or three seconds the first time it meets them, so it does that behind the loading page.
-        if matches!(self, Turn::Mirror) && !crate::look::leaves_out("behind") {
+        if matches!(self, Turn::Mirror) {
             return Some(BEHIND);
         }
         (!track || self.on_the_track()).then_some(FIRST + self as u32 * APART)
