@@ -1,0 +1,7 @@
+build side5
+w2850 try=world&at=2850
+w2850r light=rain&try=world&at=2850
+w2868r light=rain&try=world&at=2868
+n2850 at=2850
+n2850r light=rain&at=2850
+n2700 at=2700
