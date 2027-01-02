@@ -156,10 +156,11 @@ impl Parts {
         glows: &mut Assets<Glow>,
         bends: &Bends,
     ) -> Self {
-        let (mut coupe, mut camper) = (coupe::build(), camper::build());
+        let model = model::model();
+        let (mut coupe, mut camper) = (coupe::build(model.is_none()), camper::build());
         // In yours, the wheel is a part of its own: see seat.rs. Whoever drives is in you.rs.
         let wheel = ends::wheel();
-        let (apart, your_wheel, rear, stance) = model::model().map_or_else(
+        let (apart, your_wheel, rear, stance) = model.map_or_else(
             || (coupe.clone(), wheel.clone(), None, Stance::OURS),
             |model| (model.shapes, model.wheel, model.rear, model.stance),
         );
