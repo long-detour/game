@@ -325,7 +325,7 @@ pub fn plain(webp: &[u8]) -> Image {
 }
 
 /// One picture whose numbers aren't colours: they come as they are, not as light.
-pub fn numbers(webp: &[u8]) -> Image {
+pub fn untinted(webp: &[u8]) -> Image {
     let (w, h, data) = unpack(webp);
     let mut image = image(w, h, 1, data, false, 1);
     image.sampler = sampler(false, 1);
