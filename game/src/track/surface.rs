@@ -4,6 +4,7 @@
 use super::starts_on;
 use crate::{
     beside::asset,
+    drive::Drive,
     look::{
         Lit, Live, leaves_out,
         photo::{
@@ -157,9 +158,36 @@ fn bumps() -> Vec<Picture> {
 /// How wide they are.
 const PHOTOS: u32 = 1024;
 const BUMPS: u32 = 512;
-/// Instead of them until they're there: grey, and smooth.
-const GREY: [u8; 4] = [128, 128, 128, 255];
-const SMOOTH: [u8; 4] = [128, 128, 255, 255];
+/// Until they're there, each has only its mean colour: so it looks right from the long road, which goes by
+/// more than 300 m away. The tests say what the numbers have to be.
+const FAR: [[u8; 4]; 12] = [
+    [127, 127, 127, 255],
+    [126, 126, 126, 255],
+    [127, 127, 127, 255],
+    [126, 126, 126, 255],
+    [161, 139, 124, 255],
+    [146, 113, 92, 255],
+    [126, 126, 126, 77],
+    [123, 123, 131, 255],
+    [133, 119, 122, 255],
+    [127, 130, 131, 255],
+    [159, 155, 152, 255],
+    [123, 113, 103, 255],
+];
+const FAR_BUMPS: [[u8; 4]; 12] = [
+    [126, 126, 187, 255],
+    [127, 127, 72, 255],
+    [127, 127, 113, 255],
+    [126, 128, 161, 255],
+    [128, 127, 102, 255],
+    [128, 127, 102, 255],
+    [128, 128, 128, 255],
+    [119, 134, 133, 255],
+    [127, 128, 109, 255],
+    [127, 128, 109, 255],
+    [127, 128, 109, 255],
+    [127, 128, 109, 255],
+];
 
 /// Whoever begins at the track, or takes a picture, has them from the start. On the long road they come
 /// one by one: `come`.
@@ -171,12 +199,12 @@ fn load(
 ) {
     let now = (starts_on() != Way::Long || shot.is_some()) && !leaves_out("early");
     let [photo, bumps] =
-        [(photos(), true, GREY), (bumps(), false, SMOOTH)].map(|(pictures, srgb, blank)| {
+        [(photos(), true, FAR), (bumps(), false, FAR_BUMPS)].map(|(pictures, srgb, far)| {
             images.add(if now {
                 let files: Vec<_> = pictures.iter().map(|picture| (picture.file)()).collect();
                 photo::layers(&files, srgb, false)
             } else {
-                photo::blank(blank, pictures.len() as u32, srgb)
+                photo::blank(&far, srgb)
             })
         });
     let mut surface = |open| {
@@ -203,10 +231,12 @@ pub struct Waiting {
 /// In its first seconds the graphics card still has its hands full: nobody asks for more then.
 const CALM: f32 = 8.0;
 
-/// Asks for the photographs a little after the start, and shows them once all are there.
+/// Asks for the photographs once somebody turns off towards the track, and shows them once all are there.
+/// Whoever never does never has them on the graphics card.
 fn come(
     mut commands: Commands,
     (mut waiting, time): (ResMut<Waiting>, Res<Time<Real>>),
+    drive: Res<Drive>,
     mut stacks: Query<&mut Stack>,
     kept: Res<Surfaces>,
     mut images: ResMut<Assets<Image>>,
@@ -214,7 +244,8 @@ fn come(
 ) {
     let Some(asked) = waiting.stacks else {
         waiting.since += time.delta_secs().min(0.05);
-        if waiting.since < CALM && !waiting.hurries {
+        let calm = waiting.since >= CALM;
+        if !waiting.hurries && !(calm && drive.way != Way::Long) {
             return;
         }
         let photo = Stack::new(&mut images, photos(), PHOTOS, true);
@@ -244,6 +275,31 @@ fn come(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn from_afar_each_has_its_mean_colour() {
+        for (pictures, srgb, far) in [(photos(), true, FAR), (bumps(), false, FAR_BUMPS)] {
+            // Of light, as the small copies are, not of its square root.
+            let mean = |data: &[u8], c: usize| {
+                let light = srgb && c < 3;
+                let all = data.iter().skip(c).step_by(4).map(|&v| f64::from(v));
+                let sum: f64 = all.map(|v| if light { v * v } else { v }).sum();
+                let mean = sum / (data.len() / 4) as f64;
+                if light { mean.sqrt() as u8 } else { mean as u8 }
+            };
+            let means: Vec<[u8; 4]> = pictures
+                .iter()
+                .map(|picture| {
+                    let (_, _, data) = photo::unpack((picture.file)());
+                    std::array::from_fn(|c| mean(&data, c))
+                })
+                .collect();
+            println!("means {means:?}");
+            for (mean, far) in means.iter().flatten().zip(far.iter().flatten()) {
+                assert!(mean.abs_diff(*far) < 4, "{means:?}");
+            }
+        }
+    }
 
     #[test]
     fn every_photograph_is_as_wide_as_its_stack() {

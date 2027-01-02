@@ -125,9 +125,9 @@ pub fn layers(webps: &[&[u8]], srgb: bool, noise: bool) -> Image {
     stacked(image(w, h, count, data, srgb, levels))
 }
 
-/// So many of one colour behind each other, where `layers` belong that aren't there yet.
-pub fn blank(colour: [u8; 4], many: u32, srgb: bool) -> Image {
-    stacked(image(1, 1, many, colour.repeat(many as usize), srgb, 1))
+/// Only a colour each, behind each other, where `layers` belong that aren't there yet.
+pub fn blank(colours: &[[u8; 4]], srgb: bool) -> Image {
+    stacked(image(1, 1, colours.len() as u32, colours.concat(), srgb, 1))
 }
 
 /// Room for `layers` that come one by one: see `later`.
