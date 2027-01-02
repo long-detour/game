@@ -259,7 +259,7 @@ impl Road {
             height: ground.height - round.y,
             ..ground
         };
-        let from_long = || placed.lateral(x, z).abs();
+        let from_long = || -placed.lateral(x, z);
         let own = Vec2::new(x - round.x, z - round.z);
         let height = |p: Vec2| self.height(p.x + round.x, p.y + round.z) - round.y;
         let ground = side.ground(own, lower, from_long, height);
@@ -295,7 +295,7 @@ impl Road {
         let land = joined.height(x, z, round, other).unwrap_or_else(other);
         joined.side.as_ref().map_or(land, |side| {
             let own = Vec2::new(x - round.x, z - round.z);
-            let from_long = || placed.lateral(x, z).abs();
+            let from_long = || -placed.lateral(x, z);
             round.y + side.height(own, land - round.y, from_long)
         })
     }
