@@ -10,7 +10,8 @@ struct Bent { low: vec4<f32>, high: vec4<f32>, glass: vec4<f32>, dirt: vec4<f32>
 const GRID: vec3<u32> = vec3<u32>(5u, 3u, 9u);
 const POINTS: u32 = GRID.x * GRID.y * GRID.z;
 
-struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32> }
+/// `strain`: how much the metal is squeezed or torn there, 0 on a whole car.
+struct Metal { position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>, strain: f32 }
 
 fn moved(car: u32, at: vec3<f32>) -> vec4<f32> {
     let last = vec3<f32>(GRID - 1u);
@@ -77,11 +78,11 @@ fn hurt(instance: u32) -> u32 {
 /// `offset` is where this part sits on its car: bumpers are made round their own middle.
 fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>) -> Metal {
     let tag = hurt(instance);
-    if (tag == 0u) { return Metal(position, normal, colour); }
+    if (tag == 0u) { return Metal(position, normal, colour, 0.0); }
     let car = (tag & 255u) - 1u;
     let part = tag >> 8u;
     // All in one point: nothing of it is drawn.
-    if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour); }
+    if (part == 3u && lost(car, position)) { return Metal(vec3<f32>(0.0), normal, colour, 0.0); }
     let bumper = select(part, 0u, part == 3u);
     let offset = select(vec3<f32>(0.0), vec3<f32>(0.0, select(bent.low.w, bent.high.w, bumper == 2u), select(bent.low.z, bent.high.z, bumper == 2u)), bumper > 0u);
     let at = position + offset;
@@ -98,8 +99,9 @@ fn bend(instance: u32, position: vec3<f32>, normal: vec3<f32>, colour: vec4<f32>
     // Never quite over to the other side: between two corners that look opposite ways lies one with
     // no direction at all, and its light is no number. One such pixel makes the whole picture black.
     let n = normalize(folded + normal * 1.1 * max(0.15 - dot(folded, normal), 0.0));
-    let worn = clamp(moved(car, at).w * 1.4, 0.0, 1.0);
+    let strain = clamp(moved(car, at).w, 0.0, 1.0);
+    let worn = min(strain * 1.4, 1.0);
     // A bumper's transform already has what its middle moved: see dents/bumpers.rs.
     let carried = select(vec3<f32>(0.0), moved(car, offset).xyz, bumper > 0u);
-    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.5 * worn), colour.a));
+    return Metal(here - offset - carried, n, vec4<f32>(colour.rgb * (1.0 - 0.3 * worn), colour.a), strain);
 }

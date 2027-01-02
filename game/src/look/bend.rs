@@ -58,6 +58,7 @@ impl Plugin for BendPlugin {
         load_shader_library!(app, "bent.wesl");
         load_shader_library!(app, "stuff.wesl");
         load_shader_library!(app, "tail_lamp.wesl");
+        load_shader_library!(app, "torn.wesl");
         load_shader_library!(app, "surroundings.wesl");
         embedded_asset!(app, "bent_car.wesl");
         embedded_asset!(app, "bent_shadow.wesl");

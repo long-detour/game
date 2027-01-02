@@ -23,6 +23,8 @@ Hit a tree with one corner at 70 km/h or more and the wheel comes off. It rolls 
 
 For eight seconds after a crash, V shows it again: slowly, and from the roadside. Nothing is filmed. The same crash always comes out the same, so the game keeps a copy of all cars from a moment before and drives them again (`game/src/replay.rs`); a test checks that the second time is the first to the last bit. In a picture: `--crash tree --after 6 --again 2.6`. Made by silver-cocoa-53.
 
+Up close, squeezed metal breaks into flat pieces with sharp folds between them. The paint cracks along the folds, and scratches go down to primer and steel (`game/src/look/torn.wesl`, by tidy-pepper-76).
+
 A tree that's hit shakes and drops leaves (`game/src/shaken.rs`, by tidy-pepper-76).
 
 ## Dirt
