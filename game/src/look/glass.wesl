@@ -203,10 +203,7 @@ fn drops(p: vec2<f32>, since: f32, pixel: f32) -> vec2<f32> {
 }
 
 @fragment
-fn fragment(drawn: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    var in = drawn;
-    // As in bent_car.wesl: one pixel without a direction makes the whole picture black.
-    if (!(dot(in.world_normal, in.world_normal) > 1e-6)) { in.world_normal = vec3<f32>(0.0, 1.0, 0.0); }
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     let kind = round(in.color.w / 10.0);
     let on = in.color.xy;
     let p = on - vec2<f32>(in.color.w - kind * 10.0, 0.0);
