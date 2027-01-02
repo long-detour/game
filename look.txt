@@ -1,7 +1,6 @@
-build rain1
-light menu=light&light=rain
-r60 at=60&light=rain
-r790 at=790&light=rain
-r2300 at=2300&light=rain
-r5200 at=5200&light=rain
-track place=track&at=60
+build wheeloff1
+a crash=corner&at=300&still=3
+b crash=corner&at=300&still=3.6
+c crash=corner&at=300&still=5
+d crash=corner&at=300&still=5&car=racer
+e crash=corner&at=300&still=4&car=ironvale
