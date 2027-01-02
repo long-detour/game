@@ -64,9 +64,8 @@ export function helpers(program, many = Math.min(MOST, Math.max(1, (navigator.ha
     }
   }
   /**
-   * They rest. What isn't done by then is the game's to do. They aren't ended: in two of fifteen starts
-   * the page then stood still for good. Perhaps the browser clears away compiled code and a thread that used
-   * it at once (tidy-puffin-45 found it, on an M5).
+   * They rest. What isn't done by then is the game's to do. They aren't ended: when they were, a few
+   * starts never got past the loading page (tidy-puffin-45 found it, on an M5; see docs/speed.md).
    */
   function end() {
     if (ended) return;
