@@ -1,0 +1,8 @@
+build lap67
+start place=track&car=racer&at=0
+behind place=track&at=60
+bend place=track&car=racer&at=850
+forest place=track&car=racer&at=3200
+side at=45&car=racer&cam=4.2,1.0,-60,-50,-16
+road at=45
+storm at=3860
