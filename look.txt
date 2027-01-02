@@ -1,0 +1,13 @@
+build four2
+a menu=car
+b at=60&still=5
+c at=1750&still=5
+d place=track&car=racer&at=60&still=5
+e place=track&car=racer&at=2550&still=5
+f place=track&car=racer&at=4000&still=5
+g crash=tree&at=300&still=8&car=racer&cam=1.8,1.35,-4.4,150,-13&try=beside
+h crash=corner&at=300&still=5&car=ironvale&cam=1.5,0.95,-2.9,140,-14&try=beside
+i at=60&still=6&light=rain
+j at=5000&still=5
+k place=side&at=700&still=5&try=world
+l place=track&car=racer&at=60&still=5&try=world
