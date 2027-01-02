@@ -6,7 +6,7 @@ use super::{
     models::{Model, Models},
     pieces, pits,
     shape::Shape,
-    stand,
+    signs, stand,
     surface::Surfaces,
 };
 use crate::{look::NOT_MIRRORED, world::TheRoad};
@@ -29,6 +29,9 @@ pub enum What {
     Gantry(f32),
     Flags(f32),
     Tower,
+    /// Lamps on a long arm over the track, and coloured cloths on the rail.
+    Arm,
+    Banners,
     /// A low concrete wall, some of it red.
     Wall,
     /// Old tyres in front of the rail, red and white by turns.
@@ -83,7 +86,9 @@ pub const STRAIGHT: &[Row] = &[
     one(What::Flags(21.0), 26.0, 10.6),
     one(What::Flags(21.0), 74.0, 10.6),
     one(What::Flags(21.0), 150.0, 10.6),
-    one(What::Tower, 272.0, 24.0),
+    one(What::Arm, 205.0, 10.6),
+    row(What::Banners, 30.0, 62.0, -11.8),
+    one(What::Tower, 268.0, 16.5),
 ];
 
 /// Metres of track whose things are joined into one mesh: long enough for few draws, short enough
@@ -154,6 +159,8 @@ impl Row {
             What::Gantry(across) => pieces::gantry(across),
             What::Flags(across) => pieces::flags(across),
             What::Tower => pieces::tower(),
+            What::Arm => signs::arm(),
+            What::Banners => signs::banners(number),
             What::Wall => around::wall(number),
             What::Tyres => around::tyres(number),
             What::Terrace => around::terrace(number),
