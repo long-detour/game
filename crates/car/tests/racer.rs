@@ -59,6 +59,7 @@ fn it_gets_round_the_lap() {
         (&car::PICKUP, 45.0, 6.0),
     ] {
         let style = Style {
+            way: road::Way::Long,
             make,
             lane: 0.0,
             top,

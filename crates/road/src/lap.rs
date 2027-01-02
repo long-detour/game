@@ -3,7 +3,7 @@
 
 mod banks;
 mod land;
-mod near;
+pub(crate) mod near;
 mod walls;
 
 use self::{land::Land, near::Near};
@@ -48,6 +48,9 @@ struct Sample {
     bend: f32,
 }
 
+/// As far as the lap has a say in the land beside the long road.
+const PAST: f32 = 290.0;
+
 /// What lies beside the asphalt, left and right.
 #[derive(Clone, Copy, Debug)]
 pub struct Edges {
@@ -87,7 +90,7 @@ impl Lap {
         let (line, step) = even(&middle(include_str!("../lap/line.csv")));
         let land = Land::read(include_str!("../lap/land.txt"), line[0].0);
         let samples = measure(&line, step, &land);
-        let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>());
+        let near = Near::new(&samples.iter().map(|p| p.at).collect::<Vec<_>>(), PAST);
         let mut lap = Self {
             samples,
             step,
@@ -223,6 +226,7 @@ impl Lap {
             height,
             normal,
             surface: surface(&p, lateral),
+            way: crate::Way::Lap,
             s,
             lateral,
         }

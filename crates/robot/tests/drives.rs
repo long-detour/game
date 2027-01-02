@@ -2,7 +2,7 @@
 
 use car::{Car, STEP};
 use glam::Vec3;
-use road::{HALF_WIDTH, MILE};
+use road::{HALF_WIDTH, MILE, Road, Way};
 use robot::{Report, Style, Track, drive, keys};
 
 const LANE: f32 = HALF_WIDTH / 2.0;
@@ -101,6 +101,7 @@ fn all_of_the_width_is_clear() {
 #[test]
 fn a_pickup_stays_on_the_asphalt() {
     let style = Style {
+        way: road::Way::Long,
         make: &car::PICKUP,
         lane: LANE,
         top: 31.0,
@@ -206,5 +207,31 @@ fn a_rock_on_the_road_is_noticed() {
     match drive(&track, 5.0, 900.0, &style) {
         Err(why) => assert!(why.contains("Blocked, 59"), "{why}"),
         Ok(report) => assert!(report.thump > 1.0, "drove through a rock: {report:?}"),
+    }
+}
+
+/// From the long road up to the race track's gate, and how long that takes.
+#[test]
+fn it_drives_up_the_side_road() {
+    let track = Track(Road::world());
+    let length = track.0.side_length().unwrap();
+    for (make, top) in [
+        (&car::COUPE, 25.0),
+        (&car::PICKUP, 22.0),
+        (&car::RACER, 30.0),
+    ] {
+        let style = Style {
+            make,
+            way: Way::Side,
+            lane: 0.0,
+            top,
+            bends: 4.0,
+        };
+        let r = drive(&track, 15.0, length - 8.0, &style).unwrap();
+        println!(
+            "{} kg: {:.0} s, {:.1} m from the middle at worst at {:.0} m, thump {:.1} at {:.0} m, {:.2} g, in the air {:.2} s",
+            make.mass, r.seconds, r.astray, r.astray_at, r.thump, r.thump_at, r.heave, r.flying
+        );
+        assert!(r.astray < 2.0 && r.flying < 0.1);
     }
 }

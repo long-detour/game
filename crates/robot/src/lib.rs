@@ -5,7 +5,7 @@ pub mod crash;
 
 use car::{COUPE, Car, Hit, Input, Make, STEP};
 use glam::{Vec2, Vec3};
-use road::{HALF_WIDTH, Road, Solid, Surface};
+use road::{HALF_WIDTH, Road, Solid, Surface, Way};
 use std::cell::RefCell;
 
 /// The road as the car feels it. The game asks `ground` and `solid` too, so the robot drives the
@@ -84,6 +84,8 @@ pub fn solid(road: &Road, centre: Vec3, radius: f32) -> Option<(Vec3, f32)> {
 pub struct Style {
     /// What it drives.
     pub make: &'static Make,
+    /// The road it follows.
+    pub way: Way,
     /// Metres right of the middle that it aims for.
     pub lane: f32,
     /// Never faster than this, m/s.
@@ -97,6 +99,7 @@ impl Default for Style {
     fn default() -> Self {
         Self {
             make: &COUPE,
+            way: Way::Long,
             lane: HALF_WIDTH / 2.0,
             top: 17.0,
             bends: 3.5,
@@ -106,7 +109,7 @@ impl Default for Style {
 
 /// What the keyboard does this step.
 pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
-    let (s, _) = road.nearest(car.pos.x, car.pos.z);
+    let (s, _) = road.nearest_on(style.way, car.pos.x, car.pos.z);
     let v = car.speed();
 
     // The slowest bend in sight, with room to brake for it at an easy 5 m/s².
@@ -114,12 +117,12 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
     let sight = 10.0 + v * v / 10.0;
     let mut d = 0.0;
     while d < sight {
-        let bend = (style.bends / road.at(s + d).curvature.abs().max(1e-5)).sqrt();
+        let bend = (style.bends / road.on(style.way, s + d).curvature.abs().max(1e-5)).sqrt();
         target = target.min((bend * bend + 10.0 * d).sqrt());
         d += 4.0;
     }
 
-    let ahead = road.at(s + 3.0 + v * 0.4);
+    let ahead = road.on(style.way, s + 3.0 + v * 0.4);
     let to = ahead.pos + ahead.right * style.lane - car.pos;
     let forward = car.forward();
     let off = Vec2::new(forward.x, forward.z).angle_to(Vec2::new(to.x, to.z));
@@ -139,8 +142,9 @@ pub fn keys(car: &Car, road: &Road, style: &Style) -> Input {
 /// The bend just ahead, for the help the car gives a keyboard; 0 off the road or facing
 /// another way.
 pub fn bend(car: &Car, road: &Road) -> f32 {
-    let (s, lateral) = road.nearest(car.pos.x, car.pos.z);
-    let here = road.at(s + car.speed() * 0.1);
+    let way = road.way_at(car.pos.x, car.pos.z);
+    let (s, lateral) = road.nearest_on(way, car.pos.x, car.pos.z);
+    let here = road.on(way, s + car.speed() * 0.1);
     let along = car.forward().dot(here.fwd) > 0.8;
     if along && lateral.abs() < here.half_width {
         here.curvature
@@ -185,7 +189,7 @@ fn keep(worst: (&mut f32, &mut f32), now: f32, s: f32, worse: impl Fn(f32, f32) 
 
 /// Drives from `from` to `to`, metres along the road, or says where it gave up.
 pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report, String> {
-    let f = track.0.at(from);
+    let f = track.0.on(style.way, from);
     let mut car = Car::of(style.make, f.pos + f.right * style.lane, f.fwd, f.up);
     let mut report = Report {
         slowest: f32::MAX,
@@ -206,7 +210,7 @@ pub fn drive(track: &Track, from: f32, to: f32, style: &Style) -> Result<Report,
         if !car.pos.is_finite() {
             return Err(format!("the physics blew up: {}", track.0.name_of(best)));
         }
-        let (s, lateral) = track.0.nearest(car.pos.x, car.pos.z);
+        let (s, lateral) = track.0.nearest_on(style.way, car.pos.x, car.pos.z);
         if s > best + 0.5 {
             (best, since) = (s, 0.0);
         } else {

@@ -244,6 +244,7 @@ impl Built {
             height,
             normal,
             surface,
+            way: crate::Way::Long,
             s,
             lateral,
         }
