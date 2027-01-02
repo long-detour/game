@@ -354,6 +354,9 @@ impl Plot<'_> {
         let model = ((dice(5) * models as f32) as usize).min(models - 1);
         let (whole, half) = kind.models[model].clone();
         let light = kind.models[model + models].0.clone();
+        // Under the trees it's shady as it is.
+        let shadowless = strewn.reach < 50.0 || under;
+        let small = !shadowless && half * size < if stone { 0.5 } else { 1.3 };
         let tag = self.tag(p.with_y(height), dice(6), lie);
         let mut thing = commands.spawn((
             Mesh3d(light.clone()),
@@ -362,6 +365,7 @@ impl Plot<'_> {
                 light,
                 from: light_from(half * size),
                 is_light: true,
+                small,
             },
             MeshMaterial3d(kind.material.clone()),
             MeshTag::new(tag),
@@ -371,8 +375,7 @@ impl Plot<'_> {
         if !stone || size < 0.5 {
             thing.insert(RenderLayers::layer(NOT_MIRRORED));
         }
-        // Under the trees it's shady as it is.
-        if strewn.reach < 50.0 || under {
+        if shadowless || small {
             thing.insert(NotShadowCaster);
         }
         Some(thing.id())
