@@ -8,7 +8,7 @@ const BEHIND = 400;
 /** So long there has to be none. A second stop often follows the first. */
 const CALM = 500;
 /** Nobody waits longer than this for it: a slow computer may never get there. */
-const MOST = 5000;
+const MOST = 8000;
 
 /**
  * Resolves once frames come without a stop and the card keeps up with them, to how long that took.

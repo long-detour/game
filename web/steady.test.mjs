@@ -44,5 +44,5 @@ test('a card that is still busy counts, though the frames come on time', async (
 test('a slow computer with even frames needs no longer, and nobody waits for ever', async () => {
   assert.ok(await takes(Array(200).fill(100), () => 300) < 650);
   const never = await takes(Array(200).fill(400));
-  assert.ok(never >= 5000 && never < 5500, `${never}`);
+  assert.ok(never >= 8000 && never < 8500, `${never}`);
 });
