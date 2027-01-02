@@ -341,5 +341,8 @@ fn fragment(in: Car, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     // Hardly any light gets into the gaps between the panels.
     out.color = vec4<f32>(out.color.rgb * made.open, out.color.a);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
+    // For the test only: single pixels that are no number, or endless.
+    let px = vec2<u32>(in.position.xy);
+    if (px.x % 48u == 0u && px.y % 32u == 0u) { out.color = vec4<f32>(vec3<f32>(bitcast<f32>(select(0x7fc00000u, 0x7f800000u, px.x % 96u == 0u) | (px.x & 0u))), 1.0); }
     return out;
 }
