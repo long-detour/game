@@ -9,6 +9,7 @@ use crate::{
     side::{self, SideRoad},
 };
 use glam::{Vec2, Vec3};
+use std::sync::Arc;
 
 /// In the second mile, on the left. `examples/room.rs` on the branch `raven/mile` looked for it: the
 /// flattest place with no lake, and with a wood between it and the road.
@@ -26,7 +27,7 @@ const CLEAR: f32 = 4.0;
 const GATE: f32 = 78.0;
 
 pub(crate) struct Joined {
-    pub lap: Lap,
+    pub lap: Arc<Lap>,
     /// From the long road to the lap. It's made last, as it's laid on the land of both.
     pub side: Option<SideRoad>,
     /// The middle of the lap in its own coordinates, and half of what it covers, land and all.
@@ -43,7 +44,7 @@ struct Here {
 
 impl Joined {
     pub fn new() -> Self {
-        let lap = Lap::new();
+        let lap = Arc::new(Lap::new());
         let (mut low, mut high) = (Vec2::MAX, Vec2::MIN);
         for s in 0..lap.length() as i32 {
             let p = lap.at(s as f32).pos;
@@ -272,6 +273,11 @@ impl Road {
     pub(crate) fn round(&self, placed: &Placed) -> Vec3 {
         let n = self.miles.len() as i64;
         self.starts[self.miles.len()] * placed.index.div_euclid(n) as f32
+    }
+
+    /// The race track by itself, in its own places, if there's one beside the miles. It isn't worked out again.
+    pub fn track_beside(&self) -> Option<Self> {
+        Some(Self::only(self.joined.as_ref()?.lap.clone()))
     }
 
     /// Where the lap lies, if it's beside the miles: what has to be added to its own places once
