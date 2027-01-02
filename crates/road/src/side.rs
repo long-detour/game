@@ -203,8 +203,21 @@ impl SideRoad {
         };
         let out = here.lateral.abs();
         // Between the long road's edge and its own first metres there's asphalt too.
-        if out > HALF + SHOULDER || other.surface == Surface::Asphalt {
+        if other.surface == Surface::Asphalt {
             return ground;
+        }
+        if out > HALF + SHOULDER {
+            // Past the gravel it's still beside this road, unless another one is nearer.
+            return if out < other.lateral.abs() {
+                Ground {
+                    way: Way::Side,
+                    s: here.s,
+                    lateral: here.lateral,
+                    ..ground
+                }
+            } else {
+                ground
+            };
         }
         Ground {
             surface: if out <= HALF {
