@@ -1,9 +1,9 @@
-//! What lies and grows close to the road where it begins: scanned rocks, ferns, shrubs and weeds
+//! What lies and grows close to the road: scanned rocks, ferns, shrubs and weeds
 //! from Poly Haven, packed by `tools/scan.py`. They're laid out a stretch at a time.
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside},
+    along::{Eye, STRETCH, beside, holds},
     lie::Lie,
     photo,
     plants::unit,
@@ -328,7 +328,7 @@ impl Plot<'_> {
         // Nothing stands in a lay-by.
         let paved = ground.surface != Surface::Grass && out > 5.2;
         let bare = (under || strewn.woods) && lie.wooded(p.x, p.z) < 0.05;
-        if paved || bare || self.taken(p) {
+        if paved || bare || !holds(self.road, p, &ground) || self.taken(p) {
             return None;
         }
         let stone = strewn.leaf.0 == 0.0;

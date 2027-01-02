@@ -4,7 +4,7 @@
 
 use super::{
     Lit, Live, NOT_MIRRORED,
-    along::{Eye, STRETCH, beside, mown},
+    along::{Eye, STRETCH, beside, holds, mown},
     ground::Built,
     lie::Lie,
     photo,
@@ -285,6 +285,7 @@ impl Bed<'_> {
         let here = lie.wooded(p.x, p.z) > if shade { 0.35 } else { 0.55 };
         if mown(self.road, self.stretch, STRETCH)
             || ground.surface != Surface::Grass
+            || !holds(self.road, p, &ground)
             || here != shade
             || self.taken(p)
         {

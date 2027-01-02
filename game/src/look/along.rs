@@ -1,14 +1,12 @@
-//! The roads by which small things grow, in stretches of a few metres: the long road where the trip
-//! begins, and all of the side road, if this world has one.
+//! The roads by which small things grow, in stretches of a few metres: the long road, and the side road,
+//! if this world has one.
 
 use super::slab::side;
 use bevy::prelude::*;
-use road::{Road, Way};
+use road::{Ground, Road, Way};
 
 /// Metres of road in a stretch.
 pub const STRETCH: f32 = 8.0;
-/// The long road only has them where the trip begins, for now.
-const UNTIL: f32 = 800.0;
 /// The side road's stretches are counted from here.
 const SIDE: i32 = 1_000_000;
 /// Where they begin on it, past the long road's own verge, and how long before its end they stop.
@@ -81,7 +79,7 @@ impl Eye {
         };
         let side = self.side.zip(road.side_length());
         let side = side.map(|(here, long)| cells(here, MOUTH, long - GATE));
-        cells(self.long, 0.0, UNTIL).chain(side.into_iter().flatten().map(|i| i + SIDE))
+        cells(self.long, 0.0, f32::MAX).chain(side.into_iter().flatten().map(|i| i + SIDE))
     }
 }
 
@@ -130,6 +128,16 @@ pub fn beside(road: &Road, stretch: i32, along: f32, out: f32, near: f32) -> Vec
     p.with_y(road.ground(p.x, p.z).height)
 }
 
+/// So much higher than a lake, and no steeper than so, something can grow or lie.
+const DRY: f32 = 0.35;
+const STEEP: f32 = 0.72;
+
+/// Whether anything has a hold there: not in a lake, and not on a rock face.
+pub fn holds(road: &Road, p: Vec3, ground: &Ground) -> bool {
+    let water = road.placed(road.index_of(p.z)).water();
+    ground.normal.y > STEEP && water.is_none_or(|water| ground.height > water + DRY)
+}
+
 /// Whether the grass is kept short there.
 pub fn mown(road: &Road, stretch: i32, long: f32) -> bool {
     !on_side(stretch) && road.mown((stretch as f32 + 0.5) * long)
@@ -138,6 +146,29 @@ pub fn mown(road: &Road, stretch: i32, long: f32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// By the lake and in the mountains too, but neither in the water nor on a cliff.
+    #[test]
+    fn it_holds_along_every_mile() {
+        let road = Road::default();
+        for mile in 0..road.len() {
+            let mut held = 0;
+            for i in 0..80 {
+                let s = (mile as f32 + i as f32 / 80.0) * road::MILE;
+                for out in [-14.0, -8.0, 8.0, 14.0] {
+                    let p = road.beside(s, out);
+                    let ground = road.ground(p.x, p.z);
+                    let water = road.placed(road.index_of(p.z)).water();
+                    let wet = water.is_some_and(|water| ground.height < water);
+                    let holds = holds(&road, p, &ground);
+                    assert!(!(wet && holds), "in the water at {s}, {out}");
+                    held += usize::from(holds);
+                }
+            }
+            println!("mile {mile}: at {held} of 320 places");
+            assert!(held > 160, "only at {held} places of mile {mile}");
+        }
+    }
 
     #[test]
     fn each_road_has_its_own_stretches() {
