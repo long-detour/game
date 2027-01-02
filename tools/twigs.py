@@ -18,15 +18,16 @@ def groups(centres):
 def hung(P,N,T,I,joints):
     """The leaves anew. High up a tree of webgpu-trees has a few large sprays that lie flat, and from the road below
     they're blades. In their place small ones hang all along the twigs, each a copy of one that hangs
-    lower down, turned and a little tilted. Four corners each, as P, N, T and I."""
+    lower down, turned, and tilted to arch outward: straight down, only the
+    points they hang by would show against the sky. Four corners each, as P, N, T and I."""
     dice=np.random.default_rng(7);at=I.reshape(-1,6)[:,[0,1,2,5]];C=P[at];mid=C.mean(1);low,top=P[:,1].min(),P[:,1].max()
     high=mid[:,1]>low+(top-low)*UPPER;tall=np.ptp(C[...,1],axis=1);wide=np.linalg.norm(np.ptp(C[...,[0,2]],axis=1),axis=1)
     model=np.flatnonzero(~high&(tall>wide*1.1)&(tall>np.median(tall[~high])));flat=high&(tall<wide*.75);keep=at[~flat];new=[]
     for n in range(int(high.sum()*FULLER)):
         k=dice.choice(model);a=dice.uniform(0,2*np.pi);c,s=np.cos(a),np.sin(a);turn=np.array([[c,0,s],[0,1,0],[-s,0,c]])
-        b=dice.normal(0,.3);turn=np.array([[np.cos(b),-np.sin(b),0],[np.sin(b),np.cos(b),0],[0,0,1]])@turn
+        tilt=dice.uniform(.35,1.25)*dice.choice([-1,1]);turn=np.array([[1,0,0],[0,np.cos(tilt),-np.sin(tilt)],[0,np.sin(tilt),np.cos(tilt)]])@turn
         size=dice.uniform(.5,.85);rim=C[k][C[k][:,1].argsort()[2:]].mean(0);V=(C[k]-rim)@turn.T*size
-        a,b=joints[n%len(joints)];joint=b+(a-b)*(dice.uniform(0,.8) if n>=len(joints) else 0)+dice.normal(0,.12,3);new.append((joint+[0,.12*tall[k]*size,0]+V,N[at[k]]@turn.T,T[at[k]]))
+        a,b=joints[n%len(joints)];joint=b+(a-b)*(dice.uniform(0,.8) if n>=len(joints) else 0)+dice.normal(0,.12,3);new.append((joint+[0,(.1+.12*np.cos(tilt))*tall[k]*size,0]+V,N[at[k]]@turn.T,T[at[k]]))
     P,N,T=[np.concatenate([old[keep].reshape(-1,old.shape[1])]+[x[q] for x in new]).astype('f4') for q,old in enumerate((P,N,T))]
     return P,N,T,(np.arange(len(P)//4)[:,None]*4+[0,1,2,0,2,3]).ravel().astype('u4')
 
